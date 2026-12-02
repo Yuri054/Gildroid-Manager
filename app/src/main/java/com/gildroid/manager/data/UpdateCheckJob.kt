@@ -13,6 +13,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -54,8 +55,16 @@ class UpdateCheckJob : JobService() {
         private const val NOTIFICATION_ID = 1
         private const val INTERVAL_MS = 12 * 60 * 60 * 1000L
 
-        /** Schedules or cancels the periodic check to match the user's setting. */
+        /**
+         * Schedules or cancels the periodic check to match the user's setting.
+         * Never throws: a missed background check must not take the app down.
+         */
         fun sync(context: Context, enabled: Boolean) {
+            runCatching { schedule(context, enabled) }
+                .onFailure { Log.w("UpdateCheckJob", "Couldn't schedule the update check", it) }
+        }
+
+        private fun schedule(context: Context, enabled: Boolean) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
             if (!enabled) {
                 scheduler.cancel(JOB_ID)

@@ -11,6 +11,8 @@
     <!-- "Updates available" notifications from the background check -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 14+ requires it for jobs that wait for a network connection -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Android 11+ only shows other apps to those that declare them. Launchable apps
          covers Gildroid apps added to the catalog later. -->
