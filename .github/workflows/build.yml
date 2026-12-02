@@ -103,6 +103,10 @@ jobs:
   launch-test:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 35, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -117,7 +121,7 @@ jobs:
       - name: Launch on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -125,7 +129,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: launch-test
+          name: launch-test-api${{ matrix.api-level }}
           path: |
             logcat.txt
             screenshot.png
