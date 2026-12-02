@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,38c-6,-4 -14,-6 -22,-6v40c8,0 16,2 22,6z" />
+    <path
+        android:fillColor="#FFE8DEF8"
+        android:pathData="M54,38c6,-4 14,-6 22,-6v40c-8,0 -16,2 -22,6z" />
+    <!-- Bookmark ribbon -->
+    <path
+        android:fillColor="#FFFFB4AB"
+        android:pathData="M62,34h8v20l-4,-4l-4,4z" />
+</vector>
