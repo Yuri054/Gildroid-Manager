@@ -15,7 +15,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +67,7 @@ class MainActivity : ComponentActivity() {
         val app = application as GildroidApp
         val repository = app.repository
         val settings = app.settings
+        val lastCrash = CrashLog.take(this)
 
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -67,6 +79,7 @@ class MainActivity : ComponentActivity() {
             }
             GildroidTheme(darkTheme = dark, dynamicColor = dynamicColor) {
                 Surface { GildroidUi(repository) }
+                if (lastCrash != null) CrashDialog(lastCrash)
             }
         }
 
@@ -212,6 +225,36 @@ private fun GildroidUi(repository: AppRepository) {
             },
         )
     }
+}
+
+/** Shows the previous crash so it can be copied into a bug report. */
+@Composable
+private fun CrashDialog(report: String) {
+    var visible by rememberSaveable { mutableStateOf(true) }
+    if (!visible) return
+    val clipboard = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = { visible = false },
+        title = { Text("Gildroid closed unexpectedly") },
+        text = {
+            Column {
+                Text("Copy this report and send it along, so the problem can be fixed.")
+                Text(
+                    report,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(top = 12.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(report))
+                visible = false
+            }) { Text("Copy report") }
+        },
+        dismissButton = { TextButton(onClick = { visible = false }) { Text("Close") } },
+    )
 }
 
 private fun depth(route: String): Int = when {
