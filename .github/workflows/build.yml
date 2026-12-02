@@ -84,7 +84,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GildroidManager-${{ env.VERSION }}
+          # The commit makes builds easy to tell apart.
+          name: GildroidManager-${{ env.VERSION }}-${{ github.sha }}
           path: GildroidManager-${{ env.VERSION }}.apk
 
       - name: Publish release

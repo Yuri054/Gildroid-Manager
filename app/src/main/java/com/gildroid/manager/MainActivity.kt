@@ -16,7 +16,16 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,9 +74,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestHighestRefreshRate()
         val app = application as GildroidApp
-        val repository = app.repository
         val settings = app.settings
+
+        // After a crash, show only the report, without starting anything that might
+        // crash again, so it can always be copied. "Continue" starts the app normally.
         val lastCrash = CrashLog.take(this)
+        if (lastCrash != null) {
+            setContent {
+                GildroidTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = settings.dynamicColor.value) {
+                    Surface { CrashScreen(lastCrash, onContinue = ::recreate) }
+                }
+            }
+            return
+        }
+        val repository = app.repository
 
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -79,7 +99,6 @@ class MainActivity : ComponentActivity() {
             }
             GildroidTheme(darkTheme = dark, dynamicColor = dynamicColor) {
                 Surface { GildroidUi(repository) }
-                if (lastCrash != null) CrashDialog(lastCrash)
             }
         }
 
@@ -229,32 +248,37 @@ private fun GildroidUi(repository: AppRepository) {
 
 /** Shows the previous crash so it can be copied into a bug report. */
 @Composable
-private fun CrashDialog(report: String) {
-    var visible by rememberSaveable { mutableStateOf(true) }
-    if (!visible) return
+private fun CrashScreen(report: String, onContinue: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    AlertDialog(
-        onDismissRequest = { visible = false },
-        title = { Text("Gildroid closed unexpectedly") },
-        text = {
-            Column {
-                Text("Copy this report and send it along, so the problem can be fixed.")
-                Text(
-                    report,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(top = 12.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                clipboard.setText(AnnotatedString(report))
-                visible = false
-            }) { Text("Copy report") }
-        },
-        dismissButton = { TextButton(onClick = { visible = false }) { Text("Close") } },
-    )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(24.dp),
+    ) {
+        Text("Gildroid closed unexpectedly", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Copy this report and send it along, so the problem can be fixed.",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+        )
+        SelectionContainer(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .horizontalScroll(rememberScrollState()),
+        ) {
+            Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        ) {
+            OutlinedButton(onClick = onContinue) { Text("Continue") }
+            Button(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text("Copy report") }
+        }
+    }
 }
 
 private fun depth(route: String): Int = when {

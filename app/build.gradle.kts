@@ -16,6 +16,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        // Which commit this APK was built from, shown in Settings and crash reports.
+        buildConfigField("String", "COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
     }
 
     // Release signing. CI writes keystore.properties (storeFile, storePassword,

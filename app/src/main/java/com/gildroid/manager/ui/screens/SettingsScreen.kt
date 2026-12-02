@@ -150,7 +150,7 @@ fun SettingsScreen(repository: AppRepository, onBack: () -> Unit) {
             ListItem(
                 leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
                 headlineContent = { Text("Gildroid Manager") },
-                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
+                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.COMMIT}") },
             )
             ListItem(
                 modifier = Modifier.clickable { Launch.url(context, Catalog.self.repoUrl) },
