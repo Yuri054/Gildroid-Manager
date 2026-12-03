@@ -3,15 +3,21 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Open book -->
+    <!-- Open book, the same shape as the other Gildroid apps' icons -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M54,38c-6,-4 -14,-6 -22,-6v40c8,0 16,2 22,6z" />
+        android:pathData="M54,42 C47,37 39,36 32,37 L32,70 C39,69 47,70 54,75 Z" />
     <path
         android:fillColor="#FFE8DEF8"
-        android:pathData="M54,38c6,-4 14,-6 22,-6v40c-8,0 -16,2 -22,6z" />
+        android:pathData="M54,42 C61,37 69,36 76,37 L76,70 C69,69 61,70 54,75 Z" />
+    <!-- Text lines -->
+    <path
+        android:strokeColor="#FF7A6AAE"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M37,46 L49,47.5 M37,52 L49,53.5 M37,58 L46,59.2 M59,47.5 L71,46 M59,53.5 L71,52 M59,59.2 L68,58" />
     <!-- Bookmark ribbon -->
     <path
         android:fillColor="#FFFFB4AB"
-        android:pathData="M62,34h8v20l-4,-4l-4,4z" />
+        android:pathData="M50,27 L58,27 L58,55 L54,51 L50,55 Z" />
 </vector>
