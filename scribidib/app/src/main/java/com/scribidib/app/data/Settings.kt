@@ -34,6 +34,15 @@ class Settings(context: Context) {
     private val _showPrompts = flow(prefs.getBoolean("show_prompts", true))
     val showPrompts: StateFlow<Boolean> = _showPrompts.asStateFlow()
 
+    private val _suggestWords = flow(prefs.getBoolean("suggest_words", true))
+    /** Suggest a word from Word Nerd to use in each entry. */
+    val suggestWords: StateFlow<Boolean> = _suggestWords.asStateFlow()
+
+    fun setSuggestWords(enabled: Boolean) {
+        _suggestWords.value = enabled
+        prefs.edit().putBoolean("suggest_words", enabled).apply()
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         prefs.edit().putString("theme_mode", mode.name).apply()

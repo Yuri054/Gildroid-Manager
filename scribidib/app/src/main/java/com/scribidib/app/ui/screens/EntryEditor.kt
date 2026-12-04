@@ -3,6 +3,15 @@
 package com.scribidib.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.scribidib.app.data.WordNerd
+import com.scribidib.app.data.WordToUse
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.widget.Toast
@@ -119,6 +128,7 @@ fun EntryEditor(
     modifier: Modifier = Modifier,
 ) {
     val showPrompts by settings.showPrompts.collectAsStateWithLifecycle()
+    val suggestWords by settings.suggestWords.collectAsStateWithLifecycle()
     var loaded by rememberSaveable(day) { mutableStateOf(false) }
     var text by rememberSaveable(day) { mutableStateOf("") }
     var mood by rememberSaveable(day) { mutableStateOf<Int?>(null) }
@@ -138,6 +148,12 @@ fun EntryEditor(
     // Where the camera app saves the photo being taken; kept across the trip there and back.
     var cameraFile by rememberSaveable(day) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    // The day's word from Word Nerd, encoded; "" for none.
+    var wordText by rememberSaveable(day) { mutableStateOf("") }
+    val word = remember(wordText) { WordToUse.decode(wordText) }
+    var wordPool by remember(day) { mutableStateOf(emptyList<WordToUse>()) }
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(day) {
@@ -148,6 +164,7 @@ fun EntryEditor(
             mood = entry.mood?.value
             tagText = entry.tags.joinToString(TAG_SEPARATOR)
             photoText = entry.photos.joinToString(TAG_SEPARATOR)
+            wordText = entry.word?.encode().orEmpty()
             prompt = entry.prompt.orEmpty()
             createdAt = entry.createdAt
         } else if (showPrompts) {
@@ -171,10 +188,20 @@ fun EntryEditor(
                 createdAt = createdAt,
                 updatedAt = now,
                 photos = split(photoText),
+                word = WordToUse.decode(wordText),
             ),
         )
     }
     fun changed() { edits++ }
+
+    // Fetch Word Nerd's words (again on each return to the app, in case you saved
+    // new ones there) and pick the day's word if the entry doesn't have one yet.
+    LaunchedEffect(day, loaded, suggestWords, resumes) {
+        if (!loaded || !suggestWords) return@LaunchedEffect
+        val result = WordNerd.load(context)
+        wordPool = if (result is WordNerd.Result.Words) WordNerd.pool(result.words) else emptyList()
+        if (wordText.isEmpty()) wordText = WordNerd.forDay(wordPool, day)?.encode().orEmpty()
+    }
 
     fun addPhotos(uris: List<Uri>, afterwards: () -> Unit = {}) {
         if (uris.isEmpty()) return afterwards()
@@ -293,6 +320,20 @@ fun EntryEditor(
                 },
                 label = { Text("Show a prompt") },
                 leadingIcon = { Icon(Icons.Outlined.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
+
+        if (suggestWords && word != null) {
+            val used = remember(text, word) { WordNerd.isUsed(text, word.word) }
+            WordCard(
+                word = word,
+                used = used,
+                canShuffle = wordPool.size > 1,
+                onShuffle = {
+                    wordText = WordNerd.next(wordPool, word)?.encode().orEmpty()
+                    changed()
+                },
+                onOpen = { WordNerd.open(context) },
             )
         }
 
@@ -429,6 +470,59 @@ fun EntryEditor(
                 changed()
             },
         )
+    }
+}
+
+/** A word from Word Nerd to try using, which turns into a small celebration once you have. */
+@Composable
+private fun WordCard(word: WordToUse, used: Boolean, canShuffle: Boolean, onShuffle: () -> Unit, onOpen: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onOpen,
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (used) colors.primaryContainer else colors.tertiaryContainer,
+            contentColor = if (used) colors.onPrimaryContainer else colors.onTertiaryContainer,
+        ),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    when {
+                        used -> "You used it!"
+                        word.saved -> "Word to use · from your saved words"
+                        else -> "Word to use · Word Nerd's word of the day"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(word.word, style = MaterialTheme.typography.titleLarge, fontFamily = WritingFont, fontWeight = FontWeight.Bold)
+                    if (word.partOfSpeech.isNotBlank()) {
+                        Text(
+                            word.partOfSpeech,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontStyle = FontStyle.Italic,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
+                        )
+                    }
+                }
+                if (word.definition.isNotBlank()) {
+                    Text(word.definition, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (used) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.padding(12.dp).size(24.dp),
+                )
+            } else if (canShuffle) {
+                IconButton(onClick = onShuffle) {
+                    Icon(Icons.Outlined.Shuffle, contentDescription = "Another word")
+                }
+            }
+        }
     }
 }
 

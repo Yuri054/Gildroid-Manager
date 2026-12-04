@@ -80,13 +80,49 @@ class JournalTest {
     }
 
     @Test
+    fun spotsTheWordWithCommonEndings() {
+        val used = com.scribidib.app.data.WordNerd::isUsed
+        assertTrue(used("The petrichor after the storm.", "petrichor"))
+        assertTrue(used("PETRICHOR'S smell", "Petrichor"))
+        assertTrue(used("We wandered for hours", "wander"))
+        assertTrue(used("They were making bread", "make"))
+        assertTrue(used("She smiled happily", "happy"))
+        assertTrue(used("Pure serendipity, really", "serendipity"))
+        assertTrue(used("a bit of a\nflibbertigibbet today", "a flibbertigibbet"))
+        assertFalse(used("unwandered paths", "wander"))
+        assertFalse(used("Nothing to see here", "petrichor"))
+        assertFalse(used("anything", ""))
+    }
+
+    @Test
+    fun wordPoolAndRotation() {
+        val wn = com.scribidib.app.data.WordNerd
+        val today = com.scribidib.app.data.WordToUse("Petrichor", "noun", "Rain smell", saved = false)
+        val a = com.scribidib.app.data.WordToUse("Apricity", "noun", "Winter sun", saved = true)
+        val b = com.scribidib.app.data.WordToUse("petrichor", "noun", "Rain smell", saved = true)
+        val pool = wn.pool(listOf(today, a, b))
+        assertEquals(listOf(a, b), pool) // today's word is already saved, so it's not twice
+        assertEquals(listOf(today), wn.pool(listOf(today)))
+        assertNull(wn.forDay(emptyList(), LocalDate.now()))
+        val day = LocalDate.of(2026, 1, 1)
+        assertNotEquals(wn.forDay(pool, day), wn.forDay(pool, day.plusDays(1)))
+        assertEquals(b, wn.next(pool, a))
+        assertEquals(a, wn.next(pool, b))
+        assertEquals(a, com.scribidib.app.data.WordToUse.decode(a.encode()))
+        assertNull(com.scribidib.app.data.WordToUse.decode("nonsense"))
+    }
+
+    @Test
     fun zipBackupKeepsPhotos() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val name = "0b9c2f6e-1d2a-4c3b-9e8f-112233445566.jpg"
         java.io.File(dir, name).writeBytes(byteArrayOf(1, 2, 3, 4, 5))
         val entries = listOf(
             Entry(LocalDate.of(2026, 5, 1), null, "", null, emptyList(), 1, 2, photos = listOf(name)),
-            Entry(LocalDate.of(2026, 5, 2), "Prompt", "Words", Mood.OKAY, listOf("x"), 3, 4),
+            Entry(
+                LocalDate.of(2026, 5, 2), "Prompt", "Words", Mood.OKAY, listOf("x"), 3, 4,
+                word = com.scribidib.app.data.WordToUse("Apricity", "noun", "The warmth of the sun in winter.", saved = true),
+            ),
         )
         val out = java.io.ByteArrayOutputStream()
         Backup.writeZip(entries, out) { java.io.File(dir, it) }

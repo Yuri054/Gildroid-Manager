@@ -5,6 +5,8 @@ and updated with [Gildroid Manager](../).
 
 - **A prompt for every day**: 200 of them, in nine themes, walked through so none repeats until
   all have come up. Shuffle for another, or write freely.
+- **Word to use** (optional): Word Nerd's word of the day or one of your saved words, read from
+  Word Nerd's provider (which only answers Gildroid-signed apps), marked once you've used it.
 - **Mood and tags** for each entry, a word count, and saving as you type.
 - **Photos**: take a photo of a handwritten page, or add pictures from the gallery; full-screen
   viewer with swipe and zoom.

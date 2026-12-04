@@ -70,6 +70,10 @@ import com.scribidib.app.data.Journal
 import com.scribidib.app.data.Reminder
 import com.scribidib.app.data.Settings
 import com.scribidib.app.data.ThemeMode
+import com.scribidib.app.data.WordNerd
+import androidx.compose.material.icons.outlined.Spellcheck
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import com.scribidib.app.ui.components.SectionHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,6 +94,10 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
     val reminderTime by settings.reminderTime.collectAsStateWithLifecycle()
     val appLock by settings.appLock.collectAsStateWithLifecycle()
     val showPrompts by settings.showPrompts.collectAsStateWithLifecycle()
+    val suggestWords by settings.suggestWords.collectAsStateWithLifecycle()
+    var wordNerd by remember { mutableStateOf<WordNerd.Result?>(null) }
+    var resumes by remember { mutableIntStateOf(0) }
+    LaunchedEffect(resumes) { wordNerd = WordNerd.load(context) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showTimeDialog by rememberSaveable { mutableStateOf(false) }
     var canNotify by remember { mutableStateOf(Reminder.canNotify(context)) }
@@ -97,6 +105,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canNotify = Reminder.canNotify(context)
         lockAvailable = Lock.isAvailable(context)
+        resumes++
     }
 
     fun say(message: String) {
@@ -182,6 +191,31 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
                 headlineContent = { Text("Daily prompt") },
                 supportingContent = { Text("Start each new day with a question to write about") },
                 trailingContent = { Switch(checked = showPrompts, onCheckedChange = settings::setShowPrompts) },
+            )
+
+            ListItem(
+                modifier = Modifier.clickable { settings.setSuggestWords(!suggestWords) },
+                leadingContent = { Icon(Icons.Outlined.Spellcheck, contentDescription = null) },
+                headlineContent = { Text("Word to use") },
+                supportingContent = {
+                    Text(
+                        when (val r = wordNerd) {
+                            WordNerd.Result.NotInstalled -> "Needs Word Nerd, which you can get from Gildroid Manager"
+                            WordNerd.Result.NeedsUpdate -> "Update Word Nerd to version 1.9 or later to use this"
+                            is WordNerd.Result.Words -> {
+                                val saved = r.words.count { it.saved }
+                                "A word to try in each entry: Word Nerd's word of the day" +
+                                    when (saved) {
+                                        0 -> ". Save words in Word Nerd to see them here too"
+                                        1 -> " or your 1 saved word"
+                                        else -> " or one of your $saved saved words"
+                                    }
+                            }
+                            null -> "A word from Word Nerd to try in each entry"
+                        },
+                    )
+                },
+                trailingContent = { Switch(checked = suggestWords, onCheckedChange = settings::setSuggestWords) },
             )
 
             SectionHeader("Reminder")

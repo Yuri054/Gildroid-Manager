@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Word Nerd, for the "word to use" from its word of the day and saved words -->
+    <queries>
+        <package android:name="io.github.yuri054.wordnerd" />
+    </queries>
+
     <application
         android:name=".ScribidibApp"
         android:allowBackup="true"

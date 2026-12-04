@@ -30,7 +30,8 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                 words INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL,
                 updated INTEGER NOT NULL,
-                photos TEXT NOT NULL DEFAULT ''
+                photos TEXT NOT NULL DEFAULT '',
+                word TEXT
             )""",
         )
         // unicode61 folds accents and non-English case; fall back if a device lacks it.
@@ -42,18 +43,21 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) db.execSQL("ALTER TABLE entries ADD COLUMN photos TEXT NOT NULL DEFAULT ''")
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN photos TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE entries ADD COLUMN word TEXT")
+        }
     }
 
     fun get(day: LocalDate): Entry? =
         readableDatabase.rawQuery(
-            "SELECT day, prompt, body, mood, tags, created, updated, photos FROM entries WHERE day = ?",
+            "SELECT day, prompt, body, mood, tags, created, updated, photos, word FROM entries WHERE day = ?",
             arrayOf(day.toEpochDay().toString()),
         ).use { c -> if (c.moveToFirst()) c.toEntry() else null }
 
     fun all(): List<Entry> =
         readableDatabase.rawQuery(
-            "SELECT day, prompt, body, mood, tags, created, updated, photos FROM entries ORDER BY day",
+            "SELECT day, prompt, body, mood, tags, created, updated, photos, word FROM entries ORDER BY day",
             null,
         ).use { c -> buildList { while (c.moveToNext()) add(c.toEntry()) } }
 
@@ -103,6 +107,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                         put("created", entry.createdAt)
                         put("updated", entry.updatedAt)
                         put("photos", entry.photos.joinToString(TAG_SEPARATOR))
+                        put("word", entry.word?.encode())
                     },
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
@@ -145,6 +150,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
         createdAt = getLong(5),
         updatedAt = getLong(6),
         photos = splitTags(getString(7)),
+        word = WordToUse.decode(getStringOrNull(8)),
     )
 
     private fun Cursor.getStringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)

@@ -98,6 +98,16 @@ object Backup {
                     if (e.mood != null) put("mood", e.mood.value)
                     put("tags", JSONArray(e.tags))
                     if (e.photos.isNotEmpty()) put("photos", JSONArray(e.photos))
+                    e.word?.let {
+                        put(
+                            "word",
+                            JSONObject()
+                                .put("word", it.word)
+                                .put("partOfSpeech", it.partOfSpeech)
+                                .put("definition", it.definition)
+                                .put("saved", it.saved),
+                        )
+                    }
                     put("created", e.createdAt)
                     put("updated", e.updatedAt)
                 },
@@ -122,6 +132,9 @@ object Backup {
                 val day = runCatching { LocalDate.parse(o.optString("date")) }.getOrNull() ?: continue
                 val tags = o.optJSONArray("tags")
                 val photos = o.optJSONArray("photos")
+                val word = o.optJSONObject("word")?.let {
+                    WordToUse(it.optString("word"), it.optString("partOfSpeech"), it.optString("definition"), it.optBoolean("saved"))
+                }?.takeIf { it.word.isNotBlank() }
                 add(
                     Entry(
                         day = day,
@@ -132,6 +145,7 @@ object Backup {
                         createdAt = o.optLong("created", now),
                         updatedAt = o.optLong("updated", now),
                         photos = List(photos?.length() ?: 0) { photos!!.optString(it) }.filter(Photos::isValidName),
+                        word = word,
                     ),
                 )
             }

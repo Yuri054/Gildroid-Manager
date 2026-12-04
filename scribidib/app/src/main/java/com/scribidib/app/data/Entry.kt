@@ -25,6 +25,8 @@ data class Entry(
     val updatedAt: Long,
     /** File names in [Photos], in the order they were added: pages of a paper journal, or any picture. */
     val photos: List<String> = emptyList(),
+    /** The Word Nerd word suggested for this day, kept so it stays the same. */
+    val word: WordToUse? = null,
 ) {
     /** An entry with nothing in it is deleted rather than saved. */
     val isEmpty: Boolean get() = body.isBlank() && mood == null && tags.isEmpty() && photos.isEmpty()
