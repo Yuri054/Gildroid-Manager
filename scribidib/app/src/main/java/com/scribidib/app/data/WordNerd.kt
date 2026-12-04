@@ -35,7 +35,7 @@ data class WordToUse(
 /** Reads today's word and your saved words from Word Nerd, when it's installed. */
 object WordNerd {
     const val PACKAGE = "io.github.yuri054.wordnerd"
-    private val URI: Uri = Uri.parse("content://io.github.yuri054.wordnerd.words/words")
+    private val URI: Uri by lazy { Uri.parse("content://io.github.yuri054.wordnerd.words/words") }
 
     sealed interface Result {
         data class Words(val words: List<WordToUse>) : Result
