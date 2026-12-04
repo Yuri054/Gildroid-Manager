@@ -21,6 +21,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class Journal(context: Context) {
     private val db = JournalDb(context)
+    val photos = Photos(context)
     private val writer = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + writer)
 
@@ -29,7 +30,10 @@ class Journal(context: Context) {
     val summaries: StateFlow<List<EntrySummary>?> = _summaries.asStateFlow()
 
     init {
-        scope.launch { _summaries.value = db.summaries() }
+        scope.launch {
+            _summaries.value = db.summaries()
+            photos.cleanUp(db.allPhotos())
+        }
     }
 
     suspend fun get(day: LocalDate): Entry? = withContext(writer) { db.get(day) }
@@ -41,6 +45,25 @@ class Journal(context: Context) {
     /** Saves in the background; an empty entry deletes the day. Safe to call often. */
     fun save(entry: Entry) {
         scope.launch { write(entry) }
+    }
+
+    /** Writes the whole journal, photos included, as a backup. Returns how many entries it holds. */
+    suspend fun export(out: java.io.OutputStream): Int = withContext(writer) {
+        val entries = db.all()
+        Backup.writeZip(entries, out, photos::file)
+        entries.size
+    }
+
+    /** Reads a backup made by [export] (or a plain JSON one) and adds its entries. */
+    suspend fun import(input: java.io.InputStream): Int = withContext(writer) {
+        val added = import(Backup.readAny(input, photos::restore))
+        photos.cleanUp(db.allPhotos())
+        added
+    }
+
+    /** Removes a photo's file, once the entry no longer refers to it. */
+    fun deletePhoto(name: String) {
+        scope.launch { photos.delete(name) }
     }
 
     /** Adds entries from a backup. A day already in the journal keeps whichever version was edited last. */
@@ -66,6 +89,7 @@ class Journal(context: Context) {
             mood = entry.mood,
             tags = entry.tags,
             words = entry.words,
+            photos = entry.photos,
         )
         _summaries.update { list ->
             val rest = list.orEmpty().filter { it.day != entry.day }

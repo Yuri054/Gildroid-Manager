@@ -2,11 +2,90 @@ package com.scribidib.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
-/** The journal as a JSON file you can keep anywhere, and read back in. */
+/**
+ * The journal as a file you can keep anywhere, and read back in: a zip holding
+ * journal.json and the photos. Plain journal.json files, from version 1.0 or
+ * written by hand, can be read too.
+ */
 object Backup {
     private const val FORMAT = "scribidib-journal"
+    private const val JSON_NAME = "journal.json"
+    private const val PHOTO_DIR = "photos/"
+
+    /** Writes [entries] and their photos (found with [photoFile]) as a zip. */
+    fun writeZip(entries: List<Entry>, out: OutputStream, photoFile: (String) -> File) {
+        ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry(JSON_NAME))
+            zip.write(write(entries).toByteArray())
+            zip.closeEntry()
+            for (name in entries.flatMap { it.photos }.distinct()) {
+                val f = photoFile(name)
+                if (!f.isFile) continue
+                // Photos are already JPEG; storing them saves time without costing space.
+                zip.putNextEntry(
+                    ZipEntry(PHOTO_DIR + name).apply {
+                        method = ZipEntry.STORED
+                        size = f.length()
+                        compressedSize = f.length()
+                        crc = crc32(f)
+                    },
+                )
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /**
+     * Reads a zip from [writeZip] or a plain JSON backup. Photos are handed to
+     * [savePhoto] as they're read. Throws IllegalArgumentException for other files.
+     */
+    fun readAny(input: InputStream, savePhoto: (name: String, data: InputStream) -> Unit): List<Entry> {
+        val stream = BufferedInputStream(input)
+        stream.mark(4)
+        val magic = ByteArray(2).also { stream.read(it) }
+        stream.reset()
+        if (magic[0] != 'P'.code.toByte() || magic[1] != 'K'.code.toByte()) {
+            return read(stream.readBytes().decodeToString())
+        }
+        var entries: List<Entry>? = null
+        ZipInputStream(stream).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                when {
+                    e.isDirectory -> Unit
+                    e.name == JSON_NAME -> entries = read(zip.readBytes().decodeToString())
+                    e.name.startsWith(PHOTO_DIR) -> {
+                        val name = e.name.removePrefix(PHOTO_DIR)
+                        if (Photos.isValidName(name)) savePhoto(name, zip)
+                    }
+                }
+            }
+        }
+        return requireNotNull(entries) { "This file isn't a Scribidib backup." }
+    }
+
+    private fun crc32(f: File): Long {
+        val crc = java.util.zip.CRC32()
+        val buffer = ByteArray(64 * 1024)
+        f.inputStream().use { input ->
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                crc.update(buffer, 0, n)
+            }
+        }
+        return crc.value
+    }
 
     fun write(entries: List<Entry>): String {
         val array = JSONArray()
@@ -18,6 +97,7 @@ object Backup {
                     put("text", e.body)
                     if (e.mood != null) put("mood", e.mood.value)
                     put("tags", JSONArray(e.tags))
+                    if (e.photos.isNotEmpty()) put("photos", JSONArray(e.photos))
                     put("created", e.createdAt)
                     put("updated", e.updatedAt)
                 },
@@ -25,7 +105,7 @@ object Backup {
         }
         return JSONObject()
             .put("format", FORMAT)
-            .put("version", 1)
+            .put("version", 2)
             .put("entries", array)
             .toString(2)
     }
@@ -41,6 +121,7 @@ object Backup {
                 val o = array.optJSONObject(i) ?: continue
                 val day = runCatching { LocalDate.parse(o.optString("date")) }.getOrNull() ?: continue
                 val tags = o.optJSONArray("tags")
+                val photos = o.optJSONArray("photos")
                 add(
                     Entry(
                         day = day,
@@ -50,6 +131,7 @@ object Backup {
                         tags = normalizeTags(List(tags?.length() ?: 0) { tags!!.optString(it) }),
                         createdAt = o.optLong("created", now),
                         updatedAt = o.optLong("updated", now),
+                        photos = List(photos?.length() ?: 0) { photos!!.optString(it) }.filter(Photos::isValidName),
                     ),
                 )
             }

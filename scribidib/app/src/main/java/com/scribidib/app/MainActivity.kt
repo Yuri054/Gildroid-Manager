@@ -179,10 +179,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val settings = (application as ScribidibApp).settings
-        if (settings.appLock.value && stoppedAt != 0L &&
-            SystemClock.elapsedRealtime() - stoppedAt > LOCK_AFTER_MS
-        ) {
+        val app = application as ScribidibApp
+        val now = SystemClock.elapsedRealtime()
+        val wasAway = stoppedAt != 0L && now - stoppedAt > LOCK_AFTER_MS && now > app.awayUntil
+        app.awayUntil = 0L
+        if (app.settings.appLock.value && wasAway) {
             locked = true
             promptOnResume = true
         }

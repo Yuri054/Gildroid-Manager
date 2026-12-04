@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scribidib.app.data.EntrySummary
 import com.scribidib.app.data.Journal
+import com.scribidib.app.data.Photos
+import com.scribidib.app.ui.components.PhotoImage
+import androidx.compose.ui.draw.clip
 import com.scribidib.app.ui.components.AppTitle
 import com.scribidib.app.ui.components.icon
 import com.scribidib.app.ui.components.title
@@ -147,7 +150,7 @@ fun JournalScreen(
                         )
                     }
                     items(entries, key = { it.day.toEpochDay() }, contentType = { "entry" }) { summary ->
-                        EntryCard(summary, onClick = { onOpen(summary.day) })
+                        EntryCard(summary, journal.photos, onClick = { onOpen(summary.day) })
                     }
                 }
             }
@@ -156,7 +159,7 @@ fun JournalScreen(
 }
 
 @Composable
-private fun EntryCard(summary: EntrySummary, onClick: () -> Unit) {
+private fun EntryCard(summary: EntrySummary, photos: Photos, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -209,6 +212,30 @@ private fun EntryCard(summary: EntrySummary, onClick: () -> Unit) {
                         summary.tags.forEach {
                             Text("#$it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                         }
+                    }
+                }
+            }
+            summary.photos.firstOrNull()?.let { first ->
+                Box(Modifier.padding(start = 12.dp)) {
+                    PhotoImage(
+                        photos,
+                        first,
+                        maxSize = 240,
+                        contentDescription = null,
+                        modifier = Modifier.size(width = 64.dp, height = 84.dp).clip(RoundedCornerShape(12.dp)),
+                    )
+                    if (summary.photos.size > 1) {
+                        Text(
+                            "+${summary.photos.size - 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
                     }
                 }
             }

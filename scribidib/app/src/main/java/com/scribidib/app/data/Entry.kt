@@ -23,9 +23,11 @@ data class Entry(
     val tags: List<String>,
     val createdAt: Long,
     val updatedAt: Long,
+    /** File names in [Photos], in the order they were added: pages of a paper journal, or any picture. */
+    val photos: List<String> = emptyList(),
 ) {
     /** An entry with nothing in it is deleted rather than saved. */
-    val isEmpty: Boolean get() = body.isBlank() && mood == null && tags.isEmpty()
+    val isEmpty: Boolean get() = body.isBlank() && mood == null && tags.isEmpty() && photos.isEmpty()
     val words: Int get() = countWords(body)
 }
 
@@ -38,6 +40,7 @@ data class EntrySummary(
     val mood: Mood?,
     val tags: List<String>,
     val words: Int,
+    val photos: List<String> = emptyList(),
 )
 
 fun countWords(text: String): Int {

@@ -66,7 +66,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scribidib.app.BuildConfig
 import com.scribidib.app.Lock
-import com.scribidib.app.data.Backup
 import com.scribidib.app.data.Journal
 import com.scribidib.app.data.Reminder
 import com.scribidib.app.data.Settings
@@ -115,16 +114,13 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
         }
     }
 
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val result = runCatching {
-                val entries = journal.all()
-                val json = Backup.write(entries)
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { journal.export(it) }
                 }
-                entries.size
             }
             say(
                 result.fold(
@@ -138,10 +134,9 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val result = runCatching {
-                val json = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)!!.use { journal.import(it) }
                 }
-                journal.import(withContext(Dispatchers.Default) { Backup.read(json) })
             }
             say(
                 result.fold(
@@ -152,7 +147,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
                             else -> "Imported $it entries"
                         }
                     },
-                    onFailure = { it.message ?: "Couldn't read that file" },
+                    onFailure = { if (it is IllegalArgumentException) it.message ?: "" else "Couldn't read that file" },
                 ),
             )
         }
@@ -240,13 +235,13 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
 
             SectionHeader("Backup")
             ListItem(
-                modifier = Modifier.clickable { exporter.launch("scribidib-${LocalDate.now()}.json") },
+                modifier = Modifier.clickable { exporter.launch("scribidib-${LocalDate.now()}.zip") },
                 leadingContent = { Icon(Icons.Outlined.Upload, contentDescription = null) },
                 headlineContent = { Text("Export journal") },
-                supportingContent = { Text("Save every entry to a file you choose") },
+                supportingContent = { Text("Save every entry and photo to a file you choose") },
             )
             ListItem(
-                modifier = Modifier.clickable { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                modifier = Modifier.clickable { importer.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream", "text/plain")) },
                 leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
                 headlineContent = { Text("Import journal") },
                 supportingContent = { Text("Add entries from an export. Where a day is in both, the newer one is kept") },

@@ -13,7 +13,7 @@ import java.time.LocalDate
  * (FTS4) over the text, prompt and tags makes search instant however long the
  * journal gets.
  */
-class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 1) {
+class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 2) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -29,7 +29,8 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                 tags TEXT NOT NULL DEFAULT '',
                 words INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL,
-                updated INTEGER NOT NULL
+                updated INTEGER NOT NULL,
+                photos TEXT NOT NULL DEFAULT ''
             )""",
         )
         // unicode61 folds accents and non-English case; fall back if a device lacks it.
@@ -40,24 +41,26 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
         }
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE entries ADD COLUMN photos TEXT NOT NULL DEFAULT ''")
+    }
 
     fun get(day: LocalDate): Entry? =
         readableDatabase.rawQuery(
-            "SELECT day, prompt, body, mood, tags, created, updated FROM entries WHERE day = ?",
+            "SELECT day, prompt, body, mood, tags, created, updated, photos FROM entries WHERE day = ?",
             arrayOf(day.toEpochDay().toString()),
         ).use { c -> if (c.moveToFirst()) c.toEntry() else null }
 
     fun all(): List<Entry> =
         readableDatabase.rawQuery(
-            "SELECT day, prompt, body, mood, tags, created, updated FROM entries ORDER BY day",
+            "SELECT day, prompt, body, mood, tags, created, updated, photos FROM entries ORDER BY day",
             null,
         ).use { c -> buildList { while (c.moveToNext()) add(c.toEntry()) } }
 
     /** Newest first. The preview is the start of the text, so long entries stay cheap. */
     fun summaries(): List<EntrySummary> =
         readableDatabase.rawQuery(
-            "SELECT day, prompt, substr(body, 1, $PREVIEW_CHARS), mood, tags, words FROM entries ORDER BY day DESC",
+            "SELECT day, prompt, substr(body, 1, $PREVIEW_CHARS), mood, tags, words, photos FROM entries ORDER BY day DESC",
             null,
         ).use { c ->
             buildList(c.count) {
@@ -70,6 +73,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                             mood = Mood.of(c.getIntOrNull(3)),
                             tags = splitTags(c.getString(4)),
                             words = c.getInt(5),
+                            photos = splitTags(c.getString(6)),
                         ),
                     )
                 }
@@ -98,6 +102,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                         put("words", entry.words)
                         put("created", entry.createdAt)
                         put("updated", entry.updatedAt)
+                        put("photos", entry.photos.joinToString(TAG_SEPARATOR))
                     },
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
@@ -117,6 +122,11 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
         }
     }
 
+    /** Every photo file name any entry refers to. */
+    fun allPhotos(): Set<String> =
+        readableDatabase.rawQuery("SELECT photos FROM entries WHERE photos != ''", null)
+            .use { c -> buildSet { while (c.moveToNext()) addAll(splitTags(c.getString(0))) } }
+
     /** Days whose text, prompt or tags contain every word of [query] (as word prefixes). */
     fun search(query: String): Set<LocalDate> {
         val match = ftsQuery(query) ?: return emptySet()
@@ -134,6 +144,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
         tags = splitTags(getString(4)),
         createdAt = getLong(5),
         updatedAt = getLong(6),
+        photos = splitTags(getString(7)),
     )
 
     private fun Cursor.getStringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)

@@ -79,6 +79,41 @@ class JournalTest {
         assertEquals(entries, Backup.read(Backup.write(entries)))
     }
 
+    @Test
+    fun zipBackupKeepsPhotos() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val name = "0b9c2f6e-1d2a-4c3b-9e8f-112233445566.jpg"
+        java.io.File(dir, name).writeBytes(byteArrayOf(1, 2, 3, 4, 5))
+        val entries = listOf(
+            Entry(LocalDate.of(2026, 5, 1), null, "", null, emptyList(), 1, 2, photos = listOf(name)),
+            Entry(LocalDate.of(2026, 5, 2), "Prompt", "Words", Mood.OKAY, listOf("x"), 3, 4),
+        )
+        val out = java.io.ByteArrayOutputStream()
+        Backup.writeZip(entries, out) { java.io.File(dir, it) }
+        val restored = HashMap<String, ByteArray>()
+        val read = Backup.readAny(out.toByteArray().inputStream()) { n, data -> restored[n] = data.readBytes() }
+        assertEquals(entries, read)
+        assertTrue(restored[name]!!.contentEquals(byteArrayOf(1, 2, 3, 4, 5)))
+        // Version 1.0 backups were plain JSON, and still import.
+        assertEquals(entries, Backup.readAny(Backup.write(entries).byteInputStream()) { _, _ -> error("no photos") })
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun photoNamesCantEscapeTheFolder() {
+        assertTrue(com.scribidib.app.data.Photos.isValidName("0b9c2f6e-1d2a-4c3b-9e8f-112233445566.jpg"))
+        assertFalse(com.scribidib.app.data.Photos.isValidName("../journal.db"))
+        assertFalse(com.scribidib.app.data.Photos.isValidName("0b9c2f6e-1d2a-4c3b-9e8f-112233445566.jpg/../x"))
+    }
+
+    @Test
+    fun photoSampling() {
+        assertEquals(1, com.scribidib.app.data.Photos.sampleSize(2000, 2400))
+        assertEquals(1, com.scribidib.app.data.Photos.sampleSize(4000, 2400))
+        assertEquals(2, com.scribidib.app.data.Photos.sampleSize(4800, 2400))
+        assertEquals(4, com.scribidib.app.data.Photos.sampleSize(12000, 2400))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun backupRejectsOtherFiles() {
         Backup.read("""{"hello": "world"}""")
@@ -122,5 +157,6 @@ class JournalTest {
     fun emptyEntriesAreDeleted() {
         assertTrue(Entry(LocalDate.MIN, "prompt", "  ", null, emptyList(), 0, 0).isEmpty)
         assertFalse(Entry(LocalDate.MIN, null, "", Mood.OKAY, emptyList(), 0, 0).isEmpty)
+        assertFalse(Entry(LocalDate.MIN, null, "", null, emptyList(), 0, 0, listOf("p.jpg")).isEmpty)
     }
 }

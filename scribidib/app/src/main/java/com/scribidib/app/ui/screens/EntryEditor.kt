@@ -3,6 +3,29 @@
 package com.scribidib.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.scribidib.app.ScribidibApp
+import com.scribidib.app.ui.components.PhotoImage
+import com.scribidib.app.ui.components.PhotoViewer
+import kotlinx.coroutines.launch
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -77,6 +100,10 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 private const val TAG_SEPARATOR = "\u001F"
+private const val MAX_PICK = 10
+
+/** Tags and photo names are kept as one string each, so they survive in saved state. */
+private fun split(joined: String): List<String> = joined.split(TAG_SEPARATOR).filter { it.isNotEmpty() }
 
 /**
  * Writes the entry for [day]. Everything saves itself a moment after you stop
@@ -103,7 +130,15 @@ fun EntryEditor(
     var savedEdits by remember(day) { mutableIntStateOf(0) }
     var addingTag by rememberSaveable(day) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable(day) { mutableStateOf(false) }
-    val tags = remember(tagText) { tagText.split(TAG_SEPARATOR).filter { it.isNotEmpty() } }
+    val tags = remember(tagText) { split(tagText) }
+    var photoText by rememberSaveable(day) { mutableStateOf("") }
+    val photos = remember(photoText) { split(photoText) }
+    var addingPhotos by remember(day) { mutableIntStateOf(0) }
+    var viewing by rememberSaveable(day) { mutableStateOf<Int?>(null) }
+    // Where the camera app saves the photo being taken; kept across the trip there and back.
+    var cameraFile by rememberSaveable(day) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(day) {
         if (loaded) return@LaunchedEffect
@@ -112,6 +147,7 @@ fun EntryEditor(
             text = entry.body
             mood = entry.mood?.value
             tagText = entry.tags.joinToString(TAG_SEPARATOR)
+            photoText = entry.photos.joinToString(TAG_SEPARATOR)
             prompt = entry.prompt.orEmpty()
             createdAt = entry.createdAt
         } else if (showPrompts) {
@@ -131,13 +167,84 @@ fun EntryEditor(
                 prompt = prompt.ifEmpty { null },
                 body = text,
                 mood = Mood.of(mood),
-                tags = tags,
+                tags = split(tagText),
                 createdAt = createdAt,
                 updatedAt = now,
+                photos = split(photoText),
             ),
         )
     }
     fun changed() { edits++ }
+
+    fun addPhotos(uris: List<Uri>, afterwards: () -> Unit = {}) {
+        if (uris.isEmpty()) return afterwards()
+        addingPhotos += uris.size
+        scope.launch {
+            var failed = 0
+            for (uri in uris) {
+                try {
+                    val name = journal.photos.add(uri)
+                    photoText = (split(photoText) + name).joinToString(TAG_SEPARATOR)
+                    changed()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    failed++
+                } finally {
+                    addingPhotos--
+                }
+            }
+            afterwards()
+            if (failed > 0) {
+                Toast.makeText(
+                    context,
+                    if (failed == 1) "That picture couldn't be added." else "$failed pictures couldn't be added.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+    fun removePhoto(name: String) {
+        photoText = (split(photoText) - name).joinToString(TAG_SEPARATOR)
+        changed()
+        save()
+        journal.deletePhoto(name)
+    }
+
+    val app = context.applicationContext as ScribidibApp
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val path = cameraFile ?: return@rememberLauncherForActivityResult
+        cameraFile = null
+        val file = File(path)
+        if (taken && file.length() > 0) {
+            addPhotos(listOf(Uri.fromFile(file))) { file.delete() }
+        } else {
+            file.delete()
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris ->
+        addPhotos(uris)
+    }
+    fun takePhoto() {
+        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+        val file = File(dir, "page-${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        cameraFile = file.path
+        app.leavingForAMoment()
+        try {
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            cameraFile = null
+            Toast.makeText(context, "There's no camera app to take the photo with.", Toast.LENGTH_LONG).show()
+        }
+    }
+    fun pickPhotos() {
+        app.leavingForAMoment()
+        try {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "There's no app to choose pictures with.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     // Save shortly after the last change, and when leaving the screen.
     LaunchedEffect(edits) {
@@ -189,6 +296,15 @@ fun EntryEditor(
             )
         }
 
+        PhotoStrip(
+            journal = journal,
+            names = photos,
+            adding = addingPhotos,
+            onOpen = { viewing = it },
+            onTakePhoto = ::takePhoto,
+            onPickPhotos = ::pickPhotos,
+        )
+
         BasicTextField(
             value = text,
             onValueChange = { text = it; changed() },
@@ -204,7 +320,11 @@ fun EntryEditor(
             decorationBox = { inner ->
                 if (text.isEmpty()) {
                     Text(
-                        if (prompt.isEmpty()) "Write whatever's on your mind…" else "Start writing…",
+                        when {
+                            photos.isNotEmpty() -> "Add a few words, if you like…"
+                            prompt.isEmpty() -> "Write whatever's on your mind…"
+                            else -> "Start writing…"
+                        },
                         style = TextStyle(fontFamily = WritingFont, fontSize = 18.sp, lineHeight = 28.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -254,7 +374,7 @@ fun EntryEditor(
                 )
             }
         }
-        if (text.isNotBlank() || mood != null || tags.isNotEmpty()) {
+        if (text.isNotBlank() || mood != null || tags.isNotEmpty() || photos.isNotEmpty()) {
             TextButton(
                 onClick = { confirmDelete = true },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -278,12 +398,25 @@ fun EntryEditor(
                     text = ""
                     mood = null
                     tagText = ""
+                    val removed = photos
+                    photoText = ""
                     prompt = if (showPrompts) Prompts.forDay(day).text else ""
                     changed()
                     save() // an empty entry deletes the day
+                    removed.forEach(journal::deletePhoto)
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    viewing?.let { start ->
+        PhotoViewer(
+            photos = journal.photos,
+            names = photos,
+            start = start,
+            onDismiss = { viewing = null },
+            onDelete = ::removePhoto,
         )
     }
 
@@ -296,6 +429,57 @@ fun EntryEditor(
                 changed()
             },
         )
+    }
+}
+
+/** The entry's photos, and buttons to add more. */
+@Composable
+private fun PhotoStrip(
+    journal: Journal,
+    names: List<String>,
+    adding: Int,
+    onOpen: (Int) -> Unit,
+    onTakePhoto: () -> Unit,
+    onPickPhotos: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (names.isNotEmpty() || adding > 0) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(names, key = { _, n -> n }) { i, name ->
+                    PhotoImage(
+                        journal.photos,
+                        name,
+                        maxSize = 480,
+                        contentDescription = "Photo ${i + 1}",
+                        modifier = Modifier
+                            .size(width = 120.dp, height = 160.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpen(i) },
+                    )
+                }
+                items(adding) {
+                    Box(
+                        Modifier
+                            .size(width = 120.dp, height = 160.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator(Modifier.size(28.dp)) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(
+                onClick = onTakePhoto,
+                label = { Text("Photo of a page") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            AssistChip(
+                onClick = onPickPhotos,
+                label = { Text("Add a picture") },
+                leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
     }
 }
 
