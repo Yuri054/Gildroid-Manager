@@ -1,0 +1,491 @@
+# Lingwah course: German. One word per line, most useful first.
+# word	meaning	part of speech	notes
+und	and	conj	
+sein	to be	v	ich bin, du bist, er ist
+ich	I	pron	
+haben	to have	v	ich habe, du hast, er hat
+nicht	not	adv	
+du	you (informal)	pron	
+es	it	pron	
+er	he	pron	
+sie	she; they	pron	Sie (capital) = you (formal)
+wir	we	pron	
+ihr	you (plural, informal); her	pron	
+in	in, into	prep	
+mit	with	prep	+ dative
+zu	to, too	prep	
+auf	on, onto	prep	
+für	for	prep	+ accusative
+von	from, of	prep	+ dative
+an	at, on	prep	
+aus	out of, from	prep	+ dative
+werden	to become; will	v	ich werde, du wirst, er wird
+können	can, to be able to	v	ich kann, du kannst
+müssen	must, to have to	v	ich muss, du musst
+wollen	to want	v	ich will, du willst
+sollen	should, to be supposed to	v	
+dürfen	may, to be allowed to	v	ich darf
+mögen	to like	v	ich mag; ich möchte = I would like
+ja	yes	intj	
+nein	no	intj	
+auch	also, too	adv	
+so	so, like this	adv	
+wie	how; like, as	adv	
+was	what	pron	
+wer	who	pron	
+wo	where	adv	
+wann	when	adv	
+warum	why	adv	
+woher	where from	adv	
+wohin	where to	adv	
+aber	but	conj	
+oder	or	conj	
+denn	because; then (in questions)	conj	
+weil	because	conj	verb goes to the end
+dass	that	conj	verb goes to the end
+wenn	if, when, whenever	conj	
+als	when (in the past); than; as	conj	
+ob	whether, if	conj	
+noch	still, yet	adv	noch nicht = not yet
+schon	already	adv	
+nur	only	adv	
+sehr	very	adv	
+mehr	more	adv	
+viel	much, a lot	adj	
+viele	many	adj	
+wenig	little, not much	adj	
+alle	all, everyone	pron	
+alles	everything	pron	
+nichts	nothing	pron	
+etwas	something; somewhat	pron	
+man	one, you (people in general)	pron	
+dieser	this	det	diese, dieses
+jeder	every, each	det	jede, jedes
+kein	no, not a	det	keine, kein
+mein	my	det	meine, mein
+dein	your (informal)	det	
+sein	his, its	det	seine, sein
+unser	our	det	
+euer	your (plural, informal)	det	
+Ihr	your (formal)	det	
+hier	here	adv	
+da	there; since	adv	
+dort	there	adv	
+jetzt	now	adv	
+heute	today	adv	
+morgen	tomorrow	adv	der Morgen = the morning
+gestern	yesterday	adv	
+immer	always	adv	
+nie	never	adv	
+oft	often	adv	
+manchmal	sometimes	adv	
+wieder	again	adv	
+dann	then	adv	
+gleich	right away; same	adv	
+bald	soon	adv	
+später	later	adv	
+vielleicht	maybe, perhaps	adv	
+natürlich	of course, natural	adv	
+gern	gladly; (to like doing)	adv	Ich lese gern. = I like reading.
+genau	exactly	adv	
+ganz	quite, whole	adv	
+zusammen	together	adv	
+allein	alone	adv	
+fast	almost	adv	
+wirklich	really	adv	
+eigentlich	actually	adv	
+leider	unfortunately	adv	
+bitte	please; you're welcome	intj	
+danke	thank you	intj	
+hallo	hello	intj	
+tschüss	bye	intj	
+Entschuldigung	excuse me; sorry	intj	
+der	the (masculine)	art	
+die	the (feminine; plural)	art	
+das	the (neuter); that	art	
+ein	a, an	art	eine (feminine)
+machen	to do, to make	v	
+gehen	to go	v	ging, gegangen
+kommen	to come	v	kam, gekommen
+sagen	to say	v	
+geben	to give	v	du gibst, er gibt; es gibt = there is
+sehen	to see	v	du siehst, er sieht
+wissen	to know (a fact)	v	ich weiß, du weißt
+kennen	to know (be familiar with)	v	
+finden	to find	v	
+denken	to think	v	dachte, gedacht
+glauben	to believe	v	
+stehen	to stand	v	
+liegen	to lie (be lying)	v	
+sitzen	to sit	v	
+nehmen	to take	v	du nimmst, er nimmt
+bleiben	to stay	v	
+lassen	to let, to leave	v	
+heißen	to be called	v	Ich heiße Anna.
+sprechen	to speak	v	du sprichst
+spielen	to play	v	
+arbeiten	to work	v	
+leben	to live	v	
+wohnen	to live (reside)	v	
+fahren	to drive, to go (by vehicle)	v	du fährst
+laufen	to run, to walk	v	du läufst
+bringen	to bring	v	brachte, gebracht
+halten	to hold; to stop	v	du hältst
+brauchen	to need	v	
+fragen	to ask	v	
+antworten	to answer	v	+ dative
+helfen	to help	v	du hilfst; + dative
+zeigen	to show	v	
+hören	to hear, to listen	v	
+lesen	to read	v	du liest
+schreiben	to write	v	
+lernen	to learn	v	
+verstehen	to understand	v	
+essen	to eat	v	du isst
+trinken	to drink	v	
+schlafen	to sleep	v	du schläfst
+kaufen	to buy	v	
+bezahlen	to pay	v	
+suchen	to look for	v	
+warten	to wait	v	warten auf = to wait for
+öffnen	to open	v	
+schließen	to close	v	
+beginnen	to begin	v	
+enden	to end	v	
+fühlen	to feel	v	
+lieben	to love	v	
+versuchen	to try	v	
+erklären	to explain	v	
+erzählen	to tell (a story)	v	
+treffen	to meet	v	du triffst
+besuchen	to visit	v	
+reisen	to travel	v	
+kochen	to cook	v	
+waschen	to wash	v	du wäschst
+tragen	to carry; to wear	v	du trägst
+legen	to lay, to put	v	
+stellen	to put (upright)	v	
+setzen	to set, to seat	v	
+vergessen	to forget	v	du vergisst
+erinnern	to remind	v	sich erinnern = to remember
+gefallen	to please, to be liked	v	Es gefällt mir. = I like it.
+gehören	to belong	v	+ dative
+passieren	to happen	v	
+verlieren	to lose	v	
+gewinnen	to win	v	
+bekommen	to get, to receive	v	
+schicken	to send	v	
+rufen	to call	v	anrufen = to phone
+anrufen	to phone	v	separable: ich rufe an
+aufstehen	to get up	v	separable: ich stehe auf
+ankommen	to arrive	v	separable: ich komme an
+mitkommen	to come along	v	separable
+einkaufen	to go shopping	v	separable
+zumachen	to close	v	separable
+aufmachen	to open	v	separable
+der Mann	man; husband	n	pl. die Männer
+die Frau	woman; wife; Mrs	n	pl. die Frauen
+das Kind	child	n	pl. die Kinder
+der Mensch	person, human	n	pl. die Menschen
+die Leute	people	n	plural only
+der Freund	friend; boyfriend	n	pl. die Freunde
+die Freundin	friend (female); girlfriend	n	pl. die Freundinnen
+die Familie	family	n	pl. die Familien
+die Mutter	mother	n	pl. die Mütter
+der Vater	father	n	pl. die Väter
+die Eltern	parents	n	plural only
+der Bruder	brother	n	pl. die Brüder
+die Schwester	sister	n	pl. die Schwestern
+der Sohn	son	n	pl. die Söhne
+die Tochter	daughter	n	pl. die Töchter
+der Junge	boy	n	pl. die Jungen
+das Mädchen	girl	n	pl. die Mädchen
+der Herr	gentleman; Mr	n	pl. die Herren
+der Tag	day	n	pl. die Tage
+die Nacht	night	n	pl. die Nächte
+der Morgen	morning	n	pl. die Morgen
+der Abend	evening	n	pl. die Abende
+die Woche	week	n	pl. die Wochen
+der Monat	month	n	pl. die Monate
+das Jahr	year	n	pl. die Jahre
+die Zeit	time	n	pl. die Zeiten
+die Stunde	hour; lesson	n	pl. die Stunden
+die Minute	minute	n	pl. die Minuten
+die Uhr	clock; o'clock	n	pl. die Uhren
+das Wochenende	weekend	n	pl. die Wochenenden
+der Montag	Monday	n	
+der Dienstag	Tuesday	n	
+der Mittwoch	Wednesday	n	
+der Donnerstag	Thursday	n	
+der Freitag	Friday	n	
+der Samstag	Saturday	n	
+der Sonntag	Sunday	n	
+der Frühling	spring	n	
+der Sommer	summer	n	
+der Herbst	autumn, fall	n	
+der Winter	winter	n	
+das Haus	house	n	pl. die Häuser; zu Hause = at home
+die Wohnung	flat, apartment	n	pl. die Wohnungen
+das Zimmer	room	n	pl. die Zimmer
+die Küche	kitchen	n	pl. die Küchen
+das Bad	bathroom; bath	n	pl. die Bäder
+die Tür	door	n	pl. die Türen
+das Fenster	window	n	pl. die Fenster
+der Tisch	table	n	pl. die Tische
+der Stuhl	chair	n	pl. die Stühle
+das Bett	bed	n	pl. die Betten
+die Stadt	town, city	n	pl. die Städte
+das Dorf	village	n	pl. die Dörfer
+das Land	country; countryside	n	pl. die Länder
+die Straße	street, road	n	pl. die Straßen
+der Weg	way, path	n	pl. die Wege
+der Platz	square; place, seat	n	pl. die Plätze
+der Ort	place	n	pl. die Orte
+die Welt	world	n	pl. die Welten
+die Schule	school	n	pl. die Schulen
+die Arbeit	work	n	pl. die Arbeiten
+das Büro	office	n	pl. die Büros
+der Laden	shop	n	pl. die Läden
+der Supermarkt	supermarket	n	pl. die Supermärkte
+das Restaurant	restaurant	n	pl. die Restaurants
+das Hotel	hotel	n	pl. die Hotels
+der Bahnhof	train station	n	pl. die Bahnhöfe
+der Zug	train	n	pl. die Züge
+das Auto	car	n	pl. die Autos
+der Bus	bus	n	pl. die Busse
+das Fahrrad	bicycle	n	pl. die Fahrräder
+das Flugzeug	airplane	n	pl. die Flugzeuge
+die Reise	trip, journey	n	pl. die Reisen
+das Geld	money	n	
+die Bank	bank; bench	n	pl. die Banken (banks), die Bänke (benches)
+der Preis	price; prize	n	pl. die Preise
+das Wasser	water	n	
+das Brot	bread	n	pl. die Brote
+der Kaffee	coffee	n	
+der Tee	tea	n	
+die Milch	milk	n	
+das Bier	beer	n	pl. die Biere
+der Wein	wine	n	pl. die Weine
+das Essen	food; meal	n	
+das Frühstück	breakfast	n	
+das Mittagessen	lunch	n	
+das Abendessen	dinner	n	
+das Fleisch	meat	n	
+der Fisch	fish	n	pl. die Fische
+das Obst	fruit	n	
+das Gemüse	vegetables	n	
+der Apfel	apple	n	pl. die Äpfel
+die Kartoffel	potato	n	pl. die Kartoffeln
+das Ei	egg	n	pl. die Eier
+der Käse	cheese	n	
+der Zucker	sugar	n	
+das Salz	salt	n	
+die Hand	hand	n	pl. die Hände
+der Kopf	head	n	pl. die Köpfe
+das Auge	eye	n	pl. die Augen
+das Ohr	ear	n	pl. die Ohren
+der Mund	mouth	n	pl. die Münder
+das Gesicht	face	n	pl. die Gesichter
+das Haar	hair	n	pl. die Haare
+der Fuß	foot	n	pl. die Füße
+das Bein	leg	n	pl. die Beine
+der Arm	arm	n	pl. die Arme
+der Körper	body	n	pl. die Körper
+das Herz	heart	n	pl. die Herzen
+der Arzt	doctor	n	pl. die Ärzte
+die Ärztin	doctor (female)	n	pl. die Ärztinnen
+die Gesundheit	health; bless you	n	
+das Wetter	weather	n	
+die Sonne	sun	n	
+der Regen	rain	n	
+der Schnee	snow	n	
+der Wind	wind	n	pl. die Winde
+der Himmel	sky; heaven	n	
+das Meer	sea	n	pl. die Meere
+der See	lake	n	pl. die Seen; die See = the sea
+der Berg	mountain	n	pl. die Berge
+der Fluss	river	n	pl. die Flüsse
+der Baum	tree	n	pl. die Bäume
+die Blume	flower	n	pl. die Blumen
+der Wald	forest	n	pl. die Wälder
+der Garten	garden	n	pl. die Gärten
+der Hund	dog	n	pl. die Hunde
+die Katze	cat	n	pl. die Katzen
+das Tier	animal	n	pl. die Tiere
+das Buch	book	n	pl. die Bücher
+die Zeitung	newspaper	n	pl. die Zeitungen
+der Brief	letter	n	pl. die Briefe
+das Wort	word	n	pl. die Wörter
+die Sprache	language	n	pl. die Sprachen
+die Frage	question	n	pl. die Fragen
+die Antwort	answer	n	pl. die Antworten
+der Name	name	n	pl. die Namen
+die Nummer	number	n	pl. die Nummern
+die Zahl	number, figure	n	pl. die Zahlen
+das Telefon	telephone	n	pl. die Telefone
+das Handy	mobile phone	n	pl. die Handys
+der Computer	computer	n	pl. die Computer
+die Musik	music	n	
+der Film	film, movie	n	pl. die Filme
+das Spiel	game	n	pl. die Spiele
+der Sport	sport	n	
+das Ding	thing	n	pl. die Dinge
+die Sache	thing, matter	n	pl. die Sachen
+das Problem	problem	n	pl. die Probleme
+die Idee	idea	n	pl. die Ideen
+der Grund	reason; ground	n	pl. die Gründe
+das Leben	life	n	
+die Liebe	love	n	
+das Glück	luck; happiness	n	
+die Angst	fear	n	pl. die Ängste; Angst haben = to be afraid
+der Spaß	fun	n	Viel Spaß! = Have fun!
+die Hilfe	help	n	
+die Farbe	colour	n	pl. die Farben
+die Seite	side; page	n	pl. die Seiten
+der Anfang	beginning	n	pl. die Anfänge
+das Ende	end	n	pl. die Enden
+die Mitte	middle	n	
+der Teil	part	n	pl. die Teile
+das Beispiel	example	n	pl. die Beispiele; zum Beispiel = for example
+die Geschichte	story; history	n	pl. die Geschichten
+der Termin	appointment	n	pl. die Termine
+die Polizei	police	n	
+das Krankenhaus	hospital	n	pl. die Krankenhäuser
+die Kirche	church	n	pl. die Kirchen
+der Urlaub	holiday, vacation	n	pl. die Urlaube
+die Ferien	holidays (school)	n	plural only
+das Geschenk	present, gift	n	pl. die Geschenke
+die Kleidung	clothing	n	
+das Hemd	shirt	n	pl. die Hemden
+die Hose	trousers	n	pl. die Hosen
+der Schuh	shoe	n	pl. die Schuhe
+die Tasche	bag; pocket	n	pl. die Taschen
+der Schlüssel	key	n	pl. die Schlüssel
+die Karte	card; map; ticket	n	pl. die Karten
+die Fahrkarte	ticket (travel)	n	pl. die Fahrkarten
+gut	good; well	adj	besser, am besten
+schlecht	bad	adj	
+groß	big, tall	adj	größer
+klein	small, little	adj	
+neu	new	adj	
+alt	old	adj	älter
+jung	young	adj	jünger
+lang	long	adj	länger
+kurz	short	adj	
+schön	beautiful, nice	adj	
+hässlich	ugly	adj	
+richtig	right, correct	adj	
+falsch	wrong	adj	
+wichtig	important	adj	
+einfach	simple, easy	adj	
+schwer	heavy; difficult	adj	
+leicht	light; easy	adj	
+schnell	fast	adj	
+langsam	slow	adj	
+früh	early	adj	
+spät	late	adj	
+warm	warm	adj	
+kalt	cold	adj	
+heiß	hot	adj	
+voll	full	adj	
+leer	empty	adj	
+offen	open	adj	
+geschlossen	closed	adj	
+hoch	high	adj	höher
+tief	deep	adj	
+nah	near	adj	näher, am nächsten
+weit	far; wide	adj	
+billig	cheap	adj	
+teuer	expensive	adj	
+frei	free	adj	
+krank	ill, sick	adj	
+gesund	healthy	adj	
+müde	tired	adj	
+glücklich	happy	adj	
+traurig	sad	adj	
+froh	glad	adj	
+böse	angry; evil	adj	
+nett	nice, kind	adj	
+freundlich	friendly	adj	
+lustig	funny	adj	
+interessant	interesting	adj	
+langweilig	boring	adj	
+fertig	ready; finished	adj	
+möglich	possible	adj	
+sicher	safe; sure	adj	
+klar	clear	adj	
+bekannt	well-known	adj	
+anders	different	adj	
+letzt	last	adj	letzte Woche = last week
+nächst	next	adj	nächstes Jahr = next year
+erst	first; only (not until)	adj	
+eigen	own	adj	
+weiß	white	adj	
+schwarz	black	adj	
+rot	red	adj	
+blau	blue	adj	
+grün	green	adj	
+gelb	yellow	adj	
+grau	grey	adj	
+braun	brown	adj	
+links	left	adv	
+rechts	right	adv	
+geradeaus	straight ahead	adv	
+oben	above, upstairs	adv	
+unten	below, downstairs	adv	
+vorne	in front	adv	
+hinten	behind, at the back	adv	
+draußen	outside	adv	
+drinnen	inside	adv	
+überall	everywhere	adv	
+irgendwo	somewhere	adv	
+nach	after; to (cities, countries)	prep	+ dative; nach Hause = home(wards)
+bei	at, near, with	prep	+ dative; bei mir = at my place
+seit	since, for (time)	prep	+ dative
+durch	through	prep	+ accusative
+ohne	without	prep	+ accusative
+gegen	against	prep	+ accusative
+um	around; at (time)	prep	um 8 Uhr = at 8 o'clock
+über	over, about	prep	
+unter	under, among	prep	
+vor	in front of; before; ago	prep	vor zwei Jahren = two years ago
+hinter	behind	prep	
+neben	next to	prep	
+zwischen	between	prep	
+bis	until	prep	bis morgen = see you tomorrow
+während	during; while	prep	
+wegen	because of	prep	
+null	zero	num	
+eins	one	num	
+zwei	two	num	
+drei	three	num	
+vier	four	num	
+fünf	five	num	
+sechs	six	num	
+sieben	seven	num	
+acht	eight	num	
+neun	nine	num	
+zehn	ten	num	
+elf	eleven	num	
+zwölf	twelve	num	
+zwanzig	twenty	num	
+dreißig	thirty	num	
+hundert	hundred	num	
+tausend	thousand	num	
+die Hälfte	half	n	pl. die Hälften
+das Mal	time (occasion)	n	pl. die Male; zum ersten Mal = for the first time
+einmal	once	adv	
+Guten Morgen	good morning	phr	
+Guten Tag	hello, good day	phr	
+Guten Abend	good evening	phr	
+Gute Nacht	good night	phr	
+Auf Wiedersehen	goodbye	phr	
+Wie geht's?	How are you?	phr	
+Mir geht's gut.	I'm well.	phr	
+Ich verstehe nicht.	I don't understand.	phr	
+Wie viel kostet das?	How much does that cost?	phr	
+Ich hätte gern …	I would like …	phr	
+Kein Problem.	No problem.	phr	
+Das macht nichts.	It doesn't matter.	phr	
+Bis später!	See you later!	phr	
+Es tut mir leid.	I'm sorry.	phr	

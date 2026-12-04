@@ -14,9 +14,13 @@ on:
       - "scribidib/**"
       - ".github/workflows/scribidib.yml"
       - ".github/scripts/scribidib-smoke-test.sh"
+      - "lingwah/**"
+      - ".github/workflows/lingwah.yml"
+      - ".github/scripts/lingwah-smoke-test.sh"
   pull_request:
     paths-ignore:
       - "scribidib/**"
+      - "lingwah/**"
   workflow_dispatch:
 
 permissions:
