@@ -14,27 +14,32 @@ tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); sleep "${3:-2}"
 shot() { adb exec-out screencap -p > "shot-$1.png"; }
 # Taps the first on-screen element whose text matches, using the accessibility tree.
 tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  local b delay="${2:-2}"
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
-  if [ -z "$b" ]; then echo "No \"$1\" on screen"; return 1; fi
+  local b delay="${2:-2}" want="${1//&/&amp;}" try
+  for try in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 -F "text=\"$want\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$b" ] && break
+    sleep 2
+  done
+  if [ -z "$b" ]; then echo "::error::No \"$1\" on screen"; return 1; fi
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep "$delay"
 }
 
 shot home
 # Study German: the first course's Study button.
-tap_text "Study" || tap 20 40
+tap_text "Study" || FAILED=1
 sleep 2; shot study
 for i in 1 2 3 4 5; do
-  tap_text "Show answer" || break
+  tap_text "Show answer" || { FAILED=1; break; }
   shot "answer$i"
-  tap 62 93 2   # "Good"
+  tap_text "Good" || { FAILED=1; break; }
 done
 shot after
 adb shell input keyevent KEYCODE_BACK; sleep 2
 # The course page, then Settings.
-tap_text "Words & options" && { shot course; adb shell input keyevent KEYCODE_BACK; sleep 2; }
+tap_text "Words & options" || FAILED=1
+{ shot course; adb shell input keyevent KEYCODE_BACK; sleep 2; }
 tap 93 7 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell settings put system accelerometer_rotation 0
@@ -48,4 +53,5 @@ if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; the
   grep -A 60 "FATAL EXCEPTION" logcat.txt || grep -iE "$PKG|AndroidRuntime" logcat.txt | tail -80
   exit 1
 fi
+[ "${FAILED:-0}" = 1 ] && { echo "::error::A screen didn't show what it should"; exit 1; }
 echo "Lingwah is running."
