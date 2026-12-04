@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.scribidib.app.ui.components
 
 import androidx.compose.foundation.Image
