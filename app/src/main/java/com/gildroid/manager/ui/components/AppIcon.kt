@@ -39,6 +39,7 @@ private val iconCache = LruCache<String, ImageBitmap>(32)
 private fun bundledIcon(appId: String): Int? = when (appId) {
     "word-nerd" -> R.drawable.app_word_nerd
     "buchmory" -> R.drawable.app_buchmory
+    "scribidib" -> R.drawable.app_scribidib
     "gildroid-manager" -> R.drawable.ic_launcher_foreground
     else -> null
 }

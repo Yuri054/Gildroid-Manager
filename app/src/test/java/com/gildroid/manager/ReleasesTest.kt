@@ -54,4 +54,32 @@ class ReleasesTest {
         assertFalse(Releases.isNewer("1.0-beta", "1.0-dev"))
         assertTrue(Releases.isNewer("1.3", "1.0-dev"))
     }
+
+    private val list = """
+        [
+          {"tag_name":"scribidib-v1.1","draft":true,"prerelease":false,"assets":[]},
+          {"tag_name":"v1.2","draft":false,"prerelease":false,"assets":[{"name":"GildroidManager-1.2.apk","size":3,"browser_download_url":"https://e/m12.apk"}]},
+          {"tag_name":"scribidib-v1.0","draft":false,"prerelease":false,"assets":[{"name":"Scribidib-1.0.apk","size":2,"browser_download_url":"https://e/s10.apk"}]},
+          {"tag_name":"v1.3-beta","draft":false,"prerelease":true,"assets":[]},
+          {"tag_name":"v1.10","draft":false,"prerelease":false,"assets":[{"name":"GildroidManager-1.10.apk","size":4,"browser_download_url":"https://e/m110.apk"}]},
+          {"tag_name":"nightly","draft":false,"prerelease":false,"assets":[]}
+        ]
+    """.trimIndent()
+
+    @Test fun picksNewestReleaseWithPlainTags() {
+        val r = Releases.pickLatest(list, "")!!
+        assertEquals("1.10", r.version)
+        assertEquals("https://e/m110.apk", r.apkUrl)
+    }
+
+    @Test fun picksNewestReleaseWithPrefix() {
+        val r = Releases.pickLatest(list, "scribidib-")!!
+        assertEquals("1.0", r.version)
+        assertEquals("https://e/s10.apk", r.apkUrl)
+    }
+
+    @Test fun noMatchingRelease() {
+        assertNull(Releases.pickLatest(list, "other-"))
+        assertNull(Releases.pickLatest("[]", ""))
+    }
 }

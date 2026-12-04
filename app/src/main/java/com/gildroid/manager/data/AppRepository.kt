@@ -117,8 +117,9 @@ class AppRepository(private val context: Context, val settings: Settings) {
                     ?.let { catalog.value = it }
                 val apps = catalog.value
                 releases.value = apps.mapNotNull { app ->
-                    http.cached(app.latestReleaseApi)
-                        ?.let { json -> runCatching { app.id to Releases.parse(json) }.getOrNull() }
+                    http.cached(app.releasesApi)
+                        ?.let { json -> runCatching { Releases.pickLatest(json, app.tagPrefix) }.getOrNull() }
+                        ?.let { app.id to it }
                 }.toMap()
                 installed.value = readInstalled(apps)
             }
@@ -148,7 +149,13 @@ class AppRepository(private val context: Context, val settings: Settings) {
         rel: Map<String, Release>,
         inst: Map<String, InstalledApp>,
         running: Map<String, Task>,
-    ): List<AppEntry> = apps.map { AppEntry(it, inst[it.packageName], rel[it.id], running[it.id]) }
+    ): List<AppEntry> = apps.mapNotNull { app ->
+        val installedApp = inst[app.packageName]
+        val release = rel[app.id]
+        // Apps that haven't been released yet stay hidden until they are.
+        if (release == null && installedApp == null && app.id != Catalog.SELF_ID) return@mapNotNull null
+        AppEntry(app, installedApp, release, running[app.id])
+    }
 
     // ---- Installed apps ----
 
@@ -201,7 +208,7 @@ class AppRepository(private val context: Context, val settings: Settings) {
             val results = coroutineScope {
                 apps.map { app ->
                     async(Dispatchers.IO) {
-                        app.id to runCatching { http.get(app.latestReleaseApi)?.let(Releases::parse) }
+                        app.id to runCatching { http.get(app.releasesApi)?.let { Releases.pickLatest(it, app.tagPrefix) } }
                     }
                 }.awaitAll()
             }

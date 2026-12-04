@@ -1,7 +1,8 @@
 # Gildroid Manager
 
 The Android app that downloads, installs and updates **Gildroid** apps:
-[Word Nerd](https://github.com/Yuri054/Word-Nerd) and [Buchmory](https://github.com/Yuri054/Buchmory).
+[Word Nerd](https://github.com/Yuri054/Word-Nerd), [Buchmory](https://github.com/Yuri054/Buchmory)
+and [Scribidib](scribidib/).
 Built with Kotlin, Jetpack Compose and Material 3, with the same Material You theming as the apps it manages.
 
 ## Features
@@ -19,11 +20,14 @@ Built with Kotlin, Jetpack Compose and Material 3, with the same Material You th
 
 ## How it works
 
-- **Catalog**: the app list is built in, and refreshed from [`catalog.json`](catalog.json) on the
-  `main` branch, so a new Gildroid app appears without updating the manager. Each entry names the
-  app's GitHub repository and package name.
-- **Releases**: each app's latest GitHub release is read from the GitHub API; the first `.apk`
-  asset is the one installed. Responses are cached with their ETags and revalidated, so the app
+- **Catalog**: the app list is built in, and refreshed from [`catalog-v2.json`](catalog-v2.json) on
+  the `main` branch, so a new Gildroid app appears without updating the manager. Each entry names the
+  app's GitHub repository and package name. ([`catalog.json`](catalog.json) is what versions 1.0 and
+  1.1 read; it only lists apps that have a repository of their own.)
+- **Releases**: each app's newest GitHub release is read from the GitHub API; the first `.apk`
+  asset is the one installed. An app that shares a repository has a `tagPrefix`, and only releases
+  tagged with it count (Scribidib's are `scribidib-v1.0` and so on). Apps without a release yet are
+  hidden. Responses are cached with their ETags and revalidated, so the app
   opens instantly with the last known state and unchanged releases don't count against GitHub's
   60-requests-an-hour limit.
 - **Installing** uses Android's `PackageInstaller` session API. The APK is streamed straight from
@@ -45,7 +49,7 @@ Built with Kotlin, Jetpack Compose and Material 3, with the same Material You th
 
 ## Adding an app
 
-Add an entry to [`catalog.json`](catalog.json):
+Add an entry to [`catalog-v2.json`](catalog-v2.json) (and to `catalog.json` if it has its own repository):
 
 ```json
 {
@@ -62,6 +66,20 @@ Add an entry to [`catalog.json`](catalog.json):
 Also add it to `Catalog.builtIn` (and, for a bundled icon, to `AppIcon.kt`) in the next release —
 a unit test checks that both lists match. Its GitHub releases need an `.apk` asset and a `vX.Y` tag
 matching the app's `versionName`.
+
+## Scribidib
+
+[Scribidib](scribidib/), a daily journal with a prompt for every day, lives in `scribidib/` for now,
+as its own Gradle project with its own workflow (`.github/workflows/scribidib.yml`). Run that
+workflow to publish `scribidib-v<versionName>`; it's never marked as the repository's latest
+release. To move it to a repository of its own later:
+
+```bash
+git subtree split --prefix=scribidib -b scribidib-only   # its history, as a branch
+```
+
+then push that branch to the new repository, and change Scribidib's `repo` (and drop its
+`tagPrefix`) in the catalog.
 
 ## Building
 
@@ -80,7 +98,7 @@ Requires JDK 17+ and the Android SDK (platform 35).
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Write the notes in `release-notes/<versionCode>.md`, and push.
 3. Run the **Build** workflow from the Actions tab. It runs the tests, builds and signs
-   `GildroidManager-<versionName>.apk`, and publishes release `v<versionName>`.
+   `GildroidManager-<versionName>.apk`, and publishes release `v<versionName>` as the latest release.
 
 Signing uses four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
 `KEY_PASSWORD`. Every release must be signed with the same key, or Android won't install it as an

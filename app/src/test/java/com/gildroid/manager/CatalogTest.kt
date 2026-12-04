@@ -31,9 +31,19 @@ class CatalogTest {
         assertNull(Catalog.parseColor("zzzzzz"))
     }
 
-    /** The published catalog.json must describe the same apps as the built-in list. */
+    private fun published(name: String) = listOf(File("../$name"), File(name)).first { it.isFile }.readText()
+
+    /** The published catalog-v2.json must describe the same apps as the built-in list. */
     @Test fun publishedCatalogMatchesBuiltIn() {
-        val file = listOf(File("../catalog.json"), File("catalog.json")).first { it.isFile }
-        assertEquals(Catalog.builtIn, Catalog.parse(file.readText()))
+        assertEquals(Catalog.builtIn, Catalog.parse(published("catalog-v2.json")))
+    }
+
+    /**
+     * catalog.json is read by versions 1.0 and 1.1, which ignore tag prefixes, so it
+     * may only list apps with a repository of their own.
+     */
+    @Test fun legacyCatalogOnlyHasAppsWithTheirOwnRepository() {
+        val legacy = Catalog.parse(published("catalog.json"))
+        assertEquals(Catalog.builtIn.filter { it.tagPrefix.isEmpty() }, legacy)
     }
 }

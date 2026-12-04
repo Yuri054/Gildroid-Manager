@@ -1,6 +1,7 @@
 package com.gildroid.manager.data
 
 import androidx.compose.runtime.Immutable
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The latest GitHub release of an app. */
@@ -22,6 +23,35 @@ object Releases {
     fun parse(json: String): Release {
         val o = JSONObject(json)
         val tag = o.getString("tag_name")
+        return parse(o, tag.trim().removePrefix("v").removePrefix("V"))
+    }
+
+    /**
+     * Picks the newest published release whose tag is [prefix] followed by a version
+     * (e.g. "scribidib-v1.2" for prefix "scribidib-"), from GitHub's `releases` list.
+     * With an empty prefix, only plain tags such as "v1.2" count, so apps sharing a
+     * repository never pick up each other's releases. Null if there is none.
+     */
+    fun pickLatest(json: String, prefix: String): Release? {
+        val array = JSONArray(json)
+        var best: Release? = null
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
+            val tag = o.optString("tag_name").trim()
+            if (!tag.startsWith(prefix)) continue
+            val rest = tag.substring(prefix.length)
+            if (!versionTag.matches(rest)) continue
+            val release = parse(o, rest.removePrefix("v").removePrefix("V"))
+            if (best == null || isNewer(release.version, best.version)) best = release
+        }
+        return best
+    }
+
+    private val versionTag = Regex("""[vV]?\d+(\.\d+)*(-[\w.]+)?""")
+
+    private fun parse(o: JSONObject, version: String): Release {
+        val tag = o.getString("tag_name")
         var apkUrl: String? = null
         var apkSize = 0L
         val assets = o.optJSONArray("assets")
@@ -36,7 +66,7 @@ object Releases {
             }
         }
         return Release(
-            version = tag.trim().removePrefix("v").removePrefix("V"),
+            version = version,
             title = o.optString("name").ifBlank { tag },
             notes = o.optString("body").trim(),
             pageUrl = o.optString("html_url"),

@@ -15,20 +15,28 @@ data class CatalogApp(
     val packageName: String,
     /** Icon background colour (ARGB), used until the app is installed. */
     val accent: Long,
+    /**
+     * Prefix of this app's release tags, for apps that share a repository with
+     * others (e.g. "scribidib-" for tags like scribidib-v1.0). Empty for plain vX.Y tags.
+     */
+    val tagPrefix: String = "",
 ) {
     val repoUrl: String get() = "https://github.com/$repo"
-    val releasesUrl: String get() = "$repoUrl/releases"
-    val latestReleaseApi: String get() = "https://api.github.com/repos/$repo/releases/latest"
+    val releasesUrl: String
+        get() = if (tagPrefix.isEmpty()) "$repoUrl/releases" else "$repoUrl/releases?q=$tagPrefix&expanded=true"
+    val releasesApi: String get() = "https://api.github.com/repos/$repo/releases?per_page=30"
 }
 
 object Catalog {
     const val SELF_ID = "gildroid-manager"
 
     /**
-     * Published from this repository's default branch, so new Gildroid apps show up
+     * Published from this repository's main branch, so new Gildroid apps show up
      * without updating the manager. The built-in list below is used until it loads.
+     * (catalog.json is the format read by versions 1.0 and 1.1, which don't know
+     * about tag prefixes; it must only list apps with a repository of their own.)
      */
-    const val REMOTE_URL = "https://raw.githubusercontent.com/Yuri054/Gildroid-Manager/main/catalog.json"
+    const val REMOTE_URL = "https://raw.githubusercontent.com/Yuri054/Gildroid-Manager/main/catalog-v2.json"
 
     val self = CatalogApp(
         id = SELF_ID,
@@ -64,12 +72,25 @@ object Catalog {
             packageName = "com.buchmory.app",
             accent = 0xFF5B4B8AL,
         ),
+        CatalogApp(
+            id = "scribidib",
+            name = "Scribidib",
+            summary = "A daily journal with a prompt for every day",
+            description = "Write a little every day. Each day brings a fresh prompt to get you " +
+                "started, or write freely. Add your mood and tags, see the days you wrote on a " +
+                "calendar, keep a streak going, search everything you've written, and lock it " +
+                "with your fingerprint.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.scribidib",
+            accent = 0xFF2E6B4FL,
+            tagPrefix = "scribidib-",
+        ),
         self,
     )
 
     /**
      * Parses catalog.json: an array of objects with id, name, summary, description,
-     * repo, package and an optional accent ("#RRGGBB"). Entries missing a required
+     * repo, package, an optional accent ("#RRGGBB") and an optional tagPrefix. Entries missing a required
      * field are skipped. The manager itself is always included, last.
      */
     fun parse(json: String): List<CatalogApp> {
@@ -92,6 +113,7 @@ object Catalog {
                 repo = repo,
                 packageName = pkg,
                 accent = parseColor(o.optString("accent")) ?: builtIn.firstOrNull { it.id == id }?.accent ?: DEFAULT_ACCENT,
+                tagPrefix = o.optString("tagPrefix").trim(),
             )
         }
         apps += self

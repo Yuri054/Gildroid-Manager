@@ -1,0 +1,30 @@
+[
+  {
+    "id": "word-nerd",
+    "name": "Word Nerd",
+    "summary": "A dictionary of obscure & enchanting words",
+    "description": "Collect delightful, rarely used words like petrichor, apricity and mundivagant. A new word every day, a browsable A–Z lexicon with themes, pronunciations, etymologies and example sentences, and a daily word notification.",
+    "repo": "Yuri054/Word-Nerd",
+    "package": "io.github.yuri054.wordnerd",
+    "accent": "#4FA3A5"
+  },
+  {
+    "id": "buchmory",
+    "name": "Buchmory",
+    "summary": "Track your reading progress and history",
+    "description": "Log reading sessions, keep notes and quotes, and see yearly statistics and a reading calendar. Find books online or by barcode, and back up or import your library from Bookmory.",
+    "repo": "Yuri054/Buchmory",
+    "package": "com.buchmory.app",
+    "accent": "#5B4B8A"
+  },
+  {
+    "id": "scribidib",
+    "name": "Scribidib",
+    "summary": "A daily journal with a prompt for every day",
+    "description": "Write a little every day. Each day brings a fresh prompt to get you started, or write freely. Add your mood and tags, see the days you wrote on a calendar, keep a streak going, search everything you've written, and lock it with your fingerprint.",
+    "repo": "Yuri054/Gildroid-Manager",
+    "package": "io.github.yuri054.scribidib",
+    "accent": "#2E6B4F",
+    "tagPrefix": "scribidib-"
+  }
+]

@@ -9,7 +9,14 @@ name: Build
 
 on:
   push:
+    # Scribidib (in scribidib/) has its own workflow.
+    paths-ignore:
+      - "scribidib/**"
+      - ".github/workflows/scribidib.yml"
+      - ".github/scripts/scribidib-smoke-test.sh"
   pull_request:
+    paths-ignore:
+      - "scribidib/**"
   workflow_dispatch:
 
 permissions:
@@ -94,7 +101,7 @@ jobs:
           NOTES="release-notes/$CODE.md"
           [ -f "$NOTES" ] || { echo "Gildroid Manager $VERSION" > "$RUNNER_TEMP/notes.md"; NOTES="$RUNNER_TEMP/notes.md"; }
           gh release create "$TAG" "GildroidManager-$VERSION.apk" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "Gildroid Manager $VERSION" --notes-file "$NOTES"
+            --target "$GITHUB_SHA" --title "Gildroid Manager $VERSION" --notes-file "$NOTES" --latest
 
       - name: Remove signing key
         if: always()
