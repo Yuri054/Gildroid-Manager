@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- open book, the same shape as the other Gildroid apps' icons -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,46 C47,41 39,40 32,41 L32,74 C39,73 47,74 54,79 Z"/>
+    <path android:fillColor="#FFE2E4FF"
+        android:pathData="M54,46 C61,41 69,40 76,41 L76,74 C69,73 61,74 54,79 Z"/>
+    <!-- text lines -->
+    <path android:strokeColor="#FF3F4AA8" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M37,50 L49,51.5 M37,56 L49,57.5 M37,62 L46,63.2 M59,51.5 L71,50 M59,57.5 L71,56 M59,63.2 L68,62"/>
+    <!-- speech bubble rising from the spine -->
+    <path android:fillColor="#FFF6B93B"
+        android:pathData="M45,20 L63,20 Q68,20 68,25 L68,32 Q68,37 63,37 L57,37 L52,42.5 L52.6,37 L45,37 Q40,37 40,32 L40,25 Q40,20 45,20 Z"/>
+    <path android:fillColor="#FF3F4AA8"
+        android:pathData="M47.5,28.5 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M54,28.5 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M60.5,28.5 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0"/>
+</vector>

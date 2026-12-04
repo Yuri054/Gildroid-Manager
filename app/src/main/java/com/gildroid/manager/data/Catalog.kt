@@ -85,6 +85,19 @@ object Catalog {
             accent = 0xFF2E6B4FL,
             tagPrefix = "scribidib-",
         ),
+        CatalogApp(
+            id = "lingwah",
+            name = "Lingwah",
+            summary = "Learn German and French with flashcards, the Anki way",
+            description = "Learn the most useful German and French words with spaced repetition. " +
+                "Say how well you knew each word and Lingwah brings it back just before you'd " +
+                "forget it. Hear every word spoken, see genders at a glance, practise both ways, " +
+                "and keep a daily streak.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.lingwah",
+            accent = 0xFF3F4AA8L,
+            tagPrefix = "lingwah-",
+        ),
         self,
     )
 
