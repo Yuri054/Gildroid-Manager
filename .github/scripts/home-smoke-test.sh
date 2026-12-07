@@ -27,7 +27,13 @@ bounds_of() {
   done
   return 1
 }
-expect() { bounds_of "$1" >/dev/null || { echo "::error::Expected \"$1\" on screen ($2)"; FAILED=1; shot "missing-$2"; }; }
+on_screen() { dump | grep -oE '(text|content-desc)="[^"]+"' | sort -u | tr '\n' ' '; echo; }
+expect() {
+  bounds_of "$1" >/dev/null && return 0
+  echo "::error::Expected \"$1\" on screen ($2)"
+  echo "On screen: $(on_screen)"
+  FAILED=1; shot "missing-$2"
+}
 tap_text() {
   local b
   b=$(bounds_of "$1") || { echo "::error::No \"$1\" to tap"; FAILED=1; return 1; }
