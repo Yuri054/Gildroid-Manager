@@ -83,11 +83,12 @@ answer() {
     shot match
     local words
     words=$(texts | sed -n '/^Tap the matching pairs$/,$p' | sed 1d)
-    while IFS= read -r w; do
+    # Read from fd 3: adb shell would swallow the loop's stdin.
+    while IFS= read -r w <&3; do
       m=$(meaning_of "$w")
       [ -n "$m" ] || continue
       DELAY=0.5 tap_text "$w" && DELAY=0.8 tap_text "$m"
-    done <<< "$words"
+    done 3<<< "$words"
     sleep 1
     return 0
   else
