@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Installs Gildroid Home on the running emulator as its home screen, then uses it:
+# the drawer, search, an app's menu, the home menu and settings, opening an app and
+# coming home again. Fails if anything expected doesn't appear, or if it crashes.
+# Leaves logcat.txt and shot-*.png.
+set -u
+APK="$1"
+PKG=io.github.yuri054.gildroidhome
+ACTIVITY="$PKG/com.gildroid.home.MainActivity"
+FAILED=0
+adb install -r "$APK" || exit 1
+adb shell cmd package set-home-activity "$ACTIVITY" || adb shell pm set-home-activity "$ACTIVITY"
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME
+sleep 6
+
+read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+shot() { adb exec-out screencap -p > "shot-$1.png"; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+# Finds an on-screen element by its exact text (or content description), waiting a little.
+bounds_of() {
+  local want="${1//&/&amp;}" try b
+  for try in 1 2 3 4 5; do
+    b=$(dump | tr '>' '\n' | grep -m1 -E "(text|content-desc)=\"$want\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$b" ] && { echo "$b"; return 0; }
+    sleep 2
+  done
+  return 1
+}
+expect() { bounds_of "$1" >/dev/null || { echo "::error::Expected \"$1\" on screen ($2)"; FAILED=1; shot "missing-$2"; }; }
+tap_text() {
+  local b
+  b=$(bounds_of "$1") || { echo "::error::No \"$1\" to tap"; FAILED=1; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+}
+long_press_text() {
+  local b
+  b=$(bounds_of "$1") || { echo "::error::No \"$1\" to press"; FAILED=1; return 1; }
+  set -- $b
+  local x=$(( ($1 + $3) / 2 )) y=$(( ($2 + $4) / 2 ))
+  adb shell input swipe $x $y $x $y 900; sleep 2
+}
+swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 2; }
+
+shot home
+expect "Search apps" home
+
+# Swipe up for the drawer, A to Z, so Camera is near the top.
+swipe_up
+shot drawer
+expect "Camera" drawer
+
+# An app's long-press menu.
+long_press_text "Camera" && { shot menu; expect "App info" app-menu; adb shell input keyevent KEYCODE_BACK; sleep 1; }
+
+# Search, then open the first result with the keyboard's Go key.
+tap_text "Search apps"
+adb shell input text "sett"; sleep 2
+shot search
+expect "Settings" search
+adb shell input keyevent KEYCODE_ENTER; sleep 4
+shot opened
+FOCUS=$(adb shell dumpsys window | grep -m1 -E "mCurrentFocus|mFocusedApp")
+echo "Focused: $FOCUS"
+echo "$FOCUS" | grep -q "com.android.settings" || { echo "::error::Search didn't open Settings"; FAILED=1; }
+
+# Home again: the home screen, not the drawer.
+adb shell input keyevent KEYCODE_HOME; sleep 3
+shot back-home
+expect "Search apps" back-home
+
+# The home menu (long-press empty space), then settings.
+adb shell input swipe $((W / 2)) $((H * 45 / 100)) $((W / 2)) $((H * 45 / 100)) 900; sleep 2
+shot home-menu
+tap_text "Home settings"
+shot settings
+expect "Columns" settings
+adb shell input keyevent KEYCODE_BACK; sleep 2
+expect "Search apps" after-settings
+
+# Open the drawer, rotate, and press home while it's open.
+swipe_up
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 3
+shot landscape
+adb shell settings put system user_rotation 0; sleep 3
+adb shell input keyevent KEYCODE_HOME; sleep 2
+shot final
+expect "Search apps" final
+
+adb logcat -d > logcat.txt
+if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; then
+  echo "::error::Gildroid Home crashed"
+  grep -A 60 "FATAL EXCEPTION" logcat.txt || grep -iE "$PKG|AndroidRuntime" logcat.txt | tail -80
+  exit 1
+fi
+[ "$FAILED" = 1 ] && { echo "::error::Something didn't show what it should"; exit 1; }
+echo "Gildroid Home is running."

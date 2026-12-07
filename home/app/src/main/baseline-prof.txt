@@ -1,0 +1,5 @@
+# Compile Gildroid Home's own code ahead of time at install, alongside the profiles
+# Compose ships with, so the first swipe and the first drawer open are as smooth as
+# the hundredth. (profileinstaller applies this on devices without Play's cloud profiles.)
+HSPLcom/gildroid/home/**->**(**)**
+Lcom/gildroid/home/**;

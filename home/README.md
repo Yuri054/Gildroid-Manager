@@ -1,0 +1,36 @@
+# Gildroid Home
+
+A home screen (launcher) built around the Gildroid apps. Part of the Gildroid family,
+installed and updated with [Gildroid Manager](../).
+
+- **Home screen**: clock and date, Word Nerd's word of the day (read from Word Nerd's
+  provider, which only Gildroid-signed apps can query), a card with the installed Gildroid
+  apps, a dock of up to five apps and a search bar, over the wallpaper.
+- **App drawer**: swipe up; it follows your finger. Alphabetical grid with search
+  (prefix, word-start, initials, then anywhere; accents ignored).
+- **Menus**: long-press an app for its shortcuts (when Gildroid Home is the default home
+  app), dock, hide, app info and uninstall; long-press the home screen for wallpaper and
+  settings.
+
+## Performance
+
+- The app list from the last run is cached in a file, so the drawer is full at once
+  after a restart; `LauncherApps` callbacks keep it current, debounced.
+- Icons are rendered once at display size into an LRU cache (a sixth of the heap, at
+  most 64 MB), preloaded off the main thread, home screen first. Changed apps' icons
+  are evicted individually. Only real memory pressure trims the cache.
+- The drawer's position is an `Animatable` read only in `graphicsLayer` and `offset`
+  blocks, so dragging and its spring never recompose. Lazy grid items are keyed with one
+  content type for slot reuse.
+- Rotation, dark mode and keyboard changes don't recreate the activity; the window
+  shows the wallpaper with no starting window; R8 full mode; a baseline profile for
+  the app's own code alongside Compose's.
+
+## Building
+
+```bash
+cd home
+./gradlew assembleDebug testDebugUnitTest
+```
+
+Releases are built by the **Gildroid Home** workflow and tagged `home-v<versionName>`.

@@ -1,0 +1,217 @@
+package com.gildroid.home.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.gildroid.home.HomeApp
+import com.gildroid.home.data.Apps
+import com.gildroid.home.data.Gildroid
+import com.gildroid.home.data.LaunchableApp
+import com.gildroid.home.ui.components.IconRenderSize
+import com.gildroid.home.ui.components.LocalApps
+import com.gildroid.home.ui.components.LocalIconVersion
+import com.gildroid.home.ui.screens.AppDrawer
+import com.gildroid.home.ui.screens.HomeScreen
+import com.gildroid.home.ui.screens.SettingsScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+
+/** What the activity tells the UI: go home, with an animation (home pressed) or at once (left). */
+enum class Reset { ANIMATED, INSTANT }
+
+@Composable
+fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
+    val settings = app.settings
+    val repo = app.apps
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    val all by repo.apps.collectAsStateWithLifecycle()
+    val iconVersion by repo.icons.version.collectAsStateWithLifecycle()
+    val hidden by settings.hidden.collectAsStateWithLifecycle()
+    val dockKeys by settings.dock.collectAsStateWithLifecycle()
+    val columns by settings.columns.collectAsStateWithLifecycle()
+    val showWord by settings.showWord.collectAsStateWithLifecycle()
+    val showFamily by settings.showFamily.collectAsStateWithLifecycle()
+    val dockLabels by settings.dockLabels.collectAsStateWithLifecycle()
+    val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
+    val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
+    val word by app.dailyWord.word.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+    val drawer = remember { DrawerState(scope) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+
+    val list = all.orEmpty()
+    val drawerApps = remember(list, hidden) { list.filter { it.key !in hidden } }
+    val dock = remember(list, dockKeys) {
+        val byKey = list.associateBy { it.key }
+        dockKeys.orEmpty().mapNotNull { byKey[it] }
+    }
+    val family = remember(list) { Gildroid.installed(list, context.packageName) }
+    val missing = remember(list) { Gildroid.missing(list).size }
+    val manager = family.firstOrNull { it.packageName == Gildroid.MANAGER }
+    val wordNerd = family.firstOrNull { it.packageName == Gildroid.WORD_NERD }
+
+    fun open(target: LaunchableApp, bounds: android.graphics.Rect?) {
+        if (!repo.launch(target, bounds, Apps.revealOptions(view, bounds))) {
+            Toast.makeText(context, "Couldn't open ${target.label}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Home pressed, or the launcher left for an app: back to the home screen.
+    LaunchedEffect(resets) {
+        resets.collect { reset ->
+            settingsOpen = false
+            if (reset == Reset.ANIMATED) drawer.close() else drawer.snapClosed()
+        }
+    }
+
+    // First run: a dock with the phone, messages, browser and camera.
+    LaunchedEffect(all != null) {
+        val apps = all ?: return@LaunchedEffect
+        if (settings.dock.value != null) return@LaunchedEffect
+        val intents = listOf(
+            Intent(Intent.ACTION_DIAL),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+        )
+        settings.setDock(intents.mapNotNull { repo.defaultFor(it, apps)?.key })
+    }
+
+    // Word Nerd's word: checked when you come home, fetched at most once a day.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(showWord, wordNerd != null) {
+        if (!showWord || wordNerd == null) return@LaunchedEffect
+        app.dailyWord.refresh(force = app.dailyWord.word.value == null)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.dailyWord.refresh() }
+    }
+
+    // Draw every icon ahead of time, home screen first, so nothing pops in.
+    val iconPx = with(LocalDensity.current) { IconRenderSize.roundToPx() }
+    LaunchedEffect(all, iconVersion) {
+        if (all == null) return@LaunchedEffect
+        repo.icons.preload(dock + family, iconPx)
+        delay(500)
+        repo.icons.preload(drawerApps, iconPx)
+    }
+
+    // Status bar icons: by the wallpaper on the home screen, by the theme over it.
+    val covered by remember { derivedStateOf { drawer.progress.value > 0.5f } }
+    val drawerShut by remember { derivedStateOf { drawer.progress.value == 0f } }
+    val darkIcons = if (settingsOpen || covered) !darkTheme else darkText
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
+        }
+    }
+
+    // Back closes whatever is open, and is ignored on the home screen itself.
+    BackHandler {
+        when {
+            settingsOpen -> settingsOpen = false
+            !drawer.isClosed -> drawer.close()
+        }
+    }
+
+    val lift = with(LocalDensity.current) { 48.dp.toPx() }
+    CompositionLocalProvider(LocalApps provides repo, LocalIconVersion provides iconVersion) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged { drawer.dragDistance = it.height * 0.45f },
+        ) {
+            HomeScreen(
+                drawer = drawer,
+                settings = settings,
+                darkText = darkText,
+                word = if (showWord) word else null,
+                wordNerd = wordNerd,
+                family = if (showFamily) family else emptyList(),
+                missingFamily = missing,
+                manager = manager,
+                dock = dock,
+                dockLabels = dockLabels,
+                onOpen = ::open,
+                onOpenSettings = { settingsOpen = true },
+                modifier = Modifier
+                    // Screen readers see only what's in front.
+                    .then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                    .graphicsLayer {
+                        val p = drawer.progress.value
+                        alpha = 1f - p
+                        translationY = -p * lift
+                    },
+            )
+            AppDrawer(
+                drawer = drawer,
+                apps = drawerApps,
+                settings = settings,
+                columns = columns,
+                searchKeyboard = searchKeyboard,
+                onOpen = ::open,
+                onOpenSettings = { settingsOpen = true },
+                modifier = Modifier
+                    .then(if (drawerShut || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                    // Out of the way (and out of reach of touches) while it's shut.
+                    .offset { IntOffset(0, if (drawer.progress.value == 0f) OFFSCREEN else 0) }
+                    .graphicsLayer {
+                        val p = drawer.progress.value
+                        alpha = p
+                        translationY = (1f - p) * drawer.dragDistance
+                    },
+            )
+            AnimatedVisibility(
+                visible = settingsOpen,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(300)) { it / 12 },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 12 },
+            ) {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, onBack = { settingsOpen = false })
+                }
+            }
+        }
+    }
+}
+
+private const val OFFSCREEN = 100_000

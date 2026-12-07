@@ -17,10 +17,14 @@ on:
       - "lingwah/**"
       - ".github/workflows/lingwah.yml"
       - ".github/scripts/lingwah-smoke-test.sh"
+      - "home/**"
+      - ".github/workflows/home.yml"
+      - ".github/scripts/home-smoke-test.sh"
   pull_request:
     paths-ignore:
       - "scribidib/**"
       - "lingwah/**"
+      - "home/**"
   workflow_dispatch:
 
 permissions:

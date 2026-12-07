@@ -1,0 +1,13 @@
+<resources>
+    <!-- The home screen is drawn over the wallpaper, with a transparent window and no
+         starting window of its own, so returning home never flashes a blank screen. -->
+    <style name="Theme.GildroidHome" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
