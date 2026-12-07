@@ -1,6 +1,7 @@
 package com.gildroid.home.ui.components
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +61,8 @@ fun AppMenu(
     val docked = dock.orEmpty()
     val index = docked.indexOf(app.key)
 
+    // Back closes just the menu (on Android 13+ the menu doesn't get the key itself).
+    BackHandler(onBack = onDismiss)
     DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = RoundedCornerShape(20.dp)) {
         val shortcuts = details?.shortcuts.orEmpty()
         for (shortcut in shortcuts) {

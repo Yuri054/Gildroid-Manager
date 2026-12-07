@@ -1,6 +1,14 @@
 package com.gildroid.home.ui.screens
 
 import android.app.AlarmManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlin.math.abs
+import kotlin.math.sign
 import android.os.BatteryManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.verticalScroll
@@ -109,32 +117,12 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val pullThreshold = with(LocalDensity.current) { 56.dp.toPx() }
-    // How far a drag has gone down, to open notifications. Not read while composing.
-    val pulled = remember { mutableFloatStateOf(0f) }
     var menuAt by remember { mutableStateOf<Offset?>(null) }
 
     Box(
         modifier
             .fillMaxSize()
-            .draggable(
-                orientation = Orientation.Vertical,
-                state = rememberDraggableState { dy ->
-                    if (!drawer.isClosed || (dy < 0f && pulled.floatValue <= 0f)) {
-                        drawer.dragBy(dy)
-                    } else {
-                        pulled.floatValue += dy
-                    }
-                },
-                onDragStarted = { pulled.floatValue = 0f },
-                onDragStopped = { velocity ->
-                    if (drawer.isClosed && (pulled.floatValue > pullThreshold || velocity > 1500f)) {
-                        expandNotifications(context)
-                    } else {
-                        drawer.settle(velocity)
-                    }
-                },
-            )
+            .homeGestures(drawer, onPullDown = { expandNotifications(context) })
             .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) },
     ) {
         Column(
@@ -148,11 +136,7 @@ fun HomeScreen(
             Glance(darkText, word, onOpenWord = wordNerd?.let { app -> { bounds: android.graphics.Rect? -> onOpen(app, bounds) } })
             Spacer(Modifier.weight(1f))
             val rowStyle = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontSize = 24.sp, lineHeight = 30.sp), darkText)
-            Column(
-                Modifier
-                    .weight(3f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-            ) {
+            Column(Modifier.weight(3f, fill = false)) {
                 if (favourites.isEmpty()) {
                     Text(
                         "Long-press an app in the drawer to put it here.",
@@ -195,6 +179,8 @@ fun HomeScreen(
 
         val at = menuAt
         if (at != null) {
+            // Back closes just the menu (on Android 13+ the menu doesn't get the key itself).
+            BackHandler { menuAt = null }
             Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
                 DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }, shape = RoundedCornerShape(20.dp)) {
                     DropdownMenuItem(
@@ -222,6 +208,51 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Swipe up anywhere for the drawer (it follows the finger), down for notifications.
+ * Watches touches before the icons and lists under the finger do, and takes over
+ * once a drag is clearly vertical, so no child can swallow the swipe. Taps, long
+ * presses and sideways scrolls still go to whatever is under the finger.
+ */
+private fun Modifier.homeGestures(drawer: DrawerState, onPullDown: () -> Unit): Modifier = pointerInput(drawer) {
+    val slop = viewConfiguration.touchSlop
+    val pullThreshold = 56.dp.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val tracker = VelocityTracker()
+        tracker.addPosition(down.uptimeMillis, down.position)
+        var total = Offset.Zero
+        var dragging = false
+        var pulled = 0f
+        fun drag(dy: Float) {
+            if (!drawer.isClosed || (dy < 0f && pulled <= 0f)) drawer.dragBy(dy) else pulled += dy
+        }
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            tracker.addPosition(change.uptimeMillis, change.position)
+            val delta = change.positionChangeIgnoreConsumed()
+            if (!dragging) {
+                total += delta
+                if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
+                    dragging = true
+                    drag(total.y - sign(total.y) * slop)
+                } else if (abs(total.x) > slop) {
+                    return@awaitEachGesture // sideways: not ours
+                }
+            } else {
+                drag(delta.y)
+            }
+            if (dragging) change.consume()
+            if (!change.pressed) break
+        }
+        if (dragging) {
+            val velocity = tracker.calculateVelocity().y
+            if (drawer.isClosed && (pulled > pullThreshold || velocity > 1500f)) onPullDown() else drawer.settle(velocity)
         }
     }
 }
@@ -260,7 +291,7 @@ private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android
     val locale = LocalConfiguration.current.locales[0]
     val is24 = DateFormat.is24HourFormat(context)
     val time = remember(now, is24, locale) { now.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm", locale)) }
-    val datePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM") }
+    val datePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEdMMM") }
     val date = remember(now.toLocalDate(), datePattern) { now.format(DateTimeFormatter.ofPattern(datePattern, locale)) }
     val alarm = remember(info.nextAlarm, is24, locale) {
         info.nextAlarm?.let {

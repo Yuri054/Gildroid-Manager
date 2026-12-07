@@ -62,23 +62,26 @@ swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H 
 # Opens the drawer; if a quick swipe didn't, says so and tries a slow one.
 open_drawer() {
   swipe_up 300
-  if ! dump | grep -q 'text="Camera"'; then
+  if ! dump | grep -q 'text="Search apps"'; then
     echo "::warning::A 300 ms swipe up didn't open the drawer. On screen: $(on_screen)"
     swipe_up 800
-    dump | grep -q 'text="Camera"' && echo "::warning::An 800 ms swipe did."
+    dump | grep -q 'text="Search apps"' && echo "::warning::An 800 ms swipe did."
   fi
 }
 
 shot home
 expect_home home
 
-# Swipe up for the drawer, A to Z, so Camera is near the top.
+# Swipe up for the drawer (its search field is only there), A to Z, so Camera is near the top.
 open_drawer
 shot drawer
+expect "Search apps" drawer
 expect "Camera" drawer
 
 # An app's long-press menu.
 long_press_text "Camera" && { shot menu; expect "App info" app-menu; adb shell input keyevent KEYCODE_BACK; sleep 1; }
+# Back closed only the menu: the drawer is still open.
+expect "Search apps" after-menu
 
 # Search, then open the first result with the keyboard's Go key.
 tap_text "Search apps"
