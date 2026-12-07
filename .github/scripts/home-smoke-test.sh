@@ -47,11 +47,11 @@ long_press_text() {
   local x=$(( ($1 + $3) / 2 )) y=$(( ($2 + $4) / 2 ))
   adb shell input swipe $x $y $x $y 900; sleep 2
 }
-# The home screen shows the date, "Monday, December 7" and so on.
+# The home screen shows the date: "Mon, Dec 7" and so on.
 expect_home() {
   local try
   for try in 1 2 3 4 5; do
-    dump | grep -qE 'text="[A-Za-z]+day, ' && return 0
+    dump | grep -qE 'text="[A-Za-z]+, [A-Za-z]+ [0-9]+' && return 0
     sleep 2
   done
   echo "::error::Expected the home screen ($1)"
