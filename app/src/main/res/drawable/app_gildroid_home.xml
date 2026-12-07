@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- open book, the same shape as the other Gildroid apps' icons -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,42 C47,37 39,36 32,37 L32,70 C39,69 47,70 54,75 Z"/>
+    <path android:fillColor="#FFFFE9DE"
+        android:pathData="M54,42 C61,37 69,36 76,37 L76,70 C69,69 61,70 54,75 Z"/>
+    <!-- text lines -->
+    <path android:strokeColor="#FFC2603A" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M37,46 L49,47.5 M37,52 L49,53.5 M37,58 L46,59.2 M59,47.5 L71,46 M59,53.5 L71,52 M59,59.2 L68,58"/>
+    <!-- a gold house at the spine: home -->
+    <path android:fillColor="#FFFFC94A"
+        android:pathData="M44.5,31.5 L54,23 L63.5,31.5 Z"/>
+    <path android:fillColor="#FFFFE08A"
+        android:pathData="M47.5,30.5 L60.5,30.5 L60.5,40 L47.5,40 Z"/>
+    <path android:fillColor="#FFC2603A"
+        android:pathData="M52.2,34.5 L55.8,34.5 L55.8,40 L52.2,40 Z"/>
+</vector>

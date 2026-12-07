@@ -98,6 +98,18 @@ object Catalog {
             accent = 0xFF3F4AA8L,
             tagPrefix = "lingwah-",
         ),
+        CatalogApp(
+            id = "gildroid-home",
+            name = "Gildroid Home",
+            summary = "A home screen built around the Gildroid apps",
+            description = "A fast, Material You home screen with your Gildroid apps together, Word " +
+                "Nerd's word of the day under the clock, a dock for your favourites, and an app " +
+                "drawer that follows your finger, with instant search and app shortcuts.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.gildroidhome",
+            accent = 0xFFC2603AL,
+            tagPrefix = "home-",
+        ),
         self,
     )
 

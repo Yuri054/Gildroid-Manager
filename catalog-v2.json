@@ -36,5 +36,15 @@
     "package": "io.github.yuri054.lingwah",
     "accent": "#3F4AA8",
     "tagPrefix": "lingwah-"
+  },
+  {
+    "id": "gildroid-home",
+    "name": "Gildroid Home",
+    "summary": "A home screen built around the Gildroid apps",
+    "description": "A fast, Material You home screen with your Gildroid apps together, Word Nerd's word of the day under the clock, a dock for your favourites, and an app drawer that follows your finger, with instant search and app shortcuts.",
+    "repo": "Yuri054/Gildroid-Manager",
+    "package": "io.github.yuri054.gildroidhome",
+    "accent": "#C2603A",
+    "tagPrefix": "home-"
   }
 ]
