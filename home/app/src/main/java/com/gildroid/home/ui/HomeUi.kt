@@ -151,6 +151,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         when {
             settingsOpen -> settingsOpen = false
             !drawer.isClosed -> drawer.close()
+            else -> Unit
         }
     }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -193,10 +194,12 @@ fun AppDrawer(
                         if (first != null) onOpen(first, null) else if (query.isNotBlank()) webSearch(context, query)
                     }),
                     decorationBox = { field ->
-                        if (query.isEmpty()) {
-                            Text("Search apps", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text("Search apps", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+                            }
+                            field()
                         }
-                        field()
                     },
                     modifier = Modifier
                         .weight(1f)

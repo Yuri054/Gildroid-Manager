@@ -112,7 +112,11 @@ fun HomeScreen(
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { dy ->
-                    if (!drawer.isClosed || (dy < 0f && pulled.floatValue <= 0f)) drawer.dragBy(dy) else pulled.floatValue += dy
+                    if (!drawer.isClosed || (dy < 0f && pulled.floatValue <= 0f)) {
+                        drawer.dragBy(dy)
+                    } else {
+                        pulled.floatValue += dy
+                    }
                 },
                 onDragStarted = { pulled.floatValue = 0f },
                 onDragStopped = { velocity ->

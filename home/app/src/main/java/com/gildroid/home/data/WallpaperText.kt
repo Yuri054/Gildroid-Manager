@@ -26,6 +26,11 @@ class WallpaperText(context: Context) {
     val dark: StateFlow<Boolean> = _dark.asStateFlow()
 
     init {
+        // Wallpaper colours arrived in Android 8.1; on 8.0 text stays light, with its shadow.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) listen()
+    }
+
+    private fun listen() {
         scope.launch {
             update(runCatching { manager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull())
         }
