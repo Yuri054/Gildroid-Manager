@@ -7,7 +7,9 @@ installed and updated with [Gildroid Manager](../).
   next alarm, Word Nerd's word of the day (read from Word Nerd's provider, which only
   Gildroid-signed apps can query), a list of up to eight favourite apps, and a row of the
   installed Gildroid apps.
-- **App drawer**: swipe up; it follows your finger. Alphabetical grid with search
+- **App drawer**: swipe up from anywhere on the home screen; it follows your finger. The
+  home screen watches touches before its children do (the initial pointer pass) and takes
+  over once a drag is clearly vertical, so a swipe that starts on an app still works. Alphabetical grid with search
   (prefix, word-start, initials, then anywhere; accents ignored).
 - **Menus**: long-press an app for its shortcuts (when Gildroid Home is the default home
   app), home screen, hide, app info and uninstall; long-press the home screen for wallpaper and
