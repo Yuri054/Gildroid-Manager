@@ -47,13 +47,22 @@ long_press_text() {
   local x=$(( ($1 + $3) / 2 )) y=$(( ($2 + $4) / 2 ))
   adb shell input swipe $x $y $x $y 900; sleep 2
 }
-swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 250; sleep 2; }
+swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) "${1:-300}"; sleep 2; }
+# Opens the drawer; if a quick swipe didn't, says so and tries a slow one.
+open_drawer() {
+  swipe_up 300
+  if ! dump | grep -q 'text="Camera"'; then
+    echo "::warning::A 300 ms swipe up didn't open the drawer. On screen: $(on_screen)"
+    swipe_up 800
+    dump | grep -q 'text="Camera"' && echo "::warning::An 800 ms swipe did."
+  fi
+}
 
 shot home
 expect "Search apps" home
 
 # Swipe up for the drawer, A to Z, so Camera is near the top.
-swipe_up
+open_drawer
 shot drawer
 expect "Camera" drawer
 
