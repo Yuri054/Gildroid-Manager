@@ -10,6 +10,9 @@ class LingwahApp : Application() {
     val lingwah: Lingwah by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Lingwah(this, settings) }
     val speaker: Speaker by lazy(LazyThreadSafetyMode.NONE) { Speaker(this) }
 
+    /** The lesson or review on screen, kept here so it survives the phone being turned. */
+    var session: com.lingwah.app.ui.screens.Session? = null
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)

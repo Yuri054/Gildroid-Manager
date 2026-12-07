@@ -103,15 +103,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     val lingwah = app.lingwah
                     val counts = Courses.all.map { lingwah.queue(it.code, now).counts(now) }
                     val reviews = counts.sumOf { it.review + it.learning }
-                    val new = counts.sumOf { it.new }
-                    val studiedToday = lingwah.studiedToday(now)
-                    if (!studiedToday && reviews + new > 0) {
+                    val streak = lingwah.today.value.streak
+                    if (!lingwah.studiedToday(now)) {
                         Reminder.show(
                             context,
                             when {
-                                reviews == 0 -> "$new new words are ready to learn."
-                                reviews == 1 -> "1 card to review, and $new new words."
-                                else -> "$reviews cards to review, and $new new words."
+                                reviews == 1 -> "1 word to review, and a new lesson waiting."
+                                reviews > 1 -> "$reviews words to review, and a new lesson waiting."
+                                streak > 0 -> "Keep your $streak-day streak going with a quick lesson."
+                                else -> "A quick lesson is waiting for you."
                             },
                         )
                     }

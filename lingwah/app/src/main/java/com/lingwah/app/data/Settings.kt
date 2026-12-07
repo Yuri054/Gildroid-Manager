@@ -27,8 +27,27 @@ class Settings(context: Context) {
     )
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
+    // Off by default: Lingwah's own bright colours are part of how it feels.
+    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", false))
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+
+    private val _dailyGoal = MutableStateFlow(prefs.getInt("daily_goal", 20))
+    /** XP to earn each day. */
+    val dailyGoal: StateFlow<Int> = _dailyGoal.asStateFlow()
+
+    private val _course = MutableStateFlow(prefs.getString("course", null)?.takeIf { Courses.byCode(it) != null } ?: Courses.all.first().code)
+    /** The course on the path screen. */
+    val course: StateFlow<String> = _course.asStateFlow()
+
+    fun setDailyGoal(xp: Int) {
+        _dailyGoal.value = xp
+        prefs.edit().putInt("daily_goal", xp).apply()
+    }
+
+    fun setCourse(code: String) {
+        _course.value = code
+        prefs.edit().putString("course", code).apply()
+    }
 
     private val _autoplay = MutableStateFlow(prefs.getBoolean("autoplay", true))
     /** Say the word aloud when it's shown (or revealed, for English-first cards). */

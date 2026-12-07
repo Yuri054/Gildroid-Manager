@@ -12,6 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
@@ -49,9 +51,9 @@ import androidx.lifecycle.lifecycleScope
 import com.lingwah.app.data.Reminder
 import com.lingwah.app.data.ThemeMode
 import com.lingwah.app.ui.screens.CourseScreen
-import com.lingwah.app.ui.screens.HomeScreen
+import com.lingwah.app.ui.screens.LearnScreen
+import com.lingwah.app.ui.screens.SessionScreen
 import com.lingwah.app.ui.screens.SettingsScreen
-import com.lingwah.app.ui.screens.StudyScreen
 import com.lingwah.app.ui.theme.LingwahTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -120,8 +122,9 @@ class MainActivity : ComponentActivity() {
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SETTINGS = "settings"
-private const val ROUTE_COURSE = "course/"
-private const val ROUTE_STUDY = "study/"
+private const val ROUTE_WORDS = "words/"
+private fun isSession(route: String) =
+    route.startsWith("lesson/") || route.startsWith("review/") || route.startsWith("practice/")
 
 @Composable
 private fun LingwahUi(app: LingwahApp) {
@@ -138,30 +141,35 @@ private fun LingwahUi(app: LingwahApp) {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    BackHandler(enabled = stack.size > 1, onBack = ::back)
+    // A lesson handles back itself (it asks before quitting).
+    BackHandler(enabled = stack.size > 1 && !isSession(stack.last()), onBack = ::back)
 
     AnimatedContent(
         targetState = stack.last(),
         transitionSpec = {
-            val sign = if (stack.indexOf(targetState) >= stack.indexOf(initialState)) 1 else -1
-            (slideInHorizontally(tween(300)) { sign * it / 8 } + fadeIn(tween(300)))
-                .togetherWith(slideOutHorizontally(tween(300)) { -sign * it / 8 } + fadeOut(tween(150)))
+            if (isSession(targetState) || isSession(initialState)) {
+                // Lessons rise up over the path, and sink back down.
+                val opening = isSession(targetState)
+                (slideInVertically(tween(320)) { if (opening) it / 6 else 0 } + fadeIn(tween(250)))
+                    .togetherWith(slideOutVertically(tween(320)) { if (opening) 0 else it / 6 } + fadeOut(tween(200)))
+            } else {
+                val sign = if (stack.indexOf(targetState) >= stack.indexOf(initialState)) 1 else -1
+                (slideInHorizontally(tween(300)) { sign * it / 8 } + fadeIn(tween(300)))
+                    .togetherWith(slideOutHorizontally(tween(300)) { -sign * it / 8 } + fadeOut(tween(150)))
+            }
         },
         label = "screens",
     ) { route ->
         stateHolder.SaveableStateProvider(route) {
             when {
                 route == ROUTE_SETTINGS -> SettingsScreen(app.settings, onBack = ::back)
-                route.startsWith(ROUTE_STUDY) -> StudyScreen(lingwah, app.speaker, route.removePrefix(ROUTE_STUDY), onBack = ::back)
-                route.startsWith(ROUTE_COURSE) -> {
-                    val code = route.removePrefix(ROUTE_COURSE)
-                    CourseScreen(lingwah, app.speaker, code, onBack = ::back, onStudy = { navigate(ROUTE_STUDY + code) })
-                }
-                else -> HomeScreen(
+                isSession(route) -> SessionScreen(app, route, onClose = ::back)
+                route.startsWith(ROUTE_WORDS) -> CourseScreen(lingwah, app.speaker, route.removePrefix(ROUTE_WORDS), onBack = ::back)
+                else -> LearnScreen(
                     lingwah,
-                    onStudy = { navigate(ROUTE_STUDY + it) },
-                    onOpenCourse = { navigate(ROUTE_COURSE + it) },
-                    onOpenSettings = { navigate(ROUTE_SETTINGS) },
+                    onStart = ::navigate,
+                    onWords = { navigate(ROUTE_WORDS + it) },
+                    onSettings = { navigate(ROUTE_SETTINGS) },
                 )
             }
         }

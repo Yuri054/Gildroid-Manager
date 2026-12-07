@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Cards and the log of every answer, in SQLite. */
-class LingwahDb(context: Context) : SQLiteOpenHelper(context, "lingwah.db", null, 1) {
+class LingwahDb(context: Context) : SQLiteOpenHelper(context, "lingwah.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
     }
@@ -44,9 +44,45 @@ class LingwahDb(context: Context) : SQLiteOpenHelper(context, "lingwah.db", null
             )""",
         )
         db.execSQL("CREATE INDEX revlog_time ON revlog (time)")
+        createXp(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    /** XP earned: lessons, reviews and practice. */
+    private fun createXp(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE xp (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                time INTEGER NOT NULL,
+                course TEXT NOT NULL,
+                amount INTEGER NOT NULL
+            )""",
+        )
+        db.execSQL("CREATE INDEX xp_time ON xp (time)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createXp(db)
+    }
+
+    fun addXp(course: String, amount: Int, time: Long) {
+        writableDatabase.insert(
+            "xp", null,
+            ContentValues().apply {
+                put("time", time)
+                put("course", course)
+                put("amount", amount)
+            },
+        )
+    }
+
+    /** XP earned since [since], all courses. */
+    fun xpSince(since: Long): Int =
+        readableDatabase.rawQuery("SELECT COALESCE(SUM(amount), 0) FROM xp WHERE time >= ?", arrayOf(since.toString()))
+            .use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    fun xpTimes(): List<Long> =
+        readableDatabase.rawQuery("SELECT time FROM xp ORDER BY time", null)
+            .use { c -> buildList(c.count) { while (c.moveToNext()) add(c.getLong(0)) } }
 
     /** Adds a new card for each note and direction that doesn't have one yet. */
     fun addMissing(course: String, notes: List<String>, reverse: Boolean) {
@@ -145,6 +181,7 @@ class LingwahDb(context: Context) : SQLiteOpenHelper(context, "lingwah.db", null
         try {
             db.delete("cards", "course = ?", arrayOf(course))
             db.delete("revlog", "course = ?", arrayOf(course))
+            db.delete("xp", "course = ?", arrayOf(course))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,10 +18,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -37,15 +32,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lingwah.app.Speaker
 import com.lingwah.app.data.Card as StudyCard
 import com.lingwah.app.data.CardState
@@ -77,20 +68,17 @@ import kotlinx.coroutines.launch
 import java.text.Normalizer
 import kotlin.math.roundToInt
 
-/** A course's progress, its options, and every word in it. */
+/** A course's progress and every word in it, with each word's Anki schedule. */
 @Composable
-fun CourseScreen(lingwah: Lingwah, speaker: Speaker, code: String, onBack: () -> Unit, onStudy: () -> Unit) {
+fun CourseScreen(lingwah: Lingwah, speaker: Speaker, code: String, onBack: () -> Unit) {
     val info = Courses.byCode(code) ?: return
-    val settings = lingwah.settings
     val scope = rememberCoroutineScope()
-    val allOptions by settings.options.collectAsStateWithLifecycle()
-    val options = allOptions[code] ?: settings.options(code)
     val notes = remember(code) { lingwah.notes(code) }
     var cards by remember { mutableStateOf<List<StudyCard>>(emptyList()) }
     var stats by remember { mutableStateOf<CourseStats?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reloads++ }
-    LaunchedEffect(reloads, options) {
+    LaunchedEffect(reloads) {
         cards = lingwah.cards(code)
         stats = lingwah.stats(code)
     }
@@ -107,7 +95,7 @@ fun CourseScreen(lingwah: Lingwah, speaker: Speaker, code: String, onBack: () ->
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(info.name, fontFamily = CardFont, fontWeight = FontWeight.Bold) },
+                title = { Text("${info.name} words", fontFamily = CardFont, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -135,40 +123,8 @@ fun CourseScreen(lingwah: Lingwah, speaker: Speaker, code: String, onBack: () ->
                             Stat("${s.reviewsToday}", "answers today", Modifier.weight(1f))
                             Stat(s.retention?.let { "${(it * 100).roundToInt()}%" } ?: "–", "remembered, last 30 days", Modifier.weight(1f))
                         }
-                        Button(onClick = onStudy, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Study ${info.name}")
-                        }
                     }
                 }
-            }
-            item(key = "options") {
-                SectionHeader("Options")
-                var newPerDay by remember(options.newPerDay) { mutableFloatStateOf(options.newPerDay.toFloat()) }
-                ListItem(
-                    headlineContent = { Text("New words a day") },
-                    supportingContent = {
-                        Column {
-                            Text("${newPerDay.roundToInt()} new words, plus the reviews that are due")
-                            Slider(
-                                value = newPerDay,
-                                onValueChange = { newPerDay = it },
-                                onValueChangeFinished = { settings.setOptions(code, options.copy(newPerDay = newPerDay.roundToInt())) },
-                                valueRange = 0f..50f,
-                                steps = 9,
-                            )
-                        }
-                    },
-                )
-                ListItem(
-                    modifier = Modifier.clickable { settings.setOptions(code, options.copy(both = !options.both)) },
-                    headlineContent = { Text("Practise both ways") },
-                    supportingContent = { Text("Also recall each ${info.name} word from its English meaning, as a separate card") },
-                    trailingContent = {
-                        Switch(checked = options.both, onCheckedChange = { settings.setOptions(code, options.copy(both = it)) })
-                    },
-                )
             }
             item(key = "words") {
                 SectionHeader("Words")

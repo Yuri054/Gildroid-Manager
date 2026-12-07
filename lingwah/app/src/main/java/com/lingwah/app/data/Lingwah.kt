@@ -14,6 +14,10 @@ import kotlinx.coroutines.withContext
 /** What the home screen shows for a course. */
 data class CourseSummary(val info: CourseInfo, val counts: Counts, val stats: CourseStats)
 
+/** Today at a glance, across courses. */
+@androidx.compose.runtime.Immutable
+data class Today(val xp: Int = 0, val streak: Int = 0, val totalXp: Int = 0, val studied: Boolean = false)
+
 /**
  * The app's data: course word lists (from assets), cards and answers (SQLite).
  * Database work runs one job at a time off the main thread.
@@ -30,8 +34,13 @@ class Lingwah(private val context: Context, val settings: Settings) {
     private val _summaries = MutableStateFlow<List<CourseSummary>?>(null)
     val summaries: StateFlow<List<CourseSummary>?> = _summaries.asStateFlow()
 
-    private val _streak = MutableStateFlow(0)
-    val streak: StateFlow<Int> = _streak.asStateFlow()
+    private val _today = MutableStateFlow(Today())
+    /** XP today, the streak and all-time XP. */
+    val today: StateFlow<Today> = _today.asStateFlow()
+
+    private val _version = MutableStateFlow(0)
+    /** Goes up whenever anything is studied, so screens reload. */
+    val version: StateFlow<Int> = _version.asStateFlow()
 
     fun notes(course: String): List<Note> = synchronized(noteCache) {
         noteCache.getOrPut(course) {
@@ -47,8 +56,14 @@ class Lingwah(private val context: Context, val settings: Settings) {
                 val cards = cardsFor(info.code)
                 CourseSummary(info, queue(info.code, cards, now).counts(now), stats(info.code, cards, now))
             }
-            val days = db.studyTimes().mapTo(HashSet()) { scheduler.day(it) }
-            _streak.value = CourseStats.streak(days, scheduler.day(now))
+            val days = (db.studyTimes() + db.xpTimes()).mapTo(HashSet()) { scheduler.day(it) }
+            _today.value = Today(
+                xp = db.xpSince(scheduler.dayStart(scheduler.day(now))),
+                streak = CourseStats.streak(days, scheduler.day(now)),
+                totalXp = db.xpSince(0),
+                studied = scheduler.day(now) in days,
+            )
+            _version.value++
         }
     }
 
@@ -58,12 +73,38 @@ class Lingwah(private val context: Context, val settings: Settings) {
     private fun cardsFor(course: String): List<Card> {
         val keys = notes(course).map { it.key }
         db.addMissing(course, keys, reverse = false)
-        if (settings.options(course).both) db.addMissing(course, keys, reverse = true)
         val known = keys.toHashSet()
-        val both = settings.options(course).both
-        // Cards for words no longer in the course, or for the reverse direction when
-        // it's off, are kept (with their history) but not studied.
-        return db.cards(course).filter { it.noteKey in known && (both || !it.reverse) }
+        // One card per word: the exercises practise both directions. Reverse cards from
+        // older versions, and cards for words no longer in the course, are kept (with
+        // their history) but not studied.
+        return db.cards(course).filter { it.noteKey in known && !it.reverse }
+    }
+
+    /** The course's lessons, and which are done. */
+    suspend fun path(course: String): List<PathUnit> = withContext(io) {
+        val started = cardsFor(course).filter { it.state != CardState.NEW }.mapTo(HashSet()) { it.noteKey }
+        Path.build(notes(course), started)
+    }
+
+    /**
+     * Finishes a lesson: each of its new words starts its Anki learning steps, from
+     * the first step if it was got wrong, the second if not. Words already started
+     * (a lesson done again) keep their schedule.
+     */
+    suspend fun finishLesson(course: String, words: List<Note>, missed: Set<String>, xp: Int, took: Long) = withContext(io) {
+        val now = System.currentTimeMillis()
+        val keys = words.mapTo(HashSet()) { it.key }
+        for (card in cardsFor(course).filter { it.noteKey in keys && it.state == CardState.NEW }) {
+            val rating = if (card.noteKey in missed) Rating.AGAIN else Rating.GOOD
+            db.answer(card, scheduler.answer(card, rating, now), rating, now, took / words.size.coerceAtLeast(1))
+        }
+        db.addXp(course, xp, now)
+        refresh()
+    }
+
+    suspend fun addXp(course: String, xp: Int) = withContext(io) {
+        if (xp > 0) db.addXp(course, xp, System.currentTimeMillis())
+        refresh()
     }
 
     /** Today's study queue for [course]. */
@@ -74,7 +115,6 @@ class Lingwah(private val context: Context, val settings: Settings) {
     private fun queue(course: String, cards: List<Card>, now: Long): StudyQueue {
         val today = scheduler.day(now)
         val log = db.log(scheduler.dayStart(today), course)
-        val introduced = log.count { it.stateBefore == CardState.NEW }
         val reviewed = log.count { it.stateBefore == CardState.REVIEW }
         val options = settings.options(course)
         val ranks = notes(course).associate { it.key to it.rank }
@@ -83,7 +123,8 @@ class Lingwah(private val context: Context, val settings: Settings) {
             rank = { ranks[it] ?: Int.MAX_VALUE },
             now = now,
             scheduler = scheduler,
-            newLimit = options.newPerDay + settings.extraNew(course, today) - introduced,
+            // New words come from lessons, not from reviews.
+            newLimit = 0,
             reviewLimit = options.reviewsPerDay - reviewed,
             studiedToday = log.filter { it.stateBefore != CardState.LEARNING && it.stateBefore != CardState.RELEARNING }
                 .mapTo(HashSet()) { it.noteKey },
@@ -115,7 +156,8 @@ class Lingwah(private val context: Context, val settings: Settings) {
 
     /** Whether anything was studied today. */
     suspend fun studiedToday(now: Long): Boolean = withContext(io) {
-        db.log(scheduler.dayStart(scheduler.day(now))).isNotEmpty()
+        val start = scheduler.dayStart(scheduler.day(now))
+        db.log(start).isNotEmpty() || db.xpSince(start) > 0
     }
 
     suspend fun reset(course: String) = withContext(io) { db.reset(course) }

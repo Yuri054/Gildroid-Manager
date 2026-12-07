@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -74,6 +75,8 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
     val autoplay by settings.autoplay.collectAsStateWithLifecycle()
+    val dailyGoal by settings.dailyGoal.collectAsStateWithLifecycle()
+    var showGoalDialog by rememberSaveable { mutableStateOf(false) }
     val reminder by settings.reminder.collectAsStateWithLifecycle()
     val reminderTime by settings.reminderTime.collectAsStateWithLifecycle()
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
@@ -114,6 +117,12 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 .navigationBarsPadding(),
         ) {
             SectionHeader("Studying")
+            ListItem(
+                modifier = Modifier.clickable { showGoalDialog = true },
+                leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
+                headlineContent = { Text("Daily goal") },
+                supportingContent = { Text("${goalName(dailyGoal)} · $dailyGoal XP a day") },
+            )
             ListItem(
                 modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null) },
@@ -193,6 +202,36 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         }
     }
 
+    if (showGoalDialog) {
+        AlertDialog(
+            onDismissRequest = { showGoalDialog = false },
+            title = { Text("Daily goal") },
+            text = {
+                Column {
+                    Text(
+                        "A lesson earns 10 XP (15 if perfect); a review, 1 XP for each word you know.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    for (goal in GOALS) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { settings.setDailyGoal(goal); showGoalDialog = false }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = goal == dailyGoal, onClick = { settings.setDailyGoal(goal); showGoalDialog = false })
+                            Text(goalName(goal), modifier = Modifier.weight(1f))
+                            Text("$goal XP", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showGoalDialog = false }) { Text("Close") } },
+        )
+    }
+
     if (showTimeDialog) {
         val state = rememberTimePickerState(
             initialHour = reminderTime.hour,
@@ -244,4 +283,13 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text("Cancel") } },
         )
     }
+}
+
+private val GOALS = listOf(10, 20, 30, 50)
+
+private fun goalName(xp: Int) = when {
+    xp <= 10 -> "Casual"
+    xp <= 20 -> "Regular"
+    xp <= 30 -> "Serious"
+    else -> "Intense"
 }
