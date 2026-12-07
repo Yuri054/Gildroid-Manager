@@ -1,5 +1,19 @@
 package com.gildroid.home.ui.screens
 
+import android.app.AlarmManager
+import android.os.BatteryManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
+import com.gildroid.home.ui.components.AppRow
+import java.time.Instant
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -26,20 +40,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -80,9 +90,10 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /**
- * The home screen, over the wallpaper: the clock and date, Word Nerd's word of the
- * day, the Gildroid apps, your dock and a search bar. Swipe up for all apps, down
- * for notifications, and long-press anywhere for settings and wallpaper.
+ * The home screen, straight on the wallpaper: the clock, the date, your next alarm
+ * and Word Nerd's word of the day, then your favourite apps, and the Gildroid apps
+ * along the bottom. Swipe up for all apps, down for notifications, and long-press
+ * anywhere else for settings and wallpaper.
  */
 @Composable
 fun HomeScreen(
@@ -92,10 +103,7 @@ fun HomeScreen(
     word: WordOfTheDay?,
     wordNerd: LaunchableApp?,
     family: List<LaunchableApp>,
-    missingFamily: Int,
-    manager: LaunchableApp?,
-    dock: List<LaunchableApp>,
-    dockLabels: Boolean,
+    favourites: List<LaunchableApp>,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -134,37 +142,55 @@ fun HomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 24.dp),
         ) {
-            Spacer(Modifier.height(28.dp))
-            ClockAndDate(darkText)
-            if (word != null && wordNerd != null) {
-                Spacer(Modifier.height(20.dp))
-                WordCard(word, onClick = { bounds -> onOpen(wordNerd, bounds) })
+            Spacer(Modifier.height(48.dp))
+            Glance(darkText, word, onOpenWord = wordNerd?.let { app -> { bounds: android.graphics.Rect? -> onOpen(app, bounds) } })
+            Spacer(Modifier.weight(1f))
+            val rowStyle = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontSize = 24.sp, lineHeight = 30.sp), darkText)
+            Column(
+                Modifier
+                    .weight(3f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (favourites.isEmpty()) {
+                    Text(
+                        "Long-press an app in the drawer to put it here.",
+                        style = wallpaperTextStyle(MaterialTheme.typography.bodyLarge.copy(fontFamily = TitleFont), darkText),
+                        modifier = Modifier.alpha(0.8f).padding(horizontal = 4.dp),
+                    )
+                }
+                for (app in favourites) {
+                    AppRow(
+                        app,
+                        iconSize = 36.dp,
+                        labelStyle = rowStyle,
+                        onOpen = onOpen,
+                        menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             if (family.isNotEmpty()) {
-                FamilyCard(family, missingFamily, manager, settings, onOpen)
-                Spacer(Modifier.height(12.dp))
-            }
-            if (dock.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth()) {
-                    val labelStyle = if (dockLabels) wallpaperTextStyle(MaterialTheme.typography.labelMedium, darkText) else null
-                    for (app in dock) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                ) {
+                    for (app in family) {
                         AppTile(
                             app,
-                            iconSize = 56.dp,
-                            labelStyle = labelStyle,
+                            iconSize = 40.dp,
+                            labelStyle = null,
                             onOpen = onOpen,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(56.dp),
                             menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
-            SearchBar(onClick = { drawer.open(keyboard = true) })
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         val at = menuAt
@@ -200,178 +226,112 @@ fun HomeScreen(
     }
 }
 
-/** The time, updated on the minute while the home screen is showing. */
+/** What the home screen shows at a glance, refreshed on the minute while it's showing. */
+private data class GlanceInfo(val now: ZonedDateTime, val battery: Int?, val nextAlarm: Long?)
+
 @Composable
-private fun rememberNow(): State<ZonedDateTime> {
+private fun rememberGlance(): State<GlanceInfo> {
+    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val now = remember { mutableStateOf(ZonedDateTime.now()) }
+    val glance = remember { mutableStateOf(GlanceInfo(ZonedDateTime.now(), null, null)) }
     LaunchedEffect(lifecycle) {
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val alarms = context.getSystemService(AlarmManager::class.java)
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                now.value = ZonedDateTime.now()
+                glance.value = GlanceInfo(
+                    now = ZonedDateTime.now(),
+                    battery = runCatching { battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
+                        .getOrNull()?.takeIf { it in 0..100 },
+                    nextAlarm = runCatching { alarms?.nextAlarmClock?.triggerTime }.getOrNull(),
+                )
                 delay(60_000L - System.currentTimeMillis() % 60_000L + 20L)
             }
         }
     }
-    return now
+    return glance
 }
 
 @Composable
-private fun ClockAndDate(darkText: Boolean) {
+private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android.graphics.Rect?) -> Unit)?) {
     val context = LocalContext.current
-    val now by rememberNow()
+    val info by rememberGlance()
+    val now = info.now
     val locale = LocalConfiguration.current.locales[0]
     val is24 = DateFormat.is24HourFormat(context)
     val time = remember(now, is24, locale) { now.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm", locale)) }
     val datePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM") }
     val date = remember(now.toLocalDate(), datePattern) { now.format(DateTimeFormatter.ofPattern(datePattern, locale)) }
-    val typography = MaterialTheme.typography
+    val alarm = remember(info.nextAlarm, is24, locale) {
+        info.nextAlarm?.let {
+            val pattern = DateFormat.getBestDateTimePattern(locale, if (is24) "EEEHHmm" else "EEEhmma")
+            Instant.ofEpochMilli(it).atZone(now.zone).format(DateTimeFormatter.ofPattern(pattern, locale))
+        }
+    }
+    val textColor = if (darkText) Color(0xDE000000) else Color.White
+    val small = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontSize = 17.sp, lineHeight = 24.sp), darkText)
 
     Column {
         Text(
             time,
             style = wallpaperTextStyle(
-                typography.displayLarge.copy(fontFamily = TitleFont, fontWeight = FontWeight.Medium, fontSize = 76.sp, lineHeight = 84.sp),
+                TextStyle(fontFamily = TitleFont, fontWeight = FontWeight.Bold, fontSize = 84.sp, lineHeight = 90.sp),
                 darkText,
             ),
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClickLabel = "Open alarms") {
-                    runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
-                .padding(horizontal = 4.dp),
+                .clickable(onClickLabel = "Open alarms") { openAlarms(context) },
         )
         Text(
-            date,
-            style = wallpaperTextStyle(typography.titleMedium.copy(fontWeight = FontWeight.Medium), darkText),
+            if (info.battery != null) "$date  ·  ${info.battery}%" else date,
+            style = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp), darkText),
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = "Open calendar") { openCalendar(context) }
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(vertical = 2.dp),
         )
+        if (alarm != null) {
+            Row(
+                Modifier
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Open alarms") { openAlarms(context) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Alarm, contentDescription = "Next alarm", tint = textColor, modifier = Modifier.size(18.dp))
+                Text(alarm, style = small, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        if (word != null && onOpenWord != null) {
+            val bounds = remember { ScreenBounds() }
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)) { append(word.word) }
+                    if (word.definition.isNotBlank()) append("  ·  " + word.definition.trim().removeSuffix("."))
+                },
+                style = small,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(top = 18.dp)
+                    .alpha(0.9f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Open Word Nerd") { onOpenWord(bounds.rect()) }
+                    .onPlaced { bounds.coordinates = it }
+                    .padding(vertical = 2.dp),
+            )
+        }
     }
+}
+
+private fun openAlarms(context: Context) {
+    runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 private fun openCalendar(context: Context) {
     val uri = ContentUris.appendId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time"), System.currentTimeMillis()).build()
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
-
-@Composable
-private fun WordCard(word: WordOfTheDay, onClick: (android.graphics.Rect?) -> Unit) {
-    val bounds = remember { ScreenBounds() }
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = { onClick(bounds.rect()) },
-        shape = RoundedCornerShape(28.dp),
-        color = scheme.surfaceContainer.copy(alpha = 0.92f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .onPlaced { bounds.coordinates = it },
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Text("Word of the day", style = MaterialTheme.typography.labelMedium, color = scheme.primary)
-            Text(
-                word.word,
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = TitleFont,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            val detail = listOf(word.partOfSpeech, word.definition).filter { it.isNotBlank() }.joinToString(" · ")
-            if (detail.isNotEmpty()) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-/** The Gildroid apps you have, and a way to get the rest from Gildroid Manager. */
-@Composable
-private fun FamilyCard(
-    family: List<LaunchableApp>,
-    missing: Int,
-    manager: LaunchableApp?,
-    settings: Settings,
-    onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = scheme.surfaceContainer.copy(alpha = 0.92f),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Gildroid",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = TitleFont,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                if (missing > 0 && manager != null) {
-                    val bounds = remember { ScreenBounds() }
-                    TextButton(
-                        onClick = { onOpen(manager, bounds.rect()) },
-                        modifier = Modifier.onPlaced { bounds.coordinates = it },
-                    ) { Text(if (missing == 1) "Get 1 more" else "Get $missing more") }
-                }
-            }
-            val labelStyle = MaterialTheme.typography.labelMedium.copy(color = scheme.onSurface)
-            val tile: @Composable (LaunchableApp, Modifier) -> Unit = { app, mod ->
-                AppTile(
-                    app,
-                    iconSize = 48.dp,
-                    labelStyle = labelStyle,
-                    onOpen = onOpen,
-                    modifier = mod,
-                    menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
-                )
-            }
-            if (family.size <= 5) {
-                Row(Modifier.fillMaxWidth()) {
-                    for (app in family) tile(app, Modifier.weight(1f))
-                    repeat(4 - family.size.coerceAtMost(4)) { Spacer(Modifier.weight(1f)) }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    for (app in family) tile(app, Modifier.width(76.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchBar(onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = scheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Search, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-            Text(
-                "Search apps",
-                style = MaterialTheme.typography.bodyLarge,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
-    }
 }
 
 /** Pulls down the notification shade, as a swipe down on the home screen does on most phones. */

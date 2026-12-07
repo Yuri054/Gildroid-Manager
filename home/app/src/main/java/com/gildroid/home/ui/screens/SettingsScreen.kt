@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
@@ -92,7 +91,6 @@ fun SettingsScreen(
     val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
     val showWord by settings.showWord.collectAsStateWithLifecycle()
     val showFamily by settings.showFamily.collectAsStateWithLifecycle()
-    val dockLabels by settings.dockLabels.collectAsStateWithLifecycle()
     val columns by settings.columns.collectAsStateWithLifecycle()
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val hidden by settings.hidden.collectAsStateWithLifecycle()
@@ -160,6 +158,12 @@ fun SettingsScreen(
             }
 
             SectionHeader("Home screen")
+            Text(
+                "Long-press any app to add it to your home screen, or to move or remove it there.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
             ListItem(
                 modifier = Modifier.clickable { settings.setShowWord(!showWord) },
                 leadingContent = { Icon(Icons.Outlined.AutoStories, contentDescription = null) },
@@ -173,15 +177,8 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { settings.setShowFamily(!showFamily) },
                 leadingContent = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
                 headlineContent = { Text("Gildroid apps") },
-                supportingContent = { Text("Your Gildroid apps together on the home screen") },
+                supportingContent = { Text("A row of your Gildroid apps along the bottom") },
                 trailingContent = { Switch(checked = showFamily, onCheckedChange = settings::setShowFamily) },
-            )
-            ListItem(
-                modifier = Modifier.clickable { settings.setDockLabels(!dockLabels) },
-                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
-                headlineContent = { Text("Names in the dock") },
-                supportingContent = { Text("Long-press an app to add it to the dock or move it") },
-                trailingContent = { Switch(checked = dockLabels, onCheckedChange = settings::setDockLabels) },
             )
             ListItem(
                 modifier = Modifier.clickable {

@@ -3,13 +3,14 @@
 A home screen (launcher) built around the Gildroid apps. Part of the Gildroid family,
 installed and updated with [Gildroid Manager](../).
 
-- **Home screen**: clock and date, Word Nerd's word of the day (read from Word Nerd's
-  provider, which only Gildroid-signed apps can query), a card with the installed Gildroid
-  apps, a dock of up to five apps and a search bar, over the wallpaper.
+- **Home screen**, straight on the wallpaper in serif type: the clock, date, battery and
+  next alarm, Word Nerd's word of the day (read from Word Nerd's provider, which only
+  Gildroid-signed apps can query), a list of up to eight favourite apps, and a row of the
+  installed Gildroid apps.
 - **App drawer**: swipe up; it follows your finger. Alphabetical grid with search
   (prefix, word-start, initials, then anywhere; accents ignored).
 - **Menus**: long-press an app for its shortcuts (when Gildroid Home is the default home
-  app), dock, hide, app info and uninstall; long-press the home screen for wallpaper and
+  app), home screen, hide, app info and uninstall; long-press the home screen for wallpaper and
   settings.
 
 ## Performance

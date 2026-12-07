@@ -70,7 +70,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val columns by settings.columns.collectAsStateWithLifecycle()
     val showWord by settings.showWord.collectAsStateWithLifecycle()
     val showFamily by settings.showFamily.collectAsStateWithLifecycle()
-    val dockLabels by settings.dockLabels.collectAsStateWithLifecycle()
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -86,8 +85,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         dockKeys.orEmpty().mapNotNull { byKey[it] }
     }
     val family = remember(list) { Gildroid.installed(list, context.packageName) }
-    val missing = remember(list) { Gildroid.missing(list).size }
-    val manager = family.firstOrNull { it.packageName == Gildroid.MANAGER }
     val wordNerd = family.firstOrNull { it.packageName == Gildroid.WORD_NERD }
 
     fun open(target: LaunchableApp, bounds: android.graphics.Rect?) {
@@ -104,7 +101,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         }
     }
 
-    // First run: a dock with the phone, messages, browser and camera.
+    // First run: favourites to start with, the phone, messages, browser and camera.
     LaunchedEffect(all != null) {
         val apps = all ?: return@LaunchedEffect
         if (settings.dock.value != null) return@LaunchedEffect
@@ -169,10 +166,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 word = if (showWord) word else null,
                 wordNerd = wordNerd,
                 family = if (showFamily) family else emptyList(),
-                missingFamily = missing,
-                manager = manager,
-                dock = dock,
-                dockLabels = dockLabels,
+                favourites = dock,
                 onOpen = ::open,
                 onOpenSettings = { settingsOpen = true },
                 modifier = Modifier

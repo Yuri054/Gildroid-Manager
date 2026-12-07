@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,6 +125,7 @@ fun AppTile(
                     },
                     onClick = { onOpen(app, bounds.rect()) },
                 )
+                .then(if (labelStyle == null) Modifier.semantics { contentDescription = app.label } else Modifier)
                 .padding(vertical = 6.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
@@ -140,6 +144,49 @@ fun AppTile(
             }
         }
         if (showMenu && menu != null) menu(bounds) { showMenu = false }
+    }
+}
+
+/** An app as one line, its icon then its name: the home screen's favourites. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppRow(
+    app: LaunchableApp,
+    iconSize: Dp,
+    labelStyle: TextStyle,
+    onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
+    menu: @Composable (bounds: ScreenBounds, onDismiss: () -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bounds = remember { ScreenBounds() }
+    var showMenu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Box(modifier) {
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(
+                    onClickLabel = "Open",
+                    onLongClickLabel = "Options",
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showMenu = true
+                    },
+                    onClick = { onOpen(app, bounds.rect()) },
+                )
+                .padding(start = 4.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIconImage(app, iconSize, Modifier.onPlaced { bounds.coordinates = it })
+            Text(
+                app.label,
+                style = labelStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+        if (showMenu) menu(bounds) { showMenu = false }
     }
 }
 

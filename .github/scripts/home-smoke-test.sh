@@ -47,6 +47,17 @@ long_press_text() {
   local x=$(( ($1 + $3) / 2 )) y=$(( ($2 + $4) / 2 ))
   adb shell input swipe $x $y $x $y 900; sleep 2
 }
+# The home screen shows the date, "Monday, December 7" and so on.
+expect_home() {
+  local try
+  for try in 1 2 3 4 5; do
+    dump | grep -qE 'text="[A-Za-z]+day, ' && return 0
+    sleep 2
+  done
+  echo "::error::Expected the home screen ($1)"
+  echo "On screen: $(on_screen)"
+  FAILED=1; shot "missing-$1"
+}
 swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) "${1:-300}"; sleep 2; }
 # Opens the drawer; if a quick swipe didn't, says so and tries a slow one.
 open_drawer() {
@@ -59,7 +70,7 @@ open_drawer() {
 }
 
 shot home
-expect "Search apps" home
+expect_home home
 
 # Swipe up for the drawer, A to Z, so Camera is near the top.
 open_drawer
@@ -83,16 +94,16 @@ echo "$FOCUS" | grep -q "com.android.settings" || { echo "::error::Search didn't
 # Home again: the home screen, not the drawer.
 adb shell input keyevent KEYCODE_HOME; sleep 3
 shot back-home
-expect "Search apps" back-home
+expect_home back-home
 
 # The home menu (long-press empty space), then settings.
-adb shell input swipe $((W / 2)) $((H * 45 / 100)) $((W / 2)) $((H * 45 / 100)) 900; sleep 2
+adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
 shot home-menu
 tap_text "Home settings"
 shot settings
 expect "Columns" settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
-expect "Search apps" after-settings
+expect_home after-settings
 
 # Open the drawer, rotate, and press home while it's open.
 swipe_up
@@ -102,7 +113,13 @@ shot landscape
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot final
-expect "Search apps" final
+expect_home final
+
+# The home screen and drawer as text in the log, for reviewing the look without the artifacts.
+for name in home drawer; do
+  [ -f "shot-$name.png" ] || continue
+  echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
+done
 
 adb logcat -d > logcat.txt
 if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; then

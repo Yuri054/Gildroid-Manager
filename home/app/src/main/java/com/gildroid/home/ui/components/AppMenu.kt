@@ -5,8 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
@@ -39,7 +39,7 @@ private class MenuDetails(val shortcuts: List<AppShortcut>, val canUninstall: Bo
 
 /**
  * An app's long-press menu: its shortcuts (when this is the default home app),
- * then dock, hide, app info and uninstall.
+ * then home screen, hide, app info and uninstall.
  */
 @Composable
 fun AppMenu(
@@ -81,27 +81,27 @@ fun AppMenu(
         if (index >= 0) {
             if (index > 0) {
                 DropdownMenuItem(
-                    text = { Text("Move left") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null) },
+                    text = { Text("Move up") },
+                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null) },
                     onClick = { settings.moveInDock(app.key, -1); onDismiss() },
                 )
             }
             if (index < docked.lastIndex) {
                 DropdownMenuItem(
-                    text = { Text("Move right") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null) },
+                    text = { Text("Move down") },
+                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null) },
                     onClick = { settings.moveInDock(app.key, 1); onDismiss() },
                 )
             }
             DropdownMenuItem(
-                text = { Text("Remove from dock") },
+                text = { Text("Remove from home screen") },
                 leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
                 onClick = { settings.removeFromDock(app.key); onDismiss() },
             )
         } else {
             val full = docked.size >= Settings.MAX_DOCK
             DropdownMenuItem(
-                text = { Text(if (full) "Dock is full" else "Add to dock") },
+                text = { Text(if (full) "Home screen is full" else "Add to home screen") },
                 leadingIcon = { Icon(Icons.Outlined.PushPin, contentDescription = null) },
                 enabled = !full,
                 onClick = { settings.addToDock(app.key); onDismiss() },

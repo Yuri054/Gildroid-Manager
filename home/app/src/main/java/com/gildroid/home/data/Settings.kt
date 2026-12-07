@@ -24,11 +24,8 @@ class Settings(context: Context) {
     val showWord: StateFlow<Boolean> = _showWord.asStateFlow()
 
     private val _showFamily = MutableStateFlow(prefs.getBoolean("show_family", true))
-    /** The Gildroid apps card on the home screen. */
+    /** The row of Gildroid apps at the bottom of the home screen. */
     val showFamily: StateFlow<Boolean> = _showFamily.asStateFlow()
-
-    private val _dockLabels = MutableStateFlow(prefs.getBoolean("dock_labels", false))
-    val dockLabels: StateFlow<Boolean> = _dockLabels.asStateFlow()
 
     private val _columns = MutableStateFlow(prefs.getInt("columns", 4).coerceIn(MIN_COLUMNS, MAX_COLUMNS))
     /** Columns in the app drawer. */
@@ -39,7 +36,7 @@ class Settings(context: Context) {
     val searchKeyboard: StateFlow<Boolean> = _searchKeyboard.asStateFlow()
 
     private val _dock = MutableStateFlow(prefs.getString("dock", null)?.split('\n')?.filter { it.isNotEmpty() })
-    /** Keys of the apps in the dock, left to right. Null until it's first set up. */
+    /** Keys of your favourite apps, listed on the home screen in this order. Null until first set up. */
     val dock: StateFlow<List<String>?> = _dock.asStateFlow()
 
     private val _hidden = MutableStateFlow(prefs.getStringSet("hidden", emptySet())!!.toSet())
@@ -66,11 +63,6 @@ class Settings(context: Context) {
         prefs.edit().putBoolean("show_family", enabled).apply()
     }
 
-    fun setDockLabels(enabled: Boolean) {
-        _dockLabels.value = enabled
-        prefs.edit().putBoolean("dock_labels", enabled).apply()
-    }
-
     fun setColumns(columns: Int) {
         _columns.value = columns.coerceIn(MIN_COLUMNS, MAX_COLUMNS)
         prefs.edit().putInt("columns", _columns.value).apply()
@@ -94,7 +86,7 @@ class Settings(context: Context) {
 
     fun removeFromDock(key: String) = setDock(_dock.value.orEmpty() - key)
 
-    /** Moves a dock app one place left (-1) or right (+1). */
+    /** Moves a favourite one place up (-1) or down (+1). */
     fun moveInDock(key: String, by: Int) {
         val list = _dock.value.orEmpty().toMutableList()
         val from = list.indexOf(key)
@@ -110,7 +102,7 @@ class Settings(context: Context) {
     }
 
     companion object {
-        const val MAX_DOCK = 5
+        const val MAX_DOCK = 8
         const val MIN_COLUMNS = 3
         const val MAX_COLUMNS = 6
     }
