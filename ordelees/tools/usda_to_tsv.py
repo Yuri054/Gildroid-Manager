@@ -99,7 +99,8 @@ def main(out, dirs):
             if label and len(f["portions"]) < 8:
                 f["portions"].append((label, g))
         print(d, "files:", sorted(os.listdir(d)), file=sys.stderr)
-        print(d, "nutrient.csv head:", [r for _, r in zip(range(3), rows(d, "nutrient.csv"))], file=sys.stderr)
+        for name in ("food.csv", "food_nutrient.csv", "food_portion.csv"):
+            print(d, name, [r for _, r in zip(range(2), rows(d, name))], file=sys.stderr)
         kinds = {}
         for r in rows(d, "food.csv"):
             kinds[r.get("data_type")] = kinds.get(r.get("data_type"), 0) + 1
