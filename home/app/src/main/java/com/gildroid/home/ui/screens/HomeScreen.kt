@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.Dehaze
 import androidx.compose.material.icons.outlined.FilterDrama
 import androidx.compose.material.icons.outlined.Grain
@@ -484,7 +485,9 @@ private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings:
         state.problem == WeatherProblem.NEEDS_PERMISSION ->
             Quad(Icons.Outlined.Cloud, "Weather", "Show the weather where you are", { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) })
         state.problem == WeatherProblem.NEEDS_PLACE -> Quad(Icons.Outlined.Cloud, "Weather", "Choose a place for the weather", onOpenSettings)
-        state.problem != null -> Quad(Icons.Outlined.CloudOff, "–°", "Weather unavailable. Try again", state.onRetry)
+        state.problem == WeatherProblem.NO_LOCATION ->
+            Quad(Icons.Outlined.LocationOff, "–°", "Location unavailable for the weather. Try again", state.onRetry)
+        state.problem != null -> Quad(Icons.Outlined.CloudOff, "–°", "Weather unavailable offline. Try again", state.onRetry)
         else -> return
     }
     Row(

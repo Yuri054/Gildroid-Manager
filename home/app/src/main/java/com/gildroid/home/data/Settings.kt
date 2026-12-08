@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode(val label: String) { SYSTEM("System default"), LIGHT("Light"), DARK("Dark") }
 
 /** How favourites look on the home screen. */
-enum class FavouriteStyle(val label: String) { ICONS("Icons and names"), NAMES("Names only") }
+enum class FavouriteStyle(val label: String) { ICONS("With icons"), NAMES("Names only") }
 
 /** Where the weather is for. */
 enum class WeatherSource(val label: String) { OFF("Off"), LOCATION("Where you are"), CITY("A place you choose") }

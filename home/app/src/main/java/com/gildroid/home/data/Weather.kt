@@ -11,6 +11,9 @@ import android.os.Build
 import android.os.Looper
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -172,7 +175,7 @@ class Weather(context: Context, private val settings: Settings) {
         val known = providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
         val location = known?.takeIf { System.currentTimeMillis() - it.time < 3 * 60 * 60_000L }
-            ?: withTimeoutOrNull(15_000) { fix(manager, providers) }
+            ?: withTimeoutOrNull(20_000) { firstFix(manager, providers) }
             ?: known
             ?: return null
         val lat = round(location.latitude)
@@ -181,10 +184,24 @@ class Weather(context: Context, private val settings: Settings) {
         return lat to lon
     }
 
+    /** Asks every location source at once and takes the first answer (some never answer). */
+    private suspend fun firstFix(manager: LocationManager, providers: List<String>): Location? = coroutineScope {
+        val sources = listOf(LocationManager.NETWORK_PROVIDER, "fused", LocationManager.GPS_PROVIDER).filter { it in providers }
+        if (sources.isEmpty()) return@coroutineScope null
+        val answers = Channel<Location?>(sources.size)
+        val jobs = sources.map { p -> launch { answers.send(fix(manager, p)) } }
+        var found: Location? = null
+        var heard = 0
+        while (found == null && heard < sources.size) {
+            found = answers.receive()
+            heard++
+        }
+        jobs.forEach { it.cancel() }
+        found
+    }
+
     @SuppressLint("MissingPermission")
-    private suspend fun fix(manager: LocationManager, providers: List<String>): Location? {
-        val provider = listOf(LocationManager.NETWORK_PROVIDER, "fused", LocationManager.GPS_PROVIDER)
-            .firstOrNull { it in providers } ?: return null
+    private suspend fun fix(manager: LocationManager, provider: String): Location? {
         return suspendCancellableCoroutine { cont ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val cancel = android.os.CancellationSignal()
