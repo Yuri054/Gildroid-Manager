@@ -15,8 +15,7 @@ import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gildroid.home.data.AppShortcut
 import com.gildroid.home.data.Apps
+import com.gildroid.home.data.Favourites
 import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.data.Settings
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +53,8 @@ fun AppMenu(
     settings: Settings,
     inDrawer: Boolean,
     onDismiss: () -> Unit,
+    /** For an app in a drawer favourites group: takes it out of the group. */
+    onTakeOutOfGroup: (() -> Unit)? = null,
 ) {
     val apps = LocalApps.current
     val context = LocalContext.current
@@ -116,28 +118,20 @@ fun AppMenu(
             )
         }
         if (inDrawer) {
-            val favAt = drawerFavourites.indexOf(app.key)
-            if (favAt < 0) {
+            if (onTakeOutOfGroup != null) {
+                DropdownMenuItem(
+                    text = { Text("Take out of group") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                    onClick = { onDismiss(); onTakeOutOfGroup() },
+                )
+            }
+            if (!Favourites.contains(drawerFavourites, app.key)) {
                 DropdownMenuItem(
                     text = { Text("Add to drawer favourites") },
                     leadingIcon = { Icon(Icons.Outlined.StarOutline, contentDescription = null) },
                     onClick = { settings.addDrawerFavourite(app.key); onDismiss() },
                 )
             } else {
-                if (favAt > 0) {
-                    DropdownMenuItem(
-                        text = { Text("Move earlier in favourites") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null) },
-                        onClick = { settings.moveDrawerFavourite(app.key, -1); onDismiss() },
-                    )
-                }
-                if (favAt < drawerFavourites.lastIndex) {
-                    DropdownMenuItem(
-                        text = { Text("Move later in favourites") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null) },
-                        onClick = { settings.moveDrawerFavourite(app.key, 1); onDismiss() },
-                    )
-                }
                 DropdownMenuItem(
                     text = { Text("Remove from drawer favourites") },
                     leadingIcon = { Icon(Icons.Outlined.Star, contentDescription = null) },

@@ -6,6 +6,8 @@ import com.gildroid.home.data.BarSpot
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.IconOrder
 import com.gildroid.home.data.LaunchableApp
+import com.gildroid.home.data.Favourite
+import com.gildroid.home.data.Favourites
 import com.gildroid.home.data.letterIndex
 import com.gildroid.home.data.search
 import com.gildroid.home.data.Weather
@@ -180,5 +182,41 @@ class HomeTest {
         val list = listOf(app("1Password"), app("Calculator"), app("Camera"), app("Écrire"), app("Maps"))
         assertEquals(listOf('#' to 0, 'C' to 1, 'E' to 3, 'M' to 4), letterIndex(list))
         assertEquals(emptyList<Pair<Char, Int>>(), letterIndex(emptyList()))
+    }
+
+    @Test
+    fun drawerFavourites() {
+        val a = Favourite.App("a/.A")
+        val b = Favourite.App("b/.B")
+        val c = Favourite.App("c/.C")
+        var list: List<Favourite> = listOf(a, b, c)
+        // Old saves were plain keys, and still read.
+        assertEquals(list, Favourites.decode(listOf("a/.A", "b/.B", "c/.C")))
+
+        list = Favourites.group(list, c.id, a.id, "g1")
+        assertEquals(listOf(Favourite.Group("g1", "Group", listOf("a/.A", "c/.C")), b), list)
+        assertTrue(Favourites.contains(list, "c/.C"))
+        assertEquals(list, Favourites.decode(Favourites.encode(list)))
+
+        list = Favourites.group(list, b.id, "g1", "g2")
+        assertEquals(listOf(Favourite.Group("g1", "Group", listOf("a/.A", "c/.C", "b/.B"))), list)
+        list = Favourites.rename(list, "g1", "Mail\tand chat")
+        assertEquals("Mail and chat", (list[0] as Favourite.Group).name)
+        assertEquals(list, Favourites.decode(Favourites.encode(list)))
+
+        list = Favourites.takeOut(list, "g1", "b/.B")
+        assertEquals(listOf(Favourite.Group("g1", "Mail and chat", listOf("a/.A", "c/.C")), b), list)
+        // A group left with one app becomes that app.
+        list = Favourites.remove(list, "c/.C")
+        assertEquals(listOf(a, b), list)
+
+        list = Favourites.add(list, "c/.C")
+        assertEquals(listOf(a, b, c), list)
+        // Reordering only what's shown leaves the rest in place.
+        assertEquals(listOf(c, b, a), Favourites.reorder(list, listOf(c.id, a.id)))
+        val grouped = Favourites.group(list, a.id, b.id, "g3")
+        assertEquals(listOf(b, a, c), Favourites.ungroup(grouped, "g3"))
+        // A group can't be dropped into something.
+        assertEquals(grouped, Favourites.group(grouped, "g3", c.id, "g4"))
     }
 }

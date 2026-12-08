@@ -226,10 +226,10 @@ class Settings(context: Context) {
     val dock: StateFlow<List<String>?> = _dock.asStateFlow()
 
     private val _drawerFavourites = MutableStateFlow(
-        prefs.getString("drawer_favourites", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
+        Favourites.decode(prefs.getString("drawer_favourites", null)?.split('\n').orEmpty()),
     )
-    /** Keys of the apps at the top of the app drawer, in this order. They're also in the full list below. */
-    val drawerFavourites: StateFlow<List<String>> = _drawerFavourites.asStateFlow()
+    /** The apps and groups at the top of the app drawer, in this order. They're also in the full list below. */
+    val drawerFavourites: StateFlow<List<Favourite>> = _drawerFavourites.asStateFlow()
 
     private val _hidden = MutableStateFlow(prefs.getStringSet("hidden", emptySet())!!.toSet())
     /** Keys of apps left out of the drawer. */
@@ -288,27 +288,16 @@ class Settings(context: Context) {
         setDock(list)
     }
 
-    private fun setDrawerFavourites(keys: List<String>) {
-        val value = keys.distinct()
+    /** Changes the drawer favourites, with the functions in [Favourites]. */
+    fun updateDrawerFavourites(change: (List<Favourite>) -> List<Favourite>) {
+        val value = change(_drawerFavourites.value)
         _drawerFavourites.value = value
-        prefs.edit().putString("drawer_favourites", value.joinToString("\n")).apply()
+        prefs.edit().putString("drawer_favourites", Favourites.encode(value).joinToString("\n")).apply()
     }
 
-    fun addDrawerFavourite(key: String) {
-        if (key !in _drawerFavourites.value) setDrawerFavourites(_drawerFavourites.value + key)
-    }
+    fun addDrawerFavourite(key: String) = updateDrawerFavourites { Favourites.add(it, key) }
 
-    fun removeDrawerFavourite(key: String) = setDrawerFavourites(_drawerFavourites.value - key)
-
-    /** Moves a drawer favourite one place earlier (-1) or later (+1). */
-    fun moveDrawerFavourite(key: String, by: Int) {
-        val list = _drawerFavourites.value.toMutableList()
-        val from = list.indexOf(key)
-        val to = from + by
-        if (from < 0 || to !in list.indices) return
-        list.add(to, list.removeAt(from))
-        setDrawerFavourites(list)
-    }
+    fun removeDrawerFavourite(key: String) = updateDrawerFavourites { Favourites.remove(it, key) }
 
     fun setHidden(key: String, hidden: Boolean) {
         _hidden.value = if (hidden) _hidden.value + key else _hidden.value - key
