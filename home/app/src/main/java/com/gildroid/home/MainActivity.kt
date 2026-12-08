@@ -8,11 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalDensity
-import com.gildroid.home.ui.components.LocalBaseDensity
-import com.gildroid.home.ui.components.scaledDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gildroid.home.data.ThemeMode
 import com.gildroid.home.ui.HomeUi
@@ -46,13 +42,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            val uiScale by settings.uiScale.collectAsStateWithLifecycle()
-            val base = LocalDensity.current
-            // The size setting: everything drawn bigger or smaller than the phone's own size.
-            CompositionLocalProvider(LocalBaseDensity provides base, LocalDensity provides scaledDensity(base, uiScale)) {
-                HomeTheme(darkTheme = dark, dynamicColor = dynamicColor) {
-                    HomeUi(app, dark, resets)
-                }
+            HomeTheme(darkTheme = dark, dynamicColor = dynamicColor) {
+                HomeUi(app, dark, resets)
             }
         }
     }

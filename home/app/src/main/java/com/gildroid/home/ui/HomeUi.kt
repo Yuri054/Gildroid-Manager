@@ -51,6 +51,10 @@ import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.ui.components.BrowserDialog
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.MusicDialog
+import com.gildroid.home.ui.components.SizePanel
+import com.gildroid.home.ui.components.scaledDensity
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import com.gildroid.home.ui.screens.openWebForecast
 import com.gildroid.home.data.Settings
 import com.gildroid.home.ui.components.IconRenderSize
@@ -92,6 +96,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val showPhone by settings.showPhone.collectAsStateWithLifecycle()
     val browserChoice by settings.browser.collectAsStateWithLifecycle()
     val musicChoice by settings.music.collectAsStateWithLifecycle()
+    val uiScale by settings.uiScale.collectAsStateWithLifecycle()
+    // Adjusting the size: the scale being tried, over the real home screen; null otherwise.
+    var sizing by rememberSaveable { mutableStateOf<Float?>(null) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -133,6 +140,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     LaunchedEffect(resets) {
         resets.collect { reset ->
             settingsOpen = false
+            sizing = null
             if (reset == Reset.ANIMATED) drawer.close() else drawer.snapClosed()
         }
     }
@@ -220,6 +228,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     // Back closes whatever is open, and is ignored on the home screen itself.
     BackHandler {
         when {
+            sizing != null -> { sizing = null; settingsOpen = true }
             settingsOpen -> settingsOpen = false
             !drawer.isClosed -> drawer.close()
             else -> Unit
@@ -233,6 +242,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 .fillMaxSize()
                 .onSizeChanged { drawer.dragDistance = it.height * 0.45f },
         ) {
+            // The size setting scales the home screen and the drawer, not settings or dialogs.
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides scaledDensity(base, sizing ?: uiScale)) {
             HomeScreen(
                 drawer = drawer,
                 settings = settings,
@@ -284,13 +296,32 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         translationY = (1f - p) * drawer.dragDistance
                     },
             )
+            }
+            val trying = sizing
+            if (trying != null) {
+                // The home screen is only to look at while the size is being chosen.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+                )
+                SizePanel(
+                    trying,
+                    onChange = { sizing = it },
+                    onSave = { settings.setUiScale(trying); sizing = null; settingsOpen = true },
+                    onCancel = { sizing = null; settingsOpen = true },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
             AnimatedVisibility(
                 visible = settingsOpen,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(300)) { it / 12 },
                 exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 12 },
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false })
+                    SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false },
+                        onAdjustSize = { drawer.snapClosed(); sizing = uiScale; settingsOpen = false },
+                    )
                 }
             }
             if (choosingWeatherApp) {

@@ -123,11 +123,13 @@ expect "Next alarm" settings
 # Favourites as names only, and the Gildroid apps as simple white icons.
 tap_row "Names only"
 tap_row "Simple icons"
-# The size setting: its preview, then cancelled.
+# The size setting: the real home screen with the size panel over it, then cancelled back to settings.
 tap_row "Size"
 shot size
-expect "Preview of the home screen at 100%" size-preview
+expect "Save" size-panel
+expect_home size-home
 tap_text "Cancel"
+expect "Next alarm" back-from-size
 shot settings-after
 adb shell input keyevent KEYCODE_BACK; sleep 2
 expect_home after-settings

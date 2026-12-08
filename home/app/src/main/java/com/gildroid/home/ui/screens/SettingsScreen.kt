@@ -4,7 +4,6 @@ package com.gildroid.home.ui.screens
 
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.TouchApp
-import com.gildroid.home.ui.components.SizeDialog
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.sizeLabel
 import com.gildroid.home.ui.components.weatherAppSummary
@@ -119,6 +118,7 @@ fun SettingsScreen(
     wordNerdInstalled: Boolean,
     weather: Weather,
     onBack: () -> Unit,
+    onAdjustSize: () -> Unit,
 ) {
     val context = LocalContext.current
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -137,8 +137,6 @@ fun SettingsScreen(
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     var showWeatherAppDialog by rememberSaveable { mutableStateOf(false) }
     val uiScale by settings.uiScale.collectAsStateWithLifecycle()
-    var showSizeDialog by rememberSaveable { mutableStateOf(false) }
-    val dockKeys by settings.dock.collectAsStateWithLifecycle()
     val weatherSource by settings.weather.collectAsStateWithLifecycle()
     val tempUnit by settings.tempUnit.collectAsStateWithLifecycle()
     val place by settings.place.collectAsStateWithLifecycle()
@@ -417,10 +415,10 @@ fun SettingsScreen(
 
             SectionHeader("Appearance")
             ListItem(
-                modifier = Modifier.clickable { showSizeDialog = true },
+                modifier = Modifier.clickable(onClick = onAdjustSize),
                 leadingContent = { Icon(Icons.Outlined.FormatSize, contentDescription = null) },
                 headlineContent = { Text("Size") },
-                supportingContent = { Text("${sizeLabel(uiScale)} · how big the clock, text and icons are") },
+                supportingContent = { Text("${sizeLabel(uiScale)} · how big the home screen and app drawer are") },
             )
             ListItem(
                 modifier = Modifier.clickable { showThemeDialog = true },
@@ -480,16 +478,6 @@ fun SettingsScreen(
             allApps, weatherApp,
             onSelect = { settings.setWeatherApp(it); showWeatherAppDialog = false },
             onDismiss = { showWeatherAppDialog = false },
-        )
-    }
-
-    if (showSizeDialog) {
-        val byKey = allApps.associateBy { it.key }
-        SizeDialog(
-            uiScale,
-            favourites = dockKeys.orEmpty().mapNotNull { byKey[it]?.label },
-            onSave = { settings.setUiScale(it); showSizeDialog = false },
-            onDismiss = { showSizeDialog = false },
         )
     }
 
