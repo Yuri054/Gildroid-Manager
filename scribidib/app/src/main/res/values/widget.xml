@@ -8,5 +8,5 @@
     <color name="widget_chip">#262E6B4F</color>
     <color name="widget_on_chip">#FF2E6B4F</color>
     <dimen name="widget_radius">24dp</dimen>
-    <string name="widget_description">Today's prompt and your writing streak</string>
+    <string name="widget_description">Today\'s prompt and your writing streak</string>
 </resources>

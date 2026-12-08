@@ -8,5 +8,5 @@
     <color name="widget_chip">#264A55B0</color>
     <color name="widget_on_chip">#FF4A55B0</color>
     <dimen name="widget_radius">24dp</dimen>
-    <string name="widget_description">Cards due, today's XP and your study streak</string>
+    <string name="widget_description">Cards due, today\'s XP and your study streak</string>
 </resources>
