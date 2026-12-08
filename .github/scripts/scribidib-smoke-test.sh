@@ -26,7 +26,11 @@ bounds_of() {
 }
 tap_text() {
   local b
-  b=$(bounds_of "$1") || { echo "::error::No \"$1\" to tap"; FAILED=1; return 1; }
+  b=$(bounds_of "$1") || {
+    echo "::error::No \"$1\" to tap"; FAILED=1
+    echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40
+    return 1
+  }
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
 }
@@ -37,10 +41,10 @@ tap 50 55
 adb shell input text "Testing%sScribidib%son%sthe%semulator"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
 shot written
-# The four tabs along the bottom: Journal, Calendar, Notes, then back to Today.
-tap 37 96 3; shot journal
-tap 62 96 3; shot calendar
-tap 87 96 3; shot notes
+# The four tabs along the bottom, by name: Journal, Calendar, Notes, then back to Today.
+tap_text "Journal"; sleep 1; shot journal
+tap_text "Calendar"; sleep 1; shot calendar
+tap_text "Notes"; sleep 1; shot notes
 # Write a note, pin it, and come back to the list.
 tap_text "New note"; sleep 1
 adb shell input text "Groceries"; sleep 1
@@ -52,7 +56,7 @@ shot note
 tap_text "Back"
 dump | grep -q 'Groceries' || { echo "::error::The note isn't in the list"; FAILED=1; }
 shot notes-list
-tap 12 96 3
+tap_text "Today"; sleep 1
 # Settings, from the top bar, then back.
 tap 93 7 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
