@@ -69,7 +69,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,22 +215,30 @@ fun HomeScreen(
             }
             Spacer(Modifier.weight(1f))
             if (family.isNotEmpty()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                ) {
-                    for (app in family) {
-                        AppTile(
-                            app,
-                            iconSize = if (simpleIcons) 34.dp else 40.dp,
-                            labelStyle = null,
-                            onOpen = onOpen,
-                            modifier = Modifier.width(56.dp),
-                            simpleTint = if (simpleIcons) wallpaperInk(darkText) else null,
-                            menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
-                        )
+                // All of them in view, no scrolling: tiles narrow to fit, and past
+                // about seven to a row they wrap into rows of even length.
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val perRow = (maxWidth / MIN_TILE).toInt().coerceAtLeast(1)
+                    val rows = (family.size + perRow - 1) / perRow
+                    val rowSize = (family.size + rows - 1) / rows
+                    val tile = minOf(MAX_TILE, maxWidth / rowSize)
+                    val icon = minOf(if (simpleIcons) 34.dp else 40.dp, tile - 8.dp)
+                    Column(Modifier.fillMaxWidth()) {
+                        for (row in family.chunked(rowSize)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                for (app in row) {
+                                    AppTile(
+                                        app,
+                                        iconSize = icon,
+                                        labelStyle = null,
+                                        onOpen = onOpen,
+                                        modifier = Modifier.width(tile),
+                                        simpleTint = if (simpleIcons) wallpaperInk(darkText) else null,
+                                        menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -492,6 +500,10 @@ private fun ShortcutGlyph(
         Icon(painterResource(icon), contentDescription = null, tint = wallpaperInk(darkText), modifier = Modifier.size(30.dp))
     }
 }
+
+/** Widths of a Gildroid app's tile: as wide as it gets, and as narrow before the row wraps. */
+private val MAX_TILE = 60.dp
+private val MIN_TILE = 46.dp
 
 /** The colour of text and glyphs on the wallpaper. */
 fun wallpaperInk(darkText: Boolean): Color = if (darkText) Color(0xDE000000) else Color.White
