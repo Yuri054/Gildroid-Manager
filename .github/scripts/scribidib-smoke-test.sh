@@ -13,6 +13,23 @@ sleep 8
 read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); sleep "${3:-2}"; }
 shot() { adb exec-out screencap -p > "shot-$1.png"; }
+FAILED=0
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+bounds_of() {
+  local try b
+  for try in 1 2 3 4 5; do
+    b=$(dump | tr '>' '\n' | grep -m1 -E "(text|content-desc)=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$b" ] && { echo "$b"; return 0; }
+    sleep 2
+  done
+  return 1
+}
+tap_text() {
+  local b
+  b=$(bounds_of "$1") || { echo "::error::No \"$1\" to tap"; FAILED=1; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+}
 
 shot today
 # Write in today's entry (the text area sits below the prompt card).
@@ -20,10 +37,22 @@ tap 50 55
 adb shell input text "Testing%sScribidib%son%sthe%semulator"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
 shot written
-# The three tabs along the bottom: Journal, Calendar, then back to Today.
-tap 50 96 3; shot journal
-tap 83 96 3; shot calendar
-tap 17 96 3
+# The four tabs along the bottom: Journal, Calendar, Notes, then back to Today.
+tap 37 96 3; shot journal
+tap 62 96 3; shot calendar
+tap 87 96 3; shot notes
+# Write a note, pin it, and come back to the list.
+tap_text "New note"; sleep 1
+adb shell input text "Groceries"; sleep 1
+adb shell input keyevent KEYCODE_ENTER; sleep 1   # on to the note itself
+adb shell input text "Eggs%sand%sbread"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
+tap_text "Pin"
+shot note
+tap_text "Back"
+dump | grep -q 'Groceries' || { echo "::error::The note isn't in the list"; FAILED=1; }
+shot notes-list
+tap 12 96 3
 # Settings, from the top bar, then back.
 tap 93 7 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
@@ -39,4 +68,5 @@ if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; the
   grep -A 60 "FATAL EXCEPTION" logcat.txt || grep -iE "$PKG|AndroidRuntime" logcat.txt | tail -80
   exit 1
 fi
+[ "$FAILED" = 0 ] || exit 1
 echo "Scribidib is running."

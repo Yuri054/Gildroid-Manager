@@ -41,7 +41,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -93,6 +95,8 @@ import com.scribidib.app.ui.components.longDate
 import com.scribidib.app.ui.screens.CalendarScreen
 import com.scribidib.app.ui.screens.EntryEditor
 import com.scribidib.app.ui.screens.JournalScreen
+import com.scribidib.app.ui.screens.NoteEditor
+import com.scribidib.app.ui.screens.NotesScreen
 import com.scribidib.app.ui.screens.SettingsScreen
 import com.scribidib.app.ui.theme.ScribidibTheme
 import com.scribidib.app.ui.theme.WritingFont
@@ -238,11 +242,14 @@ private const val ROUTE_JOURNAL = "journal"
 private const val ROUTE_CALENDAR = "calendar"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ENTRY = "entry/"
+private const val ROUTE_NOTES = "notes"
+private const val ROUTE_NOTE = "note/"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     TODAY(ROUTE_TODAY, "Today", Icons.Outlined.EditNote, Icons.Filled.EditNote),
     JOURNAL(ROUTE_JOURNAL, "Journal", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
     CALENDAR(ROUTE_CALENDAR, "Calendar", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
+    NOTES(ROUTE_NOTES, "Notes", Icons.AutoMirrored.Outlined.StickyNote2, Icons.AutoMirrored.Filled.StickyNote2),
 }
 
 @Composable
@@ -315,6 +322,14 @@ private fun ScribidibUi(journal: Journal, settings: Settings) {
                         val day = LocalDate.ofEpochDay(r.removePrefix(ROUTE_ENTRY).toLong())
                         EntryScreen(journal, settings, day, today, onBack = ::back)
                     }
+                    r.startsWith(ROUTE_NOTE) -> NoteEditor(journal, r.removePrefix(ROUTE_NOTE).toLong(), onBack = ::back)
+                    r == ROUTE_NOTES -> NotesScreen(
+                        journal,
+                        onOpen = { navigate(ROUTE_NOTE + it) },
+                        onNew = { navigate(ROUTE_NOTE + journal.newNoteId()) },
+                        onOpenSettings = { navigate(ROUTE_SETTINGS) },
+                        modifier = tabModifier,
+                    )
                     r == ROUTE_JOURNAL -> JournalScreen(journal, ::open, { navigate(ROUTE_SETTINGS) }, tabModifier)
                     r == ROUTE_CALENDAR -> CalendarScreen(journal, today, ::open, { navigate(ROUTE_SETTINGS) }, tabModifier)
                     else -> TodayScreen(journal, settings, today, { navigate(ROUTE_SETTINGS) }, tabModifier)
@@ -325,7 +340,7 @@ private fun ScribidibUi(journal: Journal, settings: Settings) {
 }
 
 private fun depth(route: String): Int = when (route) {
-    ROUTE_TODAY, ROUTE_JOURNAL, ROUTE_CALENDAR -> 0
+    ROUTE_TODAY, ROUTE_JOURNAL, ROUTE_CALENDAR, ROUTE_NOTES -> 0
     else -> 1
 }
 

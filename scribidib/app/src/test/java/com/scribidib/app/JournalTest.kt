@@ -5,6 +5,7 @@ import com.scribidib.app.data.Entry
 import com.scribidib.app.data.EntrySummary
 import com.scribidib.app.data.JournalDb
 import com.scribidib.app.data.Mood
+import com.scribidib.app.data.Note
 import com.scribidib.app.data.Prompts
 import com.scribidib.app.data.Reminder
 import com.scribidib.app.data.Stats
@@ -194,5 +195,39 @@ class JournalTest {
         assertTrue(Entry(LocalDate.MIN, "prompt", "  ", null, emptyList(), 0, 0).isEmpty)
         assertFalse(Entry(LocalDate.MIN, null, "", Mood.OKAY, emptyList(), 0, 0).isEmpty)
         assertFalse(Entry(LocalDate.MIN, null, "", null, emptyList(), 0, 0, listOf("p.jpg")).isEmpty)
+    }
+
+    @Test
+    fun notesSearchAndOrder() {
+        val n = Note(1, "Shopping list", "Eggs, Bread and coffee")
+        assertTrue(n.matches(""))
+        assertTrue(n.matches("bread SHOPPING"))
+        assertFalse(n.matches("bread milk"))
+        assertTrue(Note(2, " ", "\n").isEmpty)
+        assertFalse(Note(2, "", "x").isEmpty)
+        val old = Note(1, "a", updatedAt = 10)
+        val new = Note(2, "b", updatedAt = 20)
+        val pinned = Note(3, "c", pinned = true, updatedAt = 5)
+        assertEquals(listOf(pinned, new, old), listOf(old, new, pinned).sortedWith(Note.order))
+    }
+
+    @Test
+    fun backupKeepsNotes() {
+        val entries = listOf(Entry(LocalDate.of(2026, 5, 2), null, "Words", null, emptyList(), 3, 4))
+        val notes = listOf(
+            Note(100, "Ideas", "One\nTwo \"quoted\"", pinned = true, createdAt = 100, updatedAt = 200),
+            Note(101, "", "Body only", createdAt = 101, updatedAt = 101),
+        )
+        val json = Backup.write(entries, notes)
+        assertEquals(entries, Backup.read(json))
+        assertEquals(notes, Backup.readNotes(json))
+        // Older backups have no notes.
+        assertEquals(emptyList<Note>(), Backup.readNotes(Backup.write(entries)))
+
+        val out = java.io.ByteArrayOutputStream()
+        Backup.writeZip(entries, out, notes) { error("no photos") }
+        val all = Backup.readAll(out.toByteArray().inputStream()) { _, _ -> error("no photos") }
+        assertEquals(entries, all.entries)
+        assertEquals(notes, all.notes)
     }
 }

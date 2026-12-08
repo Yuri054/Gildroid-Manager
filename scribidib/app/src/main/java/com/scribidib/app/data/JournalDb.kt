@@ -11,9 +11,9 @@ import java.time.LocalDate
 /**
  * The journal, in SQLite. Entries are keyed by day (epoch day). A full-text index
  * (FTS4) over the text, prompt and tags makes search instant however long the
- * journal gets.
+ * journal gets. Notes sit beside the entries, in their own table.
  */
-class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 2) {
+class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 3) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -34,6 +34,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                 word TEXT
             )""",
         )
+        createNotes(db)
         // unicode61 folds accents and non-English case; fall back if a device lacks it.
         try {
             db.execSQL("CREATE VIRTUAL TABLE entries_fts USING fts4(body, prompt, tags, tokenize=unicode61)")
@@ -47,6 +48,53 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
             db.execSQL("ALTER TABLE entries ADD COLUMN photos TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE entries ADD COLUMN word TEXT")
         }
+        if (oldVersion < 3) createNotes(db)
+    }
+
+    private fun createNotes(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS notes (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                pinned INTEGER NOT NULL DEFAULT 0,
+                created INTEGER NOT NULL,
+                updated INTEGER NOT NULL
+            )""",
+        )
+    }
+
+    fun notes(): List<Note> =
+        readableDatabase.rawQuery("SELECT id, title, body, pinned, created, updated FROM notes", null).use { c ->
+            buildList(c.count) {
+                while (c.moveToNext()) {
+                    add(Note(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) != 0, c.getLong(4), c.getLong(5)))
+                }
+            }.sortedWith(Note.order)
+        }
+
+    /** Saves [note], or deletes it if it's empty. */
+    fun putNote(note: Note) {
+        if (note.isEmpty) {
+            deleteNote(note.id)
+            return
+        }
+        writableDatabase.insertWithOnConflict(
+            "notes", null,
+            ContentValues().apply {
+                put("id", note.id)
+                put("title", note.title)
+                put("body", note.body)
+                put("pinned", if (note.pinned) 1 else 0)
+                put("created", note.createdAt)
+                put("updated", note.updatedAt)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    fun deleteNote(id: Long) {
+        writableDatabase.delete("notes", "id = ?", arrayOf(id.toString()))
     }
 
     fun get(day: LocalDate): Entry? =

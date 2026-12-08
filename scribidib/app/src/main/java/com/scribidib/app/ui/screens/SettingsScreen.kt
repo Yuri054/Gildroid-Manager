@@ -133,7 +133,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
             }
             say(
                 result.fold(
-                    onSuccess = { if (it == 1) "Exported 1 entry" else "Exported $it entries" },
+                    onSuccess = { "Exported " + counted(it) },
                     onFailure = { "Couldn't export: ${it.message ?: "unknown error"}" },
                 ),
             )
@@ -149,13 +149,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
             }
             say(
                 result.fold(
-                    onSuccess = {
-                        when (it) {
-                            0 -> "Nothing new to import"
-                            1 -> "Imported 1 entry"
-                            else -> "Imported $it entries"
-                        }
-                    },
+                    onSuccess = { if (it.entries + it.notes == 0) "Nothing new to import" else "Imported " + counted(it) },
                     onFailure = { if (it is IllegalArgumentException) it.message ?: "" else "Couldn't read that file" },
                 ),
             )
@@ -278,7 +272,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
                 modifier = Modifier.clickable { importer.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream", "text/plain")) },
                 leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
                 headlineContent = { Text("Import journal") },
-                supportingContent = { Text("Add entries from an export. Where a day is in both, the newer one is kept") },
+                supportingContent = { Text("Add entries and notes from an export. Where one is in both, the newer one is kept") },
             )
 
             SectionHeader("Appearance")
@@ -357,5 +351,15 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
             },
             confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** "3 entries and 1 note", leaving out notes when there are none. */
+private fun counted(c: com.scribidib.app.data.Journal.Counts): String {
+    val entries = if (c.entries == 1) "1 entry" else "${c.entries} entries"
+    return when (c.notes) {
+        0 -> entries
+        1 -> "$entries and 1 note"
+        else -> "$entries and ${c.notes} notes"
     }
 }
