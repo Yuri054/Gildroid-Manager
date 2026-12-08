@@ -19,12 +19,17 @@ on:
       - ".github/scripts/lingwah-smoke-test.sh"
       - "home/**"
       - ".github/workflows/home.yml"
+      - "ordelees/**"
+      - ".github/workflows/ordelees.yml"
+      - ".github/workflows/ordelees-data.yml"
+      - ".github/scripts/ordelees-smoke-test.sh"
       - ".github/scripts/home-smoke-test.sh"
   pull_request:
     paths-ignore:
       - "scribidib/**"
       - "lingwah/**"
       - "home/**"
+      - "ordelees/**"
   workflow_dispatch:
 
 permissions:

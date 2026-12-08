@@ -46,5 +46,15 @@
     "package": "io.github.yuri054.gildroidhome",
     "accent": "#C2603A",
     "tagPrefix": "home-"
+  },
+  {
+    "id": "ordelees",
+    "name": "Ordelees",
+    "summary": "A simple calorie tracker with goals and a weight log",
+    "description": "Count calories and macros with a diary of your meals. Search over 13,000 common foods built in, or millions of products online by name or barcode, and add your own foods in seconds. Set a goal from your height, weight and activity, track your weight on a smoothed trend, and bring in your runs and rides from Strava.",
+    "repo": "Yuri054/Gildroid-Manager",
+    "package": "io.github.yuri054.ordelees",
+    "accent": "#B23A5B",
+    "tagPrefix": "ordelees-"
   }
 ]

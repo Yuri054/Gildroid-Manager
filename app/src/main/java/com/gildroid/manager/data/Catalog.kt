@@ -110,6 +110,19 @@ object Catalog {
             accent = 0xFFC2603AL,
             tagPrefix = "home-",
         ),
+        CatalogApp(
+            id = "ordelees",
+            name = "Ordelees",
+            summary = "A simple calorie tracker with goals and a weight log",
+            description = "Count calories and macros with a diary of your meals. Search over 13,000 common " +
+                "foods built in, or millions of products online by name or barcode, and add your own " +
+                "foods in seconds. Set a goal from your height, weight and activity, track your " +
+                "weight on a smoothed trend, and bring in your runs and rides from Strava.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.ordelees",
+            accent = 0xFFB23A5BL,
+            tagPrefix = "ordelees-",
+        ),
         self,
     )
 

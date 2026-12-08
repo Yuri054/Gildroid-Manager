@@ -42,6 +42,7 @@ private fun bundledIcon(appId: String): Int? = when (appId) {
     "scribidib" -> R.drawable.app_scribidib
     "lingwah" -> R.drawable.app_lingwah
     "gildroid-home" -> R.drawable.app_gildroid_home
+    "ordelees" -> R.drawable.app_ordelees
     "gildroid-manager" -> R.drawable.ic_launcher_foreground
     else -> null
 }
