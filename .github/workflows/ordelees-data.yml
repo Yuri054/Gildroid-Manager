@@ -1,0 +1,43 @@
+# Rebuilds Ordelees' bundled food list (ordelees/app/src/main/assets/foods.tsv.gz)
+# from USDA FoodData Central: SR Legacy (generic foods) and FNDDS (foods as eaten).
+# The result is printed gzip+base64 in the log between BEGIN-FOODS and END-FOODS,
+# and uploaded as an artifact; commit it as the asset.
+name: Ordelees food data
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ordelees-data.yml"
+      - "ordelees/tools/usda_to_tsv.py"
+  workflow_dispatch:
+
+jobs:
+  foods:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download FoodData Central
+        run: |
+          mkdir -p "$RUNNER_TEMP/fdc" && cd "$RUNNER_TEMP/fdc"
+          base=https://fdc.nal.usda.gov/fdc-datasets
+          get() { curl -fsSL --retry 3 -o "$1.zip" "$base/$2" && unzip -q -o "$1.zip" -d "$1" && echo "got $2"; }
+          get sr FoodData_Central_sr_legacy_food_csv_2018-04.zip
+          for f in FoodData_Central_survey_food_csv_2024-10-31.zip FoodData_Central_survey_food_csv_2022-10-28.zip FoodData_Central_survey_food_csv_2021-10-28.zip; do
+            get survey "$f" && break || echo "no $f"
+          done
+          find . -name food.csv
+      - name: Convert
+        run: |
+          dirs=$(find "$RUNNER_TEMP/fdc" -name food.csv -printf '%h\n')
+          python3 ordelees/tools/usda_to_tsv.py "$RUNNER_TEMP/foods.tsv" $dirs
+          gzip -9 -n -c "$RUNNER_TEMP/foods.tsv" > "$RUNNER_TEMP/foods.tsv.gz"
+          ls -l "$RUNNER_TEMP"/foods.tsv*
+          sha256sum "$RUNNER_TEMP/foods.tsv.gz"
+          grep -iE "^[A-Z]+	(Apples, raw, with skin|Pizza, cheese|Banana, raw|Bananas, raw)	" "$RUNNER_TEMP/foods.tsv" || true
+          echo BEGIN-FOODS
+          base64 -w 2000 "$RUNNER_TEMP/foods.tsv.gz"
+          echo END-FOODS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foods
+          path: ${{ runner.temp }}/foods.tsv.gz
