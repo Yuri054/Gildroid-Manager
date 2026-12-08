@@ -41,6 +41,10 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlin.math.abs
 import kotlin.math.sign
 import android.os.BatteryManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.SwapHoriz
+import com.gildroid.home.data.IconOrder
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
@@ -146,17 +150,16 @@ fun HomeScreen(
     darkText: Boolean,
     word: WordOfTheDay?,
     wordNerd: LaunchableApp?,
-    family: List<LaunchableApp>,
+    icons: List<HomeIcon>,
     favourites: List<LaunchableApp>,
     showFavourites: Boolean,
     favouriteStyle: FavouriteStyle,
     simpleIcons: Boolean,
-    phone: LaunchableApp?,
-    browser: LaunchableApp?,
-    onChooseBrowser: () -> Unit,
-    showMusic: Boolean,
-    onMusic: (android.graphics.Rect?) -> Unit,
-    onChooseMusic: () -> Unit,
+    /** Arranging the icons: taps pick an icon up and put it down, instead of opening it. */
+    arranging: Boolean,
+    picked: String?,
+    onArrangeTap: (String) -> Unit,
+    onArrange: () -> Unit,
     showAlarm: Boolean,
     weather: WeatherState,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
@@ -169,8 +172,12 @@ fun HomeScreen(
     Box(
         modifier
             .fillMaxSize()
-            .homeGestures(drawer, onPullDown = { expandNotifications(context) })
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) },
+            .then(
+                if (arranging) Modifier
+                else Modifier
+                    .homeGestures(drawer, onPullDown = { expandNotifications(context) })
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) },
+            ),
     ) {
         Column(
             Modifier
@@ -217,47 +224,50 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (family.isNotEmpty()) {
+            if (icons.isNotEmpty()) {
                 // All of them in view, no scrolling: tiles narrow to fit, and past
-                // about seven to a row they wrap into rows of even length.
+                // about nine to a row they wrap into rows of even length.
+                val ink = wallpaperInk(darkText)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val perRow = (maxWidth / MIN_TILE).toInt().coerceAtLeast(1)
-                    val rows = (family.size + perRow - 1) / perRow
-                    val rowSize = (family.size + rows - 1) / rows
+                    val rows = (icons.size + perRow - 1) / perRow
+                    val rowSize = (icons.size + rows - 1) / rows
                     val tile = minOf(MAX_TILE, maxWidth / rowSize)
-                    val icon = minOf(if (simpleIcons) 34.dp else 40.dp, tile - 8.dp)
+                    val glyph = minOf(34.dp, tile - 6.dp)
+                    val colour = minOf(40.dp, tile - 6.dp)
                     Column(Modifier.fillMaxWidth()) {
-                        for (row in family.chunked(rowSize)) {
+                        for (row in icons.chunked(rowSize)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                for (app in row) {
-                                    AppTile(
-                                        app,
-                                        iconSize = icon,
-                                        labelStyle = null,
-                                        onOpen = onOpen,
-                                        modifier = Modifier.width(tile),
-                                        simpleTint = if (simpleIcons) wallpaperInk(darkText) else null,
-                                        menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
-                                    )
+                                for (icon in row) {
+                                    val mark = Modifier
+                                        .width(tile)
+                                        .then(
+                                            when {
+                                                !arranging -> Modifier
+                                                icon.id == picked -> Modifier.background(ink.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                                                else -> Modifier.border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                            },
+                                        )
+                                    when (icon) {
+                                        is HomeIcon.App -> AppTile(
+                                            icon.app,
+                                            iconSize = if (simpleIcons) glyph else colour,
+                                            labelStyle = null,
+                                            onOpen = if (arranging) { _, _ -> onArrangeTap(icon.id) } else onOpen,
+                                            modifier = mark,
+                                            simpleTint = if (simpleIcons) ink else null,
+                                            menu = if (arranging) null else { bounds, dismiss -> AppMenu(icon.app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
+                                        )
+                                        is HomeIcon.Shortcut -> ShortcutGlyph(
+                                            icon.glyph, icon.label, darkText, glyph,
+                                            onClick = if (arranging) { _ -> onArrangeTap(icon.id) } else icon.onClick,
+                                            onLongPress = if (arranging) null else icon.onLongPress,
+                                            modifier = mark,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-            }
-            if (phone != null || browser != null || showMusic) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = if (family.isNotEmpty()) 12.dp else 0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
-                ) {
-                    if (phone != null) {
-                        ShortcutGlyph(R.drawable.glyph_phone, "Phone", darkText, onClick = { onOpen(phone, it) })
-                    }
-                    if (showMusic) {
-                        ShortcutGlyph(R.drawable.glyph_music, "Music", darkText, onClick = onMusic, onLongPress = onChooseMusic)
-                    }
-                    if (browser != null) {
-                        ShortcutGlyph(R.drawable.glyph_browser, "Browser", darkText, onClick = { onOpen(browser, it) }, onLongPress = onChooseBrowser)
                     }
                 }
             }
@@ -287,6 +297,11 @@ fun HomeScreen(
                         text = { Text("All apps") },
                         leadingIcon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
                         onClick = { menuAt = null; drawer.open() },
+                    )
+                    if (icons.size > 1) DropdownMenuItem(
+                        text = { Text("Arrange icons") },
+                        leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
+                        onClick = { menuAt = null; onArrange() },
                     )
                     DropdownMenuItem(
                         text = { Text("Home settings") },
@@ -474,9 +489,29 @@ private fun Glance(
     }
 }
 
+/** An icon in the set along the bottom: a Gildroid app, or the phone, music or browser button. */
+@Immutable
+sealed interface HomeIcon {
+    /** Stable, for saving the order: the app's package name, or one of [IconOrder]'s. */
+    val id: String
+
+    data class App(val app: LaunchableApp) : HomeIcon {
+        override val id: String get() = app.packageName
+    }
+
+    data class Shortcut(
+        override val id: String,
+        val glyph: Int,
+        val label: String,
+        val onClick: (android.graphics.Rect?) -> Unit,
+        /** Choosing its app, for the music and browser buttons. */
+        val onLongPress: (() -> Unit)? = null,
+    ) : HomeIcon
+}
+
 /**
- * A flat button on the wallpaper, like the phone under the Gildroid apps.
- * Long-press runs [onLongPress], when there is one (choosing the browser).
+ * A flat button on the wallpaper, like the phone, the size of a Gildroid app's tile.
+ * Long-press runs [onLongPress], when there is one (choosing the app it opens).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -484,14 +519,15 @@ private fun ShortcutGlyph(
     icon: Int,
     label: String,
     darkText: Boolean,
+    size: androidx.compose.ui.unit.Dp,
     onClick: (android.graphics.Rect?) -> Unit,
     onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val bounds = remember { ScreenBounds() }
     Box(
-        Modifier
-            .size(56.dp)
-            .clip(CircleShape)
+        modifier
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClickLabel = "Open ${label.lowercase()}",
                 onLongClickLabel = if (onLongPress != null) "Choose the ${label.lowercase()} app" else null,
@@ -499,16 +535,17 @@ private fun ShortcutGlyph(
                 onClick = { onClick(bounds.rect()) },
             )
             .onPlaced { bounds.coordinates = it }
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label }
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = wallpaperInk(darkText), modifier = Modifier.size(30.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = wallpaperInk(darkText), modifier = Modifier.size(size))
     }
 }
 
 /** Widths of a Gildroid app's tile: as wide as it gets, and as narrow before the row wraps. */
 private val MAX_TILE = 60.dp
-private val MIN_TILE = 46.dp
+private val MIN_TILE = 40.dp
 
 /** The colour of text and glyphs on the wallpaper. */
 fun wallpaperInk(darkText: Boolean): Color = if (darkText) Color(0xDE000000) else Color.White

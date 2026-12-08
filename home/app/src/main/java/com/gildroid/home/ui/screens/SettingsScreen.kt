@@ -3,6 +3,7 @@
 package com.gildroid.home.ui.screens
 
 import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TouchApp
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.sizeLabel
@@ -119,6 +120,7 @@ fun SettingsScreen(
     weather: Weather,
     onBack: () -> Unit,
     onAdjustSize: () -> Unit,
+    onArrangeIcons: () -> Unit,
 ) {
     val context = LocalContext.current
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -286,6 +288,12 @@ fun SettingsScreen(
                     trailingContent = { Switch(checked = simpleIcons, onCheckedChange = settings::setSimpleIcons) },
                 )
             }
+            ListItem(
+                modifier = Modifier.clickable(onClick = onArrangeIcons),
+                leadingContent = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
+                headlineContent = { Text("Arrange icons") },
+                supportingContent = { Text("Put the Gildroid apps and the phone, music and browser buttons in any order") },
+            )
             ListItem(
                 modifier = Modifier.clickable { settings.setShowPhone(!showPhone) },
                 leadingContent = { Icon(painterResource(R.drawable.glyph_phone), contentDescription = null) },

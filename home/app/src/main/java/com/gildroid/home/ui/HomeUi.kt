@@ -52,6 +52,10 @@ import com.gildroid.home.ui.components.BrowserDialog
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.MusicDialog
 import com.gildroid.home.ui.components.SizePanel
+import com.gildroid.home.ui.components.ArrangePanel
+import com.gildroid.home.ui.screens.HomeIcon
+import com.gildroid.home.data.IconOrder
+import com.gildroid.home.R
 import com.gildroid.home.ui.components.scaledDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,6 +103,10 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val uiScale by settings.uiScale.collectAsStateWithLifecycle()
     // Adjusting the size: the scale being tried, over the real home screen; null otherwise.
     var sizing by rememberSaveable { mutableStateOf<Float?>(null) }
+    val iconOrder by settings.iconOrder.collectAsStateWithLifecycle()
+    // Arranging the icons along the bottom, and the one picked up to move.
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -141,6 +149,8 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         resets.collect { reset ->
             settingsOpen = false
             sizing = null
+            arranging = false
+            picked = null
             if (reset == Reset.ANIMATED) drawer.close() else drawer.snapClosed()
         }
     }
@@ -229,10 +239,41 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     BackHandler {
         when {
             sizing != null -> { sizing = null; settingsOpen = true }
+            arranging -> { arranging = false; picked = null }
             settingsOpen -> settingsOpen = false
             !drawer.isClosed -> drawer.close()
             else -> Unit
         }
+    }
+
+    // The icons along the bottom: the Gildroid apps and the phone, music and browser
+    // buttons, as one set in the order chosen (by default, the apps then the buttons).
+    val iconsById = LinkedHashMap<String, HomeIcon>()
+    if (showFamily) family.forEach { iconsById[it.packageName] = HomeIcon.App(it) }
+    phone?.let { p -> iconsById[IconOrder.PHONE] = HomeIcon.Shortcut(IconOrder.PHONE, R.drawable.glyph_phone, "Phone", { b -> open(p, b) }) }
+    if (musicChoice != Settings.MUSIC_OFF) {
+        iconsById[IconOrder.MUSIC] = HomeIcon.Shortcut(
+            IconOrder.MUSIC, R.drawable.glyph_music, "Music",
+            onClick = { b -> val m = music; if (m != null) open(m, b) else { openMusicAfter = true; choosingMusic = true } },
+            onLongPress = { openMusicAfter = false; choosingMusic = true },
+        )
+    }
+    browser?.let { br ->
+        iconsById[IconOrder.BROWSER] = HomeIcon.Shortcut(
+            IconOrder.BROWSER, R.drawable.glyph_browser, "Browser",
+            onClick = { b -> open(br, b) },
+            onLongPress = { choosingBrowser = true },
+        )
+    }
+    val icons = IconOrder.arrange(iconsById.keys.toList(), iconOrder).map { iconsById.getValue(it) }
+    fun arrangeTap(id: String) {
+        val from = picked
+        if (from == null) { picked = id; return }
+        if (from != id) {
+            val ids = icons.map { it.id }
+            settings.setIconOrder(IconOrder.toSave(IconOrder.move(ids, from, ids.indexOf(id)), iconOrder))
+        }
+        picked = null
     }
 
     val lift = with(LocalDensity.current) { 48.dp.toPx() }
@@ -251,20 +292,15 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 darkText = darkText,
                 word = if (showWord) word else null,
                 wordNerd = wordNerd,
-                family = if (showFamily) family else emptyList(),
+                icons = icons,
                 favourites = dock,
                 showFavourites = showFavourites,
                 favouriteStyle = favouriteStyle,
                 simpleIcons = simpleIcons,
-                phone = phone,
-                browser = browser,
-                onChooseBrowser = { choosingBrowser = true },
-                showMusic = musicChoice != Settings.MUSIC_OFF,
-                onMusic = { bounds ->
-                    val m = music
-                    if (m != null) open(m, bounds) else { openMusicAfter = true; choosingMusic = true }
-                },
-                onChooseMusic = { openMusicAfter = false; choosingMusic = true },
+                arranging = arranging,
+                picked = picked,
+                onArrangeTap = ::arrangeTap,
+                onArrange = { picked = null; arranging = true },
                 showAlarm = showAlarm,
                 weather = weather,
                 onOpen = ::open,
@@ -297,6 +333,15 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     },
             )
             }
+            if (arranging) {
+                ArrangePanel(
+                    pickedLabel = icons.firstOrNull { it.id == picked }?.let { (it as? HomeIcon.App)?.app?.label ?: (it as? HomeIcon.Shortcut)?.label },
+                    canReset = iconOrder != null,
+                    onReset = { settings.setIconOrder(null); picked = null },
+                    onDone = { arranging = false; picked = null },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
             val trying = sizing
             if (trying != null) {
                 // The home screen is only to look at while the size is being chosen.
@@ -321,6 +366,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false },
                         onAdjustSize = { drawer.snapClosed(); sizing = uiScale; settingsOpen = false },
+                        onArrangeIcons = { drawer.snapClosed(); picked = null; arranging = true; settingsOpen = false },
                     )
                 }
             }

@@ -151,6 +151,20 @@ fi
 if bounds_of "Phone" >/dev/null; then echo "Phone button shown"; else echo "::warning::No phone button. On screen: $(on_screen)"; fi
 if bounds_of "Browser" >/dev/null; then echo "Browser button shown"; else echo "::warning::No browser button (no browser on this emulator?)"; fi
 
+# Arranging the icons: move the browser to where the phone is.
+pos() { local b; b=$(bounds_of "$1") || return 1; set -- $b; echo $(( $2 * 10000 + $1 )); }
+if bounds_of "Phone" >/dev/null && bounds_of "Browser" >/dev/null; then
+  adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
+  tap_text "Arrange icons"
+  expect "Done" arrange
+  tap_text "Browser"; tap_text "Phone"
+  shot arranged
+  if [ "$(pos Browser)" -lt "$(pos Phone)" ]; then echo "Browser moved before the phone"
+  else echo "::error::Arranging didn't move the browser before the phone"; FAILED=1; fi
+  tap_text "Done"
+  expect_home after-arrange
+fi
+
 # Open the drawer, rotate, and press home while it's open.
 swipe_up
 adb shell settings put system accelerometer_rotation 0

@@ -1,6 +1,7 @@
 package com.gildroid.home
 
 import com.gildroid.home.data.Gildroid
+import com.gildroid.home.data.IconOrder
 import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.data.search
 import com.gildroid.home.data.Weather
@@ -113,5 +114,26 @@ class HomeTest {
     fun everyFamilyAppHasAGlyph() {
         for (m in Gildroid.family) assertTrue(m.name, Gildroid.glyph(m.packageName) != null)
         assertEquals(Gildroid.family.size, Gildroid.family.mapNotNull { Gildroid.glyph(it.packageName) }.toSet().size)
+    }
+
+    @Test
+    fun iconOrderKeepsChoicesAndPlacesNewcomers() {
+        val all = listOf("wordnerd", "buchmory", IconOrder.PHONE, IconOrder.BROWSER)
+        assertEquals(all, IconOrder.arrange(all, null))
+        // Saved: browser first; a removed app is dropped; a new one goes at the end.
+        val saved = listOf(IconOrder.BROWSER, "gone", "wordnerd", IconOrder.PHONE)
+        assertEquals(listOf(IconOrder.BROWSER, "wordnerd", IconOrder.PHONE, "buchmory"), IconOrder.arrange(all, saved))
+    }
+
+    @Test
+    fun movingTakesThePlaceTapped() {
+        val order = listOf("a", "b", "c", "d")
+        // Forward: "a" to where "c" is.
+        assertEquals(listOf("b", "c", "a", "d"), IconOrder.move(order, "a", 2))
+        // Backward: "d" to where "b" is.
+        assertEquals(listOf("a", "d", "b", "c"), IconOrder.move(order, "d", 1))
+        assertEquals(order, IconOrder.move(order, "x", 0))
+        // Hidden icons keep their place in what's saved.
+        assertEquals(listOf("b", "a", IconOrder.MUSIC), IconOrder.toSave(listOf("b", "a"), listOf("a", IconOrder.MUSIC, "b")))
     }
 }

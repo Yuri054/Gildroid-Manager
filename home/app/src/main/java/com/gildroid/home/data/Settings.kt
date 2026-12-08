@@ -76,6 +76,15 @@ class Settings(context: Context) {
         prefs.edit().putString("browser", choice).apply()
     }
 
+    private val _iconOrder = MutableStateFlow(prefs.getString("icon_order", null)?.split('\n')?.filter { it.isNotEmpty() })
+    /** The order of the icons along the bottom (see [IconOrder]); null for the default. */
+    val iconOrder: StateFlow<List<String>?> = _iconOrder.asStateFlow()
+
+    fun setIconOrder(order: List<String>?) {
+        _iconOrder.value = order
+        prefs.edit().apply { if (order == null) remove("icon_order") else putString("icon_order", order.joinToString("\n")) }.apply()
+    }
+
     private val _music = MutableStateFlow(prefs.getString("music", null) ?: MUSIC_DEFAULT)
     /**
      * The music button under the Gildroid apps: [MUSIC_OFF], [MUSIC_DEFAULT] for the
