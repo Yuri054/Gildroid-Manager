@@ -64,7 +64,7 @@ expect_home() {
 # Taps a list row whose text starts with $1, scrolling down a little if it's not in view.
 tap_row() {
   local b try
-  for try in 1 2 3; do
+  for try in 1 2 3 4 5 6 7 8; do
     b=$(dump | tr '>' '\n' | grep -m1 -E "text=\"$1[^\"]*\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
     [ -n "$b" ] && break
     adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 40 / 100)) 400; sleep 1
