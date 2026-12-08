@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ordelees: a flat white glyph for the home screen's simple icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Open book, as in every Gildroid icon. -->
+    <path
+        android:pathData="M12,11.2C10,9.9 7,9.5 3.6,9.9V19.4C7,19 10,19.4 12,20.6C14,19.4 17,19 20.4,19.4V9.9C17,9.5 14,9.9 12,11.2ZM12,11.2V20.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <!-- An apple: food. -->
+    <path
+        android:pathData="M12,3.9C10.7,2.7 8.1,2.9 8.1,5.4C8.1,7.2 9.4,8.6 10.5,8.6C11.05,8.6 11.45,8.35 12,8.35C12.55,8.35 12.95,8.6 13.5,8.6C14.6,8.6 15.9,7.2 15.9,5.4C15.9,2.9 13.3,2.7 12,3.9Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12,3.9C12,3 12.3,2.2 12.8,1.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.7,2.7C13.3,1.4 14.7,1.1 15.7,1.5C15.1,2.7 13.8,3.1 12.7,2.7Z" />
+</vector>

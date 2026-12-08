@@ -14,6 +14,7 @@ object Gildroid {
         Member("com.buchmory.app", "Buchmory"),
         Member("io.github.yuri054.scribidib", "Scribidib"),
         Member("io.github.yuri054.lingwah", "Lingwah"),
+        Member("io.github.yuri054.ordelees", "Ordelees"),
         Member(MANAGER, "Gildroid Manager"),
     )
 
@@ -23,6 +24,7 @@ object Gildroid {
         "com.buchmory.app" to R.drawable.glyph_buchmory,
         "io.github.yuri054.scribidib" to R.drawable.glyph_scribidib,
         "io.github.yuri054.lingwah" to R.drawable.glyph_lingwah,
+        "io.github.yuri054.ordelees" to R.drawable.glyph_ordelees,
         MANAGER to R.drawable.glyph_manager,
     )
 
