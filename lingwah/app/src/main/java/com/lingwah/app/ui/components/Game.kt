@@ -398,7 +398,7 @@ fun ResultTile(label: String, value: String, color: Color, icon: @Composable () 
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = 14.dp),
+                .padding(horizontal = 6.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -406,9 +406,11 @@ fun ResultTile(label: String, value: String, color: Color, icon: @Composable () 
             Text(
                 value,
                 color = color,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 6.dp),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 4.dp),
             )
         }
     }
