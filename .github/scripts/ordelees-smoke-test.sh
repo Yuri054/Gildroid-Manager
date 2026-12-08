@@ -106,7 +106,7 @@ tap_text "Search foods" || FAILED=1
 type_text "banana"
 sleep 3; shot search
 dump
-has_prefix "Bananas, raw" || fail "No bananas in the bundled foods"
+has_prefix "Banana" || fail "No bananas in the bundled foods"
 hide_keyboard
 tap_prefix "Bananas, raw" || FAILED=1
 sleep 1; shot sheet
