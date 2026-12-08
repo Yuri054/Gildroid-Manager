@@ -123,6 +123,11 @@ expect "Next alarm" settings
 # Favourites as names only, and the Gildroid apps as simple white icons.
 tap_row "Names only"
 tap_row "Simple icons"
+# The size setting: its preview, then cancelled.
+tap_row "Size"
+shot size
+expect "Preview of the home screen at 100%" size-preview
+tap_text "Cancel"
 shot settings-after
 adb shell input keyevent KEYCODE_BACK; sleep 2
 expect_home after-settings
@@ -130,9 +135,19 @@ sleep 3; shot home-names
 # The weather beside the clock: a temperature like "61°F", if Open-Meteo could be reached.
 if dump | grep -qE '(text|content-desc)="[^"]*-?[0-9]+°[CF]'; then
   echo "Weather shown: $(dump | grep -oE '(text|content-desc)="[^"]*°[CF][^"]*"' | head -2 | tr '\n' ' ')"
+  # Tapping it the first time asks which app to open.
+  tap_text '[^"]*Open the forecast'
+  shot weather-app
+  expect "Weather app" weather-app
+  tap_text "Cancel"
+  expect_home after-weather-app
 else
   echo "::warning::No temperature on the home screen. On screen: $(on_screen)"
 fi
+
+# The phone and browser buttons under the Gildroid apps.
+if bounds_of "Phone" >/dev/null; then echo "Phone button shown"; else echo "::warning::No phone button. On screen: $(on_screen)"; fi
+if bounds_of "Browser" >/dev/null; then echo "Browser button shown"; else echo "::warning::No browser button (no browser on this emulator?)"; fi
 
 # Open the drawer, rotate, and press home while it's open.
 swipe_up

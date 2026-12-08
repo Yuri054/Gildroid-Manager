@@ -516,6 +516,10 @@ data class WeatherState(
     val problem: WeatherProblem?,
     val onAllowed: () -> Unit,
     val onRetry: () -> Unit,
+    /** Opens the chosen weather app (or asks which, the first time). */
+    val onOpen: (android.graphics.Rect?) -> Unit,
+    /** Asks which app tapping the weather opens. */
+    val onChooseApp: () -> Unit,
 )
 
 private fun weatherIcon(kind: WeatherKind): ImageVector = when (kind) {
@@ -536,6 +540,7 @@ private fun weatherIcon(kind: WeatherKind): ImageVector = when (kind) {
  * weather, a faint "Weather" that asks for what it needs: your rough location, or a
  * place chosen in settings.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings: () -> Unit) {
     if (state.source == WeatherSource.OFF) return
@@ -546,8 +551,9 @@ private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings:
         if (granted) state.onAllowed() else onOpenSettings()
     }
     val now = state.now
+    val bounds = remember { ScreenBounds() }
     val (icon, text, label, action) = when {
-        now != null -> Quad(weatherIcon(now.kind), now.text, "${now.kind.label}, ${now.text}. Open the forecast", { openForecast(context) })
+        now != null -> Quad(weatherIcon(now.kind), now.text, "${now.kind.label}, ${now.text}. Open the forecast", { state.onOpen(bounds.rect()) })
         state.problem == WeatherProblem.NEEDS_PERMISSION ->
             Quad(Icons.Outlined.Cloud, "Weather", "Show the weather where you are", { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) })
         state.problem == WeatherProblem.NEEDS_PLACE -> Quad(Icons.Outlined.Cloud, "Weather", "Choose a place for the weather", onOpenSettings)
@@ -559,7 +565,13 @@ private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings:
     Row(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = label, onClick = action)
+            .combinedClickable(
+                onClickLabel = label,
+                onLongClickLabel = "Choose the weather app",
+                onLongClick = state.onChooseApp,
+                onClick = action,
+            )
+            .onPlaced { bounds.coordinates = it }
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .alpha(if (now != null) 1f else 0.7f),
@@ -572,7 +584,8 @@ private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings:
 
 private data class Quad(val icon: ImageVector, val text: String, val label: String, val action: () -> Unit)
 
-private fun openForecast(context: Context) {
+/** A web search for the weather: what tapping the weather does if you choose no app. */
+fun openWebForecast(context: Context) {
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, "weather").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

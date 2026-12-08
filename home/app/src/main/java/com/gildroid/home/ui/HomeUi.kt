@@ -49,6 +49,9 @@ import com.gildroid.home.data.Apps
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.ui.components.BrowserDialog
+import com.gildroid.home.ui.components.WeatherAppDialog
+import com.gildroid.home.ui.screens.openWebForecast
+import com.gildroid.home.data.Settings
 import com.gildroid.home.ui.components.IconRenderSize
 import com.gildroid.home.ui.components.LocalApps
 import com.gildroid.home.ui.components.LocalIconVersion
@@ -87,6 +90,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val showPhone by settings.showPhone.collectAsStateWithLifecycle()
     val browserChoice by settings.browser.collectAsStateWithLifecycle()
+    val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
 
@@ -164,12 +168,24 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             }
         }
     }
+    var choosingWeatherApp by rememberSaveable { mutableStateOf(false) }
+    // Asked because the weather was tapped (not long-pressed): open the choice straight away.
+    var openWeatherAfter by rememberSaveable { mutableStateOf(false) }
     val weather = WeatherState(
         source = weatherSource,
         now = weatherNow,
         problem = weatherProblem,
         onAllowed = { weatherRetries++ },
         onRetry = { weatherRetries++ },
+        onOpen = { bounds ->
+            when (val choice = weatherApp) {
+                null -> { openWeatherAfter = true; choosingWeatherApp = true }
+                Settings.WEATHER_WEB -> openWebForecast(context)
+                // The chosen app, or (uninstalled since) the question again.
+                else -> list.firstOrNull { it.key == choice }?.let { open(it, bounds) } ?: run { openWeatherAfter = true; choosingWeatherApp = true }
+            }
+        },
+        onChooseApp = { openWeatherAfter = false; choosingWeatherApp = true },
     )
 
     // Draw every icon ahead of time, home screen first, so nothing pops in.
@@ -262,6 +278,20 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false })
                 }
+            }
+            if (choosingWeatherApp) {
+                WeatherAppDialog(
+                    list, weatherApp,
+                    onSelect = { choice ->
+                        settings.setWeatherApp(choice)
+                        choosingWeatherApp = false
+                        if (openWeatherAfter) {
+                            if (choice == Settings.WEATHER_WEB) openWebForecast(context)
+                            else list.firstOrNull { it.key == choice }?.let { open(it, null) }
+                        }
+                    },
+                    onDismiss = { choosingWeatherApp = false },
+                )
             }
             if (choosingBrowser) {
                 BrowserDialog(

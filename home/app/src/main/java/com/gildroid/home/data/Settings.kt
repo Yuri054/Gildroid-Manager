@@ -76,6 +76,27 @@ class Settings(context: Context) {
         prefs.edit().putString("browser", choice).apply()
     }
 
+    private val _weatherApp = MutableStateFlow(prefs.getString("weather_app", null))
+    /**
+     * What tapping the weather opens: an app's key, [WEATHER_WEB] for a web search,
+     * or null until the user has chosen (then the first tap asks).
+     */
+    val weatherApp: StateFlow<String?> = _weatherApp.asStateFlow()
+
+    fun setWeatherApp(choice: String) {
+        _weatherApp.value = choice
+        prefs.edit().putString("weather_app", choice).apply()
+    }
+
+    private val _uiScale = MutableStateFlow(prefs.getFloat("ui_scale", 1f).coerceIn(MIN_SCALE, MAX_SCALE))
+    /** How big everything is, against the phone's own display size: 1 is as the phone has it. */
+    val uiScale: StateFlow<Float> = _uiScale.asStateFlow()
+
+    fun setUiScale(scale: Float) {
+        _uiScale.value = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+        prefs.edit().putFloat("ui_scale", _uiScale.value).apply()
+    }
+
     private val _weather = MutableStateFlow(
         runCatching { WeatherSource.valueOf(prefs.getString("weather", null) ?: "") }.getOrDefault(WeatherSource.LOCATION),
     )
@@ -214,6 +235,9 @@ class Settings(context: Context) {
         const val MAX_DOCK = 8
         const val BROWSER_OFF = ""
         const val BROWSER_DEFAULT = "default"
+        const val WEATHER_WEB = "web"
+        const val MIN_SCALE = 0.8f
+        const val MAX_SCALE = 1.3f
         const val MIN_COLUMNS = 3
         const val MAX_COLUMNS = 6
     }
