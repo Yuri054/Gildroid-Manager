@@ -22,6 +22,7 @@ import com.ordelees.app.data.dailyKcal
 import com.ordelees.app.data.parseAmount
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -250,5 +251,27 @@ class OrdeleesTest {
         assertEquals(0, com.ordelees.app.data.ProgressProvider.streak(days, 23))
         assertEquals(3, com.ordelees.app.data.ProgressProvider.longest(days))
         assertEquals(0, com.ordelees.app.data.ProgressProvider.longest(emptySet()))
+    }
+
+    @Test
+    fun geminiFallsBackToStableFlashModels() {
+        val available = listOf(
+            "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+            "gemini-2.5-flash-image", "gemini-2.5-flash-preview-tts", "gemini-3-flash-preview",
+            "gemini-2.5-pro", "text-embedding-004",
+        )
+        assertEquals(
+            listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-3-flash-preview"),
+            Gemini.fallbacks(available, "gemini-flash-latest"),
+        )
+    }
+
+    @Test
+    fun geminiServerErrorsSayWhy() {
+        val overloaded = """{"error":{"code":503,"message":"The model is overloaded. Please try again later.","status":"UNAVAILABLE"}}"""
+        assertTrue(Gemini.errorMessage(HttpError(503, overloaded)).contains("overloaded"))
+        assertTrue(Gemini.errorMessage(HttpError(500, "")).contains("500"))
+        val loose = JSONObject(Gemini.requestBody("toast", null, strict = false))
+        assertFalse(loose.getJSONObject("generationConfig").has("responseSchema"))
     }
 }

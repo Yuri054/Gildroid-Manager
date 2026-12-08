@@ -25,7 +25,7 @@ data class GuessItem(
 }
 
 /** What Gemini made of a meal: the foods, and anything it wants to say about them. */
-data class MealGuess(val items: List<GuessItem>, val note: String?)
+data class MealGuess(val items: List<GuessItem>, val note: String?, val model: String? = null)
 
 /** A failure to show as is. */
 class GeminiError(message: String) : IOException(message)
@@ -56,8 +56,14 @@ object Gemini {
         If there is no food or drink at all, return no items and say why in the note.
     """.trimIndent()
 
+    /** The answer's shape in words, for when the request goes without a schema. */
+    private val SHAPE = """
+        Answer with JSON only, exactly like:
+        {"items":[{"name":"","portion":"","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium_mg":0}],"note":""}
+    """.trimIndent()
+
     /** The request body for generateContent. */
-    fun requestBody(description: String, jpeg: ByteArray?): String {
+    fun requestBody(description: String, jpeg: ByteArray?, strict: Boolean = true): String {
         val parts = JSONArray()
         if (jpeg != null) {
             parts.put(JSONObject().put("inline_data", JSONObject()
@@ -66,13 +72,14 @@ object Gemini {
         }
         val text = description.trim()
         parts.put(JSONObject().put("text", if (text.isEmpty()) "What is in this meal?" else "The meal: $text"))
+        val config = JSONObject()
+            .put("temperature", 0.2)
+            .put("responseMimeType", "application/json")
+        if (strict) config.put("responseSchema", schema())
         return JSONObject()
-            .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PROMPT))))
+            .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", if (strict) PROMPT else PROMPT + "\n" + SHAPE))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
-            .put("generationConfig", JSONObject()
-                .put("temperature", 0.2)
-                .put("responseMimeType", "application/json")
-                .put("responseSchema", schema()))
+            .put("generationConfig", config)
             .toString()
     }
 
@@ -150,7 +157,8 @@ object Gemini {
                     "Gemini didn't accept the API key. Check it in Settings."
                 e.code == 429 -> "Gemini's free limit is used up for now. Try again in a minute."
                 e.code == 404 -> "Gemini doesn't know that model. Check it in Settings."
-                e.code >= 500 -> "Gemini is busy. Try again in a moment."
+                e.code >= 500 && msg.isNotEmpty() -> "Gemini couldn't answer (${e.code}): ${msg.take(160)}"
+                e.code >= 500 -> "Gemini couldn't answer (HTTP ${e.code}). Try again in a moment."
                 msg.isNotEmpty() -> "Gemini: ${msg.take(160)}"
                 else -> "Gemini failed (HTTP ${e.code})"
             }
@@ -160,16 +168,73 @@ object Gemini {
         else -> "Couldn't reach Gemini (${e.message ?: e.javaClass.simpleName})"
     }
 
-    /** Asks Gemini about the meal. Blocking. */
+    /**
+     * Asks Gemini about the meal. Blocking. When Google answers with a server error (an
+     * overloaded or broken model), it tries again once, then without the answer schema, then
+     * with up to two other Flash models that the key can use.
+     */
     fun estimate(key: String, model: String, description: String, jpeg: ByteArray?): MealGuess {
-        val m = model.trim().ifEmpty { DEFAULT_MODEL }.removePrefix("models/")
-        val response = Http.postJson(
-            BASE + m + ":generateContent",
-            requestBody(description, jpeg),
-            mapOf("x-goog-api-key" to key.trim()),
+        val chosen = model.trim().ifEmpty { DEFAULT_MODEL }.removePrefix("models/")
+        val k = key.trim()
+        var last: Throwable? = null
+        fun attempt(m: String, strict: Boolean): MealGuess? = try {
+            parse(ask(k, m, description, jpeg, strict)).copy(model = m)
+        } catch (e: HttpError) {
+            if (!retryable(e)) throw e
+            last = e
+            null
+        }
+        attempt(chosen, strict = true)?.let { return it }
+        Thread.sleep(1_500)
+        attempt(chosen, strict = true)?.let { return it }
+        attempt(chosen, strict = false)?.let { return it }
+        val others = runCatching { fallbacks(listModels(k), chosen) }.getOrDefault(emptyList())
+        for (m in others.take(2)) attempt(m, strict = true)?.let { guess ->
+            val why = "Answered by $m because $chosen wasn't answering."
+            return guess.copy(note = listOfNotNull(guess.note, why).joinToString(" "))
+        }
+        throw last ?: GeminiError("Gemini didn't answer")
+    }
+
+    /** Server errors, and a model that has gone away: worth trying another way. */
+    private fun retryable(e: HttpError) = e.code >= 500 || e.code == 404
+
+    private fun ask(key: String, model: String, description: String, jpeg: ByteArray?, strict: Boolean): String =
+        Http.postJson(
+            BASE + model + ":generateContent",
+            requestBody(description, jpeg, strict),
+            mapOf("x-goog-api-key" to key),
             timeoutMs = 90_000,
         )
-        return parse(response)
+
+    /** The models this key can call generateContent on. */
+    private fun listModels(key: String): List<String> {
+        val o = JSONObject(Http.get(BASE.removeSuffix("/") + "?pageSize=200", mapOf("x-goog-api-key" to key)))
+        val arr = o.optJSONArray("models") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filter { m ->
+                val ways = m.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                (0 until ways.length()).any { ways.optString(it) == "generateContent" }
+            }
+            .map { it.optString("name").removePrefix("models/") }
+    }
+
+    /**
+     * Other Flash models to try, best first: stable before preview, newer before older,
+     * full Flash before Flash-Lite. Leaves out [chosen] and models not meant for text answers.
+     */
+    fun fallbacks(available: List<String>, chosen: String): List<String> {
+        val skip = listOf("image", "tts", "audio", "live", "embedding", "thinking", "exp", "robotics", "computer")
+        fun version(name: String) = Regex("""gemini-(\d+(?:\.\d+)?)""").find(name)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+        return available
+            .filter { it != chosen && it.startsWith("gemini-") && "flash" in it && skip.none { s -> s in it } }
+            .distinct()
+            .sortedWith(
+                compareBy<String> { "preview" in it }
+                    .thenByDescending { version(it) }
+                    .thenBy { "lite" in it }
+                    .thenBy { "latest" in it }
+                    .thenBy { it.length },
+            )
     }
 }
-
