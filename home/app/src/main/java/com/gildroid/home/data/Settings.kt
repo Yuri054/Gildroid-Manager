@@ -76,6 +76,18 @@ class Settings(context: Context) {
         prefs.edit().putString("browser", choice).apply()
     }
 
+    private val _music = MutableStateFlow(prefs.getString("music", null) ?: MUSIC_DEFAULT)
+    /**
+     * The music button under the Gildroid apps: [MUSIC_OFF], [MUSIC_DEFAULT] for the
+     * phone's default music app, or an app's key.
+     */
+    val music: StateFlow<String> = _music.asStateFlow()
+
+    fun setMusic(choice: String) {
+        _music.value = choice
+        prefs.edit().putString("music", choice).apply()
+    }
+
     private val _weatherApp = MutableStateFlow(prefs.getString("weather_app", null))
     /**
      * What tapping the weather opens: an app's key, [WEATHER_WEB] for a web search,
@@ -236,6 +248,8 @@ class Settings(context: Context) {
         const val BROWSER_OFF = ""
         const val BROWSER_DEFAULT = "default"
         const val WEATHER_WEB = "web"
+        const val MUSIC_OFF = "off"
+        const val MUSIC_DEFAULT = "default"
         const val MIN_SCALE = 0.8f
         const val MAX_SCALE = 1.3f
         const val MIN_COLUMNS = 3

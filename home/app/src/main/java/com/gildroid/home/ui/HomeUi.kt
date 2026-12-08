@@ -50,6 +50,7 @@ import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.ui.components.BrowserDialog
 import com.gildroid.home.ui.components.WeatherAppDialog
+import com.gildroid.home.ui.components.MusicDialog
 import com.gildroid.home.ui.screens.openWebForecast
 import com.gildroid.home.data.Settings
 import com.gildroid.home.ui.components.IconRenderSize
@@ -90,6 +91,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val showPhone by settings.showPhone.collectAsStateWithLifecycle()
     val browserChoice by settings.browser.collectAsStateWithLifecycle()
+    val musicChoice by settings.music.collectAsStateWithLifecycle()
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -114,6 +116,12 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         value = if (list.isNotEmpty()) repo.browserFor(browserChoice, list) else null
     }
     var choosingBrowser by rememberSaveable { mutableStateOf(false) }
+    val music by produceState<LaunchableApp?>(null, list, musicChoice) {
+        value = if (list.isNotEmpty()) repo.musicFor(musicChoice, list) else null
+    }
+    var choosingMusic by rememberSaveable { mutableStateOf(false) }
+    // Asked because the music button was tapped with no app to open: open the choice straight away.
+    var openMusicAfter by rememberSaveable { mutableStateOf(false) }
 
     fun open(target: LaunchableApp, bounds: android.graphics.Rect?) {
         if (!repo.launch(target, bounds, Apps.revealOptions(view, bounds))) {
@@ -239,6 +247,12 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 phone = phone,
                 browser = browser,
                 onChooseBrowser = { choosingBrowser = true },
+                showMusic = musicChoice != Settings.MUSIC_OFF,
+                onMusic = { bounds ->
+                    val m = music
+                    if (m != null) open(m, bounds) else { openMusicAfter = true; choosingMusic = true }
+                },
+                onChooseMusic = { openMusicAfter = false; choosingMusic = true },
                 showAlarm = showAlarm,
                 weather = weather,
                 onOpen = ::open,
@@ -291,6 +305,17 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         }
                     },
                     onDismiss = { choosingWeatherApp = false },
+                )
+            }
+            if (choosingMusic) {
+                MusicDialog(
+                    list, musicChoice,
+                    onSelect = { choice ->
+                        settings.setMusic(choice)
+                        choosingMusic = false
+                        if (openMusicAfter) list.firstOrNull { it.key == choice }?.let { open(it, null) }
+                    },
+                    onDismiss = { choosingMusic = false },
                 )
             }
             if (choosingBrowser) {

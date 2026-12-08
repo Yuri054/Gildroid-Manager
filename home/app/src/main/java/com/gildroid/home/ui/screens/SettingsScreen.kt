@@ -9,6 +9,8 @@ import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.sizeLabel
 import com.gildroid.home.ui.components.weatherAppSummary
 import com.gildroid.home.ui.components.BrowserDialog
+import com.gildroid.home.ui.components.MusicDialog
+import com.gildroid.home.ui.components.musicSummary
 import com.gildroid.home.ui.components.browserSummary
 import android.Manifest
 import android.net.Uri
@@ -130,6 +132,8 @@ fun SettingsScreen(
     val showPhone by settings.showPhone.collectAsStateWithLifecycle()
     val browserChoice by settings.browser.collectAsStateWithLifecycle()
     var showBrowserDialog by rememberSaveable { mutableStateOf(false) }
+    val musicChoice by settings.music.collectAsStateWithLifecycle()
+    var showMusicDialog by rememberSaveable { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     var showWeatherAppDialog by rememberSaveable { mutableStateOf(false) }
     val uiScale by settings.uiScale.collectAsStateWithLifecycle()
@@ -290,6 +294,12 @@ fun SettingsScreen(
                 headlineContent = { Text("Phone") },
                 supportingContent = { Text("A phone button under the Gildroid apps") },
                 trailingContent = { Switch(checked = showPhone, onCheckedChange = settings::setShowPhone) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { showMusicDialog = true },
+                leadingContent = { Icon(painterResource(R.drawable.glyph_music), contentDescription = null) },
+                headlineContent = { Text("Music") },
+                supportingContent = { Text(musicSummary(musicChoice, allApps)) },
             )
             ListItem(
                 modifier = Modifier.clickable { showBrowserDialog = true },
@@ -480,6 +490,14 @@ fun SettingsScreen(
             favourites = dockKeys.orEmpty().mapNotNull { byKey[it]?.label },
             onSave = { settings.setUiScale(it); showSizeDialog = false },
             onDismiss = { showSizeDialog = false },
+        )
+    }
+
+    if (showMusicDialog) {
+        MusicDialog(
+            allApps, musicChoice,
+            onSelect = { settings.setMusic(it); showMusicDialog = false },
+            onDismiss = { showMusicDialog = false },
         )
     }
 

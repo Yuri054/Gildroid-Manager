@@ -154,6 +154,9 @@ fun HomeScreen(
     phone: LaunchableApp?,
     browser: LaunchableApp?,
     onChooseBrowser: () -> Unit,
+    showMusic: Boolean,
+    onMusic: (android.graphics.Rect?) -> Unit,
+    onChooseMusic: () -> Unit,
     showAlarm: Boolean,
     weather: WeatherState,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
@@ -242,16 +245,19 @@ fun HomeScreen(
                     }
                 }
             }
-            if (phone != null || browser != null) {
+            if (phone != null || browser != null || showMusic) {
                 Row(
                     Modifier.fillMaxWidth().padding(top = if (family.isNotEmpty()) 12.dp else 0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
                 ) {
                     if (phone != null) {
-                        ShortcutGlyph(R.drawable.glyph_phone, "Phone", phone, darkText, onOpen)
+                        ShortcutGlyph(R.drawable.glyph_phone, "Phone", darkText, onClick = { onOpen(phone, it) })
+                    }
+                    if (showMusic) {
+                        ShortcutGlyph(R.drawable.glyph_music, "Music", darkText, onClick = onMusic, onLongPress = onChooseMusic)
                     }
                     if (browser != null) {
-                        ShortcutGlyph(R.drawable.glyph_browser, "Browser", browser, darkText, onOpen, onLongPress = onChooseBrowser)
+                        ShortcutGlyph(R.drawable.glyph_browser, "Browser", darkText, onClick = { onOpen(browser, it) }, onLongPress = onChooseBrowser)
                     }
                 }
             }
@@ -477,9 +483,8 @@ private fun Glance(
 private fun ShortcutGlyph(
     icon: Int,
     label: String,
-    app: LaunchableApp,
     darkText: Boolean,
-    onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
+    onClick: (android.graphics.Rect?) -> Unit,
     onLongPress: (() -> Unit)? = null,
 ) {
     val bounds = remember { ScreenBounds() }
@@ -488,10 +493,10 @@ private fun ShortcutGlyph(
             .size(56.dp)
             .clip(CircleShape)
             .combinedClickable(
-                onClickLabel = "Open ${app.label}",
-                onLongClickLabel = if (onLongPress != null) "Choose the ${label.lowercase()}" else null,
+                onClickLabel = "Open ${label.lowercase()}",
+                onLongClickLabel = if (onLongPress != null) "Choose the ${label.lowercase()} app" else null,
                 onLongClick = onLongPress,
-                onClick = { onOpen(app, bounds.rect()) },
+                onClick = { onClick(bounds.rect()) },
             )
             .onPlaced { bounds.coordinates = it }
             .semantics { contentDescription = label },

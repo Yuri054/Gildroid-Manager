@@ -229,6 +229,27 @@ class Apps(private val context: Context) {
         else -> apps.firstOrNull { it.packageName == choice && !it.isWork } ?: defaultBrowser(apps)
     }
 
+    /** Packages the phone knows as music players: the music app category, or playing audio. */
+    suspend fun musicPackages(): Set<String> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        MUSIC_INTENTS.flatMapTo(HashSet()) { intent ->
+            runCatching { pm.queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName } }
+                .getOrDefault(emptyList())
+        }
+    }
+
+    /** The phone's default music app, if it has one. */
+    suspend fun defaultMusic(apps: List<LaunchableApp>): LaunchableApp? =
+        defaultFor(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), apps)
+            ?: defaultFor(MUSIC_INTENTS[1], apps)
+
+    /** The app the music button opens for [choice] (see [Settings.music]); null if none can be found. */
+    suspend fun musicFor(choice: String, apps: List<LaunchableApp>): LaunchableApp? = when (choice) {
+        Settings.MUSIC_OFF -> null
+        Settings.MUSIC_DEFAULT -> defaultMusic(apps)
+        else -> apps.firstOrNull { it.key == choice } ?: defaultMusic(apps)
+    }
+
     // ---- The list from the last run ----
 
     private fun readCache(): List<LaunchableApp>? = runCatching {
@@ -266,3 +287,10 @@ class Apps(private val context: Context) {
 
 /** Any web page: what every browser opens. */
 private val WEB_PAGE: Intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+
+/** What music players answer to. */
+private val MUSIC_INTENTS: List<Intent> = listOf(
+    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC),
+    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://media/external/audio/media/1"), "audio/*"),
+    Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH),
+)

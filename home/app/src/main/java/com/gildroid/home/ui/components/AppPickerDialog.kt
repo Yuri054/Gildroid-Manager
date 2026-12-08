@@ -45,28 +45,37 @@ fun looksLikeWeather(app: LaunchableApp): Boolean {
     return WEATHER_WORDS.any { it in name || it in pkg }
 }
 
+/** An option in [AppPickerDialog] that isn't an app, like "Web search". */
+class PickerOption(val value: String, val label: String, val detail: String?, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
 /**
- * Chooses what tapping the weather opens: any app (weather apps suggested first),
- * or a web search for the forecast.
+ * Chooses an app for a button on the home screen: [options] first (like "Web
+ * search"), then [suggested] apps under [suggestedTitle], then every app, searchable.
  */
 @Composable
-fun WeatherAppDialog(apps: List<LaunchableApp>, selected: String?, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+fun AppPickerDialog(
+    title: String,
+    explanation: String,
+    apps: List<LaunchableApp>,
+    selected: String?,
+    suggestedTitle: String,
+    suggested: (List<LaunchableApp>) -> List<LaunchableApp>,
+    options: List<PickerOption>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val own = remember(apps) { apps.filter { !it.isWork }.distinctBy { it.key }.sortedBy { it.searchKey } }
-    val suggested = remember(own) { own.filter(::looksLikeWeather) }
+    val suggestedApps = remember(own, suggested) { suggested(own) }
     val q = LaunchableApp.fold(query.trim())
     val shown = remember(own, q) { if (q.isEmpty()) own else own.filter { q in it.searchKey } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Weather app") },
+        title = { Text(title) },
         text = {
             Column {
-                Text(
-                    "Tapping the weather opens this. Long-press the weather to change it.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     query, { query = it },
                     placeholder = { Text("Search apps") },
@@ -76,16 +85,14 @@ fun WeatherAppDialog(apps: List<LaunchableApp>, selected: String?, onSelect: (St
                 )
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     if (q.isEmpty()) {
-                        item("web") {
-                            Choice(
-                                "Web search", "Search the web for the forecast",
-                                selected = selected == Settings.WEATHER_WEB,
-                                onClick = { onSelect(Settings.WEATHER_WEB) },
-                            ) { Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                        items(options, key = { "o" + it.value }) { o ->
+                            Choice(o.label, o.detail, selected = selected == o.value, onClick = { onSelect(o.value) }) {
+                                Icon(o.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                            }
                         }
-                        if (suggested.isNotEmpty()) {
-                            item("suggested") { Heading("Weather apps") }
-                            items(suggested, key = { "s" + it.key }) { app -> AppChoice(app, selected, onSelect) }
+                        if (suggestedApps.isNotEmpty()) {
+                            item("suggested") { Heading(suggestedTitle) }
+                            items(suggestedApps, key = { "s" + it.key }) { app -> AppChoice(app, selected, onSelect) }
                             item("all") { Heading("All apps") }
                         }
                     }
@@ -97,6 +104,25 @@ fun WeatherAppDialog(apps: List<LaunchableApp>, selected: String?, onSelect: (St
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * Chooses what tapping the weather opens: any app (weather apps suggested first),
+ * or a web search for the forecast.
+ */
+@Composable
+fun WeatherAppDialog(apps: List<LaunchableApp>, selected: String?, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    AppPickerDialog(
+        title = "Weather app",
+        explanation = "Tapping the weather opens this. Long-press the weather to change it.",
+        apps = apps,
+        selected = selected,
+        suggestedTitle = "Weather apps",
+        suggested = { own -> own.filter(::looksLikeWeather) },
+        options = listOf(PickerOption(Settings.WEATHER_WEB, "Web search", "Search the web for the forecast", Icons.Outlined.Language)),
+        onSelect = onSelect,
+        onDismiss = onDismiss,
     )
 }
 
