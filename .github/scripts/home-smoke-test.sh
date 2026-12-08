@@ -30,6 +30,19 @@ bounds_of() {
   done
   return 1
 }
+# Like bounds_of, but only an accessibility label: the phone and browser buttons share
+# their names with the Phone app's and a browser's labels on the home screen.
+desc_bounds() {
+  local b
+  b=$(dump | tr '>' '\n' | grep -m1 -E "content-desc=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  [ -n "$b" ] && echo "$b"
+}
+tap_desc() {
+  local b
+  b=$(desc_bounds "$1") || { echo "::error::No button \"$1\" to tap"; FAILED=1; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+}
 on_screen() { dump | grep -oE '(text|content-desc)="[^"]+"' | sort -u | tr '\n' ' '; echo; }
 expect() {
   bounds_of "$1" >/dev/null && return 0
@@ -152,14 +165,14 @@ if bounds_of "Phone" >/dev/null; then echo "Phone button shown"; else echo "::wa
 if bounds_of "Browser" >/dev/null; then echo "Browser button shown"; else echo "::warning::No browser button (no browser on this emulator?)"; fi
 
 # Arranging the icons: move the browser to where the phone is.
-pos() { local b; b=$(bounds_of "$1") || return 1; set -- $b; echo $(( $2 * 10000 + $1 )); }
-if bounds_of "Phone" >/dev/null && bounds_of "Browser" >/dev/null; then
+pos() { local b; b=$(desc_bounds "$1") || return 1; set -- $b; echo $(( $2 * 10000 + $1 )); }
+if desc_bounds "Phone" >/dev/null && desc_bounds "Browser" >/dev/null; then
   adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
   tap_text "Arrange icons"
   expect "Done" arrange
-  tap_text "Browser"; tap_text "Phone"
+  tap_desc "Browser"; tap_desc "Phone"
   shot arranged
-  if [ "$(pos Browser)" -lt "$(pos Phone)" ]; then echo "Browser moved before the phone"
+  if [ "$(pos Browser || echo 99999999)" -lt "$(pos Phone || echo 0)" ]; then echo "Browser moved before the phone"
   else echo "::error::Arranging didn't move the browser before the phone"; FAILED=1; fi
   tap_text "Done"
   expect_home after-arrange
