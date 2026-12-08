@@ -170,8 +170,8 @@ fun GoalsScreen(app: OrdeleesApp, modifier: Modifier = Modifier) {
                         val cm = (f * 12 + i) * 2.54
                         if (cm in 100.0..250.0) update(goals.copy(profile = profile.copy(heightCm = cm)))
                     }
-                    NumberField(feet, { feet = it; setFtIn(it, inches) }, "Height", Modifier.weight(0.6f), suffix = "ft", decimal = false)
-                    NumberField(inches, { inches = it; setFtIn(feet, it) }, "", Modifier.weight(0.5f), suffix = "in", decimal = false)
+                    NumberField(feet, { feet = it; setFtIn(it, inches) }, "Feet", Modifier.weight(0.55f), suffix = "ft", decimal = false)
+                    NumberField(inches, { inches = it; setFtIn(feet, it) }, "Inches", Modifier.weight(0.55f), suffix = "in", decimal = false)
                 }
             }
             NumberField(

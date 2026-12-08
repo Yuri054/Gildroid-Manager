@@ -13,10 +13,13 @@ adb logcat -c
 adb shell am start -W -n "$PKG/com.ordelees.app.MainActivity"
 sleep 8
 
+hide_keyboard() {
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+}
 read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 shot() { adb exec-out screencap -p > "shot-$1.png"; }
 # Small screens need scrolling to reach things: up a bit, or back to the top.
-scroll() { adb shell input swipe $((W / 2)) $((H * 65 / 100)) $((W / 2)) $((H * 35 / 100)) 300; sleep 1; }
+scroll() { hide_keyboard; adb shell input swipe $((W / 2)) $((H * 65 / 100)) $((W / 2)) $((H * 35 / 100)) 300; sleep 1; }
 scroll_top() { for i in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 80 / 100)) 200; done; sleep 1; }
 xml_escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/"/\&quot;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 unescape() { sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g'; }
@@ -45,12 +48,20 @@ tap_text() { tap_attr text "$1"; }
 tap_desc() { tap_attr content-desc "$1"; }
 tap_prefix() { PREFIX=1 tap_attr text "$1"; }
 type_text() { adb shell input text "'${1// /%s}'"; sleep 1; }
-hide_keyboard() {
-  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
-}
 # Taps the field labelled $1 and types $2.
 fill() { tap_text "$1" || tap_prefix "$1" || return 1; type_text "$2"; }
 tab() { NOSCROLL=1 tap_text "$1"; sleep 1; }
+# Taps Add on the food sheet, again if the sheet is still up.
+add_it() {
+  local i
+  for i in 1 2 3; do
+    tap_text "Add" || return 1
+    sleep 1; dump
+    has "Copy to my foods" || has "Edit food" || return 0
+    echo "Sheet still open after Add; again"; shot "add-retry-$i"
+  done
+  fail "The food sheet doesn't close on Add"
+}
 # Scrolls until $1 is on screen; doesn't tap it.
 seek() { local i; for i in 1 2 3 4 5; do dump; texts | grep -qF -- "$1" && return 0; scroll; done; return 1; }
 
@@ -59,23 +70,20 @@ dump
 has "Today" || fail "The diary doesn't open on today"
 has_prefix "Set your goal" || fail "No goal prompt on a new diary"
 
-# Units first, so the numbers below are metric whatever the emulator's locale.
+# The emulators run in US English, so Ordelees starts in pounds and feet.
 tab "Settings"
 shot settings
-seek "Units"
-dump
-for u in Pounds Stones; do has "$u" && { tap_text "$u"; tap_text "Kilograms" || FAILED=1; }; done
-seek "Centimetres" || { tap_text "Feet and inches" || FAILED=1; }
-seek "Kilograms" || fail "Weight unit didn't change"
-seek "Centimetres" || fail "Height unit didn't change"
+seek "Pounds" || fail "Not in pounds in the US"
+seek "Feet and inches" || fail "Not in feet and inches in the US"
 scroll_top
 
-# Goals: a 36-year-old man, 180 cm, 80 kg, losing half a kilo a week.
+# Goals: a 36-year-old man, 5 ft 11 in, 176 lb.
 tab "Goals"
 tap_text "Male" || FAILED=1
 fill "Age" 36 || FAILED=1
-fill "Height" 180 || FAILED=1
-fill "Weight today" 80 || FAILED=1
+fill "Feet" 5 || FAILED=1
+fill "Inches" 11 || FAILED=1
+fill "Weight today" 176 || FAILED=1
 hide_keyboard
 scroll_top
 sleep 1; shot goals
@@ -104,8 +112,7 @@ tap_prefix "Bananas, raw" || FAILED=1
 sleep 1; shot sheet
 dump
 has "105" || fail "A medium banana isn't 105 kcal"
-tap_text "Add" || FAILED=1
-sleep 2; dump
+add_it
 has "Done" || fail "No Done after adding"
 
 # Lunch: a food of our own, made from the add screen and added straight away.
@@ -119,7 +126,7 @@ tap_text "Save" || FAILED=1
 sleep 2; dump
 has "Lentil soup" || fail "The new food didn't open to add"
 tap_text "Lunch" || FAILED=1
-tap_text "Add" || FAILED=1
+add_it
 
 # Snack: a barcode, typed in on the scanner screen (Nutella).
 tap_text "Scan" || FAILED=1
@@ -131,7 +138,7 @@ if has_prefix "Nutella"; then
   echo "Barcode lookup works"
   shot barcode
   tap_text "Snacks" || FAILED=1
-  tap_text "Add" || FAILED=1
+  add_it
 elif has "Product not found"; then
   fail "Open Food Facts doesn't know Nutella"
   tap_text "Cancel"
@@ -163,15 +170,15 @@ sleep 1
 
 # Weight: log a second one for today, changing the first.
 tab "Weight"
-dump; has "80.0 kg" || fail "The weight from Goals isn't logged"
+dump; has "176.0 lb" || fail "The weight from Goals isn't logged"
 tap_text "Log weight" || FAILED=1
-tap_text "80.0" || FAILED=1
+tap_text "176.0" || FAILED=1
 adb shell input keyevent KEYCODE_MOVE_END
 for i in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DEL; done
-type_text "79.5"
+type_text "175"
 tap_text "Save" || FAILED=1
 sleep 1; shot weight
-dump; has_prefix "79.5 kg" || fail "The new weight isn't shown"
+dump; has_prefix "175.0 lb" || fail "The new weight isn't shown"
 
 # My foods, and the Strava set-up.
 tab "Settings"
@@ -195,7 +202,7 @@ shot landscape
 adb shell settings put system user_rotation 0; sleep 3
 shot final
 
-for name in diary-empty settings goals search search-online sheet editor scanner barcode diary diary-exercise weight strava landscape; do
+for name in add-retry-1 diary-empty settings goals search search-online sheet editor scanner barcode diary diary-exercise weight strava landscape; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

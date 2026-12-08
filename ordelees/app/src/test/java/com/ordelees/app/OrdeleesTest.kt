@@ -132,6 +132,9 @@ class OrdeleesTest {
         val kj = OpenFoodFacts.parse(JSONObject("""{"code":"1","product_name":"X","nutriments":{"energy_100g":418.4}}"""), null)!!
         assertEquals(100.0, kj.nutrients.kcal, 0.001)
         assertNull(OpenFoodFacts.parse(JSONObject("""{"code":"1","product_name":"X","nutriments":{}}"""), null))
+        assertEquals("Nutella", OpenFoodFacts.brandName("xx:nutella"))
+        assertEquals("Ferrero", OpenFoodFacts.brandName(" Ferrero "))
+        assertEquals("Ben Jerry S", OpenFoodFacts.brandName("ben-jerry-s"))
         // Both search answers.
         assertEquals(1, OpenFoodFacts.parseList("""{"hits":[$p]}""").size)
         assertEquals(1, OpenFoodFacts.parseList("""{"products":[$p, $p]}""").size)

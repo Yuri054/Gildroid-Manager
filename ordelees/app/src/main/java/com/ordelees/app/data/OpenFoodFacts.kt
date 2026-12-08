@@ -87,5 +87,13 @@ object OpenFoodFacts {
         is JSONArray -> (0 until b.length()).map { b.optString(it) }
         is String -> b.split(',')
         else -> emptyList()
-    }.map { it.trim() }.firstOrNull { it.isNotEmpty() }
+    }.map(::brandName).firstOrNull { it.isNotEmpty() }
+
+    /** "Ferrero" as is; tags like "xx:nutella" or "ben-jerry-s" as "Nutella", "Ben Jerry S". */
+    fun brandName(raw: String): String {
+        val b = raw.trim()
+        if (!b.contains(':') && b != b.lowercase()) return b
+        return b.substringAfter(':').replace('-', ' ').split(' ').filter { it.isNotEmpty() }
+            .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+    }
 }
