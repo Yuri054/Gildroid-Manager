@@ -1,5 +1,7 @@
 package com.lingwah.app
 
+import com.lingwah.app.widget.GildroidWidget
+import com.lingwah.app.widget.LingwahWidget
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
@@ -101,6 +103,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) (application as LingwahApp).speaker.stop()
+        // Whatever was studied shows on the home-screen widget straight away.
+        GildroidWidget.refresh(this, LingwahWidget::class.java)
     }
 
     /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */

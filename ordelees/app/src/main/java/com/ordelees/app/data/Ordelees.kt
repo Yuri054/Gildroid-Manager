@@ -175,6 +175,11 @@ class Ordelees(private val context: Context, val settings: Settings) {
         Day(day, entries, exercise(day))
     }
 
+    /** Every day with food logged, for the streak. */
+    suspend fun loggedDays(): Set<Long> = io {
+        db.rawQuery("SELECT DISTINCT day FROM entries", null).use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+    }
+
     /** Calories eaten on each day from [from] to [to], for the week chart. */
     suspend fun kcalByDay(from: Long, to: Long): Map<Long, Double> = io {
         db.rawQuery("SELECT day, SUM(kcal) FROM entries WHERE day BETWEEN ? AND ? GROUP BY day", arrayOf(from.toString(), to.toString())).use { c ->

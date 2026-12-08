@@ -1,5 +1,7 @@
 package com.ordelees.app
 
+import com.ordelees.app.widget.GildroidWidget
+import com.ordelees.app.widget.OrdeleesWidget
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -92,6 +94,12 @@ class MainActivity : ComponentActivity() {
                 Surface { OrdeleesUi(app) }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Whatever was logged shows on the home-screen widget straight away.
+        GildroidWidget.refresh(this, OrdeleesWidget::class.java)
     }
 
     override fun onNewIntent(intent: Intent) {

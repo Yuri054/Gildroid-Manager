@@ -18,6 +18,7 @@ and updated with [Gildroid Manager](../).
 - Material 3 in deep green, Material You on Android 12+, light and dark.
 
 Everything is stored on the phone, in SQLite with an FTS4 index for search. No internet permission.
+- **Widget**: today's prompt, whether you've written, and the streak; never journal text.
 
 ## Building
 

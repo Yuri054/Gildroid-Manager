@@ -25,6 +25,7 @@ Language lessons with an Anki backend. Part of the Gildroid family, installed an
 - Pronunciation with the phone's text-to-speech; gender colours; reminder.
 - **Backup**: Settings → Backup saves cards, the answer log, XP and settings to a JSON
   file and restores it, replacing what's there.
+- **Widget**: cards to review, today's XP against the goal, and the study streak.
 
 ## Adding a language
 

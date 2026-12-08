@@ -2,6 +2,8 @@
 
 package com.scribidib.app
 
+import com.scribidib.app.widget.GildroidWidget
+import com.scribidib.app.widget.ScribidibWidget
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -205,6 +207,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
+        // Today's entry shows on the home-screen widget straight away.
+        GildroidWidget.refresh(this, ScribidibWidget::class.java)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

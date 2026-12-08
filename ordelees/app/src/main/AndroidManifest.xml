@@ -55,5 +55,18 @@
             android:authorities="${applicationId}.progress"
             android:exported="true"
             android:readPermission="io.github.yuri054.gildroid.READ_PROGRESS" />
+
+        <!-- Home-screen widget -->
+        <receiver
+            android:name=".widget.OrdeleesWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
     </application>
 </manifest>

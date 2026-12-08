@@ -23,6 +23,7 @@ Your diary stays on the phone.
   ID and secret in Settings.
 - **Backup**: Settings → Data saves everything (not the Gemini key or Strava sign-in)
   to a JSON file and restores it, replacing what's there. The diary also exports as CSV.
+- **Widget**: calories left today, a bar for what's eaten, and the logging streak.
 
 ## Food data
 
