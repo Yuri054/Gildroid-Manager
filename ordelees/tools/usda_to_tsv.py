@@ -93,17 +93,18 @@ def main(out, dirs):
                 unit = ""
             desc = clean(r.get("portion_description"))
             mod = clean(r.get("modifier"))
-            if desc and desc.lower() not in ("quantity not specified",):
+            if desc.lower() == "quantity not specified":
+                label = "Typical amount"
+            elif desc:
                 label = desc
             else:
+                # FNDDS modifiers are numeric codes, not words.
+                mod = "" if mod.isdigit() else mod
                 label = " ".join(x for x in (fmt(amount) if amount else "", unit, mod) if x)
             label = label.replace("|", "/").replace("=", "-")
             if label and len(f["portions"]) < 8:
                 f["portions"].append((label, g))
-        kinds = {}
-        for r in rows(d, "food.csv"):
-            kinds[r.get("data_type")] = kinds.get(r.get("data_type"), 0) + 1
-        print(d, "kinds:", kinds, "kept:", len(here), "with energy:", sum(1 for f in here.values() if f["n"]), file=sys.stderr)
+        print(d, len(here), "foods,", sum(1 for f in here.values() if f["n"]), "with energy", file=sys.stderr)
         foods.update(here)
 
     seen = set()
