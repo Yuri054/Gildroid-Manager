@@ -46,7 +46,9 @@ tap_text "Journal"; sleep 1; shot journal
 tap_text "Calendar"; sleep 1; shot calendar
 tap_text "Notes"; sleep 1; shot notes
 # Write a note, pin it, and come back to the list.
-tap_text "New note"; sleep 1
+# The New note button's label isn't in the accessibility dump, so tap where it sits.
+bounds_of "New note" >/dev/null && tap_text "New note" || tap 74 77
+sleep 1
 adb shell input text "Groceries"; sleep 1
 adb shell input keyevent KEYCODE_ENTER; sleep 1   # on to the note itself
 adb shell input text "Eggs%sand%sbread"; sleep 2
