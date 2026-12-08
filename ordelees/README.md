@@ -21,6 +21,8 @@ Your diary stays on the phone.
   a new API application's owner connect, so Ordelees uses your own: create one at
   strava.com/settings/api with the callback domain `localhost`, and enter its client
   ID and secret in Settings.
+- **Backup**: Settings → Data saves everything (not the Gemini key or Strava sign-in)
+  to a JSON file and restores it, replacing what's there. The diary also exports as CSV.
 
 ## Food data
 

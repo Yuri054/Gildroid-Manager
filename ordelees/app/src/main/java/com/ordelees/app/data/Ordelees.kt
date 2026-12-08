@@ -362,10 +362,48 @@ class Ordelees(private val context: Context, val settings: Settings) {
         sb.toString()
     }
 
+    // ---- Backup ---------------------------------------------------------------
+
+    /** Writes the diary, foods, weights, exercise and settings (not API keys) as JSON. */
+    suspend fun writeBackup(out: java.io.OutputStream) = io {
+        val backup = BackupFile(
+            format = BACKUP_FORMAT,
+            schema = db.version,
+            created = System.currentTimeMillis(),
+            tables = BACKUP_TABLES.associateWith { BackupFile.dumpTable(db, it) },
+            prefs = mapOf(
+                "settings" to BackupFile.dumpPrefs(context.getSharedPreferences("settings", Context.MODE_PRIVATE), { keepSetting(it) }),
+                "data" to BackupFile.dumpPrefs(context.getSharedPreferences("data", Context.MODE_PRIVATE), { keepData(it) }),
+            ),
+        )
+        out.bufferedWriter().use { it.write(backup.toJson()) }
+    }
+
+    /**
+     * Replaces everything with a backup from [writeBackup]. Throws IllegalArgumentException
+     * for other files. The app needs restarting afterwards, so settings are read again.
+     */
+    suspend fun restoreBackup(input: java.io.InputStream) = io {
+        val backup = BackupFile.parse(input.bufferedReader().use { it.readText() }, BACKUP_FORMAT, "This file isn't an Ordelees backup.")
+        require(backup.schema <= db.version) { "This backup is from a newer Ordelees. Update the app first." }
+        BackupFile.restoreTables(db, BACKUP_TABLES, backup)
+        BackupFile.restorePrefs(context.getSharedPreferences("settings", Context.MODE_PRIVATE), backup.prefs["settings"], { keepSetting(it) })
+        BackupFile.restorePrefs(context.getSharedPreferences("data", Context.MODE_PRIVATE), backup.prefs["data"], { keepData(it) })
+        changed()
+    }
+
     private fun csv(s: String) = if (s.any { it == ',' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
 
     companion object {
         /** Bump when assets/foods.tsv.gz changes, so it's copied in again. */
         const val USDA_VERSION = 1
+
+        const val BACKUP_FORMAT = "ordelees-backup"
+        /** The usda table isn't backed up: it comes with the app. */
+        val BACKUP_TABLES = listOf("foods", "entries", "weights", "exercise")
+
+        /** API keys and Strava sign-in stay on the phone they were added on. */
+        fun keepSetting(key: String) = key != "gemini_key" && !key.startsWith("strava_")
+        fun keepData(key: String) = key == "strava_dismissed"
     }
 }

@@ -162,7 +162,7 @@ private fun LingwahUi(app: LingwahApp) {
     ) { route ->
         stateHolder.SaveableStateProvider(route) {
             when {
-                route == ROUTE_SETTINGS -> SettingsScreen(app.settings, onBack = ::back)
+                route == ROUTE_SETTINGS -> SettingsScreen(app.settings, app.lingwah, onBack = ::back)
                 isSession(route) -> SessionScreen(app, route, onClose = ::back)
                 route.startsWith(ROUTE_WORDS) -> CourseScreen(lingwah, app.speaker, route.removePrefix(ROUTE_WORDS), onBack = ::back)
                 else -> LearnScreen(

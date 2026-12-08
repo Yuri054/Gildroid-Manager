@@ -3,6 +3,8 @@
 package com.ordelees.app.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.clickable
@@ -19,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Download
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +62,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ordelees.app.BuildConfig
 import com.ordelees.app.OrdeleesApp
+import com.ordelees.app.data.BackupFile
 import com.ordelees.app.data.HeightUnit
 import com.ordelees.app.data.Strava
 import com.ordelees.app.data.StravaAccount
@@ -82,6 +87,21 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
     val gemini by settings.gemini.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var syncing by rememberSaveable { mutableStateOf(false) }
+    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = runCatching {
+                val out = context.contentResolver.openOutputStream(uri) ?: error("Couldn't open the file")
+                app.ordelees.writeBackup(out)
+            }
+            snackbar.showSnackbar(if (result.isSuccess) "Backup saved" else "Couldn't save the backup")
+        }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri.toString()
+    }
 
     Column(modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Settings") })
@@ -201,6 +221,18 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
 
             SectionHeader("Data")
             ListItem(
+                modifier = Modifier.clickable { backupSaver.launch("ordelees-backup-${LocalDate.now()}.json") },
+                leadingContent = { Icon(Icons.Outlined.Backup, null) },
+                headlineContent = { Text("Back up") },
+                supportingContent = { Text("Save your diary, foods, weights and goals to a file, to keep on Drive or move to a new phone") },
+            )
+            ListItem(
+                modifier = Modifier.clickable { backupPicker.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                leadingContent = { Icon(Icons.Outlined.SettingsBackupRestore, null) },
+                headlineContent = { Text("Restore") },
+                supportingContent = { Text("Replace everything here with a backup") },
+            )
+            ListItem(
                 modifier = Modifier.clickable {
                     scope.launch {
                         val csv = app.ordelees.exportCsv()
@@ -235,6 +267,34 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
                 },
             )
         }
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restore this backup?") },
+            text = {
+                Text(
+                    "Everything in Ordelees now is replaced with what's in the backup. " +
+                        "Your Gemini key and Strava sign-in stay as they are. Ordelees restarts when it's done.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreUri = null
+                    scope.launch {
+                        val result = runCatching {
+                            val input = context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("Couldn't open the file")
+                            app.ordelees.restoreBackup(input)
+                        }
+                        result.exceptionOrNull()?.let { e ->
+                            snackbar.showSnackbar((e as? IllegalArgumentException)?.message ?: "Couldn't restore the backup")
+                        } ?: BackupFile.restart(context)
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
     }
 
     when (dialog) {

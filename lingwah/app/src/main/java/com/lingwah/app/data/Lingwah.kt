@@ -161,4 +161,37 @@ class Lingwah(private val context: Context, val settings: Settings) {
     }
 
     suspend fun reset(course: String) = withContext(io) { db.reset(course) }
+
+    // ---- Backup ---------------------------------------------------------------
+
+    /** Writes every card, answer and XP, and the settings, as JSON. */
+    suspend fun writeBackup(out: java.io.OutputStream) = withContext(io) {
+        val sql = db.writableDatabase
+        val backup = BackupFile(
+            format = BACKUP_FORMAT,
+            schema = sql.version,
+            created = System.currentTimeMillis(),
+            tables = BACKUP_TABLES.associateWith { BackupFile.dumpTable(sql, it) },
+            prefs = mapOf("settings" to BackupFile.dumpPrefs(context.getSharedPreferences("settings", Context.MODE_PRIVATE)) { true }),
+        )
+        out.bufferedWriter().use { it.write(backup.toJson()) }
+    }
+
+    /**
+     * Replaces all progress and settings with a backup from [writeBackup]. Throws
+     * IllegalArgumentException for other files. The app needs restarting afterwards.
+     */
+    suspend fun restoreBackup(input: java.io.InputStream) = withContext(io) {
+        val backup = BackupFile.parse(input.bufferedReader().use { it.readText() }, BACKUP_FORMAT, "This file isn't a Lingwah backup.")
+        val sql = db.writableDatabase
+        require(backup.schema <= sql.version) { "This backup is from a newer Lingwah. Update the app first." }
+        BackupFile.restoreTables(sql, BACKUP_TABLES, backup)
+        BackupFile.restorePrefs(context.getSharedPreferences("settings", Context.MODE_PRIVATE), backup.prefs["settings"]) { true }
+        synchronized(noteCache) { noteCache.clear() }
+    }
+
+    companion object {
+        const val BACKUP_FORMAT = "lingwah-backup"
+        val BACKUP_TABLES = listOf("cards", "revlog", "xp")
+    }
 }

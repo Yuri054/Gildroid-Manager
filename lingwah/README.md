@@ -23,6 +23,8 @@ Language lessons with an Anki backend. Part of the Gildroid family, installed an
   New words come from lessons only. One card per word (cards from 1.0's reverse direction are kept
   but not studied).
 - Pronunciation with the phone's text-to-speech; gender colours; reminder.
+- **Backup**: Settings → Backup saves cards, the answer log, XP and settings to a JSON
+  file and restores it, replacing what's there.
 
 ## Adding a language
 

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,6 +40,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,17 +66,37 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lingwah.app.BuildConfig
+import com.lingwah.app.data.BackupFile
+import com.lingwah.app.data.Lingwah
 import com.lingwah.app.data.Reminder
 import com.lingwah.app.data.Settings
 import com.lingwah.app.data.ThemeMode
 import com.lingwah.app.ui.components.SectionHeader
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, lingwah: Lingwah, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = runCatching {
+                val out = context.contentResolver.openOutputStream(uri) ?: error("Couldn't open the file")
+                lingwah.writeBackup(out)
+            }
+            snackbar.showSnackbar(if (result.isSuccess) "Backup saved" else "Couldn't save the backup")
+        }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri.toString()
+    }
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
     val autoplay by settings.autoplay.collectAsStateWithLifecycle()
@@ -108,6 +133,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 scrollBehavior = scrollBehavior,
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -171,6 +197,20 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 }
             }
 
+            SectionHeader("Backup")
+            ListItem(
+                modifier = Modifier.clickable { backupSaver.launch("lingwah-backup-${LocalDate.now()}.json") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                headlineContent = { Text("Back up") },
+                supportingContent = { Text("Save your progress and settings to a file, to keep on Drive or move to a new phone") },
+            )
+            ListItem(
+                modifier = Modifier.clickable { backupPicker.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                leadingContent = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
+                headlineContent = { Text("Restore") },
+                supportingContent = { Text("Replace your progress here with a backup") },
+            )
+
             SectionHeader("Appearance")
             ListItem(
                 modifier = Modifier.clickable { showThemeDialog = true },
@@ -200,6 +240,32 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 },
             )
         }
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("Your progress and settings here are replaced with the backup's. Lingwah restarts when it's done.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreUri = null
+                    scope.launch {
+                        val result = runCatching {
+                            val input = context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("Couldn't open the file")
+                            lingwah.restoreBackup(input)
+                        }
+                        val error = result.exceptionOrNull()
+                        if (error == null) {
+                            BackupFile.restart(context)
+                        } else {
+                            snackbar.showSnackbar((error as? IllegalArgumentException)?.message ?: "Couldn't restore the backup")
+                        }
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
     }
 
     if (showGoalDialog) {
