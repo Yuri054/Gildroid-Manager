@@ -6,12 +6,14 @@ import com.gildroid.home.data.Apps
 import com.gildroid.home.data.DailyWord
 import com.gildroid.home.data.Settings
 import com.gildroid.home.data.WallpaperText
+import com.gildroid.home.data.Weather
 
 class HomeApp : Application() {
     val settings: Settings by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Settings(this) }
     val apps: Apps by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Apps(this) }
     val wallpaperText: WallpaperText by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { WallpaperText(this) }
     val dailyWord: DailyWord by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { DailyWord(this) }
+    val weather: Weather by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Weather(this, settings) }
 
     override fun onCreate() {
         super.onCreate()

@@ -9,6 +9,9 @@ PKG=io.github.yuri054.gildroidhome
 ACTIVITY="$PKG/com.gildroid.home.MainActivity"
 FAILED=0
 adb install -r "$APK" || exit 1
+# The weather where the emulator "is" (Mountain View), so the corner shows a temperature.
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION || true
+adb emu geo fix -122.084 37.422 || true
 adb shell cmd package set-home-activity "$ACTIVITY" || adb shell pm set-home-activity "$ACTIVITY"
 adb logcat -c
 adb shell input keyevent KEYCODE_HOME
@@ -58,6 +61,18 @@ expect_home() {
   echo "On screen: $(on_screen)"
   FAILED=1; shot "missing-$1"
 }
+# Taps a list row whose text starts with $1, scrolling down a little if it's not in view.
+tap_row() {
+  local b try
+  for try in 1 2 3; do
+    b=$(dump | tr '>' '\n' | grep -m1 -E "text=\"$1[^\"]*\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$b" ] && break
+    adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 40 / 100)) 400; sleep 1
+  done
+  [ -n "$b" ] || { echo "::error::No \"$1\" row"; echo "On screen: $(on_screen)"; FAILED=1; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+}
 swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) "${1:-300}"; sleep 2; }
 # Opens the drawer; if a quick swipe didn't, says so and tries a slow one.
 open_drawer() {
@@ -104,9 +119,20 @@ adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H
 shot home-menu
 tap_text "Home settings"
 shot settings
-expect "Columns" settings
+expect "Next alarm" settings
+# Favourites as names only, and the Gildroid apps as simple white icons.
+tap_row "Names only"
+tap_row "Simple icons"
+shot settings-after
 adb shell input keyevent KEYCODE_BACK; sleep 2
 expect_home after-settings
+sleep 3; shot home-names
+# The weather beside the clock: a temperature like "61°F", if Open-Meteo could be reached.
+if dump | grep -qE '(text|content-desc)="[^"]*-?[0-9]+°[CF]'; then
+  echo "Weather shown: $(dump | grep -oE '(text|content-desc)="[^"]*°[CF][^"]*"' | head -2 | tr '\n' ' ')"
+else
+  echo "::warning::No temperature on the home screen. On screen: $(on_screen)"
+fi
 
 # Open the drawer, rotate, and press home while it's open.
 swipe_up
@@ -119,7 +145,7 @@ shot final
 expect_home final
 
 # The home screen and drawer as text in the log, for reviewing the look without the artifacts.
-for name in home drawer; do
+for name in home drawer settings-after home-names; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

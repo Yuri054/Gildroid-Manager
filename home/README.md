@@ -6,7 +6,12 @@ installed and updated with [Gildroid Manager](../).
 - **Home screen**, straight on the wallpaper in serif type: the clock, date, battery and
   next alarm, Word Nerd's word of the day (read from Word Nerd's provider, which only
   Gildroid-signed apps can query), a list of up to eight favourite apps, and a row of the
-  installed Gildroid apps.
+  installed Gildroid apps (their colour icons, or flat white glyphs from
+  `res/drawable/glyph_*.xml`). Favourites can show as icons and names, names only, or not
+  at all. The next alarm follows `ACTION_NEXT_ALARM_CLOCK_CHANGED`.
+- **Weather** (`data/Weather.kt`): current conditions from Open-Meteo (no key), for the
+  approximate location (rounded to 0.01°, about a kilometre) or a place found with
+  Open-Meteo's geocoding. Fetched at most every 30 minutes while home shows, and cached.
 - **App drawer**: swipe up from anywhere on the home screen; it follows your finger. The
   home screen watches touches before its children do (the initial pointer pass) and takes
   over once a drag is clearly vertical, so a swipe that starts on an app still works. Alphabetical grid with search

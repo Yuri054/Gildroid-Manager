@@ -43,7 +43,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.gildroid.home.data.Apps
+import com.gildroid.home.data.Gildroid
+import com.gildroid.home.ui.theme.TitleFont
 import com.gildroid.home.data.LaunchableApp
 
 val LocalApps = staticCompositionLocalOf<Apps> { error("No Apps provided") }
@@ -82,6 +88,28 @@ fun AppIconImage(app: LaunchableApp, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * A Gildroid app as a flat glyph in [tint] (white on dark wallpapers): its own glyph,
+ * or for a family app this version doesn't know yet, its initial.
+ */
+@Composable
+fun SimpleIcon(app: LaunchableApp, size: Dp, tint: Color, modifier: Modifier = Modifier) {
+    val glyph = Gildroid.glyph(app.packageName)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        if (glyph != null) {
+            Icon(painterResource(glyph), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.8f))
+        } else {
+            Text(
+                app.label.take(1).uppercase(),
+                color = tint,
+                fontFamily = TitleFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size.value * 0.6f).sp,
+            )
+        }
+    }
+}
+
 /** Text drawn straight on the wallpaper: white with a soft shadow, or dark on light wallpapers. */
 fun wallpaperTextStyle(base: TextStyle, darkText: Boolean): TextStyle =
     if (darkText) {
@@ -102,6 +130,8 @@ fun AppTile(
     labelStyle: TextStyle?,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Draw it as a flat glyph in this colour, instead of its icon. */
+    simpleTint: Color? = null,
     menu: (@Composable (bounds: ScreenBounds, onDismiss: () -> Unit) -> Unit)? = null,
 ) {
     val bounds = remember { ScreenBounds() }
@@ -130,7 +160,11 @@ fun AppTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            AppIconImage(app, iconSize, Modifier.onPlaced { bounds.coordinates = it })
+            if (simpleTint != null) {
+                SimpleIcon(app, iconSize, simpleTint, Modifier.onPlaced { bounds.coordinates = it })
+            } else {
+                AppIconImage(app, iconSize, Modifier.onPlaced { bounds.coordinates = it })
+            }
             if (labelStyle != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -147,12 +181,15 @@ fun AppTile(
     }
 }
 
-/** An app as one line, its icon then its name: the home screen's favourites. */
+/**
+ * An app as one line, its icon then its name: the home screen's favourites. With no
+ * [iconSize], just the name.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppRow(
     app: LaunchableApp,
-    iconSize: Dp,
+    iconSize: Dp?,
     labelStyle: TextStyle,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     menu: @Composable (bounds: ScreenBounds, onDismiss: () -> Unit) -> Unit,
@@ -174,16 +211,22 @@ fun AppRow(
                     },
                     onClick = { onOpen(app, bounds.rect()) },
                 )
-                .padding(start = 4.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+                .then(
+                    if (iconSize != null) {
+                        Modifier.padding(start = 4.dp, end = 12.dp, top = 7.dp, bottom = 7.dp)
+                    } else {
+                        Modifier.onPlaced { bounds.coordinates = it }.padding(horizontal = 16.dp, vertical = 8.dp)
+                    },
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIconImage(app, iconSize, Modifier.onPlaced { bounds.coordinates = it })
+            if (iconSize != null) AppIconImage(app, iconSize, Modifier.onPlaced { bounds.coordinates = it })
             Text(
                 app.label,
                 style = labelStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 16.dp),
+                modifier = if (iconSize != null) Modifier.padding(start = 16.dp) else Modifier,
             )
         }
         if (showMenu) menu(bounds) { showMenu = false }

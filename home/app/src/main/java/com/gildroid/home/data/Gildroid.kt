@@ -1,5 +1,7 @@
 package com.gildroid.home.data
 
+import com.gildroid.home.R
+
 /** The Gildroid family, in the order the home screen shows them. */
 object Gildroid {
     const val MANAGER = "io.github.yuri054.gildroid"
@@ -14,6 +16,17 @@ object Gildroid {
         Member("io.github.yuri054.lingwah", "Lingwah"),
         Member(MANAGER, "Gildroid Manager"),
     )
+
+    /** Each app's flat white glyph, for the simple icons. */
+    private val glyphs = mapOf(
+        WORD_NERD to R.drawable.glyph_word_nerd,
+        "com.buchmory.app" to R.drawable.glyph_buchmory,
+        "io.github.yuri054.scribidib" to R.drawable.glyph_scribidib,
+        "io.github.yuri054.lingwah" to R.drawable.glyph_lingwah,
+        MANAGER to R.drawable.glyph_manager,
+    )
+
+    fun glyph(packageName: String): Int? = glyphs[packageName]
 
     private val order = family.withIndex().associate { (i, m) -> m.packageName to i }
 

@@ -3,6 +3,9 @@ package com.gildroid.home
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.LaunchableApp
 import com.gildroid.home.data.search
+import com.gildroid.home.data.Weather
+import com.gildroid.home.data.WeatherKind
+import com.gildroid.home.data.WeatherNow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,5 +79,39 @@ class HomeTest {
     @Test
     fun foldRemovesAccents() {
         assertEquals("ecrire a l'ete", LaunchableApp.fold("Écrire à l'Été"))
+    }
+
+    @Test
+    fun weatherCodesGroupAsPeopleSayThem() {
+        assertEquals(WeatherKind.CLEAR_DAY, WeatherKind.of(0, isDay = true))
+        assertEquals(WeatherKind.CLEAR_NIGHT, WeatherKind.of(0, isDay = false))
+        assertEquals(WeatherKind.PARTLY_DAY, WeatherKind.of(2, isDay = true))
+        assertEquals(WeatherKind.CLOUDY, WeatherKind.of(3, isDay = true))
+        assertEquals(WeatherKind.FOG, WeatherKind.of(45, isDay = true))
+        assertEquals(WeatherKind.DRIZZLE, WeatherKind.of(53, isDay = true))
+        assertEquals(WeatherKind.RAIN, WeatherKind.of(63, isDay = false))
+        assertEquals(WeatherKind.RAIN, WeatherKind.of(81, isDay = true))
+        assertEquals(WeatherKind.SNOW, WeatherKind.of(75, isDay = true))
+        assertEquals(WeatherKind.SNOW, WeatherKind.of(86, isDay = true))
+        assertEquals(WeatherKind.STORM, WeatherKind.of(95, isDay = true))
+        assertEquals(WeatherKind.CLOUDY, WeatherKind.of(12345, isDay = true))
+    }
+
+    @Test
+    fun locationIsRoundedToAboutAKilometre() {
+        assertEquals(37.42, Weather.round(37.4219983), 0.0)
+        assertEquals(-122.08, Weather.round(-122.084), 0.0)
+    }
+
+    @Test
+    fun temperatures() {
+        assertEquals("49°F", WeatherNow(49, fahrenheit = true, code = 0, isDay = true, time = 0).text)
+        assertEquals("-3°C", WeatherNow(-3, fahrenheit = false, code = 71, isDay = true, time = 0).text)
+    }
+
+    @Test
+    fun everyFamilyAppHasAGlyph() {
+        for (m in Gildroid.family) assertTrue(m.name, Gildroid.glyph(m.packageName) != null)
+        assertEquals(Gildroid.family.size, Gildroid.family.mapNotNull { Gildroid.glyph(it.packageName) }.toSet().size)
     }
 }

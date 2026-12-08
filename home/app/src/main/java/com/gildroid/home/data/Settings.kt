@@ -7,6 +7,17 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode(val label: String) { SYSTEM("System default"), LIGHT("Light"), DARK("Dark") }
 
+/** How favourites look on the home screen. */
+enum class FavouriteStyle(val label: String) { ICONS("Icons and names"), NAMES("Names only") }
+
+/** Where the weather is for. */
+enum class WeatherSource(val label: String) { OFF("Off"), LOCATION("Where you are"), CITY("A place you choose") }
+
+enum class TempUnit(val label: String) { AUTO("Automatic"), CELSIUS("Celsius"), FAHRENHEIT("Fahrenheit") }
+
+/** A place chosen for the weather. */
+data class Place(val name: String, val latitude: Double, val longitude: Double)
+
 /** User preferences, kept in SharedPreferences and exposed as StateFlows. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -26,6 +37,83 @@ class Settings(context: Context) {
     private val _showFamily = MutableStateFlow(prefs.getBoolean("show_family", true))
     /** The row of Gildroid apps at the bottom of the home screen. */
     val showFamily: StateFlow<Boolean> = _showFamily.asStateFlow()
+
+    private val _showAlarm = MutableStateFlow(prefs.getBoolean("show_alarm", true))
+    /** The next alarm, under the date (only when one is set). */
+    val showAlarm: StateFlow<Boolean> = _showAlarm.asStateFlow()
+
+    private val _showFavourites = MutableStateFlow(prefs.getBoolean("show_favourites", true))
+    /** Your favourite apps, in the middle of the home screen. */
+    val showFavourites: StateFlow<Boolean> = _showFavourites.asStateFlow()
+
+    private val _favouriteStyle = MutableStateFlow(
+        runCatching { FavouriteStyle.valueOf(prefs.getString("favourite_style", null) ?: "") }.getOrDefault(FavouriteStyle.ICONS),
+    )
+    val favouriteStyle: StateFlow<FavouriteStyle> = _favouriteStyle.asStateFlow()
+
+    private val _simpleIcons = MutableStateFlow(prefs.getBoolean("simple_icons", false))
+    /** Flat white icons for the Gildroid apps, instead of their colour ones. */
+    val simpleIcons: StateFlow<Boolean> = _simpleIcons.asStateFlow()
+
+    private val _weather = MutableStateFlow(
+        runCatching { WeatherSource.valueOf(prefs.getString("weather", null) ?: "") }.getOrDefault(WeatherSource.LOCATION),
+    )
+    val weather: StateFlow<WeatherSource> = _weather.asStateFlow()
+
+    private val _tempUnit = MutableStateFlow(
+        runCatching { TempUnit.valueOf(prefs.getString("temp_unit", null) ?: "") }.getOrDefault(TempUnit.AUTO),
+    )
+    val tempUnit: StateFlow<TempUnit> = _tempUnit.asStateFlow()
+
+    private val _place = MutableStateFlow(readPlace())
+    /** The place for [WeatherSource.CITY]. */
+    val place: StateFlow<Place?> = _place.asStateFlow()
+
+    private fun readPlace(): Place? {
+        val name = prefs.getString("place_name", null) ?: return null
+        val lat = prefs.getString("place_lat", null)?.toDoubleOrNull() ?: return null
+        val lon = prefs.getString("place_lon", null)?.toDoubleOrNull() ?: return null
+        return Place(name, lat, lon)
+    }
+
+    fun setShowAlarm(enabled: Boolean) {
+        _showAlarm.value = enabled
+        prefs.edit().putBoolean("show_alarm", enabled).apply()
+    }
+
+    fun setShowFavourites(enabled: Boolean) {
+        _showFavourites.value = enabled
+        prefs.edit().putBoolean("show_favourites", enabled).apply()
+    }
+
+    fun setFavouriteStyle(style: FavouriteStyle) {
+        _favouriteStyle.value = style
+        prefs.edit().putString("favourite_style", style.name).apply()
+    }
+
+    fun setSimpleIcons(enabled: Boolean) {
+        _simpleIcons.value = enabled
+        prefs.edit().putBoolean("simple_icons", enabled).apply()
+    }
+
+    fun setWeather(source: WeatherSource) {
+        _weather.value = source
+        prefs.edit().putString("weather", source.name).apply()
+    }
+
+    fun setTempUnit(unit: TempUnit) {
+        _tempUnit.value = unit
+        prefs.edit().putString("temp_unit", unit.name).apply()
+    }
+
+    fun setPlace(place: Place) {
+        _place.value = place
+        prefs.edit()
+            .putString("place_name", place.name)
+            .putString("place_lat", place.latitude.toString())
+            .putString("place_lon", place.longitude.toString())
+            .apply()
+    }
 
     private val _columns = MutableStateFlow(prefs.getInt("columns", 4).coerceIn(MIN_COLUMNS, MAX_COLUMNS))
     /** Columns in the app drawer. */

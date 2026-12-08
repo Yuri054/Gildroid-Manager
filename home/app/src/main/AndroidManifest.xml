@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- "Uninstall" in an app's menu. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- The weather on the home screen, from Open-Meteo, for roughly where you are
+         (only asked for if you choose that; you can pick a place instead). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>
         <!-- Every app with an icon in the launcher, for the app drawer. -->

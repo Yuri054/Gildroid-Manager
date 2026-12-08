@@ -21,7 +21,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import com.gildroid.home.data.WeatherSource
+import com.gildroid.home.ui.screens.WeatherState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +73,15 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val columns by settings.columns.collectAsStateWithLifecycle()
     val showWord by settings.showWord.collectAsStateWithLifecycle()
     val showFamily by settings.showFamily.collectAsStateWithLifecycle()
+    val showFavourites by settings.showFavourites.collectAsStateWithLifecycle()
+    val favouriteStyle by settings.favouriteStyle.collectAsStateWithLifecycle()
+    val simpleIcons by settings.simpleIcons.collectAsStateWithLifecycle()
+    val showAlarm by settings.showAlarm.collectAsStateWithLifecycle()
+    val weatherSource by settings.weather.collectAsStateWithLifecycle()
+    val tempUnit by settings.tempUnit.collectAsStateWithLifecycle()
+    val place by settings.place.collectAsStateWithLifecycle()
+    val weatherNow by app.weather.now.collectAsStateWithLifecycle()
+    val weatherProblem by app.weather.problem.collectAsStateWithLifecycle()
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -122,6 +134,32 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { app.dailyWord.refresh() }
     }
 
+    // The weather: on coming home if it's over half an hour old, and every half hour
+    // while home shows. Changing where or which unit starts afresh.
+    val weatherKey = Triple(weatherSource, tempUnit, place)
+    var lastWeatherKey by remember { mutableStateOf<Any?>(null) }
+    var weatherRetries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(weatherKey, weatherRetries) {
+        if (lastWeatherKey != null && lastWeatherKey != weatherKey) app.weather.clear()
+        val force = lastWeatherKey == weatherKey // a retry
+        lastWeatherKey = weatherKey
+        if (weatherSource == WeatherSource.OFF) return@LaunchedEffect
+        app.weather.refresh(force = force)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                app.weather.refresh()
+                delay(30 * 60_000L)
+            }
+        }
+    }
+    val weather = WeatherState(
+        source = weatherSource,
+        now = weatherNow,
+        problem = weatherProblem,
+        onAllowed = { weatherRetries++ },
+        onRetry = { weatherRetries++ },
+    )
+
     // Draw every icon ahead of time, home screen first, so nothing pops in.
     val iconPx = with(LocalDensity.current) { IconRenderSize.roundToPx() }
     LaunchedEffect(all, iconVersion) {
@@ -167,6 +205,11 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 wordNerd = wordNerd,
                 family = if (showFamily) family else emptyList(),
                 favourites = dock,
+                showFavourites = showFavourites,
+                favouriteStyle = favouriteStyle,
+                simpleIcons = simpleIcons,
+                showAlarm = showAlarm,
+                weather = weather,
                 onOpen = ::open,
                 onOpenSettings = { settingsOpen = true },
                 modifier = Modifier
@@ -202,7 +245,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 12 },
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, onBack = { settingsOpen = false })
+                    SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false })
                 }
             }
         }

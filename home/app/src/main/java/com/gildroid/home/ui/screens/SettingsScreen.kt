@@ -2,6 +2,29 @@
 
 package com.gildroid.home.ui.screens
 
+import android.Manifest
+import android.net.Uri
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import com.gildroid.home.R
+import com.gildroid.home.data.FavouriteStyle
+import com.gildroid.home.data.Place
+import com.gildroid.home.data.TempUnit
+import com.gildroid.home.data.Weather
+import com.gildroid.home.data.WeatherSource
+import kotlinx.coroutines.launch
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -84,6 +107,7 @@ fun SettingsScreen(
     settings: Settings,
     allApps: List<LaunchableApp>,
     wordNerdInstalled: Boolean,
+    weather: Weather,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -91,13 +115,37 @@ fun SettingsScreen(
     val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
     val showWord by settings.showWord.collectAsStateWithLifecycle()
     val showFamily by settings.showFamily.collectAsStateWithLifecycle()
+    val showFavourites by settings.showFavourites.collectAsStateWithLifecycle()
+    val favouriteStyle by settings.favouriteStyle.collectAsStateWithLifecycle()
+    val simpleIcons by settings.simpleIcons.collectAsStateWithLifecycle()
+    val showAlarm by settings.showAlarm.collectAsStateWithLifecycle()
+    val weatherSource by settings.weather.collectAsStateWithLifecycle()
+    val tempUnit by settings.tempUnit.collectAsStateWithLifecycle()
+    val place by settings.place.collectAsStateWithLifecycle()
+    var showWeatherDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
+    var hasLocation by remember { mutableStateOf(weather.hasPermission()) }
+    val locationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasLocation = weather.hasPermission()
+        if (!it) {
+            // Asked before and refused for good: the app's settings are the only way.
+            runCatching {
+                context.startActivity(
+                    Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                )
+            }
+        }
+    }
     val columns by settings.columns.collectAsStateWithLifecycle()
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val hidden by settings.hidden.collectAsStateWithLifecycle()
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var isDefault by remember { mutableStateOf(isDefaultHome(context)) }
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isDefault = isDefaultHome(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isDefault = isDefaultHome(context)
+        hasLocation = weather.hasPermission()
+    }
 
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         isDefault = isDefaultHome(context)
@@ -165,6 +213,13 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
             ListItem(
+                modifier = Modifier.clickable { settings.setShowAlarm(!showAlarm) },
+                leadingContent = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
+                headlineContent = { Text("Next alarm") },
+                supportingContent = { Text("Under the date, only while an alarm is set") },
+                trailingContent = { Switch(checked = showAlarm, onCheckedChange = settings::setShowAlarm) },
+            )
+            ListItem(
                 modifier = Modifier.clickable { settings.setShowWord(!showWord) },
                 leadingContent = { Icon(Icons.Outlined.AutoStories, contentDescription = null) },
                 headlineContent = { Text("Word of the day") },
@@ -174,12 +229,100 @@ fun SettingsScreen(
                 trailingContent = { Switch(checked = showWord, onCheckedChange = settings::setShowWord) },
             )
             ListItem(
+                modifier = Modifier.clickable { settings.setShowFavourites(!showFavourites) },
+                leadingContent = { Icon(Icons.Outlined.StarOutline, contentDescription = null) },
+                headlineContent = { Text("Favourite apps") },
+                supportingContent = { Text("Your chosen apps in the middle of the home screen") },
+                trailingContent = { Switch(checked = showFavourites, onCheckedChange = settings::setShowFavourites) },
+            )
+            if (showFavourites) {
+                ListItem(
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = null) },
+                    headlineContent = { Text("Favourites look") },
+                    supportingContent = {
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            FavouriteStyle.entries.forEachIndexed { i, style ->
+                                SegmentedButton(
+                                    selected = style == favouriteStyle,
+                                    onClick = { settings.setFavouriteStyle(style) },
+                                    shape = SegmentedButtonDefaults.itemShape(i, FavouriteStyle.entries.size),
+                                ) { Text(style.label) }
+                            }
+                        }
+                    },
+                )
+            }
+            ListItem(
                 modifier = Modifier.clickable { settings.setShowFamily(!showFamily) },
                 leadingContent = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
                 headlineContent = { Text("Gildroid apps") },
                 supportingContent = { Text("A row of your Gildroid apps along the bottom") },
                 trailingContent = { Switch(checked = showFamily, onCheckedChange = settings::setShowFamily) },
             )
+            if (showFamily) {
+                ListItem(
+                    modifier = Modifier.clickable { settings.setSimpleIcons(!simpleIcons) },
+                    leadingContent = { Icon(painterResource(R.drawable.glyph_word_nerd), contentDescription = null) },
+                    headlineContent = { Text("Simple icons") },
+                    supportingContent = { Text("Flat white icons for the Gildroid apps") },
+                    trailingContent = { Switch(checked = simpleIcons, onCheckedChange = settings::setSimpleIcons) },
+                )
+            }
+
+            SectionHeader("Weather")
+            ListItem(
+                modifier = Modifier.clickable { showWeatherDialog = true },
+                leadingContent = { Icon(Icons.Outlined.WbSunny, contentDescription = null) },
+                headlineContent = { Text("Weather") },
+                supportingContent = { Text(weatherSource.label) },
+            )
+            if (weatherSource == WeatherSource.LOCATION && !hasLocation) {
+                ListItem(
+                    modifier = Modifier.clickable { locationRequest.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                    leadingContent = { Icon(Icons.Outlined.LocationOff, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text("Allow approximate location") },
+                    supportingContent = { Text("Needed for the weather where you are. Or choose a place instead") },
+                )
+            }
+            if (weatherSource == WeatherSource.CITY) {
+                ListItem(
+                    modifier = Modifier.clickable { showPlaceDialog = true },
+                    leadingContent = { Icon(Icons.Outlined.Place, contentDescription = null) },
+                    headlineContent = { Text("Place") },
+                    supportingContent = { Text(place?.name ?: "Choose a place") },
+                )
+            }
+            if (weatherSource != WeatherSource.OFF) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Outlined.Thermostat, contentDescription = null) },
+                    headlineContent = { Text("Temperature") },
+                    supportingContent = {
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            TempUnit.entries.forEachIndexed { i, unit ->
+                                SegmentedButton(
+                                    selected = unit == tempUnit,
+                                    onClick = { settings.setTempUnit(unit) },
+                                    shape = SegmentedButtonDefaults.itemShape(i, TempUnit.entries.size),
+                                ) {
+                                    Text(
+                                        when (unit) {
+                                            TempUnit.AUTO -> "Auto"
+                                            TempUnit.CELSIUS -> "°C"
+                                            TempUnit.FAHRENHEIT -> "°F"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
+                Text(
+                    "From Open-Meteo. Only a rough position (about a kilometre) is sent, never your exact location.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             ListItem(
                 modifier = Modifier.clickable {
                     runCatching {
@@ -281,6 +424,45 @@ fun SettingsScreen(
         }
     }
 
+    if (showWeatherDialog) {
+        AlertDialog(
+            onDismissRequest = { showWeatherDialog = false },
+            title = { Text("Weather") },
+            text = {
+                Column {
+                    WeatherSource.entries.forEach { source ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = source == weatherSource,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        settings.setWeather(source)
+                                        showWeatherDialog = false
+                                        if (source == WeatherSource.LOCATION && !weather.hasPermission()) {
+                                            locationRequest.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                        }
+                                        if (source == WeatherSource.CITY && place == null) showPlaceDialog = true
+                                    },
+                                )
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = source == weatherSource, onClick = null)
+                            Text(source.label, modifier = Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showWeatherDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showPlaceDialog) {
+        PlaceDialog(weather, onChosen = { settings.setPlace(it); showPlaceDialog = false }, onDismiss = { showPlaceDialog = false })
+    }
+
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -329,4 +511,61 @@ fun isDefaultHome(context: Context): Boolean {
         context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
     }.getOrNull()
     return resolved == context.packageName
+}
+
+/** Finds a place by name, for the weather. */
+@Composable
+private fun PlaceDialog(weather: Weather, onChosen: (Place) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Place>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun search() {
+        if (query.isBlank()) return
+        searching = true
+        failed = false
+        scope.launch {
+            val found = runCatching { weather.search(query) }
+            results = found.getOrNull()
+            failed = found.isFailure
+            searching = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a place") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Town or city") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { search() }),
+                    trailingIcon = {
+                        IconButton(onClick = ::search) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                when {
+                    searching -> Text("Searching…", modifier = Modifier.padding(top = 12.dp))
+                    failed -> Text("Couldn't search. Check your connection.", modifier = Modifier.padding(top = 12.dp))
+                    results?.isEmpty() == true -> Text("No places found.", modifier = Modifier.padding(top = 12.dp))
+                }
+                for (p in results.orEmpty()) {
+                    Text(
+                        p.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onChosen(p) }
+                            .padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

@@ -1,6 +1,36 @@
 package com.gildroid.home.ui.screens
 
+import android.Manifest
 import android.app.AlarmManager
+import android.app.SearchManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dehaze
+import androidx.compose.material.icons.outlined.FilterDrama
+import androidx.compose.material.icons.outlined.Grain
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Umbrella
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.core.content.ContextCompat
+import com.gildroid.home.data.FavouriteStyle
+import com.gildroid.home.data.WeatherKind
+import com.gildroid.home.data.WeatherNow
+import com.gildroid.home.data.WeatherProblem
+import com.gildroid.home.data.WeatherSource
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -112,6 +142,11 @@ fun HomeScreen(
     wordNerd: LaunchableApp?,
     family: List<LaunchableApp>,
     favourites: List<LaunchableApp>,
+    showFavourites: Boolean,
+    favouriteStyle: FavouriteStyle,
+    simpleIcons: Boolean,
+    showAlarm: Boolean,
+    weather: WeatherState,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -133,10 +168,25 @@ fun HomeScreen(
                 .padding(horizontal = 24.dp),
         ) {
             Spacer(Modifier.height(48.dp))
-            Glance(darkText, word, onOpenWord = wordNerd?.let { app -> { bounds: android.graphics.Rect? -> onOpen(app, bounds) } })
+            Glance(
+                darkText, word, showAlarm, weather,
+                onOpenWord = wordNerd?.let { app -> { bounds: android.graphics.Rect? -> onOpen(app, bounds) } },
+                onOpenSettings = onOpenSettings,
+            )
             Spacer(Modifier.weight(1f))
-            val rowStyle = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontSize = 24.sp, lineHeight = 30.sp), darkText)
-            Column(Modifier.weight(3f, fill = false)) {
+            val names = favouriteStyle == FavouriteStyle.NAMES
+            val rowStyle = wallpaperTextStyle(
+                if (names) {
+                    TextStyle(fontFamily = TitleFont, fontSize = 28.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+                } else {
+                    TextStyle(fontFamily = TitleFont, fontSize = 24.sp, lineHeight = 30.sp)
+                },
+                darkText,
+            )
+            if (showFavourites) Column(
+                Modifier.weight(3f, fill = false).then(if (names) Modifier.fillMaxWidth() else Modifier),
+                horizontalAlignment = if (names) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
                 if (favourites.isEmpty()) {
                     Text(
                         "Long-press an app in the drawer to put it here.",
@@ -147,7 +197,7 @@ fun HomeScreen(
                 for (app in favourites) {
                     AppRow(
                         app,
-                        iconSize = 36.dp,
+                        iconSize = if (names) null else 36.dp,
                         labelStyle = rowStyle,
                         onOpen = onOpen,
                         menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
@@ -165,10 +215,11 @@ fun HomeScreen(
                     for (app in family) {
                         AppTile(
                             app,
-                            iconSize = 40.dp,
+                            iconSize = if (simpleIcons) 34.dp else 40.dp,
                             labelStyle = null,
                             onOpen = onOpen,
                             modifier = Modifier.width(56.dp),
+                            simpleTint = if (simpleIcons) wallpaperInk(darkText) else null,
                             menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
                         )
                     }
@@ -260,6 +311,10 @@ private fun Modifier.homeGestures(drawer: DrawerState, onPullDown: () -> Unit): 
 /** What the home screen shows at a glance, refreshed on the minute while it's showing. */
 private data class GlanceInfo(val now: ZonedDateTime, val battery: Int?, val nextAlarm: Long?)
 
+/**
+ * The time, battery and next alarm, refreshed on the minute, and at once when an
+ * alarm is set, changed or turned off (so the alarm line only shows while one is set).
+ */
 @Composable
 private fun rememberGlance(): State<GlanceInfo> {
     val context = LocalContext.current
@@ -269,14 +324,30 @@ private fun rememberGlance(): State<GlanceInfo> {
         val battery = context.getSystemService(BatteryManager::class.java)
         val alarms = context.getSystemService(AlarmManager::class.java)
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                glance.value = GlanceInfo(
-                    now = ZonedDateTime.now(),
-                    battery = runCatching { battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
-                        .getOrNull()?.takeIf { it in 0..100 },
-                    nextAlarm = runCatching { alarms?.nextAlarmClock?.triggerTime }.getOrNull(),
-                )
-                delay(60_000L - System.currentTimeMillis() % 60_000L + 20L)
+            val changed = Channel<Unit>(Channel.CONFLATED)
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    changed.trySend(Unit)
+                }
+            }
+            val filter = IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            }
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            try {
+                while (true) {
+                    glance.value = GlanceInfo(
+                        now = ZonedDateTime.now(),
+                        battery = runCatching { battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
+                            .getOrNull()?.takeIf { it in 0..100 },
+                        nextAlarm = runCatching { alarms?.nextAlarmClock?.triggerTime }.getOrNull()
+                            ?.takeIf { it > System.currentTimeMillis() },
+                    )
+                    withTimeoutOrNull(60_000L - System.currentTimeMillis() % 60_000L + 20L) { changed.receive() }
+                }
+            } finally {
+                runCatching { context.unregisterReceiver(receiver) }
             }
         }
     }
@@ -284,7 +355,14 @@ private fun rememberGlance(): State<GlanceInfo> {
 }
 
 @Composable
-private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android.graphics.Rect?) -> Unit)?) {
+private fun Glance(
+    darkText: Boolean,
+    word: WordOfTheDay?,
+    showAlarm: Boolean,
+    weather: WeatherState,
+    onOpenWord: ((android.graphics.Rect?) -> Unit)?,
+    onOpenSettings: () -> Unit,
+) {
     val context = LocalContext.current
     val info by rememberGlance()
     val now = info.now
@@ -293,8 +371,8 @@ private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android
     val time = remember(now, is24, locale) { now.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm", locale)) }
     val datePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEdMMM") }
     val date = remember(now.toLocalDate(), datePattern) { now.format(DateTimeFormatter.ofPattern(datePattern, locale)) }
-    val alarm = remember(info.nextAlarm, is24, locale) {
-        info.nextAlarm?.let {
+    val alarm = remember(info.nextAlarm, is24, locale, showAlarm) {
+        info.nextAlarm?.takeIf { showAlarm }?.let {
             val pattern = DateFormat.getBestDateTimePattern(locale, if (is24) "EEEHHmm" else "EEEhmma")
             Instant.ofEpochMilli(it).atZone(now.zone).format(DateTimeFormatter.ofPattern(pattern, locale))
         }
@@ -303,6 +381,7 @@ private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android
     val small = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontSize = 17.sp, lineHeight = 24.sp), darkText)
 
     Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             time,
             style = wallpaperTextStyle(
@@ -313,6 +392,9 @@ private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(onClickLabel = "Open alarms") { openAlarms(context) },
         )
+        Spacer(Modifier.weight(1f))
+        WeatherBadge(weather, darkText, onOpenSettings)
+        }
         Text(
             if (info.battery != null) "$date  ·  ${info.battery}%" else date,
             style = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp), darkText),
@@ -353,6 +435,79 @@ private fun Glance(darkText: Boolean, word: WordOfTheDay?, onOpenWord: ((android
                     .padding(vertical = 2.dp),
             )
         }
+    }
+}
+
+/** The colour of text and glyphs on the wallpaper. */
+fun wallpaperInk(darkText: Boolean): Color = if (darkText) Color(0xDE000000) else Color.White
+
+/** What the weather corner shows, and what tapping it does. */
+@Immutable
+data class WeatherState(
+    val source: WeatherSource,
+    val now: WeatherNow?,
+    val problem: WeatherProblem?,
+    val onAllowed: () -> Unit,
+    val onRetry: () -> Unit,
+)
+
+private fun weatherIcon(kind: WeatherKind): ImageVector = when (kind) {
+    WeatherKind.CLEAR_DAY -> Icons.Outlined.WbSunny
+    WeatherKind.CLEAR_NIGHT -> Icons.Outlined.DarkMode
+    WeatherKind.PARTLY_DAY -> Icons.Outlined.FilterDrama
+    WeatherKind.PARTLY_NIGHT -> Icons.Outlined.NightsStay
+    WeatherKind.CLOUDY -> Icons.Outlined.Cloud
+    WeatherKind.FOG -> Icons.Outlined.Dehaze
+    WeatherKind.DRIZZLE -> Icons.Outlined.Grain
+    WeatherKind.RAIN -> Icons.Outlined.Umbrella
+    WeatherKind.SNOW -> Icons.Outlined.AcUnit
+    WeatherKind.STORM -> Icons.Outlined.Bolt
+}
+
+/**
+ * The weather beside the clock: an icon and the temperature. Until it can show the
+ * weather, a faint "Weather" that asks for what it needs: your rough location, or a
+ * place chosen in settings.
+ */
+@Composable
+private fun WeatherBadge(state: WeatherState, darkText: Boolean, onOpenSettings: () -> Unit) {
+    if (state.source == WeatherSource.OFF) return
+    val context = LocalContext.current
+    val ink = wallpaperInk(darkText)
+    val style = wallpaperTextStyle(TextStyle(fontFamily = TitleFont, fontWeight = FontWeight.Bold, fontSize = 22.sp), darkText)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) state.onAllowed() else onOpenSettings()
+    }
+    val now = state.now
+    val (icon, text, label, action) = when {
+        now != null -> Quad(weatherIcon(now.kind), now.text, "${now.kind.label}, ${now.text}. Open the forecast", { openForecast(context) })
+        state.problem == WeatherProblem.NEEDS_PERMISSION ->
+            Quad(Icons.Outlined.Cloud, "Weather", "Show the weather where you are", { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) })
+        state.problem == WeatherProblem.NEEDS_PLACE -> Quad(Icons.Outlined.Cloud, "Weather", "Choose a place for the weather", onOpenSettings)
+        state.problem != null -> Quad(Icons.Outlined.CloudOff, "–°", "Weather unavailable. Try again", state.onRetry)
+        else -> return
+    }
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = label, onClick = action)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .alpha(if (now != null) 1f else 0.7f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+        Text(text, style = style, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+private data class Quad(val icon: ImageVector, val text: String, val label: String, val action: () -> Unit)
+
+private fun openForecast(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, "weather").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 }
 
