@@ -1,5 +1,8 @@
 package com.gildroid.home.ui
 
+import com.gildroid.home.ui.components.PickerOption
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.app.Activity
 import android.content.Intent
 import android.provider.MediaStore
@@ -268,7 +271,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         IconOrder.arrange(family.map { it.packageName }, iconOrder).mapNotNull { byPackage[it] }
     } else emptyList()
     fun hidden(what: String) =
-        Toast.makeText(context, "$what hidden. Bring it back in Home settings.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "$what hidden. Hold the bar and tap Add an app to bring it back.", Toast.LENGTH_LONG).show()
     val shortcutsById = LinkedHashMap<String, Shortcut>()
     phone?.let { p ->
         shortcutsById[IconOrder.PHONE] = Shortcut(
@@ -428,6 +431,15 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 }
             }
             if (pickingBarApp) {
+                // The built-in buttons that have been hidden come first, to bring back.
+                val phoneGlyph = ImageVector.vectorResource(R.drawable.glyph_phone)
+                val musicGlyph = ImageVector.vectorResource(R.drawable.glyph_music)
+                val browserGlyph = ImageVector.vectorResource(R.drawable.glyph_browser)
+                val hiddenBuiltIns = buildList {
+                    if (!showPhone) add(PickerOption(BRING_BACK_PHONE, "Phone", "Bring back the phone button", phoneGlyph))
+                    if (musicChoice == Settings.MUSIC_OFF) add(PickerOption(BRING_BACK_MUSIC, "Music", "Bring back the music button", musicGlyph))
+                    if (browserChoice == Settings.BROWSER_OFF) add(PickerOption(BRING_BACK_BROWSER, "Browser", "Bring back the browser button", browserGlyph))
+                }
                 AppPickerDialog(
                     title = "Add to the bar",
                     explanation = "It sits on the bar next to the phone, music and browser, with a flat icon you choose next.",
@@ -435,8 +447,16 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     selected = null,
                     suggestedTitle = "",
                     suggested = { emptyList() },
-                    options = emptyList(),
-                    onSelect = { key -> pickingBarApp = false; glyphFor = key },
+                    options = hiddenBuiltIns,
+                    onSelect = { key ->
+                        pickingBarApp = false
+                        when (key) {
+                            BRING_BACK_PHONE -> settings.setShowPhone(true)
+                            BRING_BACK_MUSIC -> settings.setMusic(Settings.MUSIC_DEFAULT)
+                            BRING_BACK_BROWSER -> settings.setBrowser(Settings.BROWSER_DEFAULT)
+                            else -> glyphFor = key
+                        }
+                    },
                     onDismiss = { pickingBarApp = false },
                 )
             }
@@ -487,6 +507,11 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
 }
 
 private const val OFFSCREEN = 100_000
+
+// Picker choices that bring back a hidden built-in button rather than add an app.
+private const val BRING_BACK_PHONE = "builtin:phone"
+private const val BRING_BACK_MUSIC = "builtin:music"
+private const val BRING_BACK_BROWSER = "builtin:browser"
 
 /** The most buttons the shortcut bar takes: past this they'd be too small to hit. */
 private const val MAX_BAR = 8

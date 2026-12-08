@@ -4,16 +4,11 @@ package com.gildroid.home.ui.screens
 
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.TouchApp
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.sizeLabel
 import com.gildroid.home.ui.components.weatherAppSummary
-import com.gildroid.home.ui.components.BrowserDialog
-import com.gildroid.home.ui.components.MusicDialog
-import com.gildroid.home.ui.components.musicSummary
-import com.gildroid.home.ui.components.browserSummary
 import android.Manifest
 import android.net.Uri
 import androidx.compose.foundation.text.KeyboardActions
@@ -134,12 +129,7 @@ fun SettingsScreen(
     val favouriteStyle by settings.favouriteStyle.collectAsStateWithLifecycle()
     val simpleIcons by settings.simpleIcons.collectAsStateWithLifecycle()
     val showAlarm by settings.showAlarm.collectAsStateWithLifecycle()
-    val showPhone by settings.showPhone.collectAsStateWithLifecycle()
-    val browserChoice by settings.browser.collectAsStateWithLifecycle()
-    var showBrowserDialog by rememberSaveable { mutableStateOf(false) }
-    val musicChoice by settings.music.collectAsStateWithLifecycle()
     val showProgress by settings.showProgress.collectAsStateWithLifecycle()
-    var showMusicDialog by rememberSaveable { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     var showWeatherAppDialog by rememberSaveable { mutableStateOf(false) }
     val uiScale by settings.uiScale.collectAsStateWithLifecycle()
@@ -301,46 +291,15 @@ fun SettingsScreen(
             )
             val barSpot by settings.barSpot.collectAsStateWithLifecycle()
             ListItem(
-                modifier = if (barSpot != null) Modifier.clickable { settings.setBarSpot(null) } else Modifier,
+                modifier = Modifier.clickable(onClick = onAddToBar),
                 leadingContent = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
                 headlineContent = { Text("Shortcut bar") },
                 supportingContent = {
-                    Text(
-                        if (barSpot != null) "Moved on the home screen. Tap to put it back under the Gildroid apps"
-                        else "Hold the phone, music and browser bar on the home screen to drag it anywhere, or let go for a button's options",
-                    )
+                    Text("Tap to add an app, or bring back the phone, music or browser. Hold the bar on the home screen to drag it, or a button for its options")
                 },
-            )
-            val barApps by settings.barApps.collectAsStateWithLifecycle()
-            ListItem(
-                modifier = Modifier.clickable(onClick = onAddToBar),
-                leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                headlineContent = { Text("Add an app to the bar") },
-                supportingContent = {
-                    Text(
-                        if (barApps.isEmpty()) "Any app, with a flat icon to match the phone and browser"
-                        else "${barApps.size} added. Hold one on the bar to change its icon or remove it",
-                    )
-                },
-            )
-            ListItem(
-                modifier = Modifier.clickable { settings.setShowPhone(!showPhone) },
-                leadingContent = { Icon(painterResource(R.drawable.glyph_phone), contentDescription = null) },
-                headlineContent = { Text("Phone") },
-                supportingContent = { Text("A phone button under the Gildroid apps") },
-                trailingContent = { Switch(checked = showPhone, onCheckedChange = settings::setShowPhone) },
-            )
-            ListItem(
-                modifier = Modifier.clickable { showMusicDialog = true },
-                leadingContent = { Icon(painterResource(R.drawable.glyph_music), contentDescription = null) },
-                headlineContent = { Text("Music") },
-                supportingContent = { Text(musicSummary(musicChoice, allApps)) },
-            )
-            ListItem(
-                modifier = Modifier.clickable { showBrowserDialog = true },
-                leadingContent = { Icon(painterResource(R.drawable.glyph_browser), contentDescription = null) },
-                headlineContent = { Text("Browser") },
-                supportingContent = { Text(browserSummary(browserChoice, allApps)) },
+                trailingContent = if (barSpot != null) {
+                    { TextButton(onClick = { settings.setBarSpot(null) }) { Text("Put back") } }
+                } else null,
             )
 
             SectionHeader("Weather")
@@ -515,22 +474,6 @@ fun SettingsScreen(
             allApps, weatherApp,
             onSelect = { settings.setWeatherApp(it); showWeatherAppDialog = false },
             onDismiss = { showWeatherAppDialog = false },
-        )
-    }
-
-    if (showMusicDialog) {
-        MusicDialog(
-            allApps, musicChoice,
-            onSelect = { settings.setMusic(it); showMusicDialog = false },
-            onDismiss = { showMusicDialog = false },
-        )
-    }
-
-    if (showBrowserDialog) {
-        BrowserDialog(
-            allApps, browserChoice,
-            onSelect = { settings.setBrowser(it); showBrowserDialog = false },
-            onDismiss = { showBrowserDialog = false },
         )
     }
 
