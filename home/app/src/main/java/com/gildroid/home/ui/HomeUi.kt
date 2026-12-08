@@ -1,5 +1,11 @@
 package com.gildroid.home.ui
 
+import com.gildroid.home.ui.components.cardLabelStyle
+import com.gildroid.home.ui.components.shownFavourites
+import com.gildroid.home.ui.components.ShownFavourite
+import com.gildroid.home.ui.components.GroupDialog
+import com.gildroid.home.data.Favourites
+import com.gildroid.home.data.Favourite
 import com.gildroid.home.ui.components.PickerOption
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -135,10 +141,14 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
 
     val list = all.orEmpty()
     val drawerApps = remember(list, hidden) { list.filter { it.key !in hidden } }
-    val dock = remember(list, dockKeys) {
-        val byKey = list.associateBy { it.key }
-        dockKeys.orEmpty().mapNotNull { byKey[it] }
+    val byKey = remember(list) { list.associateBy { it.key } }
+    val dockList = remember(dockKeys) { Favourites.decode(dockKeys.orEmpty()) }
+    val dock = remember(byKey, dockList) { shownFavourites(dockList, byKey) }
+    // Every app in the favourites, groups included, for their icons.
+    val dockApps = remember(dock) {
+        dock.flatMap { if (it is ShownFavourite.Group) it.apps else listOf((it as ShownFavourite.App).app) }
     }
+    var openDockGroup by rememberSaveable { mutableStateOf<String?>(null) }
     val family = remember(list) { Gildroid.installed(list, context.packageName) }
     val wordNerd = family.firstOrNull { it.packageName == Gildroid.WORD_NERD }
     // The phone and browser buttons under the Gildroid apps.
@@ -237,7 +247,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val iconPx = with(LocalDensity.current) { IconRenderSize.roundToPx() }
     LaunchedEffect(all, iconVersion) {
         if (all == null) return@LaunchedEffect
-        repo.icons.preload(dock + family, iconPx)
+        repo.icons.preload(dockApps + family, iconPx)
         delay(500)
         repo.icons.preload(drawerApps, iconPx)
     }
@@ -360,6 +370,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         onAddToBar = if (shortcuts.size < MAX_BAR) ({ pickingBarApp = true }) else null,
                         onBarHeld = { barHeld = it },
                         favourites = dock,
+                        onOpenGroup = { openDockGroup = it },
                         showFavourites = showFavourites,
                         favouriteStyle = favouriteStyle,
                         simpleIcons = simpleIcons,
@@ -427,6 +438,24 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false },
                         onAdjustSize = { drawer.snapClosed(); sizing = uiScale; settingsOpen = false },
                         onAddToBar = { pickingBarApp = true },
+                    )
+                }
+            }
+            val dockGroupId = openDockGroup
+            if (dockGroupId != null) {
+                val group = dockList.firstOrNull { it.id == dockGroupId } as? Favourite.Group
+                if (group == null) {
+                    LaunchedEffect(dockGroupId) { openDockGroup = null }
+                } else {
+                    GroupDialog(
+                        group,
+                        group.keys.mapNotNull { byKey[it] },
+                        settings,
+                        inDrawer = false,
+                        labelStyle = cardLabelStyle(),
+                        onChange = settings::updateDock,
+                        onOpen = { app, rect -> openDockGroup = null; open(app, rect) },
+                        onDismiss = { openDockGroup = null },
                     )
                 }
             }

@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -333,19 +334,20 @@ private fun FavouriteCell(
 
 /** A group's icon: up to four of its apps' icons on a rounded square. */
 @Composable
-fun GroupIcon(apps: List<LaunchableApp>, modifier: Modifier = Modifier) {
+fun GroupIcon(apps: List<LaunchableApp>, modifier: Modifier = Modifier, size: Dp = IconSize) {
+    val mini = (size - 12.dp) / 2
     Box(
         modifier
-            .size(IconSize)
-            .clip(RoundedCornerShape(16.dp))
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.3f))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             apps.take(4).chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    pair.forEach { AppIconImage(it, 20.dp) }
-                    if (pair.size == 1) Spacer(Modifier.size(20.dp))
+                    pair.forEach { AppIconImage(it, mini) }
+                    if (pair.size == 1) Spacer(Modifier.size(mini))
                 }
             }
         }

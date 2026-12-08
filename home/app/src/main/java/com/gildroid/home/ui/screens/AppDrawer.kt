@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import com.gildroid.home.data.Favourite
 import com.gildroid.home.data.Favourites
 import com.gildroid.home.ui.components.FavouritesGrid
+import com.gildroid.home.ui.components.GroupDialog
 import com.gildroid.home.ui.components.shownFavourites
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -342,7 +343,9 @@ fun AppDrawer(
                     group,
                     group.keys.mapNotNull { byKey[it] },
                     settings,
-                    labelStyle,
+                    inDrawer = true,
+                    labelStyle = labelStyle,
+                    onChange = settings::updateDrawerFavourites,
                     onOpen = { app, rect -> openGroup = null; onOpen(app, rect) },
                     onDismiss = { openGroup = null },
                 )
@@ -362,68 +365,6 @@ fun AppDrawer(
         }
         }
     }
-}
-
-/** A group of favourites, opened: its apps, and its name to change. */
-@Composable
-private fun GroupDialog(
-    group: Favourite.Group,
-    apps: List<LaunchableApp>,
-    settings: Settings,
-    labelStyle: androidx.compose.ui.text.TextStyle,
-    onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var name by rememberSaveable(group.id) { mutableStateOf(group.name) }
-    fun save() {
-        val n = name.trim().ifEmpty { Favourites.DEFAULT_GROUP_NAME }
-        if (n != group.name) settings.updateDrawerFavourites { Favourites.rename(it, group.id, n) }
-    }
-    AlertDialog(
-        onDismissRequest = { save(); onDismiss() },
-        confirmButton = { TextButton(onClick = { save(); onDismiss() }) { Text("Done") } },
-        title = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.replace('\n', ' ').replace('\t', ' ') },
-                singleLine = true,
-                label = { Text("Group name") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                apps.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { app ->
-                            AppTile(
-                                app,
-                                iconSize = 48.dp,
-                                labelStyle = labelStyle,
-                                onOpen = onOpen,
-                                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                                menu = { bounds, dismiss ->
-                                    AppMenu(
-                                        app, bounds, settings, inDrawer = true, onDismiss = dismiss,
-                                        onTakeOutOfGroup = { settings.updateDrawerFavourites { Favourites.takeOut(it, group.id, app.key) } },
-                                    )
-                                },
-                            )
-                        }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-                Text(
-                    "Hold an app for its options. Drag apps onto each other in favourites to group them.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-        },
-    )
 }
 
 @Composable

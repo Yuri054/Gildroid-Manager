@@ -222,7 +222,10 @@ class Settings(context: Context) {
     val searchKeyboard: StateFlow<Boolean> = _searchKeyboard.asStateFlow()
 
     private val _dock = MutableStateFlow(prefs.getString("dock", null)?.split('\n')?.filter { it.isNotEmpty() })
-    /** Keys of your favourite apps, listed on the home screen in this order. Null until first set up. */
+    /**
+     * Your favourites on the home screen, in this order, as [Favourites] lines: app
+     * keys, and groups. Null until first set up.
+     */
     val dock: StateFlow<List<String>?> = _dock.asStateFlow()
 
     private val _drawerFavourites = MutableStateFlow(
@@ -265,28 +268,21 @@ class Settings(context: Context) {
         prefs.edit().putBoolean("search_keyboard", enabled).apply()
     }
 
-    fun setDock(keys: List<String>) {
-        val value = keys.distinct().take(MAX_DOCK)
+    fun setDock(keys: List<String>) = updateDock { keys.map(Favourite::App) }
+
+    /** The home screen's favourites: apps, and groups of apps. */
+    fun dockFavourites(): List<Favourite> = Favourites.decode(_dock.value.orEmpty())
+
+    /** Changes the home screen's favourites, with the functions in [Favourites]. At most [MAX_DOCK]. */
+    fun updateDock(change: (List<Favourite>) -> List<Favourite>) {
+        val value = Favourites.encode(change(dockFavourites()).distinctBy { it.id }.take(MAX_DOCK))
         _dock.value = value
         prefs.edit().putString("dock", value.joinToString("\n")).apply()
     }
 
-    fun addToDock(key: String) {
-        val now = _dock.value.orEmpty()
-        if (key !in now && now.size < MAX_DOCK) setDock(now + key)
-    }
+    fun addToDock(key: String) = updateDock { if (it.size < MAX_DOCK) Favourites.add(it, key) else it }
 
-    fun removeFromDock(key: String) = setDock(_dock.value.orEmpty() - key)
-
-    /** Moves a favourite one place up (-1) or down (+1). */
-    fun moveInDock(key: String, by: Int) {
-        val list = _dock.value.orEmpty().toMutableList()
-        val from = list.indexOf(key)
-        val to = from + by
-        if (from < 0 || to !in list.indices) return
-        list.add(to, list.removeAt(from))
-        setDock(list)
-    }
+    fun removeFromDock(key: String) = updateDock { Favourites.remove(it, key) }
 
     /** Changes the drawer favourites, with the functions in [Favourites]. */
     fun updateDrawerFavourites(change: (List<Favourite>) -> List<Favourite>) {

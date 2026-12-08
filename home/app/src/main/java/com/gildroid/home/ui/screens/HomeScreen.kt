@@ -57,7 +57,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
-import com.gildroid.home.ui.components.AppRow
+import com.gildroid.home.ui.components.HomeFavourites
+import com.gildroid.home.ui.components.ShownFavourite
 import com.gildroid.home.ui.components.BAR_HEIGHT
 import com.gildroid.home.ui.components.Shortcut
 import com.gildroid.home.ui.components.ShortcutLayer
@@ -162,7 +163,9 @@ fun HomeScreen(
     onMoveShortcut: (String, Int) -> Unit,
     /** Adding an app to the bar, or null when it's full. */
     onAddToBar: (() -> Unit)?,
-    favourites: List<LaunchableApp>,
+    favourites: List<ShownFavourite>,
+    /** Opening a group of favourites. */
+    onOpenGroup: (String) -> Unit,
     showFavourites: Boolean,
     favouriteStyle: FavouriteStyle,
     simpleIcons: Boolean,
@@ -220,15 +223,15 @@ fun HomeScreen(
                         modifier = Modifier.alpha(0.8f).padding(horizontal = 4.dp),
                     )
                 }
-                for (app in favourites) {
-                    AppRow(
-                        app,
-                        iconSize = if (names) null else 36.dp,
-                        labelStyle = rowStyle,
-                        onOpen = onOpen,
-                        menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
-                    )
-                }
+                HomeFavourites(
+                    favourites,
+                    iconSize = if (names) null else 36.dp,
+                    labelStyle = rowStyle,
+                    settings = settings,
+                    onOpen = onOpen,
+                    onOpenGroup = onOpenGroup,
+                    onHeld = { barHeld = it; onBarHeld(it) },
+                )
             }
             Spacer(Modifier.weight(1f))
             if (family.isNotEmpty()) {

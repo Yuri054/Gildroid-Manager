@@ -6,8 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
@@ -25,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,8 +64,8 @@ fun AppMenu(
         value = withContext(Dispatchers.IO) { MenuDetails(apps.shortcuts(app, iconPx), apps.canUninstall(app)) }
     }
     val drawerFavourites by settings.drawerFavourites.collectAsStateWithLifecycle()
-    val docked = dock.orEmpty()
-    val index = docked.indexOf(app.key)
+    val docked = remember(dock) { Favourites.decode(dock.orEmpty()) }
+    val onHome = Favourites.contains(docked, app.key)
 
     // Back closes just the menu (on Android 13+ the menu doesn't get the key itself).
     BackHandler(onBack = onDismiss)
@@ -88,21 +87,7 @@ fun AppMenu(
         }
         if (shortcuts.isNotEmpty()) HorizontalDivider()
 
-        if (index >= 0) {
-            if (index > 0) {
-                DropdownMenuItem(
-                    text = { Text("Move up") },
-                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null) },
-                    onClick = { settings.moveInDock(app.key, -1); onDismiss() },
-                )
-            }
-            if (index < docked.lastIndex) {
-                DropdownMenuItem(
-                    text = { Text("Move down") },
-                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null) },
-                    onClick = { settings.moveInDock(app.key, 1); onDismiss() },
-                )
-            }
+        if (onHome) {
             DropdownMenuItem(
                 text = { Text("Remove from home screen") },
                 leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
