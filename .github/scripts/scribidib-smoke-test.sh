@@ -66,6 +66,12 @@ adb shell settings put system user_rotation 1; sleep 3
 adb shell settings put system user_rotation 0; sleep 3
 shot final
 
+# The look, as text in the log, for reviewing without the artifacts.
+for name in today journal notes note notes-list; do
+  [ -f "shot-$name.png" ] || continue
+  echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
+done
+
 adb logcat -d > logcat.txt
 if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; then
   echo "::error::Scribidib crashed"
