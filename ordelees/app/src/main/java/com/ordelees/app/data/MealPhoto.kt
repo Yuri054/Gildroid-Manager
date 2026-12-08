@@ -26,8 +26,9 @@ object MealPhoto {
     fun prepare(context: Context, uri: Uri): File {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: error("Couldn't open the photo")
+        // Measuring only fills in [bounds]; decodeStream itself always returns null then.
+        val stream = resolver.openInputStream(uri) ?: error("Couldn't open the photo")
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("That file isn't a photo")
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= LONG_EDGE) sample *= 2
