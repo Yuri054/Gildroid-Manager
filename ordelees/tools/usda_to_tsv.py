@@ -10,6 +10,7 @@ Foundation). The output has one food per line, values per 100 g:
 portions is "label=grams" pairs joined by "|", e.g. "1 cup, chopped=125|1 medium=182".
 """
 import csv
+import re
 import os
 import sys
 
@@ -47,6 +48,11 @@ def clean(s):
     return " ".join((s or "").replace("\t", " ").split())
 
 
+def clean_name(s):
+    # "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+    return re.sub(r"\s*\(Includes foods for USDA's[^)]*\)", "", clean(s))
+
+
 def main(out, dirs):
     foods = {}
     for d in dirs:
@@ -68,7 +74,7 @@ def main(out, dirs):
             if kind not in ("sr_legacy_food", "survey_fndds_food", "foundation_food"):
                 continue
             src = {"sr_legacy_food": "SR", "survey_fndds_food": "FNDDS", "foundation_food": "FF"}[kind]
-            here[r["fdc_id"]] = {"src": src, "name": clean(r["description"]), "n": {}, "portions": []}
+            here[r["fdc_id"]] = {"src": src, "name": clean_name(r["description"]), "n": {}, "portions": []}
         for r in rows(d, "food_nutrient.csv"):
             f = here.get(r["fdc_id"])
             if f is None:
@@ -94,7 +100,7 @@ def main(out, dirs):
             desc = clean(r.get("portion_description"))
             mod = clean(r.get("modifier"))
             if desc.lower() == "quantity not specified":
-                label = "Typical amount"
+                label = "typical portion"
             elif desc:
                 label = desc
             else:
