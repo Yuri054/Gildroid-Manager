@@ -215,6 +215,8 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
                 supportingContent = {
                     Text(
                         "Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.COMMIT}\n" +
+                            "Named after Thomas Orde-Lees, storekeeper on Shackleton's Endurance expedition, " +
+                            "who guarded every ration and was famously sparing with his own.\n" +
                             "Common foods from USDA FoodData Central (SR Legacy and FNDDS), in the public domain. " +
                             "Product data from Open Food Facts, under the Open Database License. " +
                             "Your diary stays on this phone.",
