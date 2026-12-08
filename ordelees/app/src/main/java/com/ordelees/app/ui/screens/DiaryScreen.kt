@@ -106,7 +106,7 @@ fun DiaryScreen(
     var syncing by remember { mutableStateOf(false) }
 
     // Start loading the food list now, so the first search is quick.
-    LaunchedEffect(Unit) { ordelees.ensureUsda() }
+    LaunchedEffect(Unit) { runCatching { ordelees.ensureUsda() } }
 
     Column(modifier.fillMaxSize()) {
         CenterAlignedTopAppBar(

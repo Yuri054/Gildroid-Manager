@@ -53,7 +53,7 @@ class Ordelees(private val context: Context, val settings: Settings) {
                     try {
                         db.delete("usda", null, null)
                         val stmt = db.compileStatement("INSERT INTO usda (id, search, line) VALUES (?, ?, ?)")
-                        GZIPInputStream(context.assets.open("foods.tsv.gz")).bufferedReader().useLines { lines ->
+                        openFoodList().bufferedReader().useLines { lines ->
                             lines.forEachIndexed { i, line ->
                                 val name = line.split('\t').getOrNull(1) ?: return@forEachIndexed
                                 stmt.bindLong(1, i + 1L)
@@ -73,6 +73,14 @@ class Ordelees(private val context: Context, val settings: Settings) {
         }
     }
 
+    /**
+     * The bundled list. The build unpacks gzipped assets, so in the APK it's foods.tsv;
+     * foods.tsv.gz is what's in the source.
+     */
+    private fun openFoodList(): java.io.InputStream =
+        runCatching { context.assets.open("foods.tsv") }.getOrNull()
+            ?: GZIPInputStream(context.assets.open("foods.tsv.gz"))
+
     private fun count(table: String): Long =
         db.rawQuery("SELECT COUNT(*) FROM $table", null).use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
@@ -80,7 +88,7 @@ class Ordelees(private val context: Context, val settings: Settings) {
 
     /** Your foods and the USDA list, best matches first. */
     suspend fun search(query: String, limit: Int = 40): Results {
-        ensureUsda()
+        runCatching { ensureUsda() }
         return io {
             val tokens = Search.tokens(query)
             if (tokens.isEmpty()) return@io Results(emptyList(), emptyList())
