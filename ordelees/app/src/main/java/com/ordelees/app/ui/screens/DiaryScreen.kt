@@ -157,6 +157,7 @@ fun DiaryScreen(
                                 progress = if (goal + credit > 0) (eaten.kcal / (goal + credit)).toFloat() else 0f,
                                 color = MaterialTheme.colorScheme.primary,
                                 overColor = MaterialTheme.colorScheme.error,
+                                size = 116.dp,
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
@@ -172,8 +173,8 @@ fun DiaryScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(20.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Sum("Goal", "%,d".format(goal))
                                 Sum("Food", "%,d".format(eaten.kcal.roundToInt()))
                                 Sum("Exercise", if (credit > 0) "+%,d".format(credit.roundToInt()) else "0")
@@ -295,9 +296,9 @@ fun dayLabel(day: Long): String {
 
 @Composable
 private fun Sum(label: String, value: String) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(76.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

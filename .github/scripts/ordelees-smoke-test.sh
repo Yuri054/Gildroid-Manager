@@ -13,7 +13,11 @@ adb logcat -c
 adb shell am start -W -n "$PKG/com.ordelees.app.MainActivity"
 sleep 8
 
+read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 shot() { adb exec-out screencap -p > "shot-$1.png"; }
+# Small screens need scrolling to reach things: up a bit, or back to the top.
+scroll() { adb shell input swipe $((W / 2)) $((H * 65 / 100)) $((W / 2)) $((H * 35 / 100)) 300; sleep 1; }
+scroll_top() { for i in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 80 / 100)) 200; done; sleep 1; }
 xml_escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/"/\&quot;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 unescape() { sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g'; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '\n' > ui.txt; }
@@ -27,11 +31,11 @@ tap_attr() {
   want=$(xml_escape "$2")
   local pat="$1=\"$want\""
   [ -n "${PREFIX:-}" ] && pat="$1=\"$want"
-  for try in 1 2 3 4; do
+  for try in 1 2 3 4 5 6 7; do
     dump
     b=$(grep -m1 -F "$pat" ui.txt | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
     [ -n "$b" ] && break
-    sleep 2
+    if [ "$try" -ge 2 ] && [ -z "${NOSCROLL:-}" ]; then scroll; else sleep 2; fi
   done
   if [ -z "$b" ]; then echo "::error::No \"$2\" on screen"; texts | head -40; return 1; fi
   set -- $b
@@ -46,9 +50,9 @@ hide_keyboard() {
 }
 # Taps the field labelled $1 and types $2.
 fill() { tap_text "$1" || tap_prefix "$1" || return 1; type_text "$2"; }
-# Scrolls the list up a screen.
-scroll() { adb shell input swipe 540 1500 540 600 400; sleep 1; }
-tab() { tap_text "$1"; sleep 1; }
+tab() { NOSCROLL=1 tap_text "$1"; sleep 1; }
+# Scrolls until $1 is on screen; doesn't tap it.
+seek() { local i; for i in 1 2 3 4 5; do dump; texts | grep -qF -- "$1" && return 0; scroll; done; return 1; }
 
 shot diary-empty
 dump
@@ -58,11 +62,13 @@ has_prefix "Set your goal" || fail "No goal prompt on a new diary"
 # Units first, so the numbers below are metric whatever the emulator's locale.
 tab "Settings"
 shot settings
-tap_prefix "Weight, " && { tap_text "Kilograms" || FAILED=1; }
+seek "Units"
 dump
-if ! has_prefix "Centimetres"; then tap_prefix "Height, " || FAILED=1; fi
-dump; has_prefix "Kilograms" || fail "Weight unit didn't change"
-has_prefix "Centimetres" || fail "Height unit didn't change"
+for u in Pounds Stones; do has "$u" && { tap_text "$u"; tap_text "Kilograms" || FAILED=1; }; done
+seek "Centimetres" || { tap_text "Feet and inches" || FAILED=1; }
+seek "Kilograms" || fail "Weight unit didn't change"
+seek "Centimetres" || fail "Height unit didn't change"
+scroll_top
 
 # Goals: a 36-year-old man, 180 cm, 80 kg, losing half a kilo a week.
 tab "Goals"
@@ -71,6 +77,7 @@ fill "Age" 36 || FAILED=1
 fill "Height" 180 || FAILED=1
 fill "Weight today" 80 || FAILED=1
 hide_keyboard
+scroll_top
 sleep 1; shot goals
 dump
 has_prefix "Maintenance is about" || fail "Goals didn't work out maintenance"
@@ -80,14 +87,18 @@ tab "Diary"
 dump; has_prefix "Set your goal" && fail "The goal prompt stayed after setting goals"
 tap_text "Add to breakfast" || FAILED=1
 tap_text "Search foods" || FAILED=1
+# A product only Open Food Facts has. It needs the network, so it only warns.
+type_text "nutella"
+sleep 12; hide_keyboard; dump
+shot search-online
+if has "Products · Open Food Facts" && has_prefix "Nutella"; then echo "Open Food Facts search works"
+else echo "::warning::No Open Food Facts results (network?)"; texts | head -20; fi
+NOSCROLL=1 tap_desc "Clear" || FAILED=1
+tap_text "Search foods" || FAILED=1
 type_text "banana"
 sleep 3; shot search
 dump
 has_prefix "Bananas, raw" || fail "No bananas in the bundled foods"
-# Open Food Facts answers a little later; it needs the network, so only warn.
-sleep 8; dump
-has "Products · Open Food Facts" || echo "::warning::No Open Food Facts results (network?)"
-shot search-online
 hide_keyboard
 tap_prefix "Bananas, raw" || FAILED=1
 sleep 1; shot sheet
@@ -117,6 +128,7 @@ fill "Barcode number" 3017620422003 || FAILED=1
 tap_text "Look up" || FAILED=1
 sleep 6; dump
 if has_prefix "Nutella"; then
+  echo "Barcode lookup works"
   shot barcode
   tap_text "Snacks" || FAILED=1
   tap_text "Add" || FAILED=1
@@ -136,17 +148,16 @@ dump
 has_prefix "Bananas, raw" || fail "The banana isn't in the diary"
 has_prefix "kcal left" || has_prefix "kcal over" || fail "No calories left"
 shot diary
-scroll
 tap_text "Add exercise" || FAILED=1
 fill "What" "Walk" || FAILED=1
 fill "Minutes" 30 || FAILED=1
 fill "Calories burned" 150 || FAILED=1
 hide_keyboard
 tap_text "Save" || FAILED=1
-sleep 1; dump
-has_prefix "Walk" || fail "The walk isn't in the diary"
+sleep 1
+seek "Walk" || fail "The walk isn't in the diary"
 shot diary-exercise
-scroll
+scroll_top
 tap_desc "Lunch options" && { tap_text "Copy from the day before" || FAILED=1; }
 sleep 1
 
@@ -165,8 +176,9 @@ dump; has_prefix "79.5 kg" || fail "The new weight isn't shown"
 # My foods, and the Strava set-up.
 tab "Settings"
 tap_prefix "My foods" || FAILED=1
-dump; has_prefix "Lentil soup" || fail "The food isn't in My foods"
+seek "Lentil soup" || fail "The food isn't in My foods"
 adb shell input keyevent KEYCODE_BACK; sleep 2
+scroll_top
 tap_prefix "Set up Strava" || FAILED=1
 shot strava
 dump; has "Client ID" || fail "No Strava set-up"
