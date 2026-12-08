@@ -124,7 +124,10 @@ fun FavouritesGrid(
         val cellW = with(density) { (maxWidth / columns).toPx() }
         val cellH = with(density) { CellHeight.toPx() }
         val iconCentreY = with(density) { IconCentreY.toPx() }
-        val reach = with(density) { (IconSize * 0.45f).toPx() }
+        // How close the dragged icon must come to another's to group with it, and how far
+        // it can then wander before it lets go: a generous target that doesn't flicker.
+        val reachX = cellW * 0.34f
+        val reachY = with(density) { (IconSize * 0.65f).toPx() }
         val rows = (items.size + columns - 1) / columns
 
         val dragged = dragId?.let { id -> items.firstOrNull { it.id == id } }
@@ -144,23 +147,35 @@ fun FavouritesGrid(
             return i.takeIf { it < count }
         }
 
-        // Where the finger is held: over the icon of another app or group, to group
-        // with it; otherwise, after a moment, over the place to move to.
+        // Where the dragged icon is (not the finger, which may hold it by an edge): over
+        // another icon, it groups with it; elsewhere in a cell, after a pause, it moves there.
+        val lastGroup = remember { arrayOf<String?>(null) }
         var groupWith: String? = null
         var hovering: Int? = null
-        if (dragged != null) {
-            val overIndex = cellAt(finger, order.size) ?: (order.size - 1).takeIf { finger.y >= rows * cellH }
+        if (dragged == null) {
+            lastGroup[0] = null
+        } else {
+            val held = finger - grab + Offset(cellW / 2, iconCentreY)
+            fun near(i: Int, scale: Float): Boolean {
+                val c = slot(i) + Offset(cellW / 2, iconCentreY)
+                return abs(held.x - c.x) < reachX * scale && abs(held.y - c.y) < reachY * scale
+            }
+            val sticky = lastGroup[0]?.let { id -> order.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && near(it, 1.35f) }
+            val overIndex = cellAt(held, order.size) ?: (order.size - 1).takeIf { held.y >= rows * cellH }
             val over = overIndex?.let { order[it] }
-            val centre = overIndex?.let { slot(it) + Offset(cellW / 2, iconCentreY) }
-            val onIcon = over != null && over.id != dragged.id && dragged is ShownFavourite.App && centre != null &&
-                abs(finger.x - centre.x) < reach && abs(finger.y - centre.y) < reach
-            groupWith = if (onIcon) over?.id else null
-            hovering = if (onIcon) null else overIndex
+            groupWith = when {
+                dragged !is ShownFavourite.App -> null
+                sticky != null -> order[sticky].id
+                over != null && overIndex != null && over.id != dragged.id && near(overIndex, 1f) -> over.id
+                else -> null
+            }
+            lastGroup[0] = groupWith
+            hovering = if (groupWith != null) null else overIndex
         }
         val latestGroupWith by rememberUpdatedState(groupWith)
         LaunchedEffect(hovering, dragId) {
             val h = hovering ?: return@LaunchedEffect
-            delay(200)
+            delay(350)
             if (dragId != null) dropAt = h
         }
 

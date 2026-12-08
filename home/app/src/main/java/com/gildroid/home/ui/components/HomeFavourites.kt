@@ -103,20 +103,32 @@ fun HomeFavourites(
 
     // Held over the middle of another line (an app, or a group) groups with it; held
     // between lines for a moment, the others make room.
+    // Judged by the middle of the dragged line, not the finger, with a target that
+    // holds on a little once reached so it doesn't flicker.
+    val lastGroup = remember { arrayOf<String?>(null) }
     var groupWith: String? = null
     var hovering: Int? = null
-    if (dragged != null && order.isNotEmpty()) {
-        val over = (fingerY / lineH).toInt().coerceIn(0, order.lastIndex)
+    if (dragged == null || order.isEmpty()) {
+        lastGroup[0] = null
+    } else {
+        val held = fingerY - grabY + lineH / 2
+        fun near(i: Int, reach: Float) = abs(held - (i * lineH + lineH / 2)) < lineH * reach
+        val sticky = lastGroup[0]?.let { id -> order.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && near(it, 0.5f) }
+        val over = (held / lineH).toInt().coerceIn(0, order.lastIndex)
         val target = order[over]
-        val centre = over * lineH + lineH / 2
-        val onLine = target.id != dragged.id && dragged is ShownFavourite.App && abs(fingerY - centre) < lineH * 0.3f
-        groupWith = if (onLine) target.id else null
-        hovering = if (onLine) null else over
+        groupWith = when {
+            dragged !is ShownFavourite.App -> null
+            sticky != null -> order[sticky].id
+            target.id != dragged.id && near(over, 0.34f) -> target.id
+            else -> null
+        }
+        lastGroup[0] = groupWith
+        hovering = if (groupWith != null) null else over
     }
     val latestGroupWith by rememberUpdatedState(groupWith)
     LaunchedEffect(hovering, dragId) {
         val h = hovering ?: return@LaunchedEffect
-        delay(200)
+        delay(350)
         if (dragId != null) dropAt = h
     }
 
