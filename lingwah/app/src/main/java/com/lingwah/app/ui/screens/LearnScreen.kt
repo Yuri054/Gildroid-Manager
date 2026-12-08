@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +82,7 @@ import com.lingwah.app.ui.components.gameColors
 import com.lingwah.app.ui.components.lip
 import com.lingwah.app.ui.components.rememberPulse
 import com.lingwah.app.ui.theme.CardFont
+import kotlinx.coroutines.delay
 
 /** Each unit's colour, in turn along the path. */
 private val unitColors = listOf(
@@ -392,12 +396,20 @@ private fun PulseRing(color: Color) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LessonCard(lesson: Lesson, color: Color, onStart: () -> Unit) {
     val locked = lesson.state == LessonState.LOCKED
     val colors = MaterialTheme.colorScheme
+    // Opened near the bottom of the screen: scroll so all of it, button included, shows.
+    val inView = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        delay(300) // once it has expanded
+        inView.bringIntoView()
+    }
     Column(
         Modifier
+            .bringIntoViewRequester(inView)
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .background(if (locked) colors.surfaceContainerHigh else color, RoundedCornerShape(20.dp))
