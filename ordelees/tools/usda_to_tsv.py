@@ -51,6 +51,17 @@ def main(out, dirs):
     foods = {}
     for d in dirs:
         units = {r["id"]: r["name"] for r in rows(d, "measure_unit.csv")}
+        # Map this download's nutrient ids onto the ones above, by nutrient number
+        # (FNDDS files use other ids for the same nutrients).
+        by_nbr = {"208": KCAL, "203": PROTEIN, "204": FAT, "205": CARBS, "291": FIBER, "269": SUGAR, "307": SODIUM, "268": KJ}
+        idmap = {}
+        for r in rows(d, "nutrient.csv"):
+            nbr = (r.get("nutrient_nbr") or "").split(".")[0]
+            nid = int(float(r["id"]))
+            if nid in WANTED:
+                idmap[nid] = nid
+            elif nbr in by_nbr:
+                idmap[nid] = by_nbr[nbr]
         here = {}
         for r in rows(d, "food.csv"):
             kind = r.get("data_type", "")
@@ -62,8 +73,8 @@ def main(out, dirs):
             f = here.get(r["fdc_id"])
             if f is None:
                 continue
-            nid = int(float(r["nutrient_id"]))
-            if nid in WANTED:
+            nid = idmap.get(int(float(r["nutrient_id"])))
+            if nid is not None:
                 v = num(r["amount"])
                 if v is not None:
                     f["n"][nid] = v
@@ -88,6 +99,7 @@ def main(out, dirs):
             if label and len(f["portions"]) < 8:
                 f["portions"].append((label, g))
         print(d, "files:", sorted(os.listdir(d)), file=sys.stderr)
+        print(d, "nutrient.csv head:", [r for _, r in zip(range(3), rows(d, "nutrient.csv"))], file=sys.stderr)
         kinds = {}
         for r in rows(d, "food.csv"):
             kinds[r.get("data_type")] = kinds.get(r.get("data_type"), 0) + 1
