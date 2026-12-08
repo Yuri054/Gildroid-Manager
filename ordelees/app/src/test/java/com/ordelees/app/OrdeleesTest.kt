@@ -2,6 +2,10 @@ package com.ordelees.app
 
 import com.ordelees.app.data.Activity
 import com.ordelees.app.data.Food
+import com.ordelees.app.data.Gemini
+import com.ordelees.app.data.GeminiError
+import com.ordelees.app.data.HttpError
+import com.ordelees.app.ui.screens.Draft
 import com.ordelees.app.data.GoalSettings
 import com.ordelees.app.data.Goals
 import com.ordelees.app.data.MacroSplit
@@ -162,5 +166,78 @@ class OrdeleesTest {
         val apple = foods.firstOrNull { it.name == "Apples, raw, with skin" }
         assertNotNull(apple)
         assertEquals(52.0, apple!!.nutrients.kcal, 1.0)
+    }
+
+    @Test
+    fun geminiRequestCarriesPhotoTextAndSchema() {
+        val body = JSONObject(Gemini.requestBody("two eggs", byteArrayOf(1, 2, 3)))
+        val parts = body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
+        assertEquals("AQID", parts.getJSONObject(0).getJSONObject("inline_data").getString("data"))
+        assertEquals("image/jpeg", parts.getJSONObject(0).getJSONObject("inline_data").getString("mime_type"))
+        assertTrue(parts.getJSONObject(1).getString("text").contains("two eggs"))
+        val config = body.getJSONObject("generationConfig")
+        assertEquals("application/json", config.getString("responseMimeType"))
+        assertTrue(config.getJSONObject("responseSchema").getJSONObject("properties").has("items"))
+        // Text alone: no image part.
+        val textOnly = JSONObject(Gemini.requestBody("a banana", null))
+        assertEquals(1, textOnly.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").length())
+    }
+
+    @Test
+    fun geminiAnswerBecomesFoods() {
+        val answer = JSONObject().put("items", org.json.JSONArray()
+            .put(JSONObject().put("name", "Scrambled eggs").put("portion", "2 large eggs").put("grams", 120)
+                .put("kcal", 182).put("protein", 12.5).put("carbs", 2).put("fat", 13.8).put("sodium_mg", 340))
+            .put(JSONObject().put("name", "Toast").put("portion", "1 slice").put("grams", 30)
+                .put("protein", 3).put("carbs", 14).put("fat", 1))
+            .put(JSONObject().put("name", " ").put("portion", "x")))
+            .put("note", "Butter used for cooking is a guess.")
+        val response = JSONObject().put("candidates", org.json.JSONArray().put(JSONObject()
+            .put("finishReason", "STOP")
+            .put("content", JSONObject().put("parts", org.json.JSONArray()
+                .put(JSONObject().put("text", "thinking…").put("thought", true))
+                .put(JSONObject().put("text", answer.toString())))))).toString()
+        val guess = Gemini.parse(response)
+        assertEquals(2, guess.items.size)
+        assertEquals("Butter used for cooking is a guess.", guess.note)
+        val eggs = guess.items[0]
+        assertEquals(182.0, eggs.nutrients.kcal, 0.01)
+        assertEquals(340.0, eggs.nutrients.sodium!!, 0.01)
+        // No kcal given: worked out from the macros.
+        assertEquals(4 * 3 + 4 * 14 + 9 * 1.0, guess.items[1].nutrients.kcal, 0.01)
+        // Logged as one portion, also measurable in grams.
+        val food = eggs.toFood(1L, 0)
+        assertEquals(Source.QUICK, food.source)
+        val ms = food.measures()
+        assertEquals("2 large eggs", ms.first().label)
+        assertEquals(182.0, (food.nutrients * ms.first().factor).kcal, 0.01)
+        val grams = ms.first { it.label == "g" }
+        assertEquals(182.0, (food.nutrients * (120 * grams.factor)).kcal, 0.01)
+    }
+
+    @Test
+    fun geminiFailuresReadPlainly() {
+        val blocked = JSONObject().put("promptFeedback", JSONObject().put("blockReason", "SAFETY")).toString()
+        assertTrue(runCatching { Gemini.parse(blocked) }.exceptionOrNull() is GeminiError)
+        val badKey = HttpError(400, JSONObject().put("error", JSONObject().put("message", "API key not valid. Please pass a valid API key.")).toString())
+        assertTrue(Gemini.errorMessage(badKey).contains("API key"))
+        assertTrue(Gemini.errorMessage(HttpError(429, "{}")).contains("limit"))
+    }
+
+    @Test
+    fun editedDraftScalesTheRest() {
+        val eggs = Gemini.parse(JSONObject().put("candidates", org.json.JSONArray().put(JSONObject().put("content",
+            JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text",
+                JSONObject().put("items", org.json.JSONArray().put(JSONObject().put("name", "Eggs").put("portion", "2")
+                    .put("grams", 100).put("kcal", 150).put("protein", 12).put("carbs", 1).put("fat", 10).put("sodium_mg", 200))).toString())))))).toString())
+            .items.single()
+        val d = Draft.of(eggs)
+        assertEquals("150", d.kcal)
+        val doubled = d.copy(kcal = "300").toItem()
+        assertEquals(400.0, doubled.nutrients.sodium!!, 0.01)
+        // Survives saving and restoring.
+        assertEquals(d, Draft.fromJson(d.toJson()))
+        // Calories cleared: worked out from the macros.
+        assertEquals(4 * 12 + 4 * 1 + 9 * 10.0, d.copy(kcal = "").kcalValue!!, 0.01)
     }
 }

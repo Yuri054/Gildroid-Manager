@@ -115,6 +115,19 @@ has "105" || fail "A medium banana isn't 105 kcal"
 add_it
 has "Done" || fail "No Done after adding"
 
+# Describe a meal: without a Gemini key it asks for one, and nothing is sent.
+tap_text "Describe" || FAILED=1
+sleep 2; dump; shot describe
+has "Add a Gemini API key" || fail "The describe screen doesn't ask for a key"
+fill "What did you eat?" "one apple" || FAILED=1
+hide_keyboard
+NOSCROLL=1 tap_desc "Estimate" || FAILED=1
+sleep 1; dump
+has "Open Google AI Studio" || fail "Estimating without a key doesn't open the Gemini set-up"
+tap_text "Cancel" || FAILED=1
+adb shell input keyevent KEYCODE_BACK; sleep 2; dump
+has "Done" || fail "Back from describing didn't return to the add screen"
+
 # Lunch: a food of our own, made from the add screen and added straight away.
 tap_text "Create food" || FAILED=1
 fill "Name" "Lentil soup" || FAILED=1

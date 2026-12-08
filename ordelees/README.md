@@ -10,6 +10,10 @@ Your diary stays on the phone.
   (SR Legacy and FNDDS) built in, searchable offline; millions of packaged products
   from [Open Food Facts](https://openfoodfacts.org) by name or barcode; your own foods
   per serving or per 100 g; quick add for just the calories.
+- **Describe a meal**: type what you ate or take a photo, and Google's Gemini lists
+  the foods with portions, calories and macros for you to check and edit before
+  they're logged. Uses your own Gemini API key (free from aistudio.google.com/apikey),
+  added in Settings; the model can be changed there too.
 - **Goals**: worked out from sex, age, height, weight and activity (Mifflin–St Jeor),
   at the pace you choose, or set by hand. Macro split presets or your own.
 - **Weight**: log a weight a day; a smoothed trend line shows where you're heading.

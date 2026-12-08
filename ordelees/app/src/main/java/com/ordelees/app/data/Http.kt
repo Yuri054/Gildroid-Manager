@@ -23,6 +23,9 @@ object Http {
             mapOf("Content-Type" to "application/x-www-form-urlencoded"), timeoutMs,
         )
 
+    fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 15_000): String =
+        request("POST", url, json, headers + ("Content-Type" to "application/json; charset=utf-8"), timeoutMs)
+
     fun encode(params: Map<String, String>): String =
         params.entries.joinToString("&") { (k, v) -> "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}" }
 
@@ -37,11 +40,11 @@ object Http {
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) {
                 c.doOutput = true
-                c.outputStream.use { it.write(body.toByteArray()) }
+                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) throw HttpError(code, text.take(500))
             return text
         } finally {

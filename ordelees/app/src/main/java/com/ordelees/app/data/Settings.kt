@@ -36,6 +36,11 @@ data class StravaAccount(
     val connected get() = refreshToken.isNotBlank()
 }
 
+/** The user's own Gemini API key and the model to ask. */
+data class GeminiAccount(val apiKey: String = "", val model: String = Gemini.DEFAULT_MODEL) {
+    val configured get() = apiKey.isNotBlank()
+}
+
 /** User preferences, kept in SharedPreferences and exposed as StateFlows. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -63,6 +68,19 @@ class Settings(context: Context) {
     /** Online product search and barcode lookups (Open Food Facts). */
     private val _online = MutableStateFlow(prefs.getBoolean("online", true))
     val online: StateFlow<Boolean> = _online.asStateFlow()
+
+    private val _gemini = MutableStateFlow(
+        GeminiAccount(
+            apiKey = prefs.getString("gemini_key", "") ?: "",
+            model = prefs.getString("gemini_model", null)?.takeIf { it.isNotBlank() } ?: Gemini.DEFAULT_MODEL,
+        ),
+    )
+    val gemini: StateFlow<GeminiAccount> = _gemini.asStateFlow()
+
+    fun setGemini(g: GeminiAccount) = put(_gemini, g) {
+        putString("gemini_key", g.apiKey)
+        putString("gemini_model", g.model)
+    }
 
     fun setThemeMode(mode: ThemeMode) = put(_themeMode, mode) { putString("theme_mode", mode.name) }
     fun setDynamicColor(on: Boolean) = put(_dynamicColor, on) { putBoolean("dynamic_color", on) }

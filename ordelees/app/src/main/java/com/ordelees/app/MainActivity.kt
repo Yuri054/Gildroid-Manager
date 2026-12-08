@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ordelees.app.data.Strava
 import com.ordelees.app.data.ThemeMode
 import com.ordelees.app.ui.screens.AddFoodScreen
+import com.ordelees.app.ui.screens.DescribeMealScreen
 import com.ordelees.app.ui.screens.FoodEditorScreen
 import com.ordelees.app.ui.screens.HomeScreen
 import com.ordelees.app.ui.screens.MyFoodsScreen
@@ -147,6 +148,7 @@ const val ROUTE_SCAN = "scan"
 const val ROUTE_NEW_FOOD = "food/new/" // food/new/<barcode or empty>
 const val ROUTE_EDIT_FOOD = "food/edit"
 const val ROUTE_MY_FOODS = "myfoods"
+const val ROUTE_DESCRIBE = "describe/" // describe/<day>/<meal>
 
 @Composable
 private fun OrdeleesUi(app: OrdeleesApp) {
@@ -195,6 +197,18 @@ private fun OrdeleesUi(app: OrdeleesApp) {
                         onScan = { navigate(ROUTE_SCAN) },
                         onNewFood = { barcode -> navigate(ROUTE_NEW_FOOD + (barcode ?: "")) },
                         onEditFood = { food -> app.foodToEdit = food; navigate(ROUTE_EDIT_FOOD) },
+                        onDescribe = { navigate("$ROUTE_DESCRIBE${parts[0]}/${parts[1]}") },
+                    )
+                }
+                route.startsWith(ROUTE_DESCRIBE) -> {
+                    val parts = route.removePrefix(ROUTE_DESCRIBE).split('/')
+                    DescribeMealScreen(
+                        app,
+                        day = parts[0].toLong(),
+                        meal = com.ordelees.app.data.Meal.entries[parts[1].toInt()],
+                        onBack = ::back,
+                        // Logged: back past the add screen to the diary, which shows what was added.
+                        onDone = { back(); back() },
                     )
                 }
                 route == ROUTE_SCAN -> ScanScreen(onBack = ::back, onBarcode = { app.scannedBarcode = it; back() })

@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.yuri054.ordelees"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1"
         // Which commit this APK was built from, shown in Settings and crash reports.
         buildConfigField("String", "COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
     }
@@ -92,6 +92,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+    // Turning meal photos the right way up before they go to Gemini.
+    implementation(libs.androidx.exifinterface)
 
     testImplementation(libs.junit)
     // Android's org.json is a stub in local unit tests.

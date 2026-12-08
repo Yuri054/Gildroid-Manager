@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Download
@@ -78,6 +79,7 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
     val heightUnit by settings.heightUnit.collectAsStateWithLifecycle()
     val online by settings.online.collectAsStateWithLifecycle()
     val strava by settings.strava.collectAsStateWithLifecycle()
+    val gemini by settings.gemini.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var syncing by rememberSaveable { mutableStateOf(false) }
 
@@ -97,6 +99,15 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
                 headlineContent = { Text("Search products online") },
                 supportingContent = { Text("Look up packaged foods and barcodes on Open Food Facts") },
                 trailingContent = { Switch(online, settings::setOnline) },
+            )
+
+            ListItem(
+                modifier = Modifier.clickable { dialog = "gemini" },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, null) },
+                headlineContent = { Text("Describe meals with Gemini") },
+                supportingContent = {
+                    Text(if (gemini.configured) "API key added · ${gemini.model}" else "Add your Gemini API key to estimate meals from a photo or a description")
+                },
             )
 
             SectionHeader("Strava")
@@ -234,6 +245,10 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
             val account = StravaAccount(clientId = id.trim(), clientSecret = secret.trim())
             settings.setStrava(account)
             openStrava(context, account)
+        }
+        "gemini" -> GeminiSetupDialog(gemini, onDismiss = { dialog = null }) { g ->
+            dialog = null
+            settings.setGemini(g)
         }
         "disconnect" -> AlertDialog(
             onDismissRequest = { dialog = null },

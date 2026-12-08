@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EditNote
@@ -101,6 +102,7 @@ fun AddFoodScreen(
     onScan: () -> Unit,
     onNewFood: (barcode: String?) -> Unit,
     onEditFood: (Food) -> Unit,
+    onDescribe: () -> Unit,
 ) {
     val ordelees = app.ordelees
     val online by app.settings.online.collectAsStateWithLifecycle()
@@ -184,6 +186,7 @@ fun AddFoodScreen(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                AssistChip(onClick = onDescribe, label = { Text("Describe") }, leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)) })
                 AssistChip(onClick = onScan, label = { Text("Scan") }, leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null, Modifier.size(18.dp)) })
                 AssistChip(onClick = { onNewFood(null) }, label = { Text("Create food") }, leadingIcon = { Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp)) })
                 AssistChip(onClick = { quickAdd = true }, label = { Text("Quick add") }, leadingIcon = { Icon(Icons.Outlined.Bolt, null, Modifier.size(18.dp)) })
