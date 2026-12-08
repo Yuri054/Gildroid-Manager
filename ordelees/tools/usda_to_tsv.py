@@ -87,6 +87,11 @@ def main(out, dirs):
             label = label.replace("|", "/").replace("=", "-")
             if label and len(f["portions"]) < 8:
                 f["portions"].append((label, g))
+        print(d, "files:", sorted(os.listdir(d)), file=sys.stderr)
+        kinds = {}
+        for r in rows(d, "food.csv"):
+            kinds[r.get("data_type")] = kinds.get(r.get("data_type"), 0) + 1
+        print(d, "kinds:", kinds, "kept:", len(here), "with energy:", sum(1 for f in here.values() if f["n"]), file=sys.stderr)
         foods.update(here)
 
     seen = set()
