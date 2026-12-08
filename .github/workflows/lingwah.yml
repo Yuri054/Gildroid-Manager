@@ -116,6 +116,8 @@ jobs:
   launch-test:
     needs: build
     runs-on: ubuntu-latest
+    # A crashed emulator otherwise leaves the job waiting for it for hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: .
