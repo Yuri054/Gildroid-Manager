@@ -610,8 +610,21 @@ fun openWebForecast(context: Context) {
     }
 }
 
+/**
+ * Opens the clock app on its alarms. Most clock apps answer Android's "show alarms" request;
+ * for one that doesn't, the clock app is simply opened, and failing that, any app that sets alarms.
+ */
 private fun openAlarms(context: Context) {
-    runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val pm = context.packageManager
+    val candidates = buildList {
+        add(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        KNOWN_CLOCKS.forEach { pkg -> pm.getLaunchIntentForPackage(pkg)?.let(::add) }
+        add(Intent(AlarmClock.ACTION_SET_ALARM))
+    }
+    val opened = candidates.any { intent ->
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+    if (!opened) android.widget.Toast.makeText(context, "No clock app found", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 private fun openCalendar(context: Context) {
