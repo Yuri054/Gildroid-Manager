@@ -361,6 +361,31 @@ private fun Modifier.homeGestures(drawer: DrawerState, blocked: () -> Boolean, o
     }
 }
 
+/**
+ * Whether Android's next alarm was set by an alarm clock. Other apps (reminders,
+ * sleep trackers, routines) can set "alarm clocks" too, and those aren't your alarm.
+ */
+private fun isClockAlarm(context: Context, alarm: AlarmManager.AlarmClockInfo): Boolean {
+    val creator = alarm.showIntent?.creatorPackage ?: return false
+    if (creator in KNOWN_CLOCKS) return true
+    val pm = context.packageManager
+    return listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SHOW_ALARMS).any { action ->
+        runCatching { pm.queryIntentActivities(Intent(action), 0) }.getOrDefault(emptyList())
+            .any { it.activityInfo?.packageName == creator }
+    }
+}
+
+/** Clock apps, in case one doesn't answer the alarm intents. */
+private val KNOWN_CLOCKS = setOf(
+    "com.google.android.deskclock",
+    "com.android.deskclock",
+    "com.sec.android.app.clockpackage",
+    "com.oneplus.deskclock",
+    "com.coloros.alarmclock",
+    "com.miui.clock",
+    "com.motorola.timeweatherwidget",
+)
+
 /** What the home screen shows at a glance, refreshed on the minute while it's showing. */
 private data class GlanceInfo(val now: ZonedDateTime, val battery: Int?, val nextAlarm: Long?)
 
@@ -394,8 +419,8 @@ private fun rememberGlance(): State<GlanceInfo> {
                         now = ZonedDateTime.now(),
                         battery = runCatching { battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
                             .getOrNull()?.takeIf { it in 0..100 },
-                        nextAlarm = runCatching { alarms?.nextAlarmClock?.triggerTime }.getOrNull()
-                            ?.takeIf { it > System.currentTimeMillis() },
+                        nextAlarm = runCatching { alarms?.nextAlarmClock?.takeIf { isClockAlarm(context, it) }?.triggerTime }
+                            .getOrNull()?.takeIf { it > System.currentTimeMillis() },
                     )
                     withTimeoutOrNull(60_000L - System.currentTimeMillis() % 60_000L + 20L) { changed.receive() }
                 }

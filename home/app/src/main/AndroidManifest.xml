@@ -29,6 +29,10 @@
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
+        <!-- Clock apps: only their alarms show on the home screen. -->
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.WEB_SEARCH" />
         </intent>
