@@ -6,6 +6,7 @@ import com.gildroid.home.data.BarSpot
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.IconOrder
 import com.gildroid.home.data.LaunchableApp
+import com.gildroid.home.data.letterIndex
 import com.gildroid.home.data.search
 import com.gildroid.home.data.Weather
 import com.gildroid.home.data.WeatherKind
@@ -172,5 +173,12 @@ class HomeTest {
         // Every name is unique, and an unknown one falls back to the star.
         assertEquals(BarGlyphs.all.size, BarGlyphs.all.map { it.name }.toSet().size)
         assertEquals("star", BarGlyphs.named("gone").name)
+    }
+
+    @Test
+    fun drawerLetters() {
+        val list = listOf(app("1Password"), app("Calculator"), app("Camera"), app("Écrire"), app("Maps"))
+        assertEquals(listOf('#' to 0, 'C' to 1, 'E' to 3, 'M' to 4), letterIndex(list))
+        assertEquals(emptyList<Pair<Char, Int>>(), letterIndex(emptyList()))
     }
 }

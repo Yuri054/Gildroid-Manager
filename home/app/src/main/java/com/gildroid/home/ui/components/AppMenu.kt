@@ -13,6 +13,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +62,7 @@ fun AppMenu(
     val details by produceState<MenuDetails?>(null, app.key) {
         value = withContext(Dispatchers.IO) { MenuDetails(apps.shortcuts(app, iconPx), apps.canUninstall(app)) }
     }
+    val drawerFavourites by settings.drawerFavourites.collectAsStateWithLifecycle()
     val docked = dock.orEmpty()
     val index = docked.indexOf(app.key)
 
@@ -111,12 +116,41 @@ fun AppMenu(
             )
         }
         if (inDrawer) {
+            val favAt = drawerFavourites.indexOf(app.key)
+            if (favAt < 0) {
+                DropdownMenuItem(
+                    text = { Text("Add to drawer favourites") },
+                    leadingIcon = { Icon(Icons.Outlined.StarOutline, contentDescription = null) },
+                    onClick = { settings.addDrawerFavourite(app.key); onDismiss() },
+                )
+            } else {
+                if (favAt > 0) {
+                    DropdownMenuItem(
+                        text = { Text("Move earlier in favourites") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null) },
+                        onClick = { settings.moveDrawerFavourite(app.key, -1); onDismiss() },
+                    )
+                }
+                if (favAt < drawerFavourites.lastIndex) {
+                    DropdownMenuItem(
+                        text = { Text("Move later in favourites") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null) },
+                        onClick = { settings.moveDrawerFavourite(app.key, 1); onDismiss() },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Remove from drawer favourites") },
+                    leadingIcon = { Icon(Icons.Outlined.Star, contentDescription = null) },
+                    onClick = { settings.removeDrawerFavourite(app.key); onDismiss() },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Hide") },
                 leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
                 onClick = {
                     settings.setHidden(app.key, true)
                     settings.removeFromDock(app.key)
+                    settings.removeDrawerFavourite(app.key)
                     Toast.makeText(context, "${app.label} is hidden. Show it again in Settings.", Toast.LENGTH_SHORT).show()
                     onDismiss()
                 },

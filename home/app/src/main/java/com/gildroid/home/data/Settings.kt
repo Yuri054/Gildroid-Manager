@@ -225,6 +225,12 @@ class Settings(context: Context) {
     /** Keys of your favourite apps, listed on the home screen in this order. Null until first set up. */
     val dock: StateFlow<List<String>?> = _dock.asStateFlow()
 
+    private val _drawerFavourites = MutableStateFlow(
+        prefs.getString("drawer_favourites", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
+    )
+    /** Keys of the apps at the top of the app drawer, in this order. They're also in the full list below. */
+    val drawerFavourites: StateFlow<List<String>> = _drawerFavourites.asStateFlow()
+
     private val _hidden = MutableStateFlow(prefs.getStringSet("hidden", emptySet())!!.toSet())
     /** Keys of apps left out of the drawer. */
     val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
@@ -280,6 +286,28 @@ class Settings(context: Context) {
         if (from < 0 || to !in list.indices) return
         list.add(to, list.removeAt(from))
         setDock(list)
+    }
+
+    private fun setDrawerFavourites(keys: List<String>) {
+        val value = keys.distinct()
+        _drawerFavourites.value = value
+        prefs.edit().putString("drawer_favourites", value.joinToString("\n")).apply()
+    }
+
+    fun addDrawerFavourite(key: String) {
+        if (key !in _drawerFavourites.value) setDrawerFavourites(_drawerFavourites.value + key)
+    }
+
+    fun removeDrawerFavourite(key: String) = setDrawerFavourites(_drawerFavourites.value - key)
+
+    /** Moves a drawer favourite one place earlier (-1) or later (+1). */
+    fun moveDrawerFavourite(key: String, by: Int) {
+        val list = _drawerFavourites.value.toMutableList()
+        val from = list.indexOf(key)
+        val to = from + by
+        if (from < 0 || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        setDrawerFavourites(list)
     }
 
     fun setHidden(key: String, hidden: Boolean) {

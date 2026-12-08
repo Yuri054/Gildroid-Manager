@@ -69,3 +69,17 @@ private fun initials(key: String): String = buildString {
         }
     }
 }
+
+/** The letter an app is filed under in the drawer's A–Z scroller: A to Z, or # for anything else. */
+fun indexLetter(app: LaunchableApp): Char {
+    val c = app.searchKey.firstOrNull()?.uppercaseChar() ?: return '#'
+    return if (c in 'A'..'Z') c else '#'
+}
+
+/** Each letter that starts an app in [apps], with where its first app is, in the order they come. */
+fun letterIndex(apps: List<LaunchableApp>): List<Pair<Char, Int>> {
+    val seen = HashSet<Char>()
+    return buildList {
+        apps.forEachIndexed { i, app -> if (seen.add(indexLetter(app))) add(indexLetter(app) to i) }
+    }
+}

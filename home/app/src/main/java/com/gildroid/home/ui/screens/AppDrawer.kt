@@ -5,6 +5,20 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gildroid.home.data.letterIndex
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -96,6 +110,20 @@ fun AppDrawer(
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(apps, query) { search(apps, query) }
+    val favouriteKeys by settings.drawerFavourites.collectAsStateWithLifecycle()
+    // Favourites at the top, while not searching. They're in the full list too.
+    val favourites = remember(apps, favouriteKeys, query) {
+        if (query.isNotBlank()) emptyList()
+        else {
+            val byKey = apps.associateBy { it.key }
+            favouriteKeys.mapNotNull { byKey[it] }
+        }
+    }
+    // Grid items before the first app of the full list: the favourites and their headings.
+    val listStart = if (favourites.isEmpty()) 0 else favourites.size + 2
+    val letters = remember(results, query) { if (query.isBlank()) letterIndex(results) else emptyList() }
+    var scrubbing by remember { mutableStateOf<Char?>(null) }
+    val scope = rememberCoroutineScope()
     val grid = rememberLazyGridState()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -155,6 +183,7 @@ fun AppDrawer(
     val scheme = MaterialTheme.colorScheme
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = scheme.onSurface)
     val dragState = rememberDraggableState { drawer.dragBy(it) }
+    val haptics = LocalHapticFeedback.current
 
     Column(
         modifier
@@ -217,19 +246,40 @@ fun AppDrawer(
             }
         }
 
+        Box(Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = grid,
             contentPadding = PaddingValues(
                 start = 8.dp,
-                end = 8.dp,
+                end = if (letters.size > 1) 28.dp else 8.dp,
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
             ),
             modifier = Modifier
-                .weight(1f)
-                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                .fillMaxSize()
                 .nestedScroll(connection),
         ) {
+            if (favourites.isNotEmpty()) {
+                item(key = "favourites", span = { GridItemSpan(maxLineSpan) }, contentType = "heading") {
+                    DrawerHeading("Favourites")
+                }
+                items(favourites, key = { "fav:" + it.key }, contentType = { "app" }) { app ->
+                    AppTile(
+                        app,
+                        iconSize = 52.dp,
+                        labelStyle = labelStyle,
+                        onOpen = onOpen,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = true, onDismiss = dismiss) },
+                    )
+                }
+                item(key = "all", span = { GridItemSpan(maxLineSpan) }, contentType = "heading") {
+                    Column {
+                        HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
+                        DrawerHeading("All apps")
+                    }
+                }
+            }
             items(results, key = { it.key }, contentType = { "app" }) { app ->
                 AppTile(
                     app,
@@ -259,6 +309,89 @@ fun AppDrawer(
                     }
                 }
             }
+        }
+        if (letters.size > 1) {
+            LetterScroller(
+                letters.map { it.first },
+                onLetter = { letter ->
+                    if (letter != scrubbing) {
+                        scrubbing = letter
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val at = letters.firstOrNull { it.first == letter }?.second
+                        if (at != null) scope.launch { grid.scrollToItem(listStart + at) }
+                    }
+                },
+                onDone = { scrubbing = null },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            )
+        }
+        val shown = scrubbing
+        if (shown != null) {
+            Surface(
+                shape = CircleShape,
+                color = scheme.primaryContainer,
+                modifier = Modifier.align(Alignment.Center).size(88.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(shown.toString(), style = MaterialTheme.typography.displayMedium, color = scheme.onPrimaryContainer)
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun DrawerHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+    )
+}
+
+/**
+ * The A–Z strip down the right of the drawer: touch or slide along it to jump to
+ * the apps under a letter.
+ */
+@Composable
+private fun LetterScroller(letters: List<Char>, onLetter: (Char) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val latestOnLetter by rememberUpdatedState(onLetter)
+    val latestOnDone by rememberUpdatedState(onDone)
+    var height by remember { mutableStateOf(1) }
+    fun letterAt(y: Float): Char = letters[((y / height) * letters.size).toInt().coerceIn(0, letters.lastIndex)]
+    Column(
+        modifier
+            .width(28.dp)
+            .onSizeChanged { height = it.height.coerceAtLeast(1) }
+            .semantics { contentDescription = "Jump to a letter" }
+            .pointerInput(letters) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    latestOnLetter(letterAt(down.position.y))
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        change.consume()
+                        latestOnLetter(letterAt(change.position.y))
+                    }
+                    latestOnDone()
+                }
+            }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        for (letter in letters) {
+            Text(
+                letter.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 1.dp),
+            )
         }
     }
 }
