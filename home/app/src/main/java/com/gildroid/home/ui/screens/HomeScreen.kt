@@ -41,6 +41,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlin.math.abs
 import kotlin.math.sign
 import android.os.BatteryManager
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.painterResource
+import com.gildroid.home.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Alarm
@@ -146,6 +151,9 @@ fun HomeScreen(
     showFavourites: Boolean,
     favouriteStyle: FavouriteStyle,
     simpleIcons: Boolean,
+    phone: LaunchableApp?,
+    browser: LaunchableApp?,
+    onChooseBrowser: () -> Unit,
     showAlarm: Boolean,
     weather: WeatherState,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
@@ -223,6 +231,19 @@ fun HomeScreen(
                             simpleTint = if (simpleIcons) wallpaperInk(darkText) else null,
                             menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
                         )
+                    }
+                }
+            }
+            if (phone != null || browser != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = if (family.isNotEmpty()) 12.dp else 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+                ) {
+                    if (phone != null) {
+                        ShortcutGlyph(R.drawable.glyph_phone, "Phone", phone, darkText, onOpen)
+                    }
+                    if (browser != null) {
+                        ShortcutGlyph(R.drawable.glyph_browser, "Browser", browser, darkText, onOpen, onLongPress = onChooseBrowser)
                     }
                 }
             }
@@ -436,6 +457,39 @@ private fun Glance(
                     .padding(vertical = 2.dp),
             )
         }
+    }
+}
+
+/**
+ * A flat button on the wallpaper, like the phone under the Gildroid apps.
+ * Long-press runs [onLongPress], when there is one (choosing the browser).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShortcutGlyph(
+    icon: Int,
+    label: String,
+    app: LaunchableApp,
+    darkText: Boolean,
+    onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val bounds = remember { ScreenBounds() }
+    Box(
+        Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .combinedClickable(
+                onClickLabel = "Open ${app.label}",
+                onLongClickLabel = if (onLongPress != null) "Choose the ${label.lowercase()}" else null,
+                onLongClick = onLongPress,
+                onClick = { onOpen(app, bounds.rect()) },
+            )
+            .onPlaced { bounds.coordinates = it }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = wallpaperInk(darkText), modifier = Modifier.size(30.dp))
     }
 }
 

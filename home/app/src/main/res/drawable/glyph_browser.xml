@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The browser shortcut under the Gildroid apps: a flat globe. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The globe. -->
+    <path
+        android:pathData="M3.4,12A8.6,8.6 0,1 0,20.6 12A8.6,8.6 0,1 0,3.4 12Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round" />
+    <!-- A meridian. -->
+    <path
+        android:pathData="M12,3.4C9.6,5.9 8.5,8.9 8.5,12C8.5,15.1 9.6,18.1 12,20.6C14.4,18.1 15.5,15.1 15.5,12C15.5,8.9 14.4,5.9 12,3.4Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round" />
+    <!-- The equator and two parallels. -->
+    <path
+        android:pathData="M3.4,12H20.6M4.6,8H19.4M4.6,16H19.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round" />
+</vector>

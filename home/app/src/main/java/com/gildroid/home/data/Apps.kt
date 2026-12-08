@@ -204,6 +204,31 @@ class Apps(private val context: Context) {
         apps.firstOrNull { it.packageName == pkg && !it.isWork }
     }
 
+    /** The apps that open web pages, for choosing a browser, by name. */
+    suspend fun browsers(apps: List<LaunchableApp>): List<LaunchableApp> = withContext(Dispatchers.IO) {
+        val pkgs = runCatching {
+            context.packageManager.queryIntentActivities(WEB_PAGE, android.content.pm.PackageManager.MATCH_ALL)
+                .mapTo(HashSet()) { it.activityInfo.packageName }
+        }.getOrDefault(emptySet<String>())
+        apps.filter { it.packageName in pkgs && !it.isWork }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    /** The phone's default browser, if it has one set (or only one browser). */
+    suspend fun defaultBrowser(apps: List<LaunchableApp>): LaunchableApp? =
+        defaultFor(WEB_PAGE, apps)
+            ?: defaultFor(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER), apps)
+            ?: browsers(apps).singleOrNull()
+
+    /** The browser the home screen's button opens for [choice] (see [Settings.browser]). */
+    suspend fun browserFor(choice: String, apps: List<LaunchableApp>): LaunchableApp? = when (choice) {
+        Settings.BROWSER_OFF -> null
+        Settings.BROWSER_DEFAULT -> defaultBrowser(apps)
+        // Chosen, but uninstalled since: the default instead.
+        else -> apps.firstOrNull { it.packageName == choice && !it.isWork } ?: defaultBrowser(apps)
+    }
+
     // ---- The list from the last run ----
 
     private fun readCache(): List<LaunchableApp>? = runCatching {
@@ -239,3 +264,5 @@ class Apps(private val context: Context) {
     }
 }
 
+/** Any web page: what every browser opens. */
+private val WEB_PAGE: Intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)

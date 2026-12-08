@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import com.gildroid.home.data.WeatherSource
 import com.gildroid.home.ui.screens.WeatherState
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import com.gildroid.home.HomeApp
 import com.gildroid.home.data.Apps
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.LaunchableApp
+import com.gildroid.home.ui.components.BrowserDialog
 import com.gildroid.home.ui.components.IconRenderSize
 import com.gildroid.home.ui.components.LocalApps
 import com.gildroid.home.ui.components.LocalIconVersion
@@ -83,6 +85,8 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val weatherNow by app.weather.now.collectAsStateWithLifecycle()
     val weatherProblem by app.weather.problem.collectAsStateWithLifecycle()
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
+    val showPhone by settings.showPhone.collectAsStateWithLifecycle()
+    val browserChoice by settings.browser.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
 
@@ -98,6 +102,14 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     }
     val family = remember(list) { Gildroid.installed(list, context.packageName) }
     val wordNerd = family.firstOrNull { it.packageName == Gildroid.WORD_NERD }
+    // The phone and browser buttons under the Gildroid apps.
+    val phone by produceState<LaunchableApp?>(null, list, showPhone) {
+        value = if (showPhone && list.isNotEmpty()) repo.defaultFor(Intent(Intent.ACTION_DIAL), list) else null
+    }
+    val browser by produceState<LaunchableApp?>(null, list, browserChoice) {
+        value = if (list.isNotEmpty()) repo.browserFor(browserChoice, list) else null
+    }
+    var choosingBrowser by rememberSaveable { mutableStateOf(false) }
 
     fun open(target: LaunchableApp, bounds: android.graphics.Rect?) {
         if (!repo.launch(target, bounds, Apps.revealOptions(view, bounds))) {
@@ -208,6 +220,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 showFavourites = showFavourites,
                 favouriteStyle = favouriteStyle,
                 simpleIcons = simpleIcons,
+                phone = phone,
+                browser = browser,
+                onChooseBrowser = { choosingBrowser = true },
                 showAlarm = showAlarm,
                 weather = weather,
                 onOpen = ::open,
@@ -247,6 +262,13 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false })
                 }
+            }
+            if (choosingBrowser) {
+                BrowserDialog(
+                    list, browserChoice,
+                    onSelect = { settings.setBrowser(it); choosingBrowser = false },
+                    onDismiss = { choosingBrowser = false },
+                )
             }
         }
     }

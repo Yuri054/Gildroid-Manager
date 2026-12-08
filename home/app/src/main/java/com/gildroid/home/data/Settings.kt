@@ -55,6 +55,27 @@ class Settings(context: Context) {
     /** Flat white icons for the Gildroid apps, instead of their colour ones. */
     val simpleIcons: StateFlow<Boolean> = _simpleIcons.asStateFlow()
 
+    private val _showPhone = MutableStateFlow(prefs.getBoolean("show_phone", true))
+    /** A phone button under the Gildroid apps. */
+    val showPhone: StateFlow<Boolean> = _showPhone.asStateFlow()
+
+    private val _browser = MutableStateFlow(prefs.getString("browser", null) ?: BROWSER_DEFAULT)
+    /**
+     * The browser button under the Gildroid apps: [BROWSER_OFF], [BROWSER_DEFAULT]
+     * for the phone's default browser, or a browser's package name.
+     */
+    val browser: StateFlow<String> = _browser.asStateFlow()
+
+    fun setShowPhone(enabled: Boolean) {
+        _showPhone.value = enabled
+        prefs.edit().putBoolean("show_phone", enabled).apply()
+    }
+
+    fun setBrowser(choice: String) {
+        _browser.value = choice
+        prefs.edit().putString("browser", choice).apply()
+    }
+
     private val _weather = MutableStateFlow(
         runCatching { WeatherSource.valueOf(prefs.getString("weather", null) ?: "") }.getOrDefault(WeatherSource.LOCATION),
     )
@@ -191,6 +212,8 @@ class Settings(context: Context) {
 
     companion object {
         const val MAX_DOCK = 8
+        const val BROWSER_OFF = ""
+        const val BROWSER_DEFAULT = "default"
         const val MIN_COLUMNS = 3
         const val MAX_COLUMNS = 6
     }

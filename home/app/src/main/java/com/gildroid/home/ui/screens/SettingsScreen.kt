@@ -2,6 +2,8 @@
 
 package com.gildroid.home.ui.screens
 
+import com.gildroid.home.ui.components.BrowserDialog
+import com.gildroid.home.ui.components.browserSummary
 import android.Manifest
 import android.net.Uri
 import androidx.compose.foundation.text.KeyboardActions
@@ -119,6 +121,9 @@ fun SettingsScreen(
     val favouriteStyle by settings.favouriteStyle.collectAsStateWithLifecycle()
     val simpleIcons by settings.simpleIcons.collectAsStateWithLifecycle()
     val showAlarm by settings.showAlarm.collectAsStateWithLifecycle()
+    val showPhone by settings.showPhone.collectAsStateWithLifecycle()
+    val browserChoice by settings.browser.collectAsStateWithLifecycle()
+    var showBrowserDialog by rememberSaveable { mutableStateOf(false) }
     val weatherSource by settings.weather.collectAsStateWithLifecycle()
     val tempUnit by settings.tempUnit.collectAsStateWithLifecycle()
     val place by settings.place.collectAsStateWithLifecycle()
@@ -268,6 +273,19 @@ fun SettingsScreen(
                     trailingContent = { Switch(checked = simpleIcons, onCheckedChange = settings::setSimpleIcons) },
                 )
             }
+            ListItem(
+                modifier = Modifier.clickable { settings.setShowPhone(!showPhone) },
+                leadingContent = { Icon(painterResource(R.drawable.glyph_phone), contentDescription = null) },
+                headlineContent = { Text("Phone") },
+                supportingContent = { Text("A phone button under the Gildroid apps") },
+                trailingContent = { Switch(checked = showPhone, onCheckedChange = settings::setShowPhone) },
+            )
+            ListItem(
+                modifier = Modifier.clickable { showBrowserDialog = true },
+                leadingContent = { Icon(painterResource(R.drawable.glyph_browser), contentDescription = null) },
+                headlineContent = { Text("Browser") },
+                supportingContent = { Text(browserSummary(browserChoice, allApps)) },
+            )
 
             SectionHeader("Weather")
             ListItem(
@@ -422,6 +440,14 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showBrowserDialog) {
+        BrowserDialog(
+            allApps, browserChoice,
+            onSelect = { settings.setBrowser(it); showBrowserDialog = false },
+            onDismiss = { showBrowserDialog = false },
+        )
     }
 
     if (showWeatherDialog) {
