@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An icon for an app on the shortcut bar: a calculator. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6.5,3.5H17.5A1.5,1.5 0,0 1,19,5.0V19.0A1.5,1.5 0,0 1,17.5,20.5H6.5A1.5,1.5 0,0 1,5,19.0V5.0A1.5,1.5 0,0 1,6.5,3.5Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M8.6,6.5H15.4A0.6,0.6 0,0 1,16,7.1V9.200000000000001A0.6,0.6 0,0 1,15.4,9.8H8.6A0.6,0.6 0,0 1,8,9.200000000000001V7.1A0.6,0.6 0,0 1,8.6,6.5Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M8.6,13.2H8.65M12,13.2H12.05M15.4,13.2H15.450000000000001M8.6,16.8H8.65M12,16.8H12.05M15.4,16.8H15.450000000000001"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+</vector>

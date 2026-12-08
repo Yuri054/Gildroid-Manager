@@ -160,6 +160,8 @@ fun HomeScreen(
     barSpot: BarSpot?,
     onMoveBar: (BarSpot?) -> Unit,
     onMoveShortcut: (String, Int) -> Unit,
+    /** Adding an app to the bar, or null when it's full. */
+    onAddToBar: (() -> Unit)?,
     favourites: List<LaunchableApp>,
     showFavourites: Boolean,
     favouriteStyle: FavouriteStyle,
@@ -271,6 +273,7 @@ fun HomeScreen(
             onMove = onMoveBar,
             onMoveShortcut = onMoveShortcut,
             onHeld = { barHeld = it; onBarHeld(it) },
+            onAdd = onAddToBar,
             modifier = Modifier
                 .statusBarsPadding()
                 .navigationBarsPadding()

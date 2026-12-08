@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.DropdownMenu
@@ -65,7 +66,9 @@ data class Shortcut(
     val label: String,
     val onClick: () -> Unit,
     val onHide: () -> Unit,
-    /** Choosing the app it opens, for the music and browser buttons: the menu's words and what it does. */
+    /** The menu's words for [onHide]: hiding a built-in button, or removing an added app. */
+    val hideLabel: String = "Hide ${label.lowercase()}",
+    /** Choosing the app it opens (music, browser) or its icon (an added app): the menu's words and what it does. */
     val chooseLabel: String? = null,
     val onChoose: (() -> Unit)? = null,
 )
@@ -91,6 +94,8 @@ fun ShortcutLayer(
     onMove: (BarSpot?) -> Unit,
     onMoveShortcut: (id: String, by: Int) -> Unit,
     onHeld: (Boolean) -> Unit,
+    /** Adding an app to the bar, or null when it's full. */
+    onAdd: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     if (shortcuts.isEmpty()) return
@@ -105,7 +110,9 @@ fun ShortcutLayer(
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val n = shortcuts.size
-        val cellW = w / BarSpot.COLUMNS
+        // Each button takes a column; a bar wider than the grid makes its columns narrower.
+        val cols = maxOf(BarSpot.COLUMNS, n)
+        val cellW = w / cols
         val cellH = h / BarSpot.ROWS
         val barH = with(density) { BAR_HEIGHT.toPx() }
         val barW = cellW * n
@@ -127,7 +134,7 @@ fun ShortcutLayer(
             val target = topLeft(nearest(moving))
             Canvas(Modifier.fillMaxSize()) {
                 val dot = 2.5.dp.toPx()
-                for (c in 0 until BarSpot.COLUMNS) for (r in 0 until BarSpot.ROWS) {
+                for (c in 0 until cols) for (r in 0 until BarSpot.ROWS) {
                     drawCircle(ink.copy(alpha = 0.4f), radius = dot, center = Offset((c + 0.5f) * cellW, (r + 0.5f) * cellH))
                 }
                 drawRoundRect(
@@ -203,7 +210,10 @@ fun ShortcutLayer(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(s.glyph), contentDescription = null, tint = ink, modifier = Modifier.size(32.dp))
+                    Icon(
+                        painterResource(s.glyph), contentDescription = null, tint = ink,
+                        modifier = Modifier.size(minOf(32.dp, with(density) { cellW.toDp() } - 12.dp)),
+                    )
                     DropdownMenu(expanded = menuFor == s.id, onDismissRequest = { menuFor = null }, shape = RoundedCornerShape(20.dp)) {
                         val choose = s.onChoose
                         if (choose != null && s.chooseLabel != null) DropdownMenuItem(
@@ -222,9 +232,14 @@ fun ShortcutLayer(
                             onClick = { menuFor = null; onMoveShortcut(s.id, 1) },
                         )
                         DropdownMenuItem(
-                            text = { Text("Hide ${s.label.lowercase()}") },
+                            text = { Text(s.hideLabel) },
                             leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
                             onClick = { menuFor = null; s.onHide() },
+                        )
+                        if (onAdd != null) DropdownMenuItem(
+                            text = { Text("Add an app") },
+                            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            onClick = { menuFor = null; onAdd() },
                         )
                         if (spot != null) DropdownMenuItem(
                             text = { Text("Put the bar back under the apps") },

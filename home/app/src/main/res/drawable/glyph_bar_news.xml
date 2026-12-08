@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An icon for an app on the shortcut bar: a newspaper. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5.5,5H17V18.5A1.5,1.5 0,0 0,18.5 20H5.5A1.5,1.5 0,0 1,4 18.5V6.5A1.5,1.5 0,0 1,5.5 5Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M17,9H20V18.5A1.5,1.5 0,0 1,18.5 20M7,9H14M7,12.5H14M7,16H11"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+</vector>

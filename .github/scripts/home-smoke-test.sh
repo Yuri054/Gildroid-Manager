@@ -178,6 +178,27 @@ if desc_bounds "Phone" >/dev/null && desc_bounds "Browser" >/dev/null; then
   if [ "$(pos Browser || echo 99999999)" -lt "$before" ]; then echo "Move left moved the browser along"
   else echo "::error::Move left didn't move the browser along"; FAILED=1; fi
 
+  # Add the Camera app to the bar, with the icon Home suggests, then take it off again.
+  set -- $(centre Phone)
+  adb shell input swipe $1 $2 $1 $2 900; sleep 2
+  tap_text "Add an app"
+  expect "Add to the bar" bar-add
+  tap_text "Camera"
+  expect "Icon for Camera" bar-icon
+  shot bar-icon
+  tap_text "Done"
+  shot bar-added
+  if desc_bounds "Camera" >/dev/null; then
+    echo "Camera added to the bar"
+    set -- $(centre Camera)
+    adb shell input swipe $1 $2 $1 $2 900; sleep 2
+    tap_text "Remove from the bar"
+    if desc_bounds "Camera" >/dev/null; then echo "::error::Remove from the bar left Camera there"; FAILED=1
+    else echo "Camera removed from the bar"; fi
+  else
+    echo "::error::Camera didn't appear on the bar. On screen: $(on_screen)"; FAILED=1
+  fi
+
   # Dragging needs "input draganddrop" (newer Android versions only).
   set -- $(centre Phone)
   y0=$2

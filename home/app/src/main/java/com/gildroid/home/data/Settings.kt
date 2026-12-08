@@ -94,6 +94,23 @@ class Settings(context: Context) {
         prefs.edit().apply { if (order == null) remove("icon_order") else putString("icon_order", order.joinToString("\n")) }.apply()
     }
 
+    private val _barApps = MutableStateFlow(BarApp.decode(prefs.getString("bar_apps", null)))
+    /** Apps added to the shortcut bar, with their icons, in the order they were added. */
+    val barApps: StateFlow<List<BarApp>> = _barApps.asStateFlow()
+
+    /** Adds [app] to the bar, or changes its icon if it's there already. */
+    fun putBarApp(app: BarApp) {
+        val now = _barApps.value
+        saveBarApps(if (now.any { it.key == app.key }) now.map { if (it.key == app.key) app else it } else now + app)
+    }
+
+    fun removeBarApp(key: String) = saveBarApps(_barApps.value.filterNot { it.key == key })
+
+    private fun saveBarApps(apps: List<BarApp>) {
+        _barApps.value = apps
+        prefs.edit().putString("bar_apps", BarApp.encode(apps)).apply()
+    }
+
     private val _barSpot = MutableStateFlow(BarSpot.parse(prefs.getString("bar_spot", null)))
     /** Where the phone, music and browser bar has been moved to; null for under the Gildroid apps. */
     val barSpot: StateFlow<BarSpot?> = _barSpot.asStateFlow()

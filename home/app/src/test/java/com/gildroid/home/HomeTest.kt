@@ -1,5 +1,7 @@
 package com.gildroid.home
 
+import com.gildroid.home.data.BarApp
+import com.gildroid.home.data.BarGlyphs
 import com.gildroid.home.data.BarSpot
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.IconOrder
@@ -147,5 +149,28 @@ class HomeTest {
         assertEquals(BarSpot(0, BarSpot.ROWS - 1), BarSpot(-2, 40).fitted(3))
         // A grid of 100 by 80 cells, a bar 40 high: centred in its row.
         assertEquals(BarSpot(1, 2), BarSpot.nearest(x = 120f, y = 180f, cellW = 100f, cellH = 80f, barH = 40f, buttons = 3))
+    }
+
+    @Test
+    fun barAppsSurviveSaving() {
+        val apps = listOf(BarApp("com.google.android.apps.bard/.Main", "gemini"), BarApp("a.b/.C#10", "star"))
+        assertEquals(apps, BarApp.decode(BarApp.encode(apps)))
+        assertEquals(emptyList<BarApp>(), BarApp.decode(null))
+        assertEquals(listOf(BarApp("x/.Y", "mail")), BarApp.decode("mail|x/.Y\nbroken\n|nokey\nmail|"))
+        assertEquals("app:x/.Y", BarApp("x/.Y", "mail").id)
+    }
+
+    @Test
+    fun barIconsAreGuessedFromTheApp() {
+        assertEquals("gemini", BarGlyphs.suggest("Gemini", "com.google.android.apps.bard"))
+        assertEquals("sparkles", BarGlyphs.suggest("ChatGPT", "com.openai.chatgpt"))
+        assertEquals("mail", BarGlyphs.suggest("Gmail", "com.google.android.gm"))
+        assertEquals("lock", BarGlyphs.suggest("Bitwarden Password Manager", "com.x8bit.bitwarden"))
+        assertEquals("music", BarGlyphs.suggest("YouTube Music", "com.google.android.apps.youtube.music"))
+        assertEquals("play", BarGlyphs.suggest("YouTube", "com.google.android.youtube"))
+        assertEquals("star", BarGlyphs.suggest("Zzyzx", "org.zzyzx"))
+        // Every name is unique, and an unknown one falls back to the star.
+        assertEquals(BarGlyphs.all.size, BarGlyphs.all.map { it.name }.toSet().size)
+        assertEquals("star", BarGlyphs.named("gone").name)
     }
 }

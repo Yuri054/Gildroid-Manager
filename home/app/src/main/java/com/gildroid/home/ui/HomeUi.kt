@@ -58,6 +58,10 @@ import com.gildroid.home.data.Progress
 import com.gildroid.home.data.ProgressRow
 import com.gildroid.home.ui.screens.ProgressScreen
 import com.gildroid.home.ui.components.Shortcut
+import com.gildroid.home.ui.components.BarGlyphDialog
+import com.gildroid.home.ui.components.AppPickerDialog
+import com.gildroid.home.data.BarApp
+import com.gildroid.home.data.BarGlyphs
 import com.gildroid.home.data.IconOrder
 import com.gildroid.home.R
 import com.gildroid.home.ui.components.scaledDensity
@@ -113,6 +117,10 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val pager = rememberPagerState { if (showProgress) 2 else 1 }
     // Where the phone, music and browser bar has been moved to, and whether it's held right now.
     val barSpot by settings.barSpot.collectAsStateWithLifecycle()
+    val barApps by settings.barApps.collectAsStateWithLifecycle()
+    // Adding an app to the bar: first the app, then its icon. Or changing an added app's icon.
+    var pickingBarApp by rememberSaveable { mutableStateOf(false) }
+    var glyphFor by rememberSaveable { mutableStateOf<String?>(null) }
     var barHeld by remember { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
@@ -287,6 +295,18 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             onChoose = { choosingBrowser = true },
         )
     }
+    for (added in barApps) {
+        val target = list.firstOrNull { it.key == added.key } ?: continue // uninstalled since
+        val glyph = BarGlyphs.named(added.glyph)
+        shortcutsById[added.id] = Shortcut(
+            added.id, glyph.drawable, target.label,
+            onClick = { open(target, null) },
+            onHide = { settings.removeBarApp(added.key) },
+            hideLabel = "Remove from the bar",
+            chooseLabel = "Change icon",
+            onChoose = { glyphFor = added.key },
+        )
+    }
     val shortcuts = IconOrder.arrange(shortcutsById.keys.toList(), iconOrder).map { shortcutsById.getValue(it) }
     fun moveShortcut(id: String, by: Int) {
         val ids = shortcuts.map { it.id }
@@ -334,6 +354,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         barSpot = barSpot,
                         onMoveBar = settings::setBarSpot,
                         onMoveShortcut = ::moveShortcut,
+                        onAddToBar = if (shortcuts.size < MAX_BAR) ({ pickingBarApp = true }) else null,
                         onBarHeld = { barHeld = it },
                         favourites = dock,
                         showFavourites = showFavourites,
@@ -402,8 +423,32 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false },
                         onAdjustSize = { drawer.snapClosed(); sizing = uiScale; settingsOpen = false },
+                        onAddToBar = { pickingBarApp = true },
                     )
                 }
+            }
+            if (pickingBarApp) {
+                AppPickerDialog(
+                    title = "Add to the bar",
+                    explanation = "It sits on the bar next to the phone, music and browser, with a flat icon you choose next.",
+                    apps = list.filter { a -> barApps.none { it.key == a.key } },
+                    selected = null,
+                    suggestedTitle = "",
+                    suggested = { emptyList() },
+                    options = emptyList(),
+                    onSelect = { key -> pickingBarApp = false; glyphFor = key },
+                    onDismiss = { pickingBarApp = false },
+                )
+            }
+            val glyphKey = glyphFor
+            val glyphApp = glyphKey?.let { k -> list.firstOrNull { it.key == k } }
+            if (glyphKey != null && glyphApp != null) {
+                BarGlyphDialog(
+                    appLabel = glyphApp.label,
+                    current = barApps.firstOrNull { it.key == glyphKey }?.glyph ?: BarGlyphs.suggest(glyphApp.label, glyphApp.packageName),
+                    onSelect = { g -> settings.putBarApp(BarApp(glyphKey, g)); glyphFor = null },
+                    onDismiss = { glyphFor = null },
+                )
             }
             if (choosingWeatherApp) {
                 WeatherAppDialog(
@@ -442,3 +487,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
 }
 
 private const val OFFSCREEN = 100_000
+
+/** The most buttons the shortcut bar takes: past this they'd be too small to hit. */
+private const val MAX_BAR = 8

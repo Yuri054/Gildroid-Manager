@@ -4,6 +4,7 @@ package com.gildroid.home.ui.screens
 
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.TouchApp
 import com.gildroid.home.ui.components.WeatherAppDialog
@@ -121,6 +122,8 @@ fun SettingsScreen(
     weather: Weather,
     onBack: () -> Unit,
     onAdjustSize: () -> Unit,
+    /** Choosing an app to add to the shortcut bar. */
+    onAddToBar: () -> Unit,
 ) {
     val context = LocalContext.current
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -305,6 +308,18 @@ fun SettingsScreen(
                     Text(
                         if (barSpot != null) "Moved on the home screen. Tap to put it back under the Gildroid apps"
                         else "Hold the phone, music and browser bar on the home screen to drag it anywhere, or let go for a button's options",
+                    )
+                },
+            )
+            val barApps by settings.barApps.collectAsStateWithLifecycle()
+            ListItem(
+                modifier = Modifier.clickable(onClick = onAddToBar),
+                leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                headlineContent = { Text("Add an app to the bar") },
+                supportingContent = {
+                    Text(
+                        if (barApps.isEmpty()) "Any app, with a flat icon to match the phone and browser"
+                        else "${barApps.size} added. Hold one on the bar to change its icon or remove it",
                     )
                 },
             )
