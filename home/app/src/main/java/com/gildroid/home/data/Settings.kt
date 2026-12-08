@@ -94,6 +94,15 @@ class Settings(context: Context) {
         prefs.edit().apply { if (order == null) remove("icon_order") else putString("icon_order", order.joinToString("\n")) }.apply()
     }
 
+    private val _barSpot = MutableStateFlow(BarSpot.parse(prefs.getString("bar_spot", null)))
+    /** Where the phone, music and browser bar has been moved to; null for under the Gildroid apps. */
+    val barSpot: StateFlow<BarSpot?> = _barSpot.asStateFlow()
+
+    fun setBarSpot(spot: BarSpot?) {
+        _barSpot.value = spot
+        prefs.edit().apply { if (spot == null) remove("bar_spot") else putString("bar_spot", spot.toString()) }.apply()
+    }
+
     private val _music = MutableStateFlow(prefs.getString("music", null) ?: MUSIC_DEFAULT)
     /**
      * The music button under the Gildroid apps: [MUSIC_OFF], [MUSIC_DEFAULT] for the

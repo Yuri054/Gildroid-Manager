@@ -78,32 +78,3 @@ fun SizePanel(scale: Float, onChange: (Float) -> Unit, onSave: () -> Unit, onCan
         }
     }
 }
-
-/**
- * Over the top of the home screen while the icons along the bottom are being
- * arranged: what to do, and Done.
- */
-@Composable
-fun ArrangePanel(pickedLabel: String?, canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        modifier.statusBarsPadding().padding(12.dp),
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Arrange icons", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (pickedLabel == null) "Tap an icon to pick it up, then tap where it should go."
-                else "Now tap where $pickedLabel should go, or tap it again to put it back.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (canReset) TextButton(onClick = onReset) { Text("Reset") }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = onDone) { Text("Done") }
-            }
-        }
-    }
-}

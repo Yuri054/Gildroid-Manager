@@ -121,7 +121,6 @@ fun SettingsScreen(
     weather: Weather,
     onBack: () -> Unit,
     onAdjustSize: () -> Unit,
-    onArrangeIcons: () -> Unit,
 ) {
     val context = LocalContext.current
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -297,11 +296,17 @@ fun SettingsScreen(
                 supportingContent = { Text("Swipe left on the home screen for your Gildroid apps' daily streaks") },
                 trailingContent = { Switch(checked = showProgress, onCheckedChange = settings::setShowProgress) },
             )
+            val barSpot by settings.barSpot.collectAsStateWithLifecycle()
             ListItem(
-                modifier = Modifier.clickable(onClick = onArrangeIcons),
+                modifier = if (barSpot != null) Modifier.clickable { settings.setBarSpot(null) } else Modifier,
                 leadingContent = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
-                headlineContent = { Text("Arrange icons") },
-                supportingContent = { Text("Put the Gildroid apps and the phone, music and browser buttons in any order") },
+                headlineContent = { Text("Shortcut bar") },
+                supportingContent = {
+                    Text(
+                        if (barSpot != null) "Moved on the home screen. Tap to put it back under the Gildroid apps"
+                        else "Hold the phone, music and browser bar on the home screen to drag it anywhere, or let go for a button's options",
+                    )
+                },
             )
             ListItem(
                 modifier = Modifier.clickable { settings.setShowPhone(!showPhone) },

@@ -164,18 +164,38 @@ fi
 if bounds_of "Phone" >/dev/null; then echo "Phone button shown"; else echo "::warning::No phone button. On screen: $(on_screen)"; fi
 if bounds_of "Browser" >/dev/null; then echo "Browser button shown"; else echo "::warning::No browser button (no browser on this emulator?)"; fi
 
-# Arranging the icons: move the browser to where the phone is.
+# The shortcut bar: hold a button and let go for its menu; hold and drag to move the bar.
 pos() { local b; b=$(desc_bounds "$1") || return 1; set -- $b; echo $(( $2 * 10000 + $1 )); }
+centre() { local b; b=$(desc_bounds "$1") || return 1; set -- $b; echo "$(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))"; }
 if desc_bounds "Phone" >/dev/null && desc_bounds "Browser" >/dev/null; then
-  adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
-  tap_text "Arrange icons"
-  expect "Done" arrange
-  tap_desc "Browser"; tap_desc "Phone"
-  shot arranged
-  if [ "$(pos Browser || echo 99999999)" -lt "$(pos Phone || echo 0)" ]; then echo "Browser moved before the phone"
-  else echo "::error::Arranging didn't move the browser before the phone"; FAILED=1; fi
-  tap_text "Done"
-  expect_home after-arrange
+  before=$(pos Browser)
+  set -- $(centre Browser)
+  adb shell input swipe $1 $2 $1 $2 900; sleep 2
+  shot bar-menu
+  expect "Hide browser" bar-menu
+  tap_text "Move left"
+  shot moved-left
+  if [ "$(pos Browser || echo 99999999)" -lt "$before" ]; then echo "Move left moved the browser along"
+  else echo "::error::Move left didn't move the browser along"; FAILED=1; fi
+
+  # Dragging needs "input draganddrop" (newer Android versions only).
+  set -- $(centre Phone)
+  y0=$2
+  if adb shell input draganddrop $1 $2 $1 $((H * 30 / 100)) 1500 2>&1 | grep -qiE "error|unknown|usage"; then
+    echo "::notice::No draganddrop on this Android version; skipping the drag"
+  else
+    sleep 2
+    shot bar-dragged
+    set -- $(centre Phone || echo "0 $y0")
+    if [ $(( y0 - $2 )) -gt $((H * 20 / 100)) ]; then echo "The bar moved up"
+    else echo "::warning::Dragging didn't move the bar (from y=$y0 to y=$2)"; fi
+    # Back under the apps, from its menu.
+    set -- $(centre Phone)
+    adb shell input swipe $1 $2 $1 $2 900; sleep 2
+    if bounds_of "Put the bar back under the apps" >/dev/null; then tap_text "Put the bar back under the apps"
+    else adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+  fi
+  expect_home after-bar
 fi
 
 # The progress page: a swipe to the left, and back.

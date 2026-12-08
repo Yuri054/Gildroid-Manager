@@ -57,8 +57,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import com.gildroid.home.data.Progress
 import com.gildroid.home.data.ProgressRow
 import com.gildroid.home.ui.screens.ProgressScreen
-import com.gildroid.home.ui.components.ArrangePanel
-import com.gildroid.home.ui.screens.HomeIcon
+import com.gildroid.home.ui.components.Shortcut
 import com.gildroid.home.data.IconOrder
 import com.gildroid.home.R
 import com.gildroid.home.ui.components.scaledDensity
@@ -112,9 +111,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val showProgress by settings.showProgress.collectAsStateWithLifecycle()
     // The home screen, and a swipe to the left, the progress page.
     val pager = rememberPagerState { if (showProgress) 2 else 1 }
-    // Arranging the icons along the bottom, and the one picked up to move.
-    var arranging by rememberSaveable { mutableStateOf(false) }
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    // Where the phone, music and browser bar has been moved to, and whether it's held right now.
+    val barSpot by settings.barSpot.collectAsStateWithLifecycle()
+    var barHeld by remember { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
@@ -157,8 +156,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         resets.collect { reset ->
             settingsOpen = false
             sizing = null
-            arranging = false
-            picked = null
             if (pager.currentPage != 0) {
                 if (reset == Reset.ANIMATED) pager.animateScrollToPage(0) else pager.scrollToPage(0)
             }
@@ -250,41 +247,52 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     BackHandler {
         when {
             sizing != null -> { sizing = null; settingsOpen = true }
-            arranging -> { arranging = false; picked = null }
             settingsOpen -> settingsOpen = false
             !drawer.isClosed -> drawer.close()
             else -> Unit
         }
     }
 
-    // The icons along the bottom: the Gildroid apps and the phone, music and browser
-    // buttons, as one set in the order chosen (by default, the apps then the buttons).
-    val iconsById = LinkedHashMap<String, HomeIcon>()
-    if (showFamily) family.forEach { iconsById[it.packageName] = HomeIcon.App(it) }
-    phone?.let { p -> iconsById[IconOrder.PHONE] = HomeIcon.Shortcut(IconOrder.PHONE, R.drawable.glyph_phone, "Phone", { b -> open(p, b) }) }
+    // The Gildroid apps along the bottom, and the phone, music and browser bar,
+    // each in the order chosen (by default: the apps, then phone, music, browser).
+    val familyRow = if (showFamily) {
+        val byPackage = family.associateBy { it.packageName }
+        IconOrder.arrange(family.map { it.packageName }, iconOrder).mapNotNull { byPackage[it] }
+    } else emptyList()
+    fun hidden(what: String) =
+        Toast.makeText(context, "$what hidden. Bring it back in Home settings.", Toast.LENGTH_LONG).show()
+    val shortcutsById = LinkedHashMap<String, Shortcut>()
+    phone?.let { p ->
+        shortcutsById[IconOrder.PHONE] = Shortcut(
+            IconOrder.PHONE, R.drawable.glyph_phone, "Phone",
+            onClick = { open(p, null) },
+            onHide = { settings.setShowPhone(false); hidden("Phone") },
+        )
+    }
     if (musicChoice != Settings.MUSIC_OFF) {
-        iconsById[IconOrder.MUSIC] = HomeIcon.Shortcut(
+        shortcutsById[IconOrder.MUSIC] = Shortcut(
             IconOrder.MUSIC, R.drawable.glyph_music, "Music",
-            onClick = { b -> val m = music; if (m != null) open(m, b) else { openMusicAfter = true; choosingMusic = true } },
-            onLongPress = { openMusicAfter = false; choosingMusic = true },
+            onClick = { val m = music; if (m != null) open(m, null) else { openMusicAfter = true; choosingMusic = true } },
+            onHide = { settings.setMusic(Settings.MUSIC_OFF); hidden("Music") },
+            chooseLabel = "Choose music app",
+            onChoose = { openMusicAfter = false; choosingMusic = true },
         )
     }
     browser?.let { br ->
-        iconsById[IconOrder.BROWSER] = HomeIcon.Shortcut(
+        shortcutsById[IconOrder.BROWSER] = Shortcut(
             IconOrder.BROWSER, R.drawable.glyph_browser, "Browser",
-            onClick = { b -> open(br, b) },
-            onLongPress = { choosingBrowser = true },
+            onClick = { open(br, null) },
+            onHide = { settings.setBrowser(Settings.BROWSER_OFF); hidden("Browser") },
+            chooseLabel = "Choose browser",
+            onChoose = { choosingBrowser = true },
         )
     }
-    val icons = IconOrder.arrange(iconsById.keys.toList(), iconOrder).map { iconsById.getValue(it) }
-    fun arrangeTap(id: String) {
-        val from = picked
-        if (from == null) { picked = id; return }
-        if (from != id) {
-            val ids = icons.map { it.id }
-            settings.setIconOrder(IconOrder.toSave(IconOrder.move(ids, from, ids.indexOf(id)), iconOrder))
-        }
-        picked = null
+    val shortcuts = IconOrder.arrange(shortcutsById.keys.toList(), iconOrder).map { shortcutsById.getValue(it) }
+    fun moveShortcut(id: String, by: Int) {
+        val ids = shortcuts.map { it.id }
+        val at = ids.indexOf(id)
+        if (at < 0) return
+        settings.setIconOrder(IconOrder.toSave(IconOrder.move(ids, id, at + by), iconOrder))
     }
 
     // The streaks, read whenever the progress page comes into view.
@@ -310,7 +318,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             HorizontalPager(
                 state = pager,
                 // Only the home screen itself swipes between pages.
-                userScrollEnabled = drawerShut && !settingsOpen && !arranging && sizing == null,
+                userScrollEnabled = drawerShut && !settingsOpen && !barHeld && sizing == null,
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
@@ -321,15 +329,16 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         darkText = darkText,
                         word = if (showWord) word else null,
                         wordNerd = wordNerd,
-                        icons = icons,
+                        family = familyRow,
+                        shortcuts = shortcuts,
+                        barSpot = barSpot,
+                        onMoveBar = settings::setBarSpot,
+                        onMoveShortcut = ::moveShortcut,
+                        onBarHeld = { barHeld = it },
                         favourites = dock,
                         showFavourites = showFavourites,
                         favouriteStyle = favouriteStyle,
                         simpleIcons = simpleIcons,
-                        arranging = arranging,
-                        picked = picked,
-                        onArrangeTap = ::arrangeTap,
-                        onArrange = { picked = null; arranging = true },
                         showAlarm = showAlarm,
                         weather = weather,
                         onOpen = ::open,
@@ -369,15 +378,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     },
             )
             }
-            if (arranging) {
-                ArrangePanel(
-                    pickedLabel = icons.firstOrNull { it.id == picked }?.let { (it as? HomeIcon.App)?.app?.label ?: (it as? HomeIcon.Shortcut)?.label },
-                    canReset = iconOrder != null,
-                    onReset = { settings.setIconOrder(null); picked = null },
-                    onDone = { arranging = false; picked = null },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
             val trying = sizing
             if (trying != null) {
                 // The home screen is only to look at while the size is being chosen.
@@ -402,7 +402,6 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(settings, list, wordNerdInstalled = wordNerd != null, weather = app.weather, onBack = { settingsOpen = false },
                         onAdjustSize = { drawer.snapClosed(); sizing = uiScale; settingsOpen = false },
-                        onArrangeIcons = { drawer.snapClosed(); picked = null; arranging = true; settingsOpen = false },
                     )
                 }
             }

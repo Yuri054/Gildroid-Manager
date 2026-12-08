@@ -1,5 +1,6 @@
 package com.gildroid.home
 
+import com.gildroid.home.data.BarSpot
 import com.gildroid.home.data.Gildroid
 import com.gildroid.home.data.IconOrder
 import com.gildroid.home.data.LaunchableApp
@@ -135,5 +136,16 @@ class HomeTest {
         assertEquals(order, IconOrder.move(order, "x", 0))
         // Hidden icons keep their place in what's saved.
         assertEquals(listOf("b", "a", IconOrder.MUSIC), IconOrder.toSave(listOf("b", "a"), listOf("a", IconOrder.MUSIC, "b")))
+    }
+
+    @Test
+    fun barSpotSnapsToTheGridAndSurvivesSaving() {
+        assertEquals(BarSpot(2, 3), BarSpot.parse(BarSpot(2, 3).toString()))
+        assertEquals(null, BarSpot.parse("nonsense"))
+        // Three buttons on a five-column grid start no further right than column 2.
+        assertEquals(BarSpot(2, 0), BarSpot(4, -1).fitted(3))
+        assertEquals(BarSpot(0, BarSpot.ROWS - 1), BarSpot(-2, 40).fitted(3))
+        // A grid of 100 by 80 cells, a bar 40 high: centred in its row.
+        assertEquals(BarSpot(1, 2), BarSpot.nearest(x = 120f, y = 180f, cellW = 100f, cellH = 80f, barH = 40f, buttons = 3))
     }
 }
