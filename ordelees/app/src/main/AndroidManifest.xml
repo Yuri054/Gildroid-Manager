@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Only the Gildroid apps (signed with the same key) may read your progress. -->
+    <permission
+        android:name="io.github.yuri054.gildroid.READ_PROGRESS"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".OrdeleesApp"
         android:allowBackup="true"
@@ -44,5 +49,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Your logging streak and today's calories, for Gildroid Home's progress page. -->
+        <provider
+            android:name=".data.ProgressProvider"
+            android:authorities="${applicationId}.progress"
+            android:exported="true"
+            android:readPermission="io.github.yuri054.gildroid.READ_PROGRESS" />
     </application>
 </manifest>

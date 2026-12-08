@@ -52,6 +52,11 @@ import com.gildroid.home.ui.components.BrowserDialog
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.MusicDialog
 import com.gildroid.home.ui.components.SizePanel
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import com.gildroid.home.data.Progress
+import com.gildroid.home.data.ProgressRow
+import com.gildroid.home.ui.screens.ProgressScreen
 import com.gildroid.home.ui.components.ArrangePanel
 import com.gildroid.home.ui.screens.HomeIcon
 import com.gildroid.home.data.IconOrder
@@ -104,6 +109,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     // Adjusting the size: the scale being tried, over the real home screen; null otherwise.
     var sizing by rememberSaveable { mutableStateOf<Float?>(null) }
     val iconOrder by settings.iconOrder.collectAsStateWithLifecycle()
+    val showProgress by settings.showProgress.collectAsStateWithLifecycle()
+    // The home screen, and a swipe to the left, the progress page.
+    val pager = rememberPagerState { if (showProgress) 2 else 1 }
     // Arranging the icons along the bottom, and the one picked up to move.
     var arranging by rememberSaveable { mutableStateOf(false) }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -151,6 +159,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             sizing = null
             arranging = false
             picked = null
+            if (pager.currentPage != 0) {
+                if (reset == Reset.ANIMATED) pager.animateScrollToPage(0) else pager.scrollToPage(0)
+            }
             if (reset == Reset.ANIMATED) drawer.close() else drawer.snapClosed()
         }
     }
@@ -276,6 +287,16 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         picked = null
     }
 
+    // The streaks, read whenever the progress page comes into view.
+    var progressRows by remember { mutableStateOf<List<ProgressRow>?>(null) }
+    val onProgressPage = pager.currentPage == 1
+    LaunchedEffect(onProgressPage, family, lifecycle) {
+        if (!onProgressPage) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            progressRows = Progress.read(context, family)
+        }
+    }
+
     val lift = with(LocalDensity.current) { 48.dp.toPx() }
     CompositionLocalProvider(LocalApps provides repo, LocalIconVersion provides iconVersion) {
         Box(
@@ -286,34 +307,49 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             // The size setting scales the home screen and the drawer, not settings or dialogs.
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides scaledDensity(base, sizing ?: uiScale)) {
-            HomeScreen(
-                drawer = drawer,
-                settings = settings,
-                darkText = darkText,
-                word = if (showWord) word else null,
-                wordNerd = wordNerd,
-                icons = icons,
-                favourites = dock,
-                showFavourites = showFavourites,
-                favouriteStyle = favouriteStyle,
-                simpleIcons = simpleIcons,
-                arranging = arranging,
-                picked = picked,
-                onArrangeTap = ::arrangeTap,
-                onArrange = { picked = null; arranging = true },
-                showAlarm = showAlarm,
-                weather = weather,
-                onOpen = ::open,
-                onOpenSettings = { settingsOpen = true },
-                modifier = Modifier
-                    // Screen readers see only what's in front.
-                    .then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
-                    .graphicsLayer {
-                        val p = drawer.progress.value
-                        alpha = 1f - p
-                        translationY = -p * lift
-                    },
-            )
+            HorizontalPager(
+                state = pager,
+                // Only the home screen itself swipes between pages.
+                userScrollEnabled = drawerShut && !settingsOpen && !arranging && sizing == null,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                if (page == 0) {
+                    HomeScreen(
+                        drawer = drawer,
+                        settings = settings,
+                        darkText = darkText,
+                        word = if (showWord) word else null,
+                        wordNerd = wordNerd,
+                        icons = icons,
+                        favourites = dock,
+                        showFavourites = showFavourites,
+                        favouriteStyle = favouriteStyle,
+                        simpleIcons = simpleIcons,
+                        arranging = arranging,
+                        picked = picked,
+                        onArrangeTap = ::arrangeTap,
+                        onArrange = { picked = null; arranging = true },
+                        showAlarm = showAlarm,
+                        weather = weather,
+                        onOpen = ::open,
+                        onOpenSettings = { settingsOpen = true },
+                        modifier = Modifier
+                            // Screen readers see only what's in front.
+                            .then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                            .graphicsLayer {
+                                val p = drawer.progress.value
+                                alpha = 1f - p
+                                translationY = -p * lift
+                            },
+                    )
+                } else {
+                    ProgressScreen(
+                        progressRows, darkText, simpleIcons, onOpen = ::open,
+                        modifier = Modifier.then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier),
+                    )
+                }
+            }
             AppDrawer(
                 drawer = drawer,
                 apps = drawerApps,

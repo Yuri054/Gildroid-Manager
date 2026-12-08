@@ -12,6 +12,11 @@
         </intent>
     </queries>
 
+    <!-- Only the Gildroid apps (signed with the same key) may read your progress. -->
+    <permission
+        android:name="io.github.yuri054.gildroid.READ_PROGRESS"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".LingwahApp"
         android:allowBackup="true"
@@ -46,5 +51,11 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Your study streak and today's XP, for Gildroid Home's progress page. -->
+        <provider
+            android:name=".data.ProgressProvider"
+            android:authorities="${applicationId}.progress"
+            android:exported="true"
+            android:readPermission="io.github.yuri054.gildroid.READ_PROGRESS" />
     </application>
 </manifest>

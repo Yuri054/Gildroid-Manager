@@ -76,6 +76,15 @@ class Settings(context: Context) {
         prefs.edit().putString("browser", choice).apply()
     }
 
+    private val _showProgress = MutableStateFlow(prefs.getBoolean("show_progress", true))
+    /** The progress page, a swipe to the left of the home screen: the Gildroid apps' streaks. */
+    val showProgress: StateFlow<Boolean> = _showProgress.asStateFlow()
+
+    fun setShowProgress(enabled: Boolean) {
+        _showProgress.value = enabled
+        prefs.edit().putBoolean("show_progress", enabled).apply()
+    }
+
     private val _iconOrder = MutableStateFlow(prefs.getString("icon_order", null)?.split('\n')?.filter { it.isNotEmpty() })
     /** The order of the icons along the bottom (see [IconOrder]); null for the default. */
     val iconOrder: StateFlow<List<String>?> = _iconOrder.asStateFlow()

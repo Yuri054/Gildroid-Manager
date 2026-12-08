@@ -33,6 +33,19 @@ data class CourseStats(
             )
         }
 
+        /** The most days in a row ever studied. */
+        fun longestStreak(studyDays: Set<LocalDate>): Int {
+            var longest = 0
+            for (day in studyDays) {
+                if (day.minusDays(1) in studyDays) continue // not the start of a run
+                var n = 0
+                var d = day
+                while (d in studyDays) { n++; d = d.plusDays(1) }
+                longest = maxOf(longest, n)
+            }
+            return longest
+        }
+
         /** Days in a row with any study, up to today (or yesterday, if not yet today). */
         fun streak(studyDays: Set<LocalDate>, today: LocalDate): Int {
             var day = if (today in studyDays) today else today.minusDays(1)

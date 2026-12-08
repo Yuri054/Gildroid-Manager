@@ -189,4 +189,12 @@ class LingwahTest {
     private companion object {
         val PARTS = setOf("n", "v", "adj", "adv", "prep", "pron", "conj", "art", "det", "num", "intj", "phr")
     }
+
+    @Test
+    fun longestStudyStreak() {
+        val d = java.time.LocalDate.of(2026, 12, 1)
+        val days = setOf(d, d.plusDays(1), d.plusDays(2), d.plusDays(5), d.plusDays(6))
+        assertEquals(3, com.lingwah.app.data.CourseStats.longestStreak(days))
+        assertEquals(0, com.lingwah.app.data.CourseStats.longestStreak(emptySet()))
+    }
 }

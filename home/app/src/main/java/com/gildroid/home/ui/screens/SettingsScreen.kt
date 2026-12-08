@@ -4,6 +4,7 @@ package com.gildroid.home.ui.screens
 
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.TouchApp
 import com.gildroid.home.ui.components.WeatherAppDialog
 import com.gildroid.home.ui.components.sizeLabel
@@ -135,6 +136,7 @@ fun SettingsScreen(
     val browserChoice by settings.browser.collectAsStateWithLifecycle()
     var showBrowserDialog by rememberSaveable { mutableStateOf(false) }
     val musicChoice by settings.music.collectAsStateWithLifecycle()
+    val showProgress by settings.showProgress.collectAsStateWithLifecycle()
     var showMusicDialog by rememberSaveable { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     var showWeatherAppDialog by rememberSaveable { mutableStateOf(false) }
@@ -288,6 +290,13 @@ fun SettingsScreen(
                     trailingContent = { Switch(checked = simpleIcons, onCheckedChange = settings::setSimpleIcons) },
                 )
             }
+            ListItem(
+                modifier = Modifier.clickable { settings.setShowProgress(!showProgress) },
+                leadingContent = { Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null) },
+                headlineContent = { Text("Progress page") },
+                supportingContent = { Text("Swipe left on the home screen for your Gildroid apps' daily streaks") },
+                trailingContent = { Switch(checked = showProgress, onCheckedChange = settings::setShowProgress) },
+            )
             ListItem(
                 modifier = Modifier.clickable(onClick = onArrangeIcons),
                 leadingContent = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },

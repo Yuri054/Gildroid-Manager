@@ -240,4 +240,15 @@ class OrdeleesTest {
         // Calories cleared: worked out from the macros.
         assertEquals(4 * 12 + 4 * 1 + 9 * 10.0, d.copy(kcal = "").kcalValue!!, 0.01)
     }
+
+    @Test
+    fun loggingStreaks() {
+        val days = setOf(10L, 11L, 12L, 20L, 21L)
+        assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 21))
+        // Today not logged yet: the streak up to yesterday still counts.
+        assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 22))
+        assertEquals(0, com.ordelees.app.data.ProgressProvider.streak(days, 23))
+        assertEquals(3, com.ordelees.app.data.ProgressProvider.longest(days))
+        assertEquals(0, com.ordelees.app.data.ProgressProvider.longest(emptySet()))
+    }
 }

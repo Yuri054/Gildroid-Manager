@@ -165,6 +165,13 @@ if bounds_of "Phone" >/dev/null && bounds_of "Browser" >/dev/null; then
   expect_home after-arrange
 fi
 
+# The progress page: a swipe to the left, and back.
+adb shell input swipe $((W * 85 / 100)) $((H * 45 / 100)) $((W * 15 / 100)) $((H * 45 / 100)) 300; sleep 3
+shot progress
+expect "Today" progress-page
+adb shell input swipe $((W * 15 / 100)) $((H * 45 / 100)) $((W * 85 / 100)) $((H * 45 / 100)) 300; sleep 2
+expect_home after-progress
+
 # Open the drawer, rotate, and press home while it's open.
 swipe_up
 adb shell settings put system accelerometer_rotation 0
