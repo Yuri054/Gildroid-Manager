@@ -167,6 +167,7 @@ class Session private constructor(
 
     /** The phone can't speak this language: listening exercises become reading ones. */
     fun cantListen() {
+        if (!canListen) return
         canListen = false
         if (kind == SessionKind.REVIEW) {
             (reviewExercise as? Exercise.Listen)?.let { reviewExercise = Exercises.chooseWord(it.note, pool, random) }
@@ -174,6 +175,9 @@ class Session private constructor(
             fixListen()
         }
         selected = null
+        // A new exercise on screen.
+        step++
+        shownAt = System.currentTimeMillis()
     }
 
     fun tapWord(key: String) {
