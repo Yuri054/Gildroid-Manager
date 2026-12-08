@@ -73,7 +73,9 @@ def main(out, dirs):
             f = here.get(r["fdc_id"])
             if f is None:
                 continue
-            nid = idmap.get(int(float(r["nutrient_id"])))
+            raw = int(float(r["nutrient_id"]))
+            # FNDDS files give the nutrient number (208 = energy) instead of the id.
+            nid = idmap.get(raw) or by_nbr.get(str(raw))
             if nid is not None:
                 v = num(r["amount"])
                 if v is not None:
@@ -98,9 +100,6 @@ def main(out, dirs):
             label = label.replace("|", "/").replace("=", "-")
             if label and len(f["portions"]) < 8:
                 f["portions"].append((label, g))
-        print(d, "files:", sorted(os.listdir(d)), file=sys.stderr)
-        for name in ("food.csv", "food_nutrient.csv", "food_portion.csv"):
-            print(d, name, [r for _, r in zip(range(2), rows(d, name))], file=sys.stderr)
         kinds = {}
         for r in rows(d, "food.csv"):
             kinds[r.get("data_type")] = kinds.get(r.get("data_type"), 0) + 1
