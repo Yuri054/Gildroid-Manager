@@ -171,7 +171,7 @@ sleep 1
 # Weight: log a second one for today, changing the first.
 tab "Weight"
 dump; has "176.0 lb" || fail "The weight from Goals isn't logged"
-tap_text "Log weight" || FAILED=1
+NOSCROLL=1 tap_text "Log weight" || NOSCROLL=1 tap_desc "Log weight" || FAILED=1
 tap_text "176.0" || FAILED=1
 adb shell input keyevent KEYCODE_MOVE_END
 for i in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DEL; done

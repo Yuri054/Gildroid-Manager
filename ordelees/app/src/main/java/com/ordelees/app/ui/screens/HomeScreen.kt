@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ordelees.app.OrdeleesApp
 import com.ordelees.app.data.Meal
 import kotlinx.coroutines.launch
@@ -54,11 +53,14 @@ fun HomeScreen(app: OrdeleesApp, onAdd: (Long, Meal) -> Unit, onMyFoods: () -> U
     val scope = rememberCoroutineScope()
 
     // Messages from outside the screen, like the Strava sign-in's result.
-    val message by app.message.collectAsStateWithLifecycle()
-    LaunchedEffect(message) {
-        val m = message ?: return@LaunchedEffect
-        app.message.value = null
-        snackbar.showSnackbar(m)
+    // (Collected here rather than keyed on the value: clearing it must not cancel the snackbar.)
+    LaunchedEffect(Unit) {
+        app.message.collect { m ->
+            if (m != null) {
+                app.message.value = null
+                snackbar.showSnackbar(m)
+            }
+        }
     }
 
     // Pull new Strava activities when the app comes back, at most every 15 minutes.

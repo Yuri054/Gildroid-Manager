@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -172,7 +174,7 @@ fun WeightScreen(app: OrdeleesApp, snackbar: SnackbarHostState, modifier: Modifi
             onClick = { dialog = Weight(LocalDate.now().toEpochDay(), weights?.lastOrNull()?.kg ?: 0.0) },
             icon = { Icon(Icons.Filled.Add, null) },
             text = { Text("Log weight") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = "Log weight" },
         )
     }
 
