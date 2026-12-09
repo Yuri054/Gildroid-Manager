@@ -1,29 +1,47 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,33 +49,51 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.floe.app.api.SearchResults
+import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.AlbumCard
-import com.floe.app.ui.components.ArtistRow
+import com.floe.app.ui.components.ArtistCard
+import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.Empty
 import com.floe.app.ui.components.LocalFloe
+import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Problem
-import com.floe.app.ui.components.SectionHeader
 import com.floe.app.ui.components.SongRow
+import com.floe.app.ui.components.TabHeader
+import com.floe.app.ui.components.rememberLoader
+import com.floe.app.ui.components.shelf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** Finds artists, albums and songs as you type. */
+private enum class Filter(val label: String) { ALL("All"), SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists") }
+
+/** Deep, saturated tiles that read with white text in both themes. */
+private val GENRE_COLOURS = listOf(
+    0xFF1E6F8C, 0xFF8C3B5E, 0xFF5B4A9E, 0xFF2E7D5B, 0xFFB0532A, 0xFF7A5C1E,
+    0xFF3F5F9E, 0xFF9E3B3B, 0xFF2F7A7A, 0xFF6B3F8C, 0xFF4F7A2E, 0xFF8C4F2E,
+).map { Color(it) }
+
+fun genreColour(name: String): Color = GENRE_COLOURS[(name.lowercase().hashCode() and 0x7fffffff) % GENRE_COLOURS.size]
+
+/** A search box over genres to browse; as you type, what matches. */
 @Composable
 fun SearchScreen(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
+    val nav = LocalNav.current
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     var searching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    val vibeKey by app.settings.geminiKey.collectAsState()
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -77,51 +113,185 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize()) {
-        OutlinedTextField(
+        TabHeader("Search")
+        TextField(
             query, { query = it },
-            placeholder = { Text("Artists, albums and songs") },
+            placeholder = { Text("Songs, albums or artists") },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 when {
-                    searching -> CircularProgressIndicator(Modifier.padding(12.dp), strokeWidth = 2.dp)
+                    searching -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                     query.isNotEmpty() -> IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .focusRequester(focus),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
         val r = results
         when {
+            query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
-            query.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Empty("Search your music", "Type a name, a title or a few words of one.")
-            }
             r == null -> Unit
             r.isEmpty -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                if (r.artists.isNotEmpty()) {
-                    item { SectionHeader("Artists") }
-                    items(r.artists, key = { "a-" + it.id }) { ArtistRow(it) }
-                }
-                if (r.albums.isNotEmpty()) {
-                    item { SectionHeader("Albums") }
-                    item {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            items(r.albums, key = { it.id }) { AlbumCard(it, width = 140.dp) }
-                        }
+            else -> {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Filter.entries.forEach { f ->
+                        FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) }, shape = CircleShape)
                     }
                 }
-                if (r.songs.isNotEmpty()) {
-                    item { SectionHeader("Songs") }
-                    itemsIndexed(r.songs, key = { _, s -> "s-" + s.id }) { i, song ->
-                        SongRow(song, onClick = { app.player.play(r.songs, i) })
+                val source = PlaySource("Search", "“${query.trim()}”")
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    when (filter) {
+                        Filter.ALL -> {
+                            item(key = "top") { TopResult(r, query.trim()) }
+                            if (r.songs.isNotEmpty()) {
+                                item(key = "songs-h") { ResultsHeader("Songs") }
+                                items(r.songs.take(4), key = { "s-" + it.id }) { song ->
+                                    SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                                }
+                            }
+                            if (r.artists.isNotEmpty()) {
+                                shelf("artists", "Artists") { items(r.artists, key = { it.id }) { ArtistCard(it, width = 130.dp) } }
+                            }
+                            if (r.albums.isNotEmpty()) {
+                                shelf("albums", "Albums") { items(r.albums, key = { it.id }) { AlbumCard(it, width = 150.dp) } }
+                            }
+                        }
+                        Filter.SONGS -> items(r.songs, key = { "s-" + it.id }) { song ->
+                            SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                        }
+                        Filter.ALBUMS -> items(r.albums, key = { "al-" + it.id }) { a ->
+                            com.floe.app.ui.components.LibraryRow(a.name, "Album · ${a.artist}", onClick = { nav.album(a.id) }) {
+                                Cover(a.coverArt, 56.dp, shape = MaterialTheme.shapes.small)
+                            }
+                        }
+                        Filter.ARTISTS -> items(r.artists, key = { "ar-" + it.id }) { a ->
+                            com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }) {
+                                Cover(a.coverArt, 56.dp, shape = CircleShape)
+                            }
+                        }
+                    }
+                    val empty = when (filter) {
+                        Filter.SONGS -> r.songs.isEmpty()
+                        Filter.ALBUMS -> r.albums.isEmpty()
+                        Filter.ARTISTS -> r.artists.isEmpty()
+                        Filter.ALL -> false
+                    }
+                    if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultsHeader(text: String) {
+    Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+}
+
+/** The best match, big: an artist whose name matches, else the first album, else the first song. */
+@Composable
+private fun TopResult(r: SearchResults, query: String) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val artist = r.artists.firstOrNull { it.name.equals(query, ignoreCase = true) }
+    val album = r.albums.firstOrNull()
+    val song = r.songs.firstOrNull()
+    val (title, kind, cover, round, onClick) = when {
+        artist != null -> Top(artist.name, "Artist", artist.coverArt, true) { nav.artist(artist.id) }
+        album != null && (song == null || album.name.contains(query, ignoreCase = true)) ->
+            Top(album.name, "Album · ${album.artist}", album.coverArt, false) { nav.album(album.id) }
+        song != null -> Top(song.title, "Song · ${song.artist}", song.coverArt, false) {
+            app.player.play(r.songs, 0, source = PlaySource("Search", "“$query”"))
+        }
+        r.artists.isNotEmpty() -> r.artists.first().let { a -> Top(a.name, "Artist", a.coverArt, true) { nav.artist(a.id) } }
+        else -> return
+    }
+    ResultsHeader("Top result")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Cover(cover, 92.dp, shape = if (round) CircleShape else MaterialTheme.shapes.small)
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(kind, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private data class Top(val title: String, val kind: String, val cover: String?, val round: Boolean, val onClick: () -> Unit)
+
+/** Genres as coloured tiles, with the vibe mix first when it's set up. */
+@Composable
+private fun Browse(showVibe: Boolean) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
+    LazyVerticalGrid(
+        GridCells.Adaptive(160.dp),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (showVibe) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)))
+                        .clickable(onClick = nav::vibe)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text("Vibe mix", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                        Text("Describe a mood and get a queue from your music", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Browse all", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        }
+        when (val g = genres.value) {
+            null -> if (genres.state is com.floe.app.ui.components.Load.Failed) {
+                item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres", "Your server didn't list any genres.") }
+            }
+            else -> {
+                if (g.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Empty("No genres yet", "Genres show up here once your music is tagged with them.")
+                }
+                items(g, key = { it.name }) { genre ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(92.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(genreColour(genre.name))
+                            .clickable { nav.genre(genre.name) }
+                            .padding(12.dp),
+                    ) {
+                        Text(genre.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

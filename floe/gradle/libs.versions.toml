@@ -8,6 +8,7 @@ composeBom = "2024.12.01"
 profileInstaller = "1.4.1"
 media3 = "1.5.1"
 coil = "2.7.0"
+palette = "1.0.0"
 junit = "4.13.2"
 orgJson = "20240303"
 
@@ -28,6 +29,7 @@ media3-session = { group = "androidx.media3", name = "media3-session", version.r
 media3-datasource = { group = "androidx.media3", name = "media3-datasource", version.ref = "media3" }
 media3-database = { group = "androidx.media3", name = "media3-database", version.ref = "media3" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 

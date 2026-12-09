@@ -19,6 +19,7 @@ data class Song(
     val starred: Boolean = false,
     val suffix: String? = null,
     val bitRate: Int? = null,
+    val genre: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -32,6 +33,7 @@ data class Song(
         if (starred) put("starred", "yes")
         suffix?.let { put("suffix", it) }
         bitRate?.let { put("bitRate", it) }
+        genre?.let { put("genre", it) }
     }
 
     companion object {
@@ -50,6 +52,7 @@ data class Song(
             starred = o.has("starred"),
             suffix = o.str("suffix"),
             bitRate = o.int("bitRate"),
+            genre = o.str("genre"),
         )
     }
 }
@@ -65,6 +68,9 @@ data class Album(
     val year: Int? = null,
     val genre: String? = null,
     val starred: Boolean = false,
+    /** When it was added to the server, and when you starred it (ISO 8601, so they sort as text). */
+    val created: String = "",
+    val starredAt: String = "",
 ) {
     companion object {
         fun from(o: JSONObject) = Album(
@@ -78,6 +84,8 @@ data class Album(
             year = o.int("year"),
             genre = o.str("genre"),
             starred = o.has("starred"),
+            created = o.optString("created"),
+            starredAt = o.optString("starred"),
         )
     }
 }
@@ -88,6 +96,7 @@ data class Artist(
     val albumCount: Int = 0,
     val coverArt: String? = null,
     val starred: Boolean = false,
+    val starredAt: String = "",
 ) {
     companion object {
         fun from(o: JSONObject) = Artist(
@@ -96,6 +105,7 @@ data class Artist(
             albumCount = o.optInt("albumCount"),
             coverArt = o.str("coverArt"),
             starred = o.has("starred"),
+            starredAt = o.optString("starred"),
         )
     }
 }
@@ -108,6 +118,8 @@ data class Playlist(
     val coverArt: String? = null,
     val owner: String = "",
     val comment: String = "",
+    /** When it last changed (ISO 8601). */
+    val changed: String = "",
 ) {
     companion object {
         fun from(o: JSONObject) = Playlist(
@@ -118,6 +130,17 @@ data class Playlist(
             coverArt = o.str("coverArt"),
             owner = o.optString("owner"),
             comment = o.optString("comment"),
+            changed = o.optString("changed").ifEmpty { o.optString("created") },
+        )
+    }
+}
+
+data class Genre(val name: String, val songCount: Int = 0, val albumCount: Int = 0) {
+    companion object {
+        fun from(o: JSONObject) = Genre(
+            name = o.optString("value").ifEmpty { o.optString("name") },
+            songCount = o.optInt("songCount"),
+            albumCount = o.optInt("albumCount"),
         )
     }
 }
@@ -139,6 +162,7 @@ enum class AlbumList(val type: String, val label: String) {
     RANDOM("random", "Discover"),
     BY_NAME("alphabeticalByName", "A to Z"),
     BY_ARTIST("alphabeticalByArtist", "By artist"),
+    BY_GENRE("byGenre", "Genre"),
 }
 
 internal fun JSONObject.str(key: String): String? =

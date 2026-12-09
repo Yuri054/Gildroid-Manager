@@ -28,9 +28,14 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeat: Int = Player.REPEAT_MODE_OFF,
     val error: String? = null,
+    /** What the queue was started from, for "Playing from" (null when not known). */
+    val source: PlaySource? = null,
 ) {
     val current: Song? get() = queue.getOrNull(index)
 }
+
+/** Where the music came from: [kind] like "Album" or "Playlist", and its [name]. */
+data class PlaySource(val kind: String, val name: String)
 
 /** When the sleep timer stops the music: at a time ([atMs], wall clock), or at the end of the song. */
 data class SleepTimer(val atMs: Long?, val endOfSong: Boolean)
@@ -77,8 +82,9 @@ class PlayerConnection(
     private fun items(songs: List<Song>): List<MediaItem> = songs.map { Items.of(it, server()) }
 
     /** Plays [songs] from [start] (or from a random one, shuffled). */
-    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false) {
+    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: PlaySource? = null) {
         if (songs.isEmpty()) return
+        _state.update { it.copy(source = source) }
         withPlayer { c ->
             c.shuffleModeEnabled = shuffle
             val first = if (shuffle) songs.indices.random() else start.coerceIn(0, songs.lastIndex)

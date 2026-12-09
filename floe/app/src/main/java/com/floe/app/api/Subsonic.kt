@@ -59,9 +59,23 @@ class Subsonic(val server: Server) {
 
     suspend fun ping() { call("ping") }
 
-    suspend fun albumList(type: AlbumList, size: Int = 30, offset: Int = 0): List<Album> =
-        call("getAlbumList2", "type" to type.type, "size" to size, "offset" to offset)
+    suspend fun albumList(type: AlbumList, size: Int = 30, offset: Int = 0, genre: String? = null): List<Album> =
+        call("getAlbumList2", "type" to type.type, "size" to size, "offset" to offset, "genre" to genre)
             .optJSONObject("albumList2").list("album").map(Album::from)
+
+    suspend fun genres(): List<Genre> =
+        call("getGenres").optJSONObject("genres").list("genre").map(Genre::from).filter { it.name.isNotBlank() }
+
+    suspend fun songsByGenre(genre: String, count: Int = 200): List<Song> =
+        call("getSongsByGenre", "genre" to genre, "count" to count).optJSONObject("songsByGenre").list("song").map(Song::from)
+
+    /** An artist's best-known songs, where the server knows them (Navidrome does, through Last.fm). */
+    suspend fun topSongs(artistName: String, count: Int = 10): List<Song> =
+        call("getTopSongs", "artist" to artistName, "count" to count).optJSONObject("topSongs").list("song").map(Song::from)
+
+    /** Artists like this one, where the server knows them. */
+    suspend fun similarArtists(id: String, count: Int = 12): List<Artist> =
+        call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2").list("similarArtist").map(Artist::from)
 
     suspend fun artists(): List<Artist> =
         call("getArtists").optJSONObject("artists").list("index").flatMap { it.list("artist") }.map(Artist::from)
@@ -96,6 +110,11 @@ class Subsonic(val server: Server) {
         val o = call("getStarred2").optJSONObject("starred2")
         return Starred(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
     }
+
+    /** A page of songs matching [query]; an empty query lists every song on Navidrome and most others. */
+    suspend fun searchSongs(query: String, count: Int = 500, offset: Int = 0): List<Song> =
+        call("search3", "query" to query, "songCount" to count, "songOffset" to offset, "artistCount" to 0, "albumCount" to 0)
+            .optJSONObject("searchResult3").list("song").map(Song::from)
 
     suspend fun randomSongs(size: Int = 100): List<Song> =
         call("getRandomSongs", "size" to size).optJSONObject("randomSongs").list("song").map(Song::from)

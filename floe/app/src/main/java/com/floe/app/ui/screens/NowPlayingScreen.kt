@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +60,7 @@ import androidx.media3.common.Player
 import com.floe.app.api.StarKind
 import com.floe.app.player.SleepTimer
 import com.floe.app.ui.components.Cover
+import com.floe.app.ui.components.coverTint
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.SongSheet
@@ -81,22 +84,38 @@ fun NowPlayingScreen() {
     LaunchedEffect(song == null) { if (song == null) nav.back() }
     if (song == null) return
 
+    val surface = MaterialTheme.colorScheme.surface
+    val tint = coverTint(song.coverArt, surface, strength = 1.3f)
     Column(
         Modifier
             .fillMaxSize()
+            .background(Brush.verticalGradient(0f to tint, 0.7f to surface))
             .systemBarsPadding()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = nav::back) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the player") }
-            Text(
-                "Playing ${state.index + 1} of ${state.queue.size}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val source = state.source
+                Text(
+                    if (source != null) "Playing from ${source.kind.lowercase()}" else "Playing ${state.index + 1} of ${state.queue.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+                if (source != null) {
+                    Text(
+                        source.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for this song") }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {

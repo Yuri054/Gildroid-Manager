@@ -18,12 +18,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,9 +63,10 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
 
 /** A detail screen's bar, with a way back. */
 @Composable
-fun BackBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+fun BackBar(title: String, transparent: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
     TopAppBar(
+        colors = if (transparent) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
@@ -82,13 +86,19 @@ fun SeeAllHeader(title: String, onSeeAll: (() -> Unit)?) {
 
 /** Every album, a page at a time as you scroll, in the order [type] sets. */
 @Composable
-fun AlbumGrid(type: AlbumList, modifier: Modifier = Modifier, header: (@Composable () -> Unit)? = null) {
+fun AlbumGrid(
+    type: AlbumList,
+    modifier: Modifier = Modifier,
+    asList: Boolean = false,
+    genre: String? = null,
+    header: (@Composable () -> Unit)? = null,
+) {
     val app = LocalFloe.current
     val scope = rememberCoroutineScope()
-    val albums = remember(type) { mutableStateListOf<Album>() }
-    var done by remember(type) { mutableStateOf(false) }
-    var loading by remember(type) { mutableStateOf(false) }
-    var problem by remember(type) { mutableStateOf<String?>(null) }
+    val albums = remember(type, genre) { mutableStateListOf<Album>() }
+    var done by remember(type, genre) { mutableStateOf(false) }
+    var loading by remember(type, genre) { mutableStateOf(false) }
+    var problem by remember(type, genre) { mutableStateOf<String?>(null) }
     val page = 60
     fun more() {
         val api = app.api ?: return
@@ -96,7 +106,7 @@ fun AlbumGrid(type: AlbumList, modifier: Modifier = Modifier, header: (@Composab
         loading = true
         problem = null
         scope.launch {
-            runCatching { api.albumList(type, page, albums.size) }
+            runCatching { api.albumList(type, page, albums.size, genre) }
                 .onSuccess { got ->
                     val seen = albums.mapTo(HashSet()) { it.id }
                     albums += got.filter { it.id !in seen }
@@ -107,18 +117,29 @@ fun AlbumGrid(type: AlbumList, modifier: Modifier = Modifier, header: (@Composab
             loading = false
         }
     }
-    LaunchedEffect(type) { if (albums.isEmpty()) more() }
+    LaunchedEffect(type, genre) { if (albums.isEmpty()) more() }
     if (albums.isEmpty() && problem != null) {
         Problem(problem!!, modifier, onRetry = ::more)
         return
     }
+    val nav = LocalNav.current
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
+        columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(150.dp),
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        contentPadding = if (asList) PaddingValues(vertical = 4.dp) else PaddingValues(horizontal = 10.dp, vertical = 4.dp),
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
-        items(albums, key = { it.id }) { AlbumCard(it) }
+        items(albums, key = { it.id }) { album ->
+            if (asList) {
+                LibraryRow(
+                    album.name,
+                    listOf("Album", album.artist).filter { it.isNotEmpty() }.joinToString(" · "),
+                    onClick = { nav.album(album.id) },
+                ) { Cover(album.coverArt, 56.dp, shape = MaterialTheme.shapes.small) }
+            } else {
+                AlbumCard(album)
+            }
+        }
         if (!done) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "more-${albums.size}") {
                 LaunchedEffect(albums.size) { more() }

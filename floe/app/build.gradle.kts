@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.media3.datasource)
     implementation(libs.media3.database)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.palette)
     debugImplementation(libs.androidx.ui.tooling)
 
     testImplementation(libs.junit)

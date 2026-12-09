@@ -1,226 +1,372 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.floe.app.FloeApp
+import com.floe.app.api.Album
+import com.floe.app.api.AlbumList
 import com.floe.app.api.Song
 import com.floe.app.api.StarKind
-import com.floe.app.ui.components.ActionRow
-import com.floe.app.ui.components.CompactButtonPadding
+import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.AlbumCard
+import com.floe.app.ui.components.AlbumGrid
+import com.floe.app.ui.components.ArtistCard
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.Empty
+import com.floe.app.ui.components.IconCover
+import com.floe.app.ui.components.LibraryRow
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Loaded
+import com.floe.app.ui.components.PlayFab
 import com.floe.app.ui.components.SectionHeader
 import com.floe.app.ui.components.SheetAction
 import com.floe.app.ui.components.SongRow
 import com.floe.app.ui.components.SongSheet
+import com.floe.app.ui.components.coverGradient
 import com.floe.app.ui.components.formatLength
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.rememberLoader
+import com.floe.app.ui.components.shelf
 import com.floe.app.ui.components.starred
-import com.floe.app.ui.theme.TitleFont
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** The big cover and titles at the top of an album or playlist. */
+/**
+ * A page that scrolls under a see-through bar; the bar fills in, with [title], once the
+ * header has scrolled away.
+ */
 @Composable
-private fun Header(coverArt: String?, title: String, subtitle: String?, details: String, onSubtitle: (() -> Unit)? = null, round: Boolean = false) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Cover(
-            coverArt, null,
-            Modifier.fillMaxWidth(0.66f).widthIn(max = 320.dp).aspectRatio(1f),
-            shape = if (round) CircleShape else MaterialTheme.shapes.large,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontFamily = TitleFont, textAlign = TextAlign.Center)
-        if (!subtitle.isNullOrEmpty()) {
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp).then(if (onSubtitle != null) Modifier.clickable(onClick = onSubtitle) else Modifier),
-            )
-        }
-        if (details.isNotEmpty()) {
-            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-        }
+private fun ScrollPage(title: String, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+    val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp), content = content)
+        BackBar(if (scrolled) title else "", transparent = !scrolled)
     }
 }
 
-/** Play, shuffle, and a star or a menu. */
+/** The cover-coloured top of an album or playlist: the cover, then the name and who made it. */
 @Composable
-private fun PlayButtons(app: FloeApp, songs: List<Song>, trailing: @Composable () -> Unit = {}) {
-    ActionRow {
-        Button(onClick = { app.player.play(songs) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
+private fun CollectionHeader(
+    coverArt: String?,
+    title: String,
+    details: String,
+    by: String? = null,
+    byCoverArt: String? = null,
+    onBy: (() -> Unit)? = null,
+    cover: (@Composable (Modifier) -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = 64.dp)) {
+        val coverModifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(0.62f).widthIn(max = 280.dp).aspectRatio(1f)
+        if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
+        Spacer(Modifier.height(18.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        if (!by.isNullOrEmpty()) {
+            Row(
+                Modifier
+                    .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                    .then(if (onBy != null) Modifier.clickable(onClick = onBy) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (byCoverArt != null) {
+                    Cover(byCoverArt, 22.dp, shape = CircleShape)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(by, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        FilledTonalButton(onClick = { app.player.play(songs, shuffle = true) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
-        }
-        trailing()
+        Text(
+            details,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp),
+        )
     }
 }
+
+/** Like [Loaded], with a way back while it loads or if it fails. */
+@Composable
+private fun <T> PageLoaded(loader: com.floe.app.ui.components.Loader<T>, content: @Composable (T) -> Unit) {
+    if (loader.value == null) {
+        Column(Modifier.fillMaxSize()) {
+            BackBar("")
+            Loaded(loader, Modifier.weight(1f), content)
+        }
+    } else {
+        Loaded(loader, Modifier, content)
+    }
+}
+
+/** Whether the player is playing what [source] names right now. */
+@Composable
+private fun playingFrom(source: PlaySource): Boolean {
+    val state by LocalFloe.current.player.state.collectAsState()
+    return state.playing && state.source == source
+}
+
+/** Star, menu, then shuffle and the big play button at the end. */
+@Composable
+private fun Actions(
+    app: FloeApp,
+    songs: List<Song>,
+    source: PlaySource,
+    leading: @Composable () -> Unit = {},
+    play: (shuffle: Boolean) -> Unit = { app.player.play(songs, shuffle = it, source = source) },
+    enabled: Boolean = songs.isNotEmpty(),
+) {
+    val playing = playingFrom(source)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading()
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { play(true) }, enabled = enabled) {
+            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        PlayFab(onClick = { if (playing) app.player.toggle() else play(false) }, playing = playing, enabled = enabled)
+    }
+}
+
+@Composable
+private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
+            contentDescription = if (isStarred) "Unstar the $what" else "Star the $what",
+            tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private class AlbumPage(val album: Album, val songs: List<Song>, val more: List<Album>)
 
 @Composable
 fun AlbumScreen(id: String) {
     val app = LocalFloe.current
     val nav = LocalNav.current
-    val loader = rememberLoader(id) { app.api?.album(id) ?: error("Not signed in.") }
+    val loader = rememberLoader(id) {
+        val api = app.api ?: error("Not signed in.")
+        val detail = api.album(id)
+        val more = detail.album.artistId?.let { a -> runCatching { api.artist(a).albums.filter { it.id != id } }.getOrNull() }.orEmpty()
+        AlbumPage(detail.album, detail.songs, more)
+    }
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        BackBar(loader.value?.album?.name.orEmpty())
-        Loaded(loader) { detail ->
-            val album = detail.album
-            val songs = detail.songs
-            val discs = songs.mapNotNull { it.disc }.distinct()
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                item {
-                    Header(
-                        album.coverArt, album.name, album.artist,
-                        listOfNotNull(album.year?.toString(), plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
-                        onSubtitle = album.artistId?.let { a -> { nav.artist(a) } },
+    PageLoaded(loader) { page ->
+        val album = page.album
+        val songs = page.songs
+        val discs = songs.mapNotNull { it.disc }.distinct()
+        val source = PlaySource("Album", album.name)
+        ScrollPage(album.name) {
+            item(key = "header") {
+                CollectionHeader(
+                    album.coverArt, album.name,
+                    listOfNotNull("Album", album.year?.toString()).joinToString(" · "),
+                    by = album.artist,
+                    byCoverArt = album.artistId?.let { "ar-$it" },
+                    onBy = album.artistId?.let { a -> { nav.artist(a) } },
+                )
+            }
+            item(key = "actions") {
+                val isStarred = starred(album.id, album.starred)
+                Actions(app, songs, source, leading = {
+                    StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the album") }
+                })
+            }
+            var lastDisc: Int? = null
+            songs.forEachIndexed { i, song ->
+                if (discs.size > 1 && song.disc != lastDisc) {
+                    lastDisc = song.disc
+                    item(key = "disc-${song.disc}-$i") { SectionHeader("Disc ${song.disc}") }
+                }
+                item(key = "song-$i-${song.id}") {
+                    SongRow(song, onClick = { app.player.play(songs, i, source = source) }, showAlbum = false, showCover = false)
+                }
+            }
+            if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
+            item(key = "footer") {
+                Text(
+                    listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp),
+                )
+            }
+            if (page.more.isNotEmpty()) {
+                shelf("more", "More by ${album.artist}", onShowAll = album.artistId?.let { a -> { nav.artist(a) } }) {
+                    items(page.more, key = { it.id }) { AlbumCard(it, width = 150.dp) }
+                }
+            }
+        }
+        if (menu) SongSheet(songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false })
+    }
+}
+
+private class ArtistPage(
+    val detail: com.floe.app.api.ArtistDetail,
+    val popular: List<Song>,
+    val similar: List<com.floe.app.api.Artist>,
+)
+
+@Composable
+fun ArtistScreen(id: String) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val loader = rememberLoader(id) {
+        val api = app.api ?: error("Not signed in.")
+        coroutineScope {
+            val detail = api.artist(id)
+            val popular = async { runCatching { api.topSongs(detail.artist.name, 10) }.getOrDefault(emptyList()) }
+            val similar = async { runCatching { api.similarArtists(id, 12) }.getOrDefault(emptyList()) }
+            ArtistPage(detail, popular.await(), similar.await())
+        }
+    }
+    PageLoaded(loader) { page ->
+        val artist = page.detail.artist
+        val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
+        val isStarred = starred(artist.id, artist.starred)
+        val source = PlaySource("Artist", artist.name)
+        val popular = page.popular.take(5)
+        ScrollPage(artist.name) {
+            item(key = "header") {
+                Box(Modifier.fillMaxWidth().height(320.dp)) {
+                    Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.fillMaxSize(), shape = RectangleShape)
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.35f),
+                                0.35f to Color.Transparent,
+                                1f to MaterialTheme.colorScheme.surface,
+                            ),
+                        ),
+                    )
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                item {
-                    PlayButtons(app, songs) {
-                        val isStarred = starred(album.id, album.starred)
-                        IconButton(onClick = { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }) {
-                            Icon(
-                                if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                                contentDescription = if (isStarred) "Unstar the album" else "Star the album",
-                                tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the album") }
-                    }
-                }
-                var lastDisc: Int? = null
-                songs.forEachIndexed { i, song ->
-                    if (discs.size > 1 && song.disc != lastDisc) {
-                        lastDisc = song.disc
-                        item(key = "disc-${song.disc}-$i") { SectionHeader("Disc ${song.disc}") }
-                    }
-                    item(key = "song-$i-${song.id}") {
-                        SongRow(song, onClick = { app.player.play(songs, i) }, number = song.track ?: (i + 1), showAlbum = false)
-                    }
-                }
-                if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
             }
-            if (menu) {
-                SongSheet(songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false })
+            item(key = "actions") {
+                Actions(
+                    app, emptyList(), source,
+                    enabled = albums.isNotEmpty(),
+                    play = { shuffle -> playArtist(app, albums.map { it.id }, shuffle, source) },
+                    leading = {
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                            if (isStarred) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(if (isStarred) "Starred" else "Star")
+                        }
+                    },
+                )
+            }
+            if (popular.isNotEmpty()) {
+                item(key = "popular-h") { PageHeading("Popular") }
+                itemsIndexed(popular, key = { i, s -> "pop-$i-${s.id}" }) { i, song ->
+                    SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
+                }
+            }
+            if (albums.isNotEmpty()) {
+                item(key = "disco-h") { PageHeading("Discography") }
+                items(albums, key = { "al-" + it.id }) { a ->
+                    LibraryRow(a.name, listOfNotNull(a.year?.toString(), "Album").joinToString(" · "), onClick = { nav.album(a.id) }) {
+                        Cover(a.coverArt, 72.dp, shape = MaterialTheme.shapes.small)
+                    }
+                }
+            } else {
+                item { Empty("No albums", "This artist has no albums on the server.") }
+            }
+            if (page.similar.isNotEmpty()) {
+                shelf("similar", "Similar artists") {
+                    items(page.similar, key = { it.id }) { ArtistCard(it, width = 130.dp) }
+                }
             }
         }
     }
 }
 
 @Composable
-fun ArtistScreen(id: String) {
-    val app = LocalFloe.current
-    val loader = rememberLoader(id) { app.api?.artist(id) ?: error("Not signed in.") }
-    Column(Modifier.fillMaxSize()) {
-        BackBar(loader.value?.artist?.name.orEmpty())
-        Loaded(loader) { detail ->
-            val artist = detail.artist
-            val albums = detail.albums.sortedWith(compareByDescending<com.floe.app.api.Album> { it.year ?: 0 }.thenBy { it.name })
-            val isStarred = starred(artist.id, artist.starred)
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 16.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Header(
-                        artist.coverArt ?: albums.firstOrNull()?.coverArt, artist.name, null,
-                        plural(albums.size, "album"), round = true,
-                    )
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ActionRow {
-                        Button(onClick = { playArtist(app, albums.map { it.id }, shuffle = false) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
-                        }
-                        FilledTonalButton(onClick = { playArtist(app, albums.map { it.id }, shuffle = true) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
-                        }
-                        IconButton(onClick = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }) {
-                            Icon(
-                                if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                                contentDescription = if (isStarred) "Unstar the artist" else "Star the artist",
-                                tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Albums") }
-                items(albums, key = { it.id }) { AlbumCard(it) }
-            }
-        }
-    }
+private fun PageHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp))
 }
 
 /** Plays every song of an artist's albums, newest album first (or shuffled). */
-private fun playArtist(app: FloeApp, albumIds: List<String>, shuffle: Boolean) {
+private fun playArtist(app: FloeApp, albumIds: List<String>, shuffle: Boolean, source: PlaySource) {
     val api = app.api ?: return
     app.scope.launch {
         runCatching {
             coroutineScope { albumIds.map { async { api.album(it).songs } }.awaitAll().flatten() }
-        }.onSuccess { app.player.play(it, shuffle = shuffle) }
+        }.onSuccess { app.player.play(it, shuffle = shuffle, source = source) }
             .onFailure { app.say(it.message ?: "Couldn't load the artist's songs.") }
     }
 }
@@ -232,81 +378,156 @@ fun PlaylistScreen(id: String) {
     val loader = rememberLoader(id) { app.api?.playlist(id) ?: error("Not signed in.") }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        BackBar(loader.value?.playlist?.name.orEmpty())
-        Loaded(loader) { detail ->
-            val playlist = detail.playlist
-            val songs = detail.songs
-            val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                item {
-                    Header(
-                        playlist.coverArt, playlist.name, playlist.comment.ifEmpty { null },
-                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
-                    )
-                }
-                item {
-                    PlayButtons(app, songs) {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the playlist") }
-                    }
-                }
-                itemsIndexed(songs, key = { i, s -> "$i-${s.id}" }) { i, song ->
-                    SongRow(
-                        song,
-                        onClick = { app.player.play(songs, i) },
-                        extraActions = if (mine) listOf(
-                            SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
-                                app.api?.let { api ->
-                                    app.scope.launch {
-                                        runCatching { api.removeFromPlaylist(playlist.id, listOf(i)) }
-                                            .onSuccess { loader.reload() }
-                                            .onFailure { app.say(it.message ?: "Couldn't remove it.") }
-                                    }
-                                }
-                            },
-                        ) else emptyList(),
-                    )
-                }
-                if (songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
-            }
-            if (menu) {
-                SongSheet(
-                    songs, title = playlist.name, subtitle = plural(songs.size, "song"), coverArt = playlist.coverArt,
-                    onDismiss = { menu = false },
-                    extraActions = if (mine) listOf(SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true }) else emptyList(),
+    PageLoaded(loader) { detail ->
+        val playlist = detail.playlist
+        val songs = detail.songs
+        val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
+        val source = PlaySource("Playlist", playlist.name)
+        ScrollPage(playlist.name) {
+            item(key = "header") {
+                CollectionHeader(
+                    playlist.coverArt, playlist.name,
+                    listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
+                    by = playlist.comment.ifEmpty { playlist.owner },
                 )
             }
-            if (confirmDelete) {
-                AlertDialog(
-                    onDismissRequest = { confirmDelete = false },
-                    title = { Text("Delete ${playlist.name}?") },
-                    text = { Text("The playlist goes from the server. The songs in it stay.") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            confirmDelete = false
+            item(key = "actions") {
+                Actions(app, songs, source, leading = {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the playlist") }
+                })
+            }
+            itemsIndexed(songs, key = { i, s -> "$i-${s.id}" }) { i, song ->
+                SongRow(
+                    song,
+                    onClick = { app.player.play(songs, i, source = source) },
+                    extraActions = if (mine) listOf(
+                        SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
                                 app.scope.launch {
-                                    runCatching { api.deletePlaylist(playlist.id) }
-                                        .onSuccess { app.say("Deleted ${playlist.name}"); nav.back() }
-                                        .onFailure { app.say(it.message ?: "Couldn't delete it.") }
+                                    runCatching { api.removeFromPlaylist(playlist.id, listOf(i)) }
+                                        .onSuccess { loader.reload() }
+                                        .onFailure { app.say(it.message ?: "Couldn't remove it.") }
                                 }
                             }
-                        }) { Text("Delete") }
-                    },
-                    dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+                        },
+                    ) else emptyList(),
                 )
             }
+            if (songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
+        }
+        if (menu) {
+            SongSheet(
+                songs, title = playlist.name, subtitle = plural(songs.size, "song"), coverArt = playlist.coverArt,
+                onDismiss = { menu = false },
+                extraActions = if (mine) listOf(SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true }) else emptyList(),
+            )
+        }
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text("Delete ${playlist.name}?") },
+                text = { Text("The playlist goes from the server. The songs in it stay.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        app.api?.let { api ->
+                            app.scope.launch {
+                                runCatching { api.deletePlaylist(playlist.id) }
+                                    .onSuccess { app.say("Deleted ${playlist.name}"); nav.back() }
+                                    .onFailure { app.say(it.message ?: "Couldn't delete it.") }
+                            }
+                        }
+                    }) { Text("Delete") }
+                },
+                dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            )
         }
     }
 }
 
-/** Every album in one list, from a home screen row's "See all". */
+/** Every song you've starred, like a playlist. */
 @Composable
-fun AlbumsScreen(type: String) {
-    val list = com.floe.app.api.AlbumList.entries.firstOrNull { it.type == type } ?: com.floe.app.api.AlbumList.NEWEST
-    Column(Modifier.fillMaxSize()) {
-        BackBar(list.label)
-        com.floe.app.ui.components.AlbumGrid(list, Modifier.fillMaxSize())
+fun StarredSongsScreen() {
+    val app = LocalFloe.current
+    val loader = rememberLoader { (app.api ?: error("Not signed in.")).starred().songs }
+    val stars by app.stars.collectAsState()
+    PageLoaded(loader) { all ->
+        // Songs unstarred here drop out straight away.
+        val songs = all.filter { stars[it.id] != false }
+        val source = PlaySource("Your library", "Starred songs")
+        ScrollPage("Starred songs") {
+            item(key = "header") {
+                CollectionHeader(
+                    null, "Starred songs", plural(songs.size, "song"),
+                    by = app.settings.server.value?.user,
+                    cover = { m -> IconCover(Icons.Rounded.Star, null, m, shape = MaterialTheme.shapes.small) },
+                )
+            }
+            item(key = "actions") { Actions(app, songs, source) }
+            itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
+                SongRow(song, onClick = { app.player.play(songs, i, source = source) })
+            }
+            if (songs.isEmpty()) item { Empty("No starred songs yet", "Tap the star on a song you love and it'll be here.") }
+        }
     }
 }
 
+/** A genre's albums, with a way to shuffle all its songs. */
+@Composable
+fun GenreScreen(name: String) {
+    val app = LocalFloe.current
+    val source = PlaySource("Genre", name)
+    val playing = playingFrom(source)
+    val colour = genreColour(name)
+    fun play() {
+        if (playing) { app.player.toggle(); return }
+        val api = app.api ?: return
+        app.scope.launch {
+            runCatching { api.songsByGenre(name, 300) }
+                .onSuccess { if (it.isEmpty()) app.say("No songs in $name.") else app.player.play(it, shuffle = true, source = source) }
+                .onFailure { app.say(it.message ?: "Couldn't load $name.") }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().height(300.dp).background(
+                Brush.verticalGradient(listOf(colour, MaterialTheme.colorScheme.surface)),
+            ),
+        )
+        Column(Modifier.fillMaxSize()) {
+            BackBar("", transparent = true)
+            AlbumGrid(AlbumList.BY_GENRE, Modifier.fillMaxSize(), genre = name, header = {
+                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PlayFab(onClick = ::play, playing = playing)
+                }
+            })
+        }
+    }
+}
+
+/** Every album in one list, from a shelf's "Show all". */
+@Composable
+fun AlbumsScreen(type: String) {
+    val list = AlbumList.entries.firstOrNull { it.type == type } ?: AlbumList.NEWEST
+    Column(Modifier.fillMaxSize()) {
+        BackBar(
+            when (list) {
+                AlbumList.RECENT -> "Jump back in"
+                AlbumList.NEWEST -> "Recently added"
+                AlbumList.FREQUENT -> "Most played"
+                AlbumList.STARRED -> "Starred albums"
+                AlbumList.RANDOM -> "Discover"
+                else -> list.label
+            },
+        )
+        AlbumGrid(list, Modifier.fillMaxSize())
+    }
+}

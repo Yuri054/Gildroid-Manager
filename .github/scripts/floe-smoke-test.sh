@@ -70,19 +70,36 @@ shot queue
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
-# Library and search.
-tap_text "Library"; sleep 3; shot library
+# Your Library: the starred-songs page, then artists.
+tap_text "Your Library"; sleep 3; shot library
+tap_text "Starred songs"; sleep 3
+expect "No starred songs yet" "The starred songs page didn't open"
+adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Artists"; sleep 2
 expect "Test Artist" "The artist isn't in the library"
-tap_text "Search"; sleep 2
-adb shell input text "Song"; sleep 4
+tap_text "Test Artist"; sleep 3
+expect "Discography" "The artist page didn't open"
+shot artist
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Search: browse a genre, then search.
+tap_text "Search"; sleep 3
+expect "Ambient" "The genre isn't in Browse all"
+shot browse
+tap_text "Ambient"; sleep 3
+expect "Test Album" "The genre page doesn't show its album"
+shot genre
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Songs, albums or artists"; adb shell input text "Song"; sleep 4
 expect "Song 3" "Search didn't find the songs"
 shot search
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
 # Settings, from the top bar, then back.
 tap_text "Home"; sleep 2
-tap_text "Settings"; sleep 2; shot settings
+tap_text "Settings"; sleep 2
+expect "Gemini API key" "Settings has no vibe mix section"
+shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 # Keeps playing in the background.
@@ -97,7 +114,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying queue library search settings; do
+for name in login home album nowplaying queue library artist browse genre search settings; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

@@ -1,37 +1,50 @@
 package com.floe.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.floe.app.api.StarKind
 import com.floe.app.player.PlayerConnection
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** Where the song is, updated a few times a second while it plays. */
 class Progress(val positionMs: Long, val durationMs: Long) {
@@ -53,7 +66,10 @@ fun rememberProgress(player: PlayerConnection, everyMs: Long = 250): Progress {
     return Progress(position, duration)
 }
 
-/** The song that's on, above the tabs; tap for the full player. */
+/**
+ * The song that's on, as a card floating over the tabs in its cover's colour. Tap for the
+ * full player; swipe it sideways for the next or previous song.
+ */
 @Composable
 fun MiniPlayer(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
@@ -61,44 +77,70 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val state by app.player.state.collectAsState()
     val song = state.current ?: return
     val progress = rememberProgress(app.player, everyMs = 500)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { nav.nowPlaying() }
-                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(song.coverArt, 44.dp, shape = MaterialTheme.shapes.small)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        state.error ?: song.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = app.player::toggle) {
-                    Icon(
-                        if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (state.playing) "Pause" else "Play",
-                    )
-                }
-                IconButton(onClick = app.player::next, enabled = state.index < state.queue.lastIndex || state.repeat != 0) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next")
-                }
+    val background = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
+    val content = contentOn(background)
+    val threshold = with(LocalDensity.current) { 72.dp.toPx() }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val isStarred = starred(song.id, song.starred)
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(background)
+            .pointerInput(song.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            drag < -threshold -> app.player.next()
+                            drag > threshold -> app.player.previous()
+                        }
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f },
+                    onHorizontalDrag = { change, amount -> change.consume(); drag += amount },
+                )
             }
-            LinearProgressIndicator(
-                progress = { progress.fraction },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-                strokeCap = StrokeCap.Butt,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            .clickable { nav.nowPlaying() },
+    ) {
+        CompositionLocalProvider(LocalContentColor provides content) {
+            Column {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .offset { IntOffset((drag * 0.5f).roundToInt(), 0) }
+                        .padding(start = 8.dp, end = 2.dp, top = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(song.coverArt, 42.dp, shape = RoundedCornerShape(6.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            state.error ?: song.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.error != null) MaterialTheme.colorScheme.error else content.copy(alpha = 0.75f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+                        Icon(if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline, contentDescription = if (isStarred) "Unstar" else "Star")
+                    }
+                    IconButton(onClick = app.player::toggle) {
+                        Icon(
+                            if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (state.playing) "Pause" else "Play",
+                        )
+                    }
+                }
+                // The song's progress, as a thin line along the bottom.
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
+                    Box(Modifier.fillMaxWidth(progress.fraction).height(2.dp).background(content))
+                }
+                Spacer(Modifier.height(2.dp))
+            }
         }
     }
 }

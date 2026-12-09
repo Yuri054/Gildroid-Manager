@@ -88,6 +88,7 @@ fun SongRow(
     modifier: Modifier = Modifier,
     number: Int? = null,
     showAlbum: Boolean = true,
+    showCover: Boolean = true,
     extraActions: List<SheetAction> = emptyList(),
 ) {
     val app = LocalFloe.current
@@ -110,9 +111,12 @@ fun SongRow(
                     Text("$number", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else {
+        } else if (showCover) {
             Cover(song.coverArt, 48.dp, shape = MaterialTheme.shapes.small)
             Spacer(Modifier.width(14.dp))
+        } else if (isCurrent) {
+            Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(

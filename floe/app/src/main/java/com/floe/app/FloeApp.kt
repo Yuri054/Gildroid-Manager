@@ -49,6 +49,9 @@ class FloeApp : Application(), ImageLoaderFactory {
         )
     }
 
+    /** Vibe mixes, made by Gemini from your library. */
+    val vibes by lazy { com.floe.app.ai.VibeMaker(this) }
+
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
 
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
@@ -77,6 +80,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         player.stopAndClear()
         queueStore.clear()
         _stars.value = emptyMap()
+        vibes.forget()
         settings.setServer(null)
     }
 

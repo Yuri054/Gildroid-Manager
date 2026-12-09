@@ -46,6 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.media3.common.util.UnstableApi
 import coil.imageLoader
 import com.floe.app.BuildConfig
@@ -74,6 +84,8 @@ fun SettingsScreen() {
     val scrobble by settings.scrobble.collectAsState()
     val theme by settings.themeMode.collectAsState()
     val dynamic by settings.dynamicColor.collectAsState()
+    val geminiKey by settings.geminiKey.collectAsState()
+    val geminiModel by settings.geminiModel.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
     var cacheChanged by remember { mutableStateOf(false) }
@@ -114,6 +126,29 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
                 trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
                 modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
+            )
+
+            SectionHeader("Vibe mix")
+            ListItem(
+                headlineContent = { Text("Gemini API key") },
+                supportingContent = {
+                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe" else "Set (ends ${geminiKey.takeLast(4)})")
+                },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "gemini-key" },
+            )
+            if (geminiKey.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text("Gemini model") },
+                    supportingContent = { Text(geminiModel) },
+                    modifier = Modifier.clickable { dialog = "gemini-model" },
+                )
+            }
+            Text(
+                "To make a mix, your song titles, artists, albums and genres, and the vibe you describe, are sent to Google's Gemini API under your key. The key stays on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
             SectionHeader("Storage")
@@ -181,6 +216,8 @@ fun SettingsScreen() {
                 app.say("Cleared")
             }
         }
+        "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
+        "gemini-model" -> GeminiModelDialog(geminiKey, geminiModel, onDone = { dialog = null }) { settings.setGeminiModel(it) }
         "signout" -> Confirm("Sign out?", "Floe stops playing and forgets ${server?.url.orEmpty()}.", "Sign out", onDismiss = { dialog = null }) {
             app.signOut()
         }
@@ -225,5 +262,88 @@ private fun Confirm(title: String, body: String, action: String, onDismiss: () -
         text = { Text(body) },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(action) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun GeminiKeyDialog(current: String, onDone: () -> Unit, onSave: (String) -> Unit) {
+    var key by remember { mutableStateOf(current) }
+    var shown by remember { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Gemini API key") },
+        text = {
+            Column {
+                Text(
+                    "Vibe mixes use your own key from Google AI Studio. Google's free tier is usually plenty for a few mixes a day.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    key, { key = it },
+                    label = { Text("API key") },
+                    singleLine = true,
+                    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { shown = !shown }) {
+                            Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide the key" else "Show the key")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                TextButton(onClick = { uri.openUri("https://aistudio.google.com/apikey") }, modifier = Modifier.padding(top = 4.dp)) {
+                    Text("Get a key from Google AI Studio")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(key); onDone() }) { Text("Save") } },
+        dismissButton = {
+            if (current.isNotBlank()) TextButton(onClick = { onSave(""); onDone() }) { Text("Remove") }
+            else TextButton(onClick = onDone) { Text("Cancel") }
+        },
+    )
+}
+
+/** The models the key can use, fetched from Google, so a retired default is easy to replace. */
+@Composable
+private fun GeminiModelDialog(key: String, current: String, onDone: () -> Unit, onChoose: (String) -> Unit) {
+    var models by remember { mutableStateOf<List<String>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(key) {
+        runCatching { com.floe.app.api.Gemini.models(key) }
+            .onSuccess { models = it }
+            .onFailure { problem = it.message ?: "Couldn't list the models." }
+    }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Gemini model") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "A Flash model is quick and cheap, and a good fit for mixes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                val list = models
+                when {
+                    problem != null -> Text(problem!!, color = MaterialTheme.colorScheme.error)
+                    list == null -> CircularProgressIndicator(Modifier.padding(16.dp))
+                    else -> (listOf(current) + list).distinct().forEach { m ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = m == current, role = Role.RadioButton, onClick = { onChoose(m); onDone() })
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = m == current, onClick = null)
+                            Text(m, modifier = Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
 }

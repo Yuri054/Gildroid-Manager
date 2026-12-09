@@ -2,53 +2,65 @@
 
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.floe.app.FloeApp
+import com.floe.app.api.Album
 import com.floe.app.api.AlbumList
-import com.floe.app.ui.components.ActionRow
-import com.floe.app.ui.components.CompactButtonPadding
+import com.floe.app.api.Playlist
+import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.AlbumCard
+import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.Empty
+import com.floe.app.ui.components.IconCover
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Loaded
-import com.floe.app.ui.components.SeeAllHeader
-import com.floe.app.ui.components.TabHeader
+import com.floe.app.ui.components.PlaylistCard
+import com.floe.app.ui.components.QuickTile
 import com.floe.app.ui.components.rememberLoader
+import com.floe.app.ui.components.shelf
+import com.floe.app.ui.theme.TitleFont
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-
-private val HOME_LISTS = listOf(AlbumList.NEWEST, AlbumList.RECENT, AlbumList.FREQUENT, AlbumList.STARRED, AlbumList.RANDOM)
+import java.util.Calendar
 
 /** Shuffles songs from the whole library. */
 fun shuffleAll(app: FloeApp) {
     val api = app.api ?: return
     app.scope.launch {
         runCatching { api.randomSongs(200) }
-            .onSuccess { if (it.isEmpty()) app.say("No songs on the server yet.") else app.player.play(it) }
+            .onSuccess { if (it.isEmpty()) app.say("No songs on the server yet.") else app.player.play(it, source = PlaySource("Shuffle", "All your music")) }
             .onFailure { app.say(it.message ?: "Couldn't shuffle your music.") }
     }
 }
@@ -58,68 +70,111 @@ fun playStarred(app: FloeApp) {
     val api = app.api ?: return
     app.scope.launch {
         runCatching { api.starred().songs }
-            .onSuccess { if (it.isEmpty()) app.say("Star songs and they'll play here.") else app.player.play(it, shuffle = true) }
+            .onSuccess { if (it.isEmpty()) app.say("Star songs and they'll play here.") else app.player.play(it, shuffle = true, source = PlaySource("Your library", "Starred songs")) }
             .onFailure { app.say(it.message ?: "Couldn't load your starred songs.") }
     }
 }
 
-/** New, recent, favourite and random albums, a row of each. */
+private class HomeData(
+    val recent: List<Album>,
+    val newest: List<Album>,
+    val frequent: List<Album>,
+    val starred: List<Album>,
+    val random: List<Album>,
+    val playlists: List<Playlist>,
+)
+
+private class Tile(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val coverArt: String?, val onClick: () -> Unit)
+
+private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    else -> "Good evening"
+}
+
+/** Quick picks up top, then shelves of albums and playlists. */
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
     val nav = LocalNav.current
+    val vibeReady by app.settings.geminiKey.collectAsState()
     val loader = rememberLoader {
         val api = app.api ?: error("Not signed in.")
         coroutineScope {
-            HOME_LISTS.map { type ->
-                async {
-                    // The first list has to load; the others may fail quietly (an older server, say).
-                    type to if (type == AlbumList.NEWEST) api.albumList(type, 20) else runCatching { api.albumList(type, 20) }.getOrDefault(emptyList())
-                }
-            }.awaitAll()
+            // Newest has to load; the others may fail quietly (an older server, say).
+            fun quiet(type: AlbumList) = async { runCatching { api.albumList(type, 20) }.getOrDefault(emptyList()) }
+            val newest = async { api.albumList(AlbumList.NEWEST, 20) }
+            val recent = quiet(AlbumList.RECENT)
+            val frequent = quiet(AlbumList.FREQUENT)
+            val starred = quiet(AlbumList.STARRED)
+            val random = quiet(AlbumList.RANDOM)
+            val playlists = async { runCatching { api.playlists() }.getOrDefault(emptyList()) }
+            HomeData(recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await())
         }
     }
     Column(modifier.fillMaxSize()) {
-        TabHeader()
-        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-            Loaded(loader) { sections ->
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 20.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                greeting(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = TitleFont,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = nav::settings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+        }
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.weight(1f)) {
+            Loaded(loader) { d ->
+                val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    item {
-                        ActionRow {
-                            Button(onClick = { shuffleAll(app) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-                                Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Shuffle all", maxLines = 1)
-                            }
-                            FilledTonalButton(onClick = { playStarred(app) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
-                                Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Starred songs", maxLines = 1)
-                            }
+                    item(key = "quick") {
+                        // Fixed tiles first, then recent albums (or new ones before anything's played).
+                        val tiles = buildList {
+                            add(Tile("Starred songs", Icons.Rounded.Star, null) { playStarred(app) })
+                            add(Tile("Shuffle all", Icons.Rounded.Shuffle, null) { shuffleAll(app) })
+                            if (vibeReady.isNotEmpty()) add(Tile("Vibe mix", Icons.Rounded.AutoAwesome, null) { nav.vibe() })
+                            quick.forEach { a -> add(Tile(a.name, null, a.coverArt) { nav.album(a.id) }) }
                         }
-                    }
-                    if (sections.all { it.second.isEmpty() }) {
-                        item {
-                            Empty(
-                                "No music yet",
-                                "Your server has no albums yet, or it's still scanning. Pull down to check again.",
-                            )
-                        }
-                    }
-                    for ((type, albums) in sections) {
-                        if (albums.isEmpty()) continue
-                        item(key = "h-${type.type}") {
-                            SeeAllHeader(type.label, onSeeAll = { nav.albums(type.type) })
-                        }
-                        item(key = "r-${type.type}") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
-                                items(albums, key = { it.id }) { AlbumCard(it, width = 150.dp) }
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            tiles.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { t ->
+                                        QuickTile(t.title, t.onClick, Modifier.weight(1f)) {
+                                            if (t.icon != null) IconCover(t.icon, 56.dp)
+                                            else Cover(t.coverArt, 56.dp, shape = MaterialTheme.shapes.extraSmall)
+                                        }
+                                    }
+                                    if (pair.size == 1) Box(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
+                    if (listOf(d.recent, d.newest, d.random).all { it.isEmpty() }) {
+                        item { Empty("No music yet", "Your server has no albums yet, or it's still scanning. Pull down to check again.") }
+                    }
+                    albumShelf("recent", "Jump back in", d.recent) { nav.albums(AlbumList.RECENT.type) }
+                    albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
+                    if (d.playlists.isNotEmpty()) {
+                        shelf("playlists", "Your playlists") {
+                            items(d.playlists, key = { it.id }) { PlaylistCard(it, width = 150.dp) }
+                        }
+                    }
+                    albumShelf("frequent", "Most played", d.frequent) { nav.albums(AlbumList.FREQUENT.type) }
+                    albumShelf("starred", "Starred albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
+                    albumShelf("random", "Discover", d.random) { nav.albums(AlbumList.RANDOM.type) }
                     item { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: String, title: String, albums: List<Album>, onShowAll: () -> Unit) {
+    if (albums.isEmpty()) return
+    shelf(key, title, onShowAll) {
+        items(albums, key = { it.id }) { AlbumCard(it, width = 150.dp) }
     }
 }

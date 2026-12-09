@@ -26,10 +26,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -87,6 +85,9 @@ import com.floe.app.ui.screens.PlaylistScreen
 import com.floe.app.ui.screens.QueueScreen
 import com.floe.app.ui.screens.SearchScreen
 import com.floe.app.ui.screens.SettingsScreen
+import com.floe.app.ui.screens.GenreScreen
+import com.floe.app.ui.screens.StarredSongsScreen
+import com.floe.app.ui.screens.VibeScreen
 import com.floe.app.ui.theme.FloeTheme
 
 class MainActivity : ComponentActivity() {
@@ -173,11 +174,14 @@ private const val ROUTE_ALBUM = "album/"
 private const val ROUTE_ARTIST = "artist/"
 private const val ROUTE_PLAYLIST = "playlist/"
 private const val ROUTE_ALBUMS = "albums/"
+private const val ROUTE_GENRE = "genre/"
+private const val ROUTE_STARRED = "starred"
+private const val ROUTE_VIBE = "vibe"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    LIBRARY(ROUTE_LIBRARY, "Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
     SEARCH(ROUTE_SEARCH, "Search", Icons.Outlined.Search, Icons.Filled.Search),
+    LIBRARY(ROUTE_LIBRARY, "Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
 }
 
 @Composable
@@ -203,6 +207,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun playlist(id: String) = goTo(ROUTE_PLAYLIST + id)
             override fun albums(type: String) = goTo(ROUTE_ALBUMS + type)
+            override fun genre(name: String) = goTo(ROUTE_GENRE + name)
+            override fun starredSongs() = goTo(ROUTE_STARRED)
+            override fun vibe() = goTo(ROUTE_VIBE)
             override fun nowPlaying() = goTo(ROUTE_NOW)
             override fun queue() = goTo(ROUTE_QUEUE)
             override fun settings() = goTo(ROUTE_SETTINGS)
@@ -219,7 +226,6 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     BackHandler(enabled = stack.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
 
     val route = stack.last()
-    val onTab = stack.size == 1
     val full = route == ROUTE_NOW
     CompositionLocalProvider(LocalNav provides nav) {
         Scaffold(
@@ -229,20 +235,21 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 if (!full) {
                     Column {
                         if (route != ROUTE_QUEUE) MiniPlayer()
-                        if (onTab) {
-                            NavigationBar {
+                        run {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                                 Tab.entries.forEach { tab ->
-                                    val selected = route == tab.route
+                                    val selected = stack[0] == tab.route
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { stack[0] = tab.route },
+                                        onClick = {
+                                            // Tapping a tab goes to its top, like leaving whatever was open there.
+                                            stack.clear(); stack.add(tab.route)
+                                        },
                                         icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                                         label = { Text(tab.label) },
                                     )
                                 }
                             }
-                        } else {
-                            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                         }
                     }
                 }
@@ -274,6 +281,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_NOW -> NowPlayingScreen()
                             r == ROUTE_QUEUE -> QueueScreen()
                             r == ROUTE_SETTINGS -> SettingsScreen()
+                            r == ROUTE_STARRED -> StarredSongsScreen()
+                            r == ROUTE_VIBE -> VibeScreen()
+                            r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))

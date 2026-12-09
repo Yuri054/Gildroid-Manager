@@ -78,4 +78,13 @@ class Settings(context: Context) {
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     fun setDynamicColor(on: Boolean) { prefs.edit().putBoolean("dynamic_color", on).apply(); _dynamicColor.value = on }
+
+    private val _geminiKey = MutableStateFlow(prefs.getString("gemini_key", "").orEmpty())
+    /** The user's own Gemini API key for vibe mixes; empty turns them off. Kept only on this phone. */
+    val geminiKey: StateFlow<String> = _geminiKey.asStateFlow()
+    fun setGeminiKey(key: String) { prefs.edit().putString("gemini_key", key.trim()).apply(); _geminiKey.value = key.trim() }
+
+    private val _geminiModel = MutableStateFlow(prefs.getString("gemini_model", null) ?: com.floe.app.api.Gemini.DEFAULT_MODEL)
+    val geminiModel: StateFlow<String> = _geminiModel.asStateFlow()
+    fun setGeminiModel(model: String) { prefs.edit().putString("gemini_model", model).apply(); _geminiModel.value = model }
 }

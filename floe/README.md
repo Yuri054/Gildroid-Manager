@@ -9,20 +9,36 @@ installed and updated with [Gildroid Manager](../).
   unless the server can't check tokens (error 41, as with some LDAP sign-ins): then it
   keeps the password in the hex form the API takes. Plain `http://` addresses and
   certificates you've installed on the phone are allowed, for servers at home.
-- **Home**: Shuffle all, your starred songs, and rows of recently added, recently
-  played, most played, starred and random albums, each with See all.
-- **Library**: every album (A to Z, by artist, newest, most played, random, a page at a
-  time), artists by letter, playlists and everything starred. **Search** finds artists,
-  albums and songs as you type.
-- **Albums, artists and playlists**: play, shuffle, star; discs are kept apart. Songs
-  have a menu (hold or tap the dots): play next, add to the queue, add to a playlist (or
-  a new one), star, go to the album or artist. Your own playlists can lose songs or be
-  deleted.
+- **Layout**: three tabs, Home, Search and Your Library, with the song that's on in a
+  floating card above them, tinted from its cover (`ui/components/CoverColor.kt`, using
+  Palette); swipe it sideways to skip. Material 3 throughout.
+- **Home**: a greeting, quick tiles (Starred songs, Shuffle all, Vibe mix, recent albums)
+  and shelves: Jump back in, Recently added, Your playlists, Most played, Starred albums,
+  Discover, each with Show all.
+- **Search**: genres to browse as coloured tiles (each opens its albums, with a play
+  button that shuffles the genre); as you type, a top result, songs, artists and albums,
+  with chips to show one kind.
+- **Your Library**: Starred songs, your playlists, starred albums and artists, filtered by
+  kind, sorted by recent or A to Z, as a list or a grid; + makes a playlist.
+- **Albums, artists and playlists**: a header in the cover's colour, star, menu, shuffle
+  and a big play button. Artists have Popular songs, their discography and similar
+  artists (where the server knows them); albums end with more by the artist. Songs have a
+  menu (hold or tap the dots): play next, add to the queue, add to a playlist (or a new
+  one), star, go to the album or artist. Your own playlists can lose songs or be deleted.
+- **Vibe mix** (`ai/`, `api/Gemini.kt`): describe a mood ("late-night drive", "focus, no
+  vocals") and Gemini picks 15, 30 or 50 songs from your library, in a running order, with
+  a name. Play it, shuffle it, save it as a playlist, or make another. It uses your own
+  Gemini API key, set in Settings and kept only on the phone, and is off without one.
+  Floe lists the library (search3 with an empty query, in pages; a random sample on
+  servers that don't allow that), sends Gemini numbered lines of title, artist, album,
+  genre, year and a star mark (starred songs first, then a random pick if the library is
+  over about 100k tokens), and asks for JSON with the numbers, so every song it picks is
+  one you have. The model is picked in Settings from the ones the key can use.
 - **Playing** (`player/PlaybackService.kt`): Media3 ExoPlayer in a media session
   service, so it plays on in the background with the notification, lock screen,
   headphone, Bluetooth and car controls; pauses when headphones come out; and takes
-  turns with other apps' sound. A mini player sits above the tabs; the full player has
-  the cover, seeking, shuffle, repeat (all or one), star, a sleep timer (in so many
+  turns with other apps' sound. The full player, in the cover's colour, says what it's
+  playing from and has the cover, seeking, shuffle, repeat (all or one), star, a sleep timer (in so many
   minutes or at the end of the song) and the queue, which can be reordered, trimmed or
   saved as a playlist.
 - **Caching**: songs are kept on the phone as they play (`CacheDataSource` over a
