@@ -88,8 +88,6 @@ fun VibeScreen() {
     var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
-    val playerState by app.player.state.collectAsState()
-
     fun make() {
         if (vibe.isBlank() || working != null) return
         keyboard?.hide()
