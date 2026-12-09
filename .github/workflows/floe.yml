@@ -161,11 +161,14 @@ jobs:
               -metadata album="Test Album" -metadata track="$i" -metadata date=2024 -metadata genre="Ambient" \
               "/music/Test Artist/Test Album/0$i - Song $i.mp3"
           done
-          # Song 2 carries synced lyrics, for the player's lyrics view.
-          ff -i "/music/Test Artist/Test Album/02 - Song 2.mp3" -c copy \
-            -metadata lyrics=$'[00:00.00]Floe sings the first line\n[00:30.00]and later the second' \
-            "/music/Test Artist/Test Album/02 - Song 2 lyrics.mp3"
-          sudo mv "$ALBUM/02 - Song 2 lyrics.mp3" "$ALBUM/02 - Song 2.mp3"
+          # Song 2 is FLAC, like many real libraries (the seek test plays it), with synced lyrics
+          # in its tags for the player's lyrics view.
+          rm -f "$ALBUM/02 - Song 2.mp3" 2>/dev/null || sudo rm -f "$ALBUM/02 - Song 2.mp3"
+          ff -f lavfi -i "sine=frequency=440:duration=240" -ac 2 -c:a flac \
+            -metadata title="Song 2" -metadata artist="Test Artist" -metadata album_artist="Test Artist" \
+            -metadata album="Test Album" -metadata track="2" -metadata date=2024 -metadata genre="Ambient" \
+            -metadata LYRICS=$'[00:00.00]Floe sings the first line\n[00:30.00]and later the second' \
+            "/music/Test Artist/Test Album/02 - Song 2.flac"
           ff -f lavfi -i "color=c=0x23698C:s=600x600" -frames:v 1 "/music/Test Artist/Test Album/cover.jpg"
           ls -l "$ALBUM"
           docker run -d --name navidrome -p 4533:4533 \
