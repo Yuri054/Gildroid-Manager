@@ -34,6 +34,17 @@ tap_text() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
 }
 expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40; }; }
+# Swipes up in the middle of the screen until $1 shows (or gives up after a few).
+scroll_to() {
+  local size w h i
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
+  echo "Screen $size; scrolling to \"$1\""
+  for i in 1 2 3 4 5; do
+    dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
+    adb shell input swipe $(( w / 2 )) $(( h * 6 / 10 )) $(( w / 2 )) $(( h * 3 / 10 )) 400; sleep 2
+  done
+  dump | grep -qE "(text|content-desc)=\"$1\""
+}
 # 3 is PlaybackState.STATE_PLAYING.
 playing() { adb shell dumpsys media_session | grep -A 12 "$PKG" | grep -qE "state=PlaybackState \{state=(3|PLAYING)"; }
 
@@ -91,7 +102,8 @@ expect "Test Album" "The genre page doesn't show its album"
 shot genre
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Songs, albums or artists"; adb shell input text "Song"; sleep 4
-expect "Song 3" "Search didn't find the songs"
+expect "Top result" "Search didn't find the songs"
+expect "Song · Test Artist" "Search's top result isn't the song"
 shot search
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
@@ -99,9 +111,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 # album is still playing for the background check below.)
 tap_text "Home"; sleep 2
 tap_text "Settings"; sleep 2
-# Scroll down a little; on small screens the vibe mix section starts below the fold.
-adb shell input swipe 160 500 160 250 300; sleep 1
-expect "Gemini API key" "Settings has no vibe mix section"
+# On small screens the vibe mix section starts below the fold.
+scroll_to "Gemini API key" || { echo "::error::Settings has no vibe mix section"; FAILED=1; }
 shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
