@@ -60,7 +60,8 @@ installed and updated with [Gildroid Manager](../).
   sent). The choice is kept on the phone (`data/ArtworkStore.kt`) and used wherever that
   cover shows, the notification included; Use the server's puts it back. Subsonic has no
   way to send pictures to the server, so other apps still show the server's.
-- **Quality**: separate settings for Wi-Fi and mobile data (metered connections).
+- **Quality**: separate settings for Wi-Fi and mobile data (metered connections), both
+  Original by default.
   Below Original, the server converts to MP3 at that bitrate.
 - **Scrobbling** (`player/ScrobbleTracker.kt`): "now playing" when a song starts, and a
   listen once it has played half its length or four minutes, as Last.fm counts them, for

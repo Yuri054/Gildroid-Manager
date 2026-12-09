@@ -66,7 +66,7 @@ class Settings(context: Context) {
     val wifiBitrate: StateFlow<Int> = _wifiBitrate.asStateFlow()
     fun setWifiBitrate(kbps: Int) { prefs.edit().putInt("wifi_bitrate", kbps).apply(); _wifiBitrate.value = kbps }
 
-    private val _mobileBitrate = MutableStateFlow(prefs.getInt("mobile_bitrate", 192))
+    private val _mobileBitrate = MutableStateFlow(prefs.getInt("mobile_bitrate", 0))
     val mobileBitrate: StateFlow<Int> = _mobileBitrate.asStateFlow()
     fun setMobileBitrate(kbps: Int) { prefs.edit().putInt("mobile_bitrate", kbps).apply(); _mobileBitrate.value = kbps }
 

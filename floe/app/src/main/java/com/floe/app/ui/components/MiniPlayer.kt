@@ -56,12 +56,15 @@ fun rememberProgress(player: PlayerConnection, everyMs: Long = 250): Progress {
     val state by player.state.collectAsState()
     var position by remember { mutableLongStateOf(player.positionMs()) }
     var duration by remember { mutableLongStateOf(player.durationMs()) }
-    LaunchedEffect(state.playing, state.index, state.current?.id) {
+    // Keeps reading while it plays or loads (after a seek it loads at the new place), then once more.
+    LaunchedEffect(state.playing, state.buffering, state.index, state.current?.id) {
         do {
             position = player.positionMs()
             duration = player.durationMs()
             delay(everyMs)
-        } while (state.playing)
+        } while (state.playing || state.buffering)
+        position = player.positionMs()
+        duration = player.durationMs()
     }
     return Progress(position, duration)
 }

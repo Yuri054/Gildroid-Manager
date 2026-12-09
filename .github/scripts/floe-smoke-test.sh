@@ -76,6 +76,17 @@ expect "Close the player" "The full player didn't open"
 shot nowplaying
 tap_text "Next"; sleep 3
 expect "Song 2" "Next didn't move to the next song"
+# Seek to three quarters of the way (Song 2 is 240 s, so about 180 s) and check the player got there.
+if b=$(bounds_of "Seek"); then
+  set -- $b
+  adb shell input tap $(( $1 + ($3 - $1) * 3 / 4 )) $(( ($2 + $4) / 2 )); sleep 6
+  pos=$(adb shell dumpsys media_session | grep -A 12 "$PKG" | grep -oE "position=[0-9]+" | head -1 | cut -d= -f2)
+  echo "Position after seeking: ${pos:-unknown} ms"
+  if [ -z "$pos" ] || [ "$pos" -lt 150000 ]; then echo "::error::Seeking didn't move the song (position ${pos:-unknown} ms)"; FAILED=1; fi
+  shot seek
+else
+  echo "::error::No seek bar"; FAILED=1
+fi
 tap_text "Lyrics"; sleep 6
 expect "Lyrics from [^\"]*|No lyrics for this song|Instrumental" "The lyrics view didn't open"
 bounds_of "Floe sings the first line" >/dev/null && echo "Server lyrics shown." || echo "::warning::Song 2's embedded lyrics didn't show"
@@ -140,7 +151,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying queue library artist browse genre search settings; do
+for name in login home album nowplaying seek lyrics queue library artist artwork browse genre search settings; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

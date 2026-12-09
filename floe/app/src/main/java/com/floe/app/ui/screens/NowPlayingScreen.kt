@@ -15,6 +15,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import com.floe.app.api.Lyrics
 import com.floe.app.api.Song
@@ -350,8 +352,12 @@ private fun SeekBar() {
     val app = LocalFloe.current
     val progress = rememberProgress(app.player)
     var dragging by remember { mutableStateOf<Float?>(null) }
+    // Where a seek was asked to go: shown until the player reports it's there, so the bar doesn't jump back.
+    var target by remember { mutableStateOf<Long?>(null) }
     val duration = progress.durationMs
-    val shown = dragging ?: progress.fraction
+    LaunchedEffect(progress.positionMs) { target?.let { t -> if (kotlin.math.abs(progress.positionMs - t) < 1_500) target = null } }
+    LaunchedEffect(target) { if (target != null) { delay(5_000); target = null } }
+    val shown = dragging ?: target?.let { if (duration > 0) (it.toFloat() / duration).coerceIn(0f, 1f) else null } ?: progress.fraction
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         val active = MaterialTheme.colorScheme.onSurface
         val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
@@ -359,10 +365,11 @@ private fun SeekBar() {
             value = shown,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
-                dragging?.let { if (duration > 0) app.player.seekTo((it * duration).toLong()) }
+                dragging?.let { if (duration > 0) (it * duration).toLong().let { ms -> target = ms; app.player.seekTo(ms) } }
                 dragging = null
             },
             enabled = duration > 0,
+            modifier = Modifier.semantics { contentDescription = "Seek" },
             thumb = {
                 Box(Modifier.size(if (dragging != null) 18.dp else 12.dp).background(active, CircleShape))
             },
