@@ -1,0 +1,286 @@
+package com.floe.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import com.floe.app.api.StarKind
+import com.floe.app.player.SleepTimer
+import com.floe.app.ui.components.Cover
+import com.floe.app.ui.components.LocalFloe
+import com.floe.app.ui.components.LocalNav
+import com.floe.app.ui.components.SongSheet
+import com.floe.app.ui.components.formatTime
+import com.floe.app.ui.components.rememberProgress
+import com.floe.app.ui.components.starred
+import com.floe.app.ui.theme.TitleFont
+import kotlinx.coroutines.delay
+
+/** The song that's on, big, with every control. */
+@Composable
+fun NowPlayingScreen() {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val state by app.player.state.collectAsState()
+    val sleep by app.player.sleep.collectAsState()
+    val song = state.current
+    var menu by remember { mutableStateOf(false) }
+    var sleepDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(song == null) { if (song == null) nav.back() }
+    if (song == null) return
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = nav::back) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the player") }
+            Text(
+                "Playing ${state.index + 1} of ${state.queue.size}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for this song") }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Cover(
+                song.coverArt, null,
+                Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f),
+                shape = MaterialTheme.shapes.extraLarge,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = TitleFont,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    song.artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable(enabled = song.artistId != null) { song.artistId?.let(nav::artist) },
+                )
+                if (song.album.isNotEmpty()) {
+                    Text(
+                        song.album,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(enabled = song.albumId != null) { song.albumId?.let(nav::album) },
+                    )
+                }
+            }
+            val isStarred = starred(song.id, song.starred)
+            IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+                Icon(
+                    if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (isStarred) "Unstar" else "Star",
+                    tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        SeekBar()
+
+        state.error?.let { problem ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = app.player::retry) { Text("Try again") }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { app.player.setShuffle(!state.shuffle) }) {
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = if (state.shuffle) "Shuffle is on" else "Shuffle is off",
+                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = app.player::previous, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(36.dp))
+            }
+            FilledIconButton(
+                onClick = app.player::toggle,
+                modifier = Modifier.size(76.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(),
+            ) {
+                if (state.buffering && !state.playing) {
+                    CircularProgressIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
+                } else {
+                    Icon(
+                        if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (state.playing) "Pause" else "Play",
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+            IconButton(onClick = app.player::next, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(36.dp))
+            }
+            IconButton(onClick = app.player::cycleRepeat) {
+                Icon(
+                    if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    contentDescription = when (state.repeat) {
+                        Player.REPEAT_MODE_ONE -> "Repeating this song"
+                        Player.REPEAT_MODE_ALL -> "Repeating the queue"
+                        else -> "Repeat is off"
+                    },
+                    tint = if (state.repeat != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { sleepDialog = true }) {
+                Icon(if (sleep != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(sleepLabel(sleep))
+            }
+            TextButton(onClick = nav::queue) {
+                Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text("Queue")
+            }
+        }
+    }
+
+    if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
+    if (sleepDialog) SleepDialog(sleep, onDismiss = { sleepDialog = false })
+}
+
+@Composable
+private fun sleepLabel(sleep: SleepTimer?): String {
+    if (sleep == null) return "Sleep timer"
+    if (sleep.endOfSong) return "Stops after this song"
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sleep) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
+    val left = ((sleep.atMs ?: now) - now).coerceAtLeast(0)
+    return "Stops in ${formatTime(left)}"
+}
+
+@Composable
+private fun SeekBar() {
+    val app = LocalFloe.current
+    val progress = rememberProgress(app.player)
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val duration = progress.durationMs
+    val shown = dragging ?: progress.fraction
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Slider(
+            value = shown,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { if (duration > 0) app.player.seekTo((it * duration).toLong()) }
+                dragging = null
+            },
+            enabled = duration > 0,
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(formatTime((shown * duration).toLong()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(formatTime(duration), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
+    val app = LocalFloe.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sleep timer") },
+        text = {
+            Column {
+                listOf(15, 30, 45, 60, 90).forEach { m ->
+                    ListItem(
+                        headlineContent = { Text("In $m minutes") },
+                        modifier = Modifier.clickable { app.player.sleepIn(m); onDismiss() },
+                    )
+                }
+                ListItem(
+                    headlineContent = { Text("At the end of this song") },
+                    modifier = Modifier.clickable { app.player.sleepAtEndOfSong(); onDismiss() },
+                )
+            }
+        },
+        confirmButton = {
+            if (current != null) TextButton(onClick = { app.player.cancelSleep(); onDismiss() }) { Text("Turn off") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

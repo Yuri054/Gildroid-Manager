@@ -1,0 +1,229 @@
+@file:OptIn(UnstableApi::class)
+@file:kotlin.OptIn(coil.annotation.ExperimentalCoilApi::class)
+
+package com.floe.app.ui.screens
+
+import android.os.Build
+import androidx.annotation.OptIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
+import coil.imageLoader
+import com.floe.app.BuildConfig
+import com.floe.app.data.BITRATES
+import com.floe.app.data.CACHE_SIZES
+import com.floe.app.data.ThemeMode
+import com.floe.app.data.bitrateLabel
+import com.floe.app.data.cacheLabel
+import com.floe.app.ui.components.BackBar
+import com.floe.app.ui.components.LocalFloe
+import com.floe.app.ui.components.SectionHeader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SettingsScreen() {
+    val app = LocalFloe.current
+    val settings = app.settings
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val server by settings.server.collectAsState()
+    val wifi by settings.wifiBitrate.collectAsState()
+    val mobile by settings.mobileBitrate.collectAsState()
+    val cacheMb by settings.cacheMb.collectAsState()
+    val scrobble by settings.scrobble.collectAsState()
+    val theme by settings.themeMode.collectAsState()
+    val dynamic by settings.dynamicColor.collectAsState()
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var used by remember { mutableLongStateOf(-1L) }
+    var cacheChanged by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { runCatching { app.musicCache.cacheSpace }.getOrDefault(0L) } }
+
+    Column(Modifier.fillMaxSize()) {
+        BackBar("Settings")
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SectionHeader("Server")
+            ListItem(
+                headlineContent = { Text(server?.url.orEmpty()) },
+                supportingContent = { Text("Signed in as ${server?.user.orEmpty()}") },
+                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+            )
+            ListItem(
+                headlineContent = { Text("Sign out") },
+                supportingContent = { Text("Stops the music and forgets the server, to sign in to another") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "signout" },
+            )
+
+            SectionHeader("Streaming")
+            ListItem(
+                headlineContent = { Text("Quality on Wi-Fi") },
+                supportingContent = { Text(bitrateLabel(wifi)) },
+                leadingContent = { Icon(Icons.Outlined.Wifi, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "wifi" },
+            )
+            ListItem(
+                headlineContent = { Text("Quality on mobile data") },
+                supportingContent = { Text(bitrateLabel(mobile)) },
+                leadingContent = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "mobile" },
+            )
+            ListItem(
+                headlineContent = { Text("Report what you play") },
+                supportingContent = { Text("For the server's play counts and Recently played, and Last.fm if it's set up there") },
+                leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
+                modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
+            )
+
+            SectionHeader("Storage")
+            ListItem(
+                headlineContent = { Text("Keep played music on the phone") },
+                supportingContent = {
+                    Text(
+                        "Up to ${cacheLabel(cacheMb)}, so songs play again without the network" +
+                            (if (used >= 0) ". Using ${cacheLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
+                            (if (cacheChanged) ". The new size applies next time Floe starts" else ""),
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "cache" },
+            )
+            ListItem(
+                headlineContent = { Text("Clear what's kept") },
+                supportingContent = { Text("Frees the space; songs stream again when played") },
+                modifier = Modifier.clickable { dialog = "clear" },
+            )
+
+            SectionHeader("Look")
+            ListItem(
+                headlineContent = { Text("Theme") },
+                supportingContent = { Text(theme.label) },
+                leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "theme" },
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ListItem(
+                    headlineContent = { Text("Colours from your wallpaper") },
+                    leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                    trailingContent = { Switch(checked = dynamic, onCheckedChange = settings::setDynamicColor) },
+                    modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
+                )
+            }
+
+            SectionHeader("About")
+            ListItem(
+                headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
+                supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+            )
+        }
+    }
+
+    when (dialog) {
+        "wifi" -> Choice("Quality on Wi-Fi", BITRATES, wifi, ::bitrateLabel, note = BITRATE_NOTE) { if (it != null) settings.setWifiBitrate(it); dialog = null }
+        "mobile" -> Choice("Quality on mobile data", BITRATES, mobile, ::bitrateLabel, note = BITRATE_NOTE) { if (it != null) settings.setMobileBitrate(it); dialog = null }
+        "cache" -> Choice("Keep up to", CACHE_SIZES, cacheMb, ::cacheLabel) {
+            if (it != null && it != cacheMb) {
+                cacheChanged = true
+                settings.setCacheMb(it)
+            }
+            dialog = null
+        }
+        "theme" -> Choice("Theme", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
+        "clear" -> Confirm("Clear what's kept?", "Songs you've played will stream from the server again.", "Clear", onDismiss = { dialog = null }) {
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    runCatching { app.musicCache.keys.toList().forEach { app.musicCache.removeResource(it) } }
+                    runCatching { context.imageLoader.diskCache?.clear() }
+                }
+                used = runCatching { app.musicCache.cacheSpace }.getOrDefault(0L)
+                app.say("Cleared")
+            }
+        }
+        "signout" -> Confirm("Sign out?", "Floe stops playing and forgets ${server?.url.orEmpty()}.", "Sign out", onDismiss = { dialog = null }) {
+            app.signOut()
+        }
+    }
+}
+
+private const val BITRATE_NOTE = "Below Original, the server converts songs to MP3 as they stream, which uses less data."
+
+@Composable
+private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, note: String? = null, onChoose: (T?) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onChoose(null) },
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onChoose(option) })
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = option == selected, onClick = null)
+                        Text(label(option), modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+                if (note != null) {
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onChoose(null) }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Confirm(title: String, body: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(action) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

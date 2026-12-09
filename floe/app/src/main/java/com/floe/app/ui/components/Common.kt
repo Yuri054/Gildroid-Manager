@@ -1,0 +1,207 @@
+package com.floe.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.floe.app.FloeApp
+import com.floe.app.ui.theme.TitleFont
+import kotlinx.coroutines.CancellationException
+
+/** The app, for screens and pieces that need the server, the player or the stars. */
+val LocalFloe = staticCompositionLocalOf<FloeApp> { error("No FloeApp") }
+
+/** Where a tap can take you. */
+interface Nav {
+    fun album(id: String)
+    fun artist(id: String)
+    fun playlist(id: String)
+    fun albums(type: String)
+    fun nowPlaying()
+    fun queue()
+    fun settings()
+    fun back()
+}
+
+val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
+
+/** The app's name in the same bold serif as the other Gildroid apps. */
+@Composable
+fun AppTitle(text: String = "Floe") {
+    Text(text, style = MaterialTheme.typography.headlineMedium, fontFamily = TitleFont, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+/** "0:07", "3:25", "1:02:09". */
+fun formatTime(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/** "42 min", "1 hr 12 min". */
+fun formatLength(seconds: Int): String {
+    val m = (seconds + 30) / 60
+    return if (m >= 60) "${m / 60} hr ${m % 60} min" else "$m min"
+}
+
+fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
+
+/** An album cover from the server, with a note in its place until it loads (or if there's none). */
+@Composable
+fun Cover(
+    coverArt: String?,
+    size: Dp?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(8.dp),
+) {
+    val app = LocalFloe.current
+    val server = app.settings.server.value
+    val px = with(LocalDensity.current) { (size ?: 320.dp).roundToPx() }.coerceIn(64, 1200)
+    // Ask for a few standard sizes only, so the server and the cache keep fewer copies.
+    val ask = listOf(120, 300, 600, 1200).first { it >= px }
+    Box(
+        (if (size != null) modifier.size(size) else modifier)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.MusicNote,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.fillMaxSize(0.4f),
+        )
+        if (server != null && coverArt != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current).data(server.coverUrl(coverArt, ask)).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data class Failed(val message: String) : Load<Nothing>
+    data class Ready<T>(val value: T) : Load<T>
+}
+
+class Loader<T>(val state: Load<T>, val refreshing: Boolean, val reload: () -> Unit) {
+    val value: T? get() = (state as? Load.Ready<T>)?.value
+}
+
+/**
+ * Loads something from the server for a screen, again when [keys] change or on
+ * [Loader.reload]. A reload keeps what's showing until the new data comes.
+ */
+@Composable
+fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
+    var attempt by remember(*keys) { mutableIntStateOf(0) }
+    var state by remember(*keys) { mutableStateOf<Load<T>>(Load.Loading) }
+    var refreshing by remember(*keys) { mutableStateOf(false) }
+    val latest by rememberUpdatedState(load)
+    val app = LocalFloe.current
+    LaunchedEffect(attempt, *keys) {
+        val had = state is Load.Ready
+        if (had) refreshing = true else state = Load.Loading
+        try {
+            state = Load.Ready(latest())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = e.message ?: "Something went wrong."
+            if (had) app.say(message) else state = Load.Failed(message)
+        } finally {
+            refreshing = false
+        }
+    }
+    return Loader(state, refreshing) { attempt++ }
+}
+
+/** Shows [loader]'s data, or a spinner, or what went wrong with a way to try again. */
+@Composable
+fun <T> Loaded(loader: Loader<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    when (val s = loader.state) {
+        is Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        is Load.Failed -> Problem(s.message, modifier, onRetry = loader.reload)
+        is Load.Ready -> content(s.value)
+    }
+}
+
+@Composable
+fun Problem(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+    Column(
+        modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        if (onRetry != null) {
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onRetry) { Text("Try again") }
+        }
+    }
+}
+
+/** A friendly empty state. */
+@Composable
+fun Empty(title: String, body: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}

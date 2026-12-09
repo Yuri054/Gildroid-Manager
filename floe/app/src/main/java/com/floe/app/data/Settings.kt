@@ -1,0 +1,81 @@
+package com.floe.app.data
+
+import android.content.Context
+import com.floe.app.api.Server
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class ThemeMode(val label: String) { SYSTEM("Follow the system"), LIGHT("Light"), DARK("Dark") }
+
+/** Bitrates offered for streaming, in kbps; 0 is the original file. */
+val BITRATES = listOf(0, 320, 256, 192, 128, 96)
+
+fun bitrateLabel(kbps: Int) = if (kbps == 0) "Original" else "$kbps kbps"
+
+/** How much music to keep on the phone as it plays, in MB. */
+val CACHE_SIZES = listOf(256, 512, 1024, 2048, 4096, 8192)
+
+fun cacheLabel(mb: Int) = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB"
+
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("floe", Context.MODE_PRIVATE)
+
+    private val _server = MutableStateFlow(readServer())
+    /** The server you're signed in to, or null before you sign in. */
+    val server: StateFlow<Server?> = _server.asStateFlow()
+
+    private fun readServer(): Server? {
+        val url = prefs.getString("server_url", null) ?: return null
+        val user = prefs.getString("server_user", null) ?: return null
+        return Server(
+            url = url,
+            user = user,
+            salt = prefs.getString("server_salt", "").orEmpty(),
+            token = prefs.getString("server_token", "").orEmpty(),
+            hexPassword = prefs.getString("server_hex", null),
+        )
+    }
+
+    fun setServer(server: Server?) {
+        prefs.edit().apply {
+            if (server == null) {
+                remove("server_url"); remove("server_user"); remove("server_salt"); remove("server_token"); remove("server_hex")
+            } else {
+                putString("server_url", server.url)
+                putString("server_user", server.user)
+                putString("server_salt", server.salt)
+                putString("server_token", server.token)
+                if (server.hexPassword != null) putString("server_hex", server.hexPassword) else remove("server_hex")
+            }
+        }.apply()
+        _server.value = server
+    }
+
+    private val _wifiBitrate = MutableStateFlow(prefs.getInt("wifi_bitrate", 0))
+    val wifiBitrate: StateFlow<Int> = _wifiBitrate.asStateFlow()
+    fun setWifiBitrate(kbps: Int) { prefs.edit().putInt("wifi_bitrate", kbps).apply(); _wifiBitrate.value = kbps }
+
+    private val _mobileBitrate = MutableStateFlow(prefs.getInt("mobile_bitrate", 192))
+    val mobileBitrate: StateFlow<Int> = _mobileBitrate.asStateFlow()
+    fun setMobileBitrate(kbps: Int) { prefs.edit().putInt("mobile_bitrate", kbps).apply(); _mobileBitrate.value = kbps }
+
+    private val _cacheMb = MutableStateFlow(prefs.getInt("cache_mb", 1024))
+    val cacheMb: StateFlow<Int> = _cacheMb.asStateFlow()
+    fun setCacheMb(mb: Int) { prefs.edit().putInt("cache_mb", mb).apply(); _cacheMb.value = mb }
+
+    private val _scrobble = MutableStateFlow(prefs.getBoolean("scrobble", true))
+    /** Tell the server what you play, for its play counts, "recently played" and Last.fm. */
+    val scrobble: StateFlow<Boolean> = _scrobble.asStateFlow()
+    fun setScrobble(on: Boolean) { prefs.edit().putBoolean("scrobble", on).apply(); _scrobble.value = on }
+
+    private val _themeMode = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(prefs.getString("theme", null) ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
+    )
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    fun setThemeMode(mode: ThemeMode) { prefs.edit().putString("theme", mode.name).apply(); _themeMode.value = mode }
+
+    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+    fun setDynamicColor(on: Boolean) { prefs.edit().putBoolean("dynamic_color", on).apply(); _dynamicColor.value = on }
+}

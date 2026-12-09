@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Installs Floe on the running emulator, signs in to the Navidrome server the workflow
+# started (the host, at 10.0.2.2 from the emulator), browses, plays an album, checks it
+# keeps playing in the background, visits every screen, and fails if the app crashes.
+# Leaves logcat.txt and shot-*.png for the workflow.
+set -u
+APK="$1"
+PKG=io.github.yuri054.floe
+adb install -r "$APK" || exit 1
+adb logcat -c
+adb shell am start -W -n "$PKG/com.floe.app.MainActivity"
+sleep 8
+
+FAILED=0
+shot() { adb exec-out screencap -p > "shot-$1.png"; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
+bounds_of() {
+  local try b
+  for try in 1 2 3 4 5 6; do
+    b=$(dump | tr '>' '\n' | grep -m1 -E "(text|content-desc)=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$b" ] && { echo "$b"; return 0; }
+    sleep 2
+  done
+  return 1
+}
+tap_text() {
+  local b
+  b=$(bounds_of "$1") || {
+    echo "::error::No \"$1\" to tap"; FAILED=1
+    echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40
+    return 1
+  }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+}
+expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40; }; }
+# 3 is PlaybackState.STATE_PLAYING.
+playing() { adb shell dumpsys media_session | grep -A 12 "$PKG" | grep -qE "state=PlaybackState \{state=(3|PLAYING)"; }
+
+# Sign in.
+shot login
+expect "Sign in" "The sign-in screen isn't showing"
+tap_text "Server address"; adb shell input text "http://10.0.2.2:4533"
+tap_text "Username"; adb shell input text "floe"
+tap_text "Password"; adb shell input text "floetest"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_text "Sign in"; sleep 6
+
+# Home: the album the workflow made.
+expect "Shuffle all" "Signing in didn't reach the home screen"
+expect "Test Album" "The album isn't on the home screen"
+shot home
+
+# Play the album.
+tap_text "Test Album"; sleep 3
+expect "Song 2" "The album's songs aren't listed"
+tap_text "Play"; sleep 6
+shot album
+if playing; then echo "Playing."; else echo "::error::Nothing is playing after Play"; FAILED=1; adb shell dumpsys media_session | grep -A 20 "$PKG" | head -40; fi
+
+# The full player, from the mini player (on the Home tab, the title is only there).
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Song 1"; sleep 2
+expect "Close the player" "The full player didn't open"
+shot nowplaying
+tap_text "Next"; sleep 3
+expect "Song 2" "Next didn't move to the next song"
+tap_text "Queue"; sleep 2
+shot queue
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Library and search.
+tap_text "Library"; sleep 3; shot library
+tap_text "Artists"; sleep 2
+expect "Test Artist" "The artist isn't in the library"
+tap_text "Search"; sleep 2
+adb shell input text "Song"; sleep 4
+expect "Song 3" "Search didn't find the songs"
+shot search
+adb shell input keyevent KEYCODE_BACK; sleep 1
+
+# Settings, from the top bar, then back.
+tap_text "Home"; sleep 2
+tap_text "Settings"; sleep 2; shot settings
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Keeps playing in the background.
+adb shell input keyevent KEYCODE_HOME; sleep 8
+if playing; then echo "Still playing in the background."; else echo "::error::Playback stopped when Floe went to the background"; FAILED=1; fi
+adb shell am start -W -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 3
+
+# Rotate and back, to check nothing is lost or crashes.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 3
+adb shell settings put system user_rotation 0; sleep 3
+shot final
+
+# The look, as text in the log, for reviewing without the artifacts.
+for name in login home album nowplaying queue library search settings; do
+  [ -f "shot-$name.png" ] || continue
+  echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
+done
+
+adb logcat -d > logcat.txt
+if grep -q "FATAL EXCEPTION" logcat.txt || [ -z "$(adb shell pidof $PKG)" ]; then
+  echo "::error::Floe crashed"
+  grep -A 60 "FATAL EXCEPTION" logcat.txt || grep -iE "$PKG|AndroidRuntime" logcat.txt | tail -80
+  exit 1
+fi
+[ "$FAILED" = 0 ] || exit 1
+echo "Floe is running."

@@ -1,0 +1,228 @@
+package com.floe.app.player
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.floe.app.api.Server
+import com.floe.app.api.Song
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PlayerState(
+    val queue: List<Song> = emptyList(),
+    val index: Int = -1,
+    val playing: Boolean = false,
+    val buffering: Boolean = false,
+    val shuffle: Boolean = false,
+    val repeat: Int = Player.REPEAT_MODE_OFF,
+    val error: String? = null,
+) {
+    val current: Song? get() = queue.getOrNull(index)
+}
+
+/** When the sleep timer stops the music: at a time ([atMs], wall clock), or at the end of the song. */
+data class SleepTimer(val atMs: Long?, val endOfSong: Boolean)
+
+/** The app's handle on the player in [PlaybackService], and what it's doing. */
+class PlayerConnection(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val server: () -> Server?,
+) {
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private var controller: MediaController? = null
+    private var connecting: ListenableFuture<MediaController>? = null
+    private val waiting = mutableListOf<(MediaController) -> Unit>()
+
+    fun connect() {
+        if (controller != null || connecting != null) return
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        connecting = future
+        future.addListener({
+            connecting = null
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(listener)
+            refresh(c, queueChanged = true)
+            val todo = waiting.toList()
+            waiting.clear()
+            todo.forEach { it(c) }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun withPlayer(block: (MediaController) -> Unit) {
+        val c = controller
+        if (c != null && c.isConnected) block(c) else {
+            if (c != null && !c.isConnected) { controller = null }
+            waiting += block
+            connect()
+        }
+    }
+
+    private fun items(songs: List<Song>): List<MediaItem> = songs.map { Items.of(it, server()) }
+
+    /** Plays [songs] from [start] (or from a random one, shuffled). */
+    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        withPlayer { c ->
+            c.shuffleModeEnabled = shuffle
+            val first = if (shuffle) songs.indices.random() else start.coerceIn(0, songs.lastIndex)
+            c.setMediaItems(items(songs), first, 0)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    fun playNext(songs: List<Song>) = withPlayer { c ->
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(items(songs)); c.prepare(); c.play()
+        } else {
+            c.addMediaItems(c.currentMediaItemIndex + 1, items(songs))
+        }
+    }
+
+    fun addToQueue(songs: List<Song>) = withPlayer { c ->
+        val wasEmpty = c.mediaItemCount == 0
+        c.addMediaItems(items(songs))
+        if (wasEmpty) { c.prepare(); c.play() }
+    }
+
+    fun toggle() = withPlayer { c ->
+        if (c.isPlaying) c.pause() else {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
+            c.play()
+        }
+    }
+
+    fun next() = withPlayer { it.seekToNext() }
+    fun previous() = withPlayer { it.seekToPrevious() }
+    fun seekTo(ms: Long) = withPlayer { it.seekTo(ms) }
+    fun skipTo(index: Int) = withPlayer { c ->
+        if (index in 0 until c.mediaItemCount) {
+            c.seekToDefaultPosition(index)
+            c.prepare()
+            c.play()
+        }
+    }
+    fun remove(index: Int) = withPlayer { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }
+    fun move(from: Int, to: Int) = withPlayer { c ->
+        if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount) c.moveMediaItem(from, to)
+    }
+
+    /** Empties the queue but the song that's on. */
+    fun clearUpcoming() = withPlayer { c ->
+        val i = c.currentMediaItemIndex
+        if (i + 1 < c.mediaItemCount) c.removeMediaItems(i + 1, c.mediaItemCount)
+        if (i > 0) c.removeMediaItems(0, i)
+    }
+
+    fun stopAndClear() = withPlayer { c -> c.stop(); c.clearMediaItems() }
+
+    fun setShuffle(on: Boolean) = withPlayer { it.shuffleModeEnabled = on }
+
+    fun cycleRepeat() = withPlayer { c ->
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun retry() = withPlayer { c -> c.prepare(); c.play() }
+
+    fun positionMs(): Long = controller?.currentPosition ?: 0
+    fun durationMs(): Long = controller?.duration?.takeIf { it > 0 } ?: ((state.value.current?.duration ?: 0) * 1000L)
+    fun bufferedMs(): Long = controller?.bufferedPosition ?: 0
+
+    /** Changes the starred flag of a song in the queue, so the notification and screens agree. */
+    fun updateSong(song: Song) {
+        _state.update { s -> s.copy(queue = s.queue.map { if (it.id == song.id) song else it }) }
+    }
+
+    // The sleep timer.
+    private val _sleep = MutableStateFlow<SleepTimer?>(null)
+    val sleep: StateFlow<SleepTimer?> = _sleep.asStateFlow()
+    private var sleepJob: Job? = null
+
+    fun sleepIn(minutes: Int) {
+        sleepJob?.cancel()
+        val at = System.currentTimeMillis() + minutes * 60_000L
+        _sleep.value = SleepTimer(at, endOfSong = false)
+        sleepJob = scope.launch {
+            delay(minutes * 60_000L)
+            withPlayer { it.pause() }
+            _sleep.value = null
+        }
+    }
+
+    fun sleepAtEndOfSong() {
+        sleepJob?.cancel()
+        _sleep.value = SleepTimer(null, endOfSong = true)
+    }
+
+    fun cancelSleep() {
+        sleepJob?.cancel()
+        _sleep.value = null
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            val c = controller ?: return
+            refresh(
+                c,
+                queueChanged = events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED),
+            )
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && _sleep.value?.endOfSong == true) {
+                controller?.pause()
+                _sleep.value = null
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            _state.update { it.copy(error = describe(error)) }
+        }
+    }
+
+    private fun refresh(c: MediaController, queueChanged: Boolean) {
+        _state.update { s ->
+            s.copy(
+                queue = if (queueChanged) (0 until c.mediaItemCount).map { Items.song(c.getMediaItemAt(it)) } else s.queue,
+                index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex,
+                playing = c.isPlaying,
+                buffering = c.playbackState == Player.STATE_BUFFERING,
+                shuffle = c.shuffleModeEnabled,
+                repeat = c.repeatMode,
+                error = if (c.playerError == null) null else s.error ?: c.playerError?.let(::describe),
+            )
+        }
+    }
+
+    private fun describe(e: PlaybackException): String = when (e.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Can't reach the server to play this song."
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The server wouldn't stream this song."
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "This song isn't on the server any more."
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "This phone can't play this song's format. Try a lower quality in Settings, so the server converts it."
+        else -> "Couldn't play this song (${e.errorCodeName})."
+    }
+}

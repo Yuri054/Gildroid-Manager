@@ -1,0 +1,157 @@
+package com.floe.app.api
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.ConnectException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+
+/** The server said no: [code] is the Subsonic error code (40 is a wrong username or password). */
+class SubsonicException(val code: Int, message: String) : IOException(message)
+
+/** Talks to a Subsonic-compatible server (Navidrome, Gonic, Airsonic, Subsonic…). */
+class Subsonic(val server: Server) {
+
+    /** Calls [method] and returns the "subsonic-response" object, or throws with a message fit to show. */
+    suspend fun call(method: String, vararg params: Pair<String, Any?>): JSONObject =
+        call(method, params.toList())
+
+    suspend fun call(method: String, params: List<Pair<String, Any?>>): JSONObject = withContext(Dispatchers.IO) {
+        val body = try {
+            get(server.endpoint(method, params))
+        } catch (e: UnknownHostException) {
+            throw IOException("Can't find the server. Check the address and your connection.", e)
+        } catch (e: ConnectException) {
+            throw IOException("The server isn't answering. Is it running, and is the port right?", e)
+        } catch (e: SocketTimeoutException) {
+            throw IOException("The server took too long to answer.", e)
+        } catch (e: SSLException) {
+            throw IOException("A secure connection couldn't be made: ${e.message}", e)
+        }
+        parse(body)
+    }
+
+    private fun get(address: String): String {
+        val conn = URL(address).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("Accept", "application/json")
+        try {
+            val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                throw IOException("No music server at that address (it answered 404). Check the address.")
+            }
+            if (code !in 200..299) {
+                throw IOException("The server answered with error $code.")
+            }
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun ping() { call("ping") }
+
+    suspend fun albumList(type: AlbumList, size: Int = 30, offset: Int = 0): List<Album> =
+        call("getAlbumList2", "type" to type.type, "size" to size, "offset" to offset)
+            .optJSONObject("albumList2").list("album").map(Album::from)
+
+    suspend fun artists(): List<Artist> =
+        call("getArtists").optJSONObject("artists").list("index").flatMap { it.list("artist") }.map(Artist::from)
+
+    suspend fun artist(id: String): ArtistDetail {
+        val o = call("getArtist", "id" to id).getJSONObject("artist")
+        return ArtistDetail(Artist.from(o), o.list("album").map(Album::from))
+    }
+
+    suspend fun album(id: String): AlbumDetail {
+        val o = call("getAlbum", "id" to id).getJSONObject("album")
+        return AlbumDetail(Album.from(o), o.list("song").map(Song::from))
+    }
+
+    suspend fun playlists(): List<Playlist> =
+        call("getPlaylists").optJSONObject("playlists").list("playlist").map(Playlist::from)
+
+    suspend fun playlist(id: String): PlaylistDetail {
+        val o = call("getPlaylist", "id" to id).getJSONObject("playlist")
+        return PlaylistDetail(Playlist.from(o), o.list("entry").map(Song::from))
+    }
+
+    suspend fun search(query: String, artists: Int = 5, albums: Int = 12, songs: Int = 40): SearchResults {
+        val o = call(
+            "search3", "query" to query,
+            "artistCount" to artists, "albumCount" to albums, "songCount" to songs,
+        ).optJSONObject("searchResult3")
+        return SearchResults(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
+    }
+
+    suspend fun starred(): Starred {
+        val o = call("getStarred2").optJSONObject("starred2")
+        return Starred(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
+    }
+
+    suspend fun randomSongs(size: Int = 100): List<Song> =
+        call("getRandomSongs", "size" to size).optJSONObject("randomSongs").list("song").map(Song::from)
+
+    /** Stars or unstars a song, album or artist. */
+    suspend fun setStarred(id: String, kind: StarKind, starred: Boolean) {
+        call(if (starred) "star" else "unstar", kind.param to id)
+    }
+
+    /** "Now playing" ([submission] false) or a finished listen ([submission] true, [time] when it started). */
+    suspend fun scrobble(id: String, submission: Boolean, time: Long? = null) {
+        call("scrobble", "id" to id, "submission" to submission, "time" to time)
+    }
+
+    suspend fun createPlaylist(name: String, songIds: List<String>): String? {
+        val params = listOf<Pair<String, Any?>>("name" to name) + songIds.map { "songId" to it }
+        return call("createPlaylist", params).optJSONObject("playlist")?.str("id")
+    }
+
+    suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
+        call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songIdToAdd" to it })
+    }
+
+    suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
+        call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + indexes.map { "songIndexToRemove" to it })
+    }
+
+    suspend fun deletePlaylist(id: String) { call("deletePlaylist", "id" to id) }
+
+    companion object {
+        /** Unwraps a JSON reply, turning a "failed" status into a [SubsonicException]. */
+        fun parse(body: String): JSONObject {
+            val root = try {
+                JSONObject(body)
+            } catch (e: JSONException) {
+                throw IOException("That doesn't look like a Subsonic or Navidrome server.", e)
+            }
+            val r = root.optJSONObject("subsonic-response")
+                ?: throw IOException("That doesn't look like a Subsonic or Navidrome server.")
+            if (r.optString("status") != "ok") {
+                val err = r.optJSONObject("error")
+                val code = err?.optInt("code") ?: 0
+                throw SubsonicException(code, friendly(code, err?.optString("message").orEmpty()))
+            }
+            return r
+        }
+
+        private fun friendly(code: Int, message: String): String = when (code) {
+            40 -> "Wrong username or password."
+            41 -> "This server doesn't accept token sign-in."
+            50 -> "Your account isn't allowed to do that."
+            70 -> "Not found on the server. It may have been removed."
+            20, 30 -> "This server's API is too old or too new for Floe: $message"
+            else -> message.ifEmpty { "The server reported error $code." }
+        }
+    }
+}
+
+enum class StarKind(val param: String) { SONG("id"), ALBUM("albumId"), ARTIST("artistId") }

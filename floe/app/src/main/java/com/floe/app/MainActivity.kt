@@ -1,0 +1,330 @@
+package com.floe.app
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.Display
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floe.app.data.ThemeMode
+import com.floe.app.ui.components.LocalFloe
+import com.floe.app.ui.components.LocalNav
+import com.floe.app.ui.components.MiniPlayer
+import com.floe.app.ui.components.Nav
+import com.floe.app.ui.screens.AlbumScreen
+import com.floe.app.ui.screens.AlbumsScreen
+import com.floe.app.ui.screens.ArtistScreen
+import com.floe.app.ui.screens.HomeScreen
+import com.floe.app.ui.screens.LibraryScreen
+import com.floe.app.ui.screens.LoginScreen
+import com.floe.app.ui.screens.NowPlayingScreen
+import com.floe.app.ui.screens.PlaylistScreen
+import com.floe.app.ui.screens.QueueScreen
+import com.floe.app.ui.screens.SearchScreen
+import com.floe.app.ui.screens.SettingsScreen
+import com.floe.app.ui.theme.FloeTheme
+
+class MainActivity : ComponentActivity() {
+    /** Set when the notification asks for the full player. */
+    private var openPlayer by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
+        val app = application as FloeApp
+        val settings = app.settings
+        if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
+
+        // After a crash, show only the report, without starting anything that might
+        // crash again, so it can always be copied. "Continue" starts the app normally.
+        val lastCrash = CrashLog.take(this)
+        if (lastCrash != null) {
+            setContent {
+                FloeTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = settings.dynamicColor.value) {
+                    Surface { CrashScreen(lastCrash, onContinue = ::recreate) }
+                }
+            }
+            return
+        }
+
+        setContent {
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
+            val server by settings.server.collectAsStateWithLifecycle()
+            val dark = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            FloeTheme(darkTheme = dark, dynamicColor = dynamicColor) {
+                CompositionLocalProvider(LocalFloe provides app) {
+                    Surface {
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as FloeApp).player.connect()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
+    }
+
+    /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */
+    @Suppress("DEPRECATION")
+    private fun requestHighestRefreshRate() {
+        val screen: Display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: return
+        } else {
+            windowManager.defaultDisplay ?: return
+        }
+        val current = screen.mode
+        val best = screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (window.attributes.preferredDisplayModeId == best.modeId) return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+    }
+
+    companion object {
+        const val EXTRA_NOW_PLAYING = "com.floe.app.NOW_PLAYING"
+    }
+}
+
+private const val ROUTE_HOME = "home"
+private const val ROUTE_LIBRARY = "library"
+private const val ROUTE_SEARCH = "search"
+private const val ROUTE_NOW = "now"
+private const val ROUTE_QUEUE = "queue"
+private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_ALBUM = "album/"
+private const val ROUTE_ARTIST = "artist/"
+private const val ROUTE_PLAYLIST = "playlist/"
+private const val ROUTE_ALBUMS = "albums/"
+
+private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
+    LIBRARY(ROUTE_LIBRARY, "Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
+    SEARCH(ROUTE_SEARCH, "Search", Icons.Outlined.Search, Icons.Filled.Search),
+}
+
+@Composable
+private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit) {
+    val stack = rememberSaveable(
+        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf(ROUTE_HOME) }
+    val stateHolder = rememberSaveableStateHolder()
+    val snackbar = remember { SnackbarHostState() }
+    val playerState by app.player.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { app.messages.collect { snackbar.showSnackbar(it) } }
+
+    fun goTo(route: String) {
+        if (stack.last() != route) stack.add(route)
+    }
+    fun goBack() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex) else stack[0] = ROUTE_HOME
+    }
+    val nav = remember {
+        object : Nav {
+            override fun album(id: String) = goTo(ROUTE_ALBUM + id)
+            override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
+            override fun playlist(id: String) = goTo(ROUTE_PLAYLIST + id)
+            override fun albums(type: String) = goTo(ROUTE_ALBUMS + type)
+            override fun nowPlaying() = goTo(ROUTE_NOW)
+            override fun queue() = goTo(ROUTE_QUEUE)
+            override fun settings() = goTo(ROUTE_SETTINGS)
+            override fun back() = goBack()
+        }
+    }
+    LaunchedEffect(openPlayer, playerState.current != null) {
+        if (openPlayer && playerState.current != null) {
+            goTo(ROUTE_NOW)
+            onPlayerOpened()
+        }
+    }
+
+    BackHandler(enabled = stack.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
+
+    val route = stack.last()
+    val onTab = stack.size == 1
+    val full = route == ROUTE_NOW
+    CompositionLocalProvider(LocalNav provides nav) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0),
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (!full) {
+                    Column {
+                        if (route != ROUTE_QUEUE) MiniPlayer()
+                        if (onTab) {
+                            NavigationBar {
+                                Tab.entries.forEach { tab ->
+                                    val selected = route == tab.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { stack[0] = tab.route },
+                                        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                                        label = { Text(tab.label) },
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                        }
+                    }
+                }
+            },
+        ) { outer ->
+            AnimatedContent(
+                targetState = route,
+                transitionSpec = {
+                    when {
+                        targetState == ROUTE_NOW ->
+                            slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(250)) togetherWith fadeOut(tween(200))
+                        initialState == ROUTE_NOW ->
+                            fadeIn(tween(250)) togetherWith slideOutVertically(tween(300)) { it / 3 } + fadeOut(tween(250))
+                        depth(targetState) == 0 && depth(initialState) == 0 ->
+                            fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                        else -> {
+                            val sign = if (depth(targetState) >= depth(initialState)) 1 else -1
+                            (slideInHorizontally(tween(300)) { sign * it / 8 } + fadeIn(tween(300)))
+                                .togetherWith(slideOutHorizontally(tween(300)) { -sign * it / 8 } + fadeOut(tween(150)))
+                        }
+                    }
+                },
+                label = "screens",
+            ) { r ->
+                stateHolder.SaveableStateProvider(r) {
+                    val pad = Modifier.padding(bottom = outer.calculateBottomPadding())
+                    Column(if (r == ROUTE_NOW) Modifier.fillMaxSize() else pad.fillMaxSize()) {
+                        when {
+                            r == ROUTE_NOW -> NowPlayingScreen()
+                            r == ROUTE_QUEUE -> QueueScreen()
+                            r == ROUTE_SETTINGS -> SettingsScreen()
+                            r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
+                            r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
+                            r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
+                            r.startsWith(ROUTE_PLAYLIST) -> PlaylistScreen(r.removePrefix(ROUTE_PLAYLIST))
+                            r == ROUTE_LIBRARY -> LibraryScreen()
+                            r == ROUTE_SEARCH -> SearchScreen()
+                            else -> HomeScreen()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun depth(route: String): Int = when (route) {
+    ROUTE_HOME, ROUTE_LIBRARY, ROUTE_SEARCH -> 0
+    else -> 1
+}
+
+/** Shows the previous crash so it can be copied into a bug report. */
+@Composable
+private fun CrashScreen(report: String, onContinue: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(24.dp),
+    ) {
+        Text("Floe closed unexpectedly", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Copy this report and send it along, so the problem can be fixed.",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+        )
+        SelectionContainer(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .horizontalScroll(rememberScrollState()),
+        ) {
+            Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        ) {
+            OutlinedButton(onClick = onContinue) { Text("Continue") }
+            Button(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text("Copy report") }
+        }
+    }
+}

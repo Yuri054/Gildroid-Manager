@@ -1,0 +1,95 @@
+@file:OptIn(UnstableApi::class)
+
+package com.floe.app
+
+import android.app.Application
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import com.floe.app.api.StarKind
+import com.floe.app.api.Subsonic
+import com.floe.app.data.QueueStore
+import com.floe.app.data.Settings
+import com.floe.app.player.PlayerConnection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+
+class FloeApp : Application(), ImageLoaderFactory {
+    val settings: Settings by lazy(LazyThreadSafetyMode.NONE) { Settings(this) }
+
+    /** For work that outlives a screen. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** The server you're signed in to, or null. */
+    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s).also { cachedApi = it } }
+    private var cachedApi: Subsonic? = null
+
+    /** Songs as they're played, kept to play again without the network (least recently played go first). */
+    val musicCache: SimpleCache by lazy {
+        SimpleCache(
+            File(filesDir, "music"),
+            LeastRecentlyUsedCacheEvictor(settings.cacheMb.value * 1024L * 1024L),
+            StandaloneDatabaseProvider(this),
+        )
+    }
+
+    val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
+
+    val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Short notes for the user ("Added to the queue", "Couldn't star that"). */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    fun say(message: String) { _messages.tryEmit(message) }
+
+    // Stars you've changed in this session, which win over what was loaded before.
+    private val _stars = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val stars: StateFlow<Map<String, Boolean>> = _stars.asStateFlow()
+
+    fun setStarred(id: String, kind: StarKind, starred: Boolean) {
+        val api = api ?: return
+        _stars.update { it + (id to starred) }
+        scope.launch {
+            runCatching { api.setStarred(id, kind, starred) }.onFailure { e ->
+                _stars.update { it + (id to !starred) }
+                say(e.message ?: "Couldn't change the star.")
+            }
+        }
+    }
+
+    fun signOut() {
+        player.stopAndClear()
+        queueStore.clear()
+        _stars.value = emptyMap()
+        settings.setServer(null)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        CrashLog.install(this)
+    }
+
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .crossfade(true)
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.2).build() }
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(200L * 1024 * 1024).build() }
+        // Cover art doesn't change; keep it however the server marks it.
+        .respectCacheHeaders(false)
+        .build()
+}

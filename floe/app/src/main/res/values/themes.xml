@@ -1,0 +1,6 @@
+<resources>
+    <!-- The window background matches the app's surface, so there's no flash on start. -->
+    <style name="Theme.Floe" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

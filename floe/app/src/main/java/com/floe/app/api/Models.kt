@@ -1,0 +1,161 @@
+package com.floe.app.api
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A song (a Subsonic "child"). [duration] is in seconds. */
+data class Song(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val artistId: String? = null,
+    val album: String = "",
+    val albumId: String? = null,
+    val coverArt: String? = null,
+    val duration: Int = 0,
+    val track: Int? = null,
+    val disc: Int? = null,
+    val year: Int? = null,
+    val starred: Boolean = false,
+    val suffix: String? = null,
+    val bitRate: Int? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("title", title); put("artist", artist); put("album", album)
+        artistId?.let { put("artistId", it) }
+        albumId?.let { put("albumId", it) }
+        coverArt?.let { put("coverArt", it) }
+        put("duration", duration)
+        track?.let { put("track", it) }
+        disc?.let { put("discNumber", it) }
+        year?.let { put("year", it) }
+        if (starred) put("starred", "yes")
+        suffix?.let { put("suffix", it) }
+        bitRate?.let { put("bitRate", it) }
+    }
+
+    companion object {
+        fun from(o: JSONObject) = Song(
+            id = o.getString("id"),
+            title = o.optString("title").ifEmpty { o.optString("name") }.ifEmpty { "Untitled" },
+            artist = o.optString("artist"),
+            artistId = o.str("artistId"),
+            album = o.optString("album"),
+            albumId = o.str("albumId") ?: o.str("parent"),
+            coverArt = o.str("coverArt"),
+            duration = o.optInt("duration"),
+            track = o.int("track"),
+            disc = o.int("discNumber"),
+            year = o.int("year"),
+            starred = o.has("starred"),
+            suffix = o.str("suffix"),
+            bitRate = o.int("bitRate"),
+        )
+    }
+}
+
+data class Album(
+    val id: String,
+    val name: String,
+    val artist: String = "",
+    val artistId: String? = null,
+    val coverArt: String? = null,
+    val songCount: Int = 0,
+    val duration: Int = 0,
+    val year: Int? = null,
+    val genre: String? = null,
+    val starred: Boolean = false,
+) {
+    companion object {
+        fun from(o: JSONObject) = Album(
+            id = o.getString("id"),
+            name = o.optString("name").ifEmpty { o.optString("title") }.ifEmpty { o.optString("album") }.ifEmpty { "Untitled" },
+            artist = o.optString("artist"),
+            artistId = o.str("artistId"),
+            coverArt = o.str("coverArt"),
+            songCount = o.optInt("songCount"),
+            duration = o.optInt("duration"),
+            year = o.int("year"),
+            genre = o.str("genre"),
+            starred = o.has("starred"),
+        )
+    }
+}
+
+data class Artist(
+    val id: String,
+    val name: String,
+    val albumCount: Int = 0,
+    val coverArt: String? = null,
+    val starred: Boolean = false,
+) {
+    companion object {
+        fun from(o: JSONObject) = Artist(
+            id = o.getString("id"),
+            name = o.optString("name").ifEmpty { "Unknown artist" },
+            albumCount = o.optInt("albumCount"),
+            coverArt = o.str("coverArt"),
+            starred = o.has("starred"),
+        )
+    }
+}
+
+data class Playlist(
+    val id: String,
+    val name: String,
+    val songCount: Int = 0,
+    val duration: Int = 0,
+    val coverArt: String? = null,
+    val owner: String = "",
+    val comment: String = "",
+) {
+    companion object {
+        fun from(o: JSONObject) = Playlist(
+            id = o.getString("id"),
+            name = o.optString("name").ifEmpty { "Untitled" },
+            songCount = o.optInt("songCount"),
+            duration = o.optInt("duration"),
+            coverArt = o.str("coverArt"),
+            owner = o.optString("owner"),
+            comment = o.optString("comment"),
+        )
+    }
+}
+
+class ArtistDetail(val artist: Artist, val albums: List<Album>)
+class AlbumDetail(val album: Album, val songs: List<Song>)
+class PlaylistDetail(val playlist: Playlist, val songs: List<Song>)
+class SearchResults(val artists: List<Artist>, val albums: List<Album>, val songs: List<Song>) {
+    val isEmpty get() = artists.isEmpty() && albums.isEmpty() && songs.isEmpty()
+}
+class Starred(val artists: List<Artist>, val albums: List<Album>, val songs: List<Song>)
+
+/** The ways the server can list albums (getAlbumList2's "type"). */
+enum class AlbumList(val type: String, val label: String) {
+    NEWEST("newest", "Recently added"),
+    RECENT("recent", "Recently played"),
+    FREQUENT("frequent", "Most played"),
+    STARRED("starred", "Starred"),
+    RANDOM("random", "Discover"),
+    BY_NAME("alphabeticalByName", "A to Z"),
+    BY_ARTIST("alphabeticalByArtist", "By artist"),
+}
+
+internal fun JSONObject.str(key: String): String? =
+    if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
+
+internal fun JSONObject.int(key: String): Int? =
+    if (has(key) && !isNull(key)) optInt(key).takeIf { it != 0 || optString(key) == "0" } else null
+
+/**
+ * The objects under [key], whether the server sent an array or (as some older servers
+ * do for a single item) a lone object.
+ */
+internal fun JSONObject?.list(key: String): List<JSONObject> {
+    if (this == null) return emptyList()
+    return when (val v = opt(key)) {
+        is JSONArray -> (0 until v.length()).mapNotNull { v.optJSONObject(it) }
+        is JSONObject -> listOf(v)
+        else -> emptyList()
+    }
+}
