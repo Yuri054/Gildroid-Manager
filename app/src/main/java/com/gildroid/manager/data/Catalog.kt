@@ -136,6 +136,20 @@ object Catalog {
             accent = 0xFF8C4A1FL,
             tagPrefix = "mule-",
         ),
+        CatalogApp(
+            id = "floe",
+            name = "Floe",
+            summary = "A music player for your Navidrome or Subsonic server",
+            description = "Play your own music library from Navidrome or any Subsonic server. Home, " +
+                "Search and Your Library tabs, pages in each cover's colours, genres to browse, " +
+                "background playback with a sleep timer and queue, songs kept on the phone for " +
+                "offline play, and vibe mixes: describe a mood and Gemini picks songs from your " +
+                "library, with your own API key.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.floe",
+            accent = 0xFF23698CL,
+            tagPrefix = "floe-",
+        ),
         self,
     )
 
