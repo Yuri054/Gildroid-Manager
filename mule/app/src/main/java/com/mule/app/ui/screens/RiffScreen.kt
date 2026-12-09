@@ -435,7 +435,7 @@ private fun RiffDetail(riff: Riff, riffs: Riffs, settings: Settings, appScope: C
                         modifier = Modifier.weight(1f),
                     )
                 }
-                TuningField(tuning) { tuning = it }
+                TuningField(tuning, settings) { tuning = it }
                 OutlinedTextField(
                     tags,
                     { tags = it },
@@ -493,8 +493,9 @@ private fun MarkButton(label: String, at: Int?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TuningField(value: String, onChange: (String) -> Unit) {
+private fun TuningField(value: String, settings: Settings, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val custom by settings.customTunings.collectAsStateWithLifecycle()
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
             value = value.ifEmpty { "Not set" },
@@ -506,7 +507,7 @@ private fun TuningField(value: String, onChange: (String) -> Unit) {
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Not set") }, onClick = { onChange(""); open = false })
-            Tuning.entries.filter { it.strings.isNotEmpty() }.forEach { t ->
+            (Tuning.PRESETS + custom).filter { it.strings.isNotEmpty() }.forEach { t ->
                 DropdownMenuItem(
                     text = { Text("${t.label}  ·  ${t.notes}") },
                     onClick = { onChange(t.label); open = false },

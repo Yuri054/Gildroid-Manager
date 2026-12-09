@@ -1,6 +1,7 @@
 package com.mule.app
 
 import android.app.Application
+import com.mule.app.audio.LowPitchDetector
 import com.mule.app.audio.Metronome
 import com.mule.app.audio.Mic
 import com.mule.app.data.Riffs
@@ -14,7 +15,13 @@ class MuleApp : Application() {
     // Created on first use, so a process started for the progress provider stays cheap.
     val settings: Settings by lazy(LazyThreadSafetyMode.NONE) { Settings(this) }
     val riffs: Riffs by lazy(LazyThreadSafetyMode.NONE) { Riffs(this) }
-    val mic: Mic by lazy(LazyThreadSafetyMode.NONE) { Mic(this) { settings.a4.value.toDouble() } }
+    val mic: Mic by lazy(LazyThreadSafetyMode.NONE) {
+        Mic(
+            this,
+            a4 = { settings.a4.value.toDouble() },
+            deep = { LowPitchDetector.needed(settings.tuning.value.strings.minOrNull()) },
+        )
+    }
     val metronome: Metronome by lazy(LazyThreadSafetyMode.NONE) {
         Metronome().apply {
             bpm = settings.bpm.value

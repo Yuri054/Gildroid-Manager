@@ -4,10 +4,14 @@ An all-round guitar companion for Android: a tuner, a place to keep your riffs (
 video), a pitch finder and a metronome. Part of the Gildroid family, installed and updated
 with [Gildroid Manager](../).
 
-- **Tuner**: a chromatic needle with ±5 cent "in tune" zone, and tunings to pick from: standard,
-  drop D, half step down, D standard, drop C, DADGAD, open G, open D, open E, or chromatic. It
-  shows the nearest string and how far off it is, even more than a semitone away, and plays any
-  string as a reference to tune by ear. A4 can be set from 415 to 466 Hz.
+- **Tuner**: a big dial from -100 to +100 cents with the in-tune zone lit at the top, and the
+  needle turning green within ±5 cents. Tunings to pick from: standard, drop D, half step down,
+  D standard, drop C, DADGAD, open G, open D, open E, 7-string, bass, or chromatic, plus your
+  own: name them and set each string a semitone at a time (1 to 12 strings, B0 to C7), hearing
+  each as you go. It shows the nearest string and how far off it is, even more than a semitone
+  away, and plays any string as a reference to tune by ear. A4 can be set from 415 to 466 Hz.
+  Tunings with a string at C2 or lower switch to a deeper detector (93 ms windows at half rate)
+  that hears down to 28 Hz.
 - **Riffs**: record with the mic (16-bit WAV) or film yourself with the camera app (MP4). Name
   them, add the key, tempo, tuning, tags and notes; search, filter by tag, starred, sounds or
   videos, and sort by date, title, key or length.

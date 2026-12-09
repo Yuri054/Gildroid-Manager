@@ -27,8 +27,18 @@ class Settings(context: Context) {
     /** The tuner's reference pitch for A4, in Hz. */
     val a4: StateFlow<Int> = _a4.asStateFlow()
 
-    private val _tuning = MutableStateFlow(enum("tuning", Tuning.STANDARD))
+    private val _customTunings = MutableStateFlow(Tuning.decode(prefs.getString("custom_tunings", null)))
+    /** Tunings you made, in the order you made them. */
+    val customTunings: StateFlow<List<Tuning>> = _customTunings.asStateFlow()
+
+    private val _tuning = MutableStateFlow(findTuning(prefs.getString("tuning", null)) ?: Tuning.STANDARD)
     val tuning: StateFlow<Tuning> = _tuning.asStateFlow()
+
+    /** Every tuning to choose from: the presets, then yours. */
+    val allTunings: List<Tuning> get() = Tuning.PRESETS + _customTunings.value
+
+    private fun findTuning(id: String?): Tuning? =
+        Tuning.PRESETS.firstOrNull { it.id == id } ?: _customTunings.value.firstOrNull { it.id == id }
 
     private val _bpm = MutableStateFlow(prefs.getInt("bpm", 100))
     val bpm: StateFlow<Int> = _bpm.asStateFlow()
@@ -57,7 +67,22 @@ class Settings(context: Context) {
 
     fun setTuning(tuning: Tuning) {
         _tuning.value = tuning
-        prefs.edit().putString("tuning", tuning.name).apply()
+        prefs.edit().putString("tuning", tuning.id).apply()
+    }
+
+    /** Adds a tuning of yours, or replaces the one with the same id, and switches to it. */
+    fun saveCustomTuning(tuning: Tuning) {
+        val list = _customTunings.value
+        _customTunings.value = if (list.any { it.id == tuning.id }) list.map { if (it.id == tuning.id) tuning else it } else list + tuning
+        prefs.edit().putString("custom_tunings", Tuning.encode(_customTunings.value)).apply()
+        setTuning(tuning)
+    }
+
+    /** Removes a tuning of yours; if it was in use, the tuner goes back to standard. */
+    fun deleteCustomTuning(tuning: Tuning) {
+        _customTunings.value = _customTunings.value.filter { it.id != tuning.id }
+        prefs.edit().putString("custom_tunings", Tuning.encode(_customTunings.value)).apply()
+        if (_tuning.value.id == tuning.id) setTuning(Tuning.STANDARD)
     }
 
     fun setBpm(bpm: Int) {

@@ -39,19 +39,13 @@ data class Pitch(val frequency: Double, val exactMidi: Double, val clarity: Floa
     }
 }
 
-/** Guitar tunings, as the MIDI notes of the strings from the low (6th) string up. */
-enum class Tuning(val label: String, val strings: IntArray) {
-    CHROMATIC("Chromatic", intArrayOf()),
-    STANDARD("Standard", intArrayOf(40, 45, 50, 55, 59, 64)),
-    DROP_D("Drop D", intArrayOf(38, 45, 50, 55, 59, 64)),
-    HALF_DOWN("Half step down", intArrayOf(39, 44, 49, 54, 58, 63)),
-    D_STANDARD("D standard", intArrayOf(38, 43, 48, 53, 57, 62)),
-    DROP_C("Drop C", intArrayOf(36, 43, 48, 53, 57, 62)),
-    DADGAD("DADGAD", intArrayOf(38, 45, 50, 55, 57, 62)),
-    OPEN_G("Open G", intArrayOf(38, 43, 50, 55, 59, 62)),
-    OPEN_D("Open D", intArrayOf(38, 45, 50, 54, 57, 62)),
-    OPEN_E("Open E", intArrayOf(40, 47, 52, 56, 59, 64)),
-    ;
+/**
+ * A tuning: the MIDI notes of the strings from the lowest up. The presets have fixed
+ * [id]s (also what older versions saved); tunings you make start with "custom:".
+ * No strings means chromatic: the tuner just names the nearest note.
+ */
+data class Tuning(val id: String, val label: String, val strings: List<Int>) {
+    val isCustom: Boolean get() = id.startsWith(CUSTOM)
 
     /** "E A D G B E", or empty for chromatic. */
     val notes: String get() = strings.joinToString(" ") { Notes.name(it) }
@@ -59,4 +53,46 @@ enum class Tuning(val label: String, val strings: IntArray) {
     /** The index of the string nearest to [exactMidi], or -1 for chromatic. */
     fun nearestString(exactMidi: Double): Int =
         strings.indices.minByOrNull { abs(strings[it] - exactMidi) } ?: -1
+
+    companion object {
+        const val CUSTOM = "custom:"
+        /** Lowest and highest note a string can be set to: a five-string bass's low B (B0) to C7. */
+        const val LOWEST = 23
+        const val HIGHEST = 96
+        const val MAX_STRINGS = 12
+
+        val CHROMATIC = Tuning("CHROMATIC", "Chromatic", emptyList())
+        val STANDARD = Tuning("STANDARD", "Standard", listOf(40, 45, 50, 55, 59, 64))
+        val DROP_D = Tuning("DROP_D", "Drop D", listOf(38, 45, 50, 55, 59, 64))
+        val HALF_DOWN = Tuning("HALF_DOWN", "Half step down", listOf(39, 44, 49, 54, 58, 63))
+        val D_STANDARD = Tuning("D_STANDARD", "D standard", listOf(38, 43, 48, 53, 57, 62))
+        val DROP_C = Tuning("DROP_C", "Drop C", listOf(36, 43, 48, 53, 57, 62))
+        val DADGAD = Tuning("DADGAD", "DADGAD", listOf(38, 45, 50, 55, 57, 62))
+        val OPEN_G = Tuning("OPEN_G", "Open G", listOf(38, 43, 50, 55, 59, 62))
+        val OPEN_D = Tuning("OPEN_D", "Open D", listOf(38, 45, 50, 54, 57, 62))
+        val OPEN_E = Tuning("OPEN_E", "Open E", listOf(40, 47, 52, 56, 59, 64))
+        val SEVEN_STRING = Tuning("SEVEN_STRING", "7-string standard", listOf(35, 40, 45, 50, 55, 59, 64))
+        val BASS = Tuning("BASS", "Bass standard", listOf(28, 33, 38, 43))
+
+        val PRESETS = listOf(
+            CHROMATIC, STANDARD, DROP_D, HALF_DOWN, D_STANDARD, DROP_C, DADGAD, OPEN_G, OPEN_D, OPEN_E,
+            SEVEN_STRING, BASS,
+        )
+
+        /** A new tuning of your own. */
+        fun custom(label: String, strings: List<Int>): Tuning =
+            Tuning(CUSTOM + java.util.UUID.randomUUID(), label, strings)
+
+        /** Your tunings as text for saving: one per line, "id|label|40,45,50,…". */
+        fun encode(tunings: List<Tuning>): String = tunings.joinToString("\n") { t ->
+            t.id + "|" + t.label.replace('|', '/').replace('\n', ' ') + "|" + t.strings.joinToString(",")
+        }
+
+        fun decode(text: String?): List<Tuning> = text.orEmpty().lines().mapNotNull { line ->
+            val parts = line.split('|')
+            if (parts.size != 3 || !parts[0].startsWith(CUSTOM)) return@mapNotNull null
+            val strings = parts[2].split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in LOWEST..HIGHEST }
+            if (strings.isEmpty()) null else Tuning(parts[0], parts[1].ifBlank { "My tuning" }, strings.take(MAX_STRINGS))
+        }
+    }
 }

@@ -17,7 +17,12 @@ import java.io.File
  * thread while anything holds it ([acquire]/[release]), finds the pitch every 23 ms,
  * and can write what it hears to a .wav file at the same time.
  */
-class Mic(private val context: Context, private val a4: () -> Double) {
+class Mic(
+    private val context: Context,
+    private val a4: () -> Double,
+    /** True while the tuning has bass strings, which need the slower, deeper detector. */
+    private val deep: () -> Boolean,
+) {
     /** What the mic hears right now. [time] counts seconds since listening started. */
     data class Reading(val pitch: Pitch?, val level: Float, val time: Double)
 
@@ -97,8 +102,10 @@ class Mic(private val context: Context, private val a4: () -> Double) {
             return
         }
         val detector = PitchDetector(SAMPLE_RATE, WINDOW)
+        val low = LowPitchDetector(SAMPLE_RATE)
         val pcm = ShortArray(HOP)
-        val window = FloatArray(WINDOW)
+        // Enough for the deep detector; the usual one looks at the newest part.
+        val window = FloatArray(LowPitchDetector.SIZE)
         var total = 0L
         try {
             record.startRecording()
@@ -114,11 +121,16 @@ class Mic(private val context: Context, private val a4: () -> Double) {
                 }
                 if (!running()) break
                 // Slide the window along by one hop.
-                System.arraycopy(window, HOP, window, 0, WINDOW - HOP)
-                for (i in 0 until HOP) window[WINDOW - HOP + i] = pcm[i] / 32768f
+                val size = window.size
+                System.arraycopy(window, HOP, window, 0, size - HOP)
+                for (i in 0 until HOP) window[size - HOP + i] = pcm[i] / 32768f
                 total += HOP
-                val level = PitchDetector.rms(window, WINDOW - HOP, HOP)
-                val found = if (level >= GATE) detector.detect(window) else null
+                val level = PitchDetector.rms(window, size - HOP, HOP)
+                val found = when {
+                    level < GATE -> null
+                    deep() -> low.detect(window)
+                    else -> detector.detect(window, size - WINDOW)
+                }
                 val pitch = found?.let { Pitch.of(it.frequency, a4(), it.clarity) }
                 val reading = Reading(pitch, level, total.toDouble() / SAMPLE_RATE)
                 _reading.value = reading

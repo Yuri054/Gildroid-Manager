@@ -1,6 +1,7 @@
 package com.mule.app
 
 import com.mule.app.audio.Analyzer
+import com.mule.app.audio.LowPitchDetector
 import com.mule.app.audio.NoteTracker
 import com.mule.app.audio.Notes
 import com.mule.app.audio.PitchDetector
@@ -43,7 +44,7 @@ class AudioTest {
     @Test
     fun findsThePitchOfEachOpenString() {
         val detector = PitchDetector(rate)
-        for (midi in Tuning.STANDARD.strings + Tuning.DROP_C.strings + intArrayOf(76, 81, 88)) {
+        for (midi in Tuning.STANDARD.strings + Tuning.DROP_C.strings + Tuning.SEVEN_STRING.strings + listOf(76, 81, 88)) {
             val f = Notes.frequency(midi)
             val found = detector.detect(tone(f, 2048))
             assertNotNull("No pitch for ${Notes.label(midi)}", found)
@@ -51,6 +52,22 @@ class AudioTest {
             assertTrue("${Notes.label(midi)}: $cents cents off", abs(cents) < 3)
             assertTrue(found.clarity > 0.9f)
         }
+    }
+
+    @Test
+    fun theDeepDetectorHearsBassStrings() {
+        val low = LowPitchDetector(rate)
+        for (midi in listOf(23) + Tuning.BASS.strings + listOf(36, 40)) {
+            val f = Notes.frequency(midi)
+            val found = low.detect(tone(f, LowPitchDetector.SIZE, harmonics = 6))
+            assertNotNull("No pitch for ${Notes.label(midi)}", found)
+            val cents = 1200 * kotlin.math.log2(found!!.frequency / f)
+            assertTrue("${Notes.label(midi)}: $cents cents off", abs(cents) < 5)
+        }
+        assertTrue(LowPitchDetector.needed(Tuning.BASS.strings.min()))
+        assertTrue(LowPitchDetector.needed(Tuning.SEVEN_STRING.strings.min()))
+        assertTrue(!LowPitchDetector.needed(Tuning.STANDARD.strings.min()))
+        assertTrue(!LowPitchDetector.needed(null))
     }
 
     @Test
@@ -79,6 +96,24 @@ class AudioTest {
         assertEquals(0, Tuning.DROP_D.nearestString(37.2))
         assertEquals(-1, Tuning.CHROMATIC.nearestString(50.0))
         assertEquals("E A D G B E", Tuning.STANDARD.notes)
+        assertEquals(6, Tuning.SEVEN_STRING.nearestString(64.2))
+    }
+
+    @Test
+    fun customTuningsAreSavedAndReadBack() {
+        val mine = listOf(
+            Tuning.custom("Open C | low", listOf(36, 43, 48, 55, 60, 64)),
+            Tuning.custom("Baritone", listOf(35, 40, 45, 50, 54, 59)),
+        )
+        val back = Tuning.decode(Tuning.encode(mine))
+        assertEquals(mine.map { it.id }, back.map { it.id })
+        assertEquals(listOf("Open C / low", "Baritone"), back.map { it.label })
+        assertEquals(mine.map { it.strings }, back.map { it.strings })
+        assertTrue(back.all { it.isCustom })
+        assertEquals("C G C G C E", back[0].notes)
+        // Bad lines, presets and out-of-range notes are skipped.
+        assertEquals(emptyList<Tuning>(), Tuning.decode("STANDARD|Standard|40,45\nnonsense\ncustom:x|Empty|200"))
+        assertEquals(emptyList<Tuning>(), Tuning.decode(null))
     }
 
     @Test

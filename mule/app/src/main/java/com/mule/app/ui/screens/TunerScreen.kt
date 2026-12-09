@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -28,6 +30,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +69,7 @@ import com.mule.app.data.Riffs
 import com.mule.app.data.Settings
 import com.mule.app.ui.components.AppTitle
 import com.mule.app.ui.components.NeedsMic
+import com.mule.app.ui.components.TuningEditor
 import com.mule.app.ui.theme.InTune
 import com.mule.app.ui.theme.TitleFont
 import kotlin.math.PI
@@ -71,6 +80,9 @@ import kotlin.math.sin
 
 /** Within this many cents counts as in tune. */
 private const val IN_TUNE_CENTS = 5.0
+
+/** The zone lit at the top of the dial: close enough that small turns of the peg are all that's left. */
+private const val ZONE_CENTS = 10.0
 
 @Composable
 fun TunerScreen(mic: Mic, settings: Settings, riffs: Riffs, onOpenSettings: () -> Unit, modifier: Modifier) {
@@ -127,7 +139,7 @@ private fun Tuner(mic: Mic, settings: Settings, riffs: Riffs, modifier: Modifier
     val cents = if (pitch != null && target != null) (pitch.exactMidi - target) * 100 else 0.0
     val inTune = pitch != null && abs(cents) <= IN_TUNE_CENTS
     val needle by animateFloatAsState(
-        cents.coerceIn(-50.0, 50.0).toFloat(),
+        cents.coerceIn(-DIAL_CENTS.toDouble(), DIAL_CENTS.toDouble()).toFloat(),
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 120f),
         label = "needle",
     )
@@ -136,9 +148,9 @@ private fun Tuner(mic: Mic, settings: Settings, riffs: Riffs, modifier: Modifier
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TuningPicker(tuning, settings::setTuning)
+        TuningPicker(settings, tuning, a4.toDouble())
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(2f), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(1.75f), contentAlignment = Alignment.BottomCenter) {
             Gauge(needle, pitch != null, inTune)
         }
         Text(
@@ -146,28 +158,28 @@ private fun Tuner(mic: Mic, settings: Settings, riffs: Riffs, modifier: Modifier
                 target == null -> "–"
                 else -> Notes.name(target)
             },
-            fontSize = 88.sp,
+            fontSize = 80.sp,
+            lineHeight = 84.sp,
             fontFamily = TitleFont,
             fontWeight = FontWeight.Bold,
             color = if (inTune) InTune else MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            if (pitch != null) "%.1f Hz".format(pitch.frequency) else "– Hz",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
         )
         Text(
             when {
                 failed -> "Another app is using the microphone"
                 pitch == null -> "Play a string"
                 inTune -> "In tune"
-                abs(cents) > 50 -> if (cents < 0) "Tune up a lot" else "Tune down a lot"
+                abs(cents) > DIAL_CENTS -> if (cents < 0) "Tune up a lot" else "Tune down a lot"
                 cents < 0 -> "${abs(cents).roundToInt()} cents flat: tune up"
                 else -> "${cents.roundToInt()} cents sharp: tune down"
             },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            if (pitch != null) "%.1f Hz · %s".format(pitch.frequency, Notes.label(pitch.midi)) else " ",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
         )
         Spacer(Modifier.height(24.dp))
         if (tuning.strings.isNotEmpty()) {
@@ -207,8 +219,32 @@ private fun Tuner(mic: Mic, settings: Settings, riffs: Riffs, modifier: Modifier
 private val StringPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp)
 
 @Composable
-private fun TuningPicker(tuning: Tuning, onPick: (Tuning) -> Unit) {
+private fun TuningPicker(settings: Settings, tuning: Tuning, a4: Double) {
+    val custom by settings.customTunings.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
+    // The tuning being made or changed: (tuning, is it new).
+    var editing by remember { mutableStateOf<Pair<Tuning, Boolean>?>(null) }
+
+    @Composable
+    fun item(t: Tuning, trailing: (@Composable () -> Unit)? = null) {
+        DropdownMenuItem(
+            text = {
+                Column {
+                    Text(t.label)
+                    if (t.notes.isNotEmpty()) {
+                        Text(t.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            leadingIcon = { RadioButton(selected = t.id == tuning.id, onClick = null) },
+            trailingIcon = trailing,
+            onClick = {
+                settings.setTuning(t)
+                open = false
+            },
+        )
+    }
+
     Box {
         AssistChip(
             onClick = { open = true },
@@ -216,64 +252,131 @@ private fun TuningPicker(tuning: Tuning, onPick: (Tuning) -> Unit) {
             trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Tuning.entries.forEach { t ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(t.label)
-                            if (t.notes.isNotEmpty()) {
-                                Text(t.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    },
-                    onClick = {
-                        onPick(t)
-                        open = false
-                    },
+            Tuning.PRESETS.forEach { item(it) }
+            HorizontalDivider()
+            if (custom.isNotEmpty()) {
+                Text(
+                    "Your tunings",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
+                custom.forEach { t ->
+                    item(t) {
+                        IconButton(onClick = {
+                            open = false
+                            editing = t to false
+                        }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit ${t.label}") }
+                    }
+                }
             }
+            DropdownMenuItem(
+                text = { Text("New tuning…") },
+                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                onClick = {
+                    open = false
+                    // Start from the strings of the tuning in use.
+                    editing = tuning to true
+                },
+            )
         }
+    }
+
+    editing?.let { (t, isNew) ->
+        TuningEditor(
+            initial = t,
+            isNew = isNew,
+            a4 = a4,
+            onSave = {
+                settings.saveCustomTuning(it)
+                editing = null
+            },
+            onDelete = if (isNew) null else {
+                {
+                    settings.deleteCustomTuning(t)
+                    editing = null
+                }
+            },
+            onDismiss = { editing = null },
+        )
     }
 }
 
-/** A half-dial from -50 to +50 cents, with the needle at [cents]. */
+/** How far either way the dial reaches, in cents. */
+private const val DIAL_CENTS = 100f
+
+/**
+ * A big half-dial from -100 to +100 cents: a thick track with the in-tune zone lit at the
+ * top, a shaded wedge over that zone, numbers every 20 cents, and a long needle on a
+ * round pivot that turns green when the string is in tune.
+ */
 @Composable
 private fun Gauge(cents: Float, active: Boolean, inTune: Boolean) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val tick = MaterialTheme.colorScheme.onSurfaceVariant
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val tick = MaterialTheme.colorScheme.outline
+    val label = MaterialTheme.colorScheme.onSurfaceVariant
+    val zone = if (inTune) InTune else MaterialTheme.colorScheme.primary
     val needleColor = when {
         inTune -> InTune
-        active -> MaterialTheme.colorScheme.primary
+        active -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.outline
     }
-    Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-        val r = minOf(size.width / 2, size.height) * 0.95f
-        val center = Offset(size.width / 2, size.height)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(color = label)
+    Canvas(Modifier.fillMaxSize()) {
+        val stroke = 10.dp.toPx()
+        // Room below the pivot for its stem, and at the sides for the arc's thickness.
+        val r = minOf(size.width / 2 - stroke, size.height - 14.dp.toPx())
+        val center = Offset(size.width / 2, size.height - 14.dp.toPx())
+        fun angle(c: Float) = PI * (0.5 - c / (2 * DIAL_CENTS)) // -100 far left, 0 up, +100 far right
         fun at(c: Float, radius: Float): Offset {
-            // -50 cents is far left, +50 far right, 0 straight up.
-            val angle = PI * (0.5 - c / 100.0)
-            return Offset(center.x + (radius * cos(angle)).toFloat(), center.y - (radius * sin(angle)).toFloat())
+            val a = angle(c)
+            return Offset(center.x + (radius * cos(a)).toFloat(), center.y - (radius * sin(a)).toFloat())
         }
+        fun sweep(c: Float) = c / DIAL_CENTS * 90f
+        val arcTopLeft = Offset(center.x - r, center.y - r)
+        val arcSize = Size(2 * r, 2 * r)
+        val zoneCents = ZONE_CENTS.toFloat()
+
+        // The wedge over the in-tune zone, from the pivot to the track.
         drawArc(
-            outline,
-            startAngle = 180f, sweepAngle = 180f, useCenter = false,
-            topLeft = Offset(center.x - r, center.y - r),
-            size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
-            style = Stroke(width = 2.dp.toPx()),
+            zone.copy(alpha = 0.16f),
+            startAngle = 270f - sweep(zoneCents), sweepAngle = 2 * sweep(zoneCents), useCenter = true,
+            topLeft = arcTopLeft, size = arcSize,
         )
-        // The in-tune zone.
+        // The track, then the in-tune zone lit on it.
         drawArc(
-            InTune.copy(alpha = 0.35f),
-            startAngle = 270f - IN_TUNE_CENTS.toFloat() * 1.8f, sweepAngle = IN_TUNE_CENTS.toFloat() * 3.6f, useCenter = false,
-            topLeft = Offset(center.x - r, center.y - r),
-            size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
-            style = Stroke(width = 10.dp.toPx()),
+            track, startAngle = 180f, sweepAngle = 180f, useCenter = false,
+            topLeft = arcTopLeft, size = arcSize, style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
-        for (c in -50..50 step 10) {
-            val long = c % 50 == 0 || c == 0
-            drawLine(tick, at(c.toFloat(), r), at(c.toFloat(), r * if (long) 0.85f else 0.9f), strokeWidth = 2.dp.toPx())
+        drawArc(
+            zone, startAngle = 270f - sweep(zoneCents), sweepAngle = 2 * sweep(zoneCents), useCenter = false,
+            topLeft = arcTopLeft, size = arcSize, style = Stroke(width = stroke),
+        )
+        // Ticks every 10 cents inside the track, longer and numbered every 20.
+        for (c in -100..100 step 10) {
+            val major = c % 20 == 0
+            val inner = r - stroke / 2 - if (major) 14.dp.toPx() else 9.dp.toPx()
+            drawLine(tick, at(c.toFloat(), r - stroke / 2 - 3.dp.toPx()), at(c.toFloat(), inner), strokeWidth = 1.5.dp.toPx())
+            if (major && c != 0) {
+                val text = measurer.measure(if (c > 0) "+$c" else "$c", labelStyle)
+                val p = at(c.toFloat(), inner - 16.dp.toPx())
+                drawText(text, topLeft = Offset(p.x - text.size.width / 2f, p.y - text.size.height / 2f))
+            }
         }
-        drawLine(needleColor, center, at(cents, r * 0.92f), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(needleColor, radius = 7.dp.toPx(), center = center)
+        // The needle: tapering from the pivot almost to the track.
+        val tip = at(cents, r - stroke - 6.dp.toPx())
+        val a = angle(cents)
+        val half = 3.dp.toPx()
+        val side = Offset((half * sin(a)).toFloat(), (half * cos(a)).toFloat())
+        val needle = Path().apply {
+            moveTo(center.x + side.x, center.y + side.y)
+            lineTo(tip.x, tip.y)
+            lineTo(center.x - side.x, center.y - side.y)
+            close()
+        }
+        drawPath(needle, needleColor)
+        drawRect(needleColor, Offset(center.x - 5.dp.toPx(), center.y), Size(10.dp.toPx(), 12.dp.toPx()))
+        drawCircle(needleColor, radius = 11.dp.toPx(), center = center)
     }
 }

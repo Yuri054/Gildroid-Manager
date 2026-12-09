@@ -87,3 +87,27 @@ class PitchDetector(
         }
     }
 }
+
+/**
+ * For bass strings, below what [PitchDetector] hears in its 46 ms: looks at twice as much
+ * sound (93 ms), averaged down to half the sample rate so it costs no more. Hears from
+ * 28 Hz, below a five-string bass's low B, up to 700 Hz.
+ */
+class LowPitchDetector(sampleRate: Int) {
+    private val inner = PitchDetector(sampleRate / 2, SIZE / 2, minFrequency = 28.0, maxFrequency = 700.0)
+    private val halved = FloatArray(SIZE / 2)
+
+    /** The pitch of [SIZE] samples from [offset], or null if there's no clear note. */
+    fun detect(samples: FloatArray, offset: Int = 0): PitchDetector.Result? {
+        require(samples.size - offset >= SIZE) { "Need $SIZE samples" }
+        for (i in halved.indices) halved[i] = (samples[offset + 2 * i] + samples[offset + 2 * i + 1]) / 2
+        return inner.detect(halved)
+    }
+
+    companion object {
+        const val SIZE = 4096
+
+        /** True when a tuning's lowest string needs this detector (about C2, 65 Hz, or lower). */
+        fun needed(lowestString: Int?): Boolean = lowestString != null && lowestString <= 36
+    }
+}
