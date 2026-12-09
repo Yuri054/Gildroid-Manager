@@ -56,7 +56,7 @@ object Items {
             album = m.albumTitle?.toString().orEmpty(),
             albumId = x?.getString(ALBUM_ID),
             coverArt = x?.getString(COVER),
-            duration = x?.getInt(DURATION) ?: ((m.durationMs ?: 0L) / 1000).toInt(),
+            duration = x?.getInt(DURATION)?.takeIf { it > 0 } ?: ((m.durationMs ?: 0L) / 1000).toInt(),
             track = x?.getInt(TRACK)?.takeIf { it != 0 },
             year = x?.getInt(YEAR)?.takeIf { it != 0 },
             starred = x?.getBoolean(STARRED) ?: false,
