@@ -20,6 +20,8 @@ data class Song(
     val suffix: String? = null,
     val bitRate: Int? = null,
     val genre: String? = null,
+    /** When it was added to the server (ISO 8601, so it sorts as text). */
+    val created: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -34,6 +36,7 @@ data class Song(
         suffix?.let { put("suffix", it) }
         bitRate?.let { put("bitRate", it) }
         genre?.let { put("genre", it) }
+        if (created.isNotEmpty()) put("created", created)
     }
 
     companion object {
@@ -53,6 +56,7 @@ data class Song(
             suffix = o.str("suffix"),
             bitRate = o.int("bitRate"),
             genre = o.str("genre"),
+            created = o.optString("created"),
         )
     }
 }

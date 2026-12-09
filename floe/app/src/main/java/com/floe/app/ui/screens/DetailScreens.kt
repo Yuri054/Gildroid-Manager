@@ -32,6 +32,12 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.outlined.Image
@@ -390,16 +396,22 @@ private fun playArtist(app: FloeApp, albumIds: List<String>, shuffle: Boolean, s
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistScreen(id: String) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val loader = rememberLoader(id) { app.api?.playlist(id) ?: error("Not signed in.") }
     var menu by remember { mutableStateOf(false) }
+    var sortSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val sortPrefs = remember { app.getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE) }
+    var sort by remember(id) { mutableStateOf(PlaylistSort.entries.firstOrNull { it.name == sortPrefs.getString(id, null) } ?: PlaylistSort.CUSTOM) }
     PageLoaded(loader) { detail ->
         val playlist = detail.playlist
-        val songs = detail.songs
+        // Each song with its place in the playlist itself, which removing needs whatever the sort.
+        val ordered = remember(detail.songs, sort) { sort.apply(detail.songs.withIndex().toList()) }
+        val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
         val source = PlaySource("Playlist", playlist.name)
         ScrollPage(playlist.name) {
@@ -407,15 +419,23 @@ fun PlaylistScreen(id: String) {
                 CollectionHeader(
                     playlist.coverArt, playlist.name,
                     listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
-                    by = playlist.comment.ifEmpty { playlist.owner },
+                    by = playlist.comment.ifEmpty { null },
                 )
             }
             item(key = "actions") {
                 Actions(app, songs, source, leading = {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the playlist") }
+                    IconButton(onClick = { sortSheet = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Sort,
+                            contentDescription = "Sort by: ${sort.label}",
+                            tint = if (sort != PlaylistSort.CUSTOM) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
                 })
             }
-            itemsIndexed(songs, key = { i, s -> "$i-${s.id}" }) { i, song ->
+            itemsIndexed(ordered, key = { _, s -> "${s.index}-${s.value.id}" }) { i, entry ->
+                val song = entry.value
                 SongRow(
                     song,
                     onClick = { app.player.play(songs, i, source = source) },
@@ -423,7 +443,7 @@ fun PlaylistScreen(id: String) {
                         SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
                                 app.scope.launch {
-                                    runCatching { api.removeFromPlaylist(playlist.id, listOf(i)) }
+                                    runCatching { api.removeFromPlaylist(playlist.id, listOf(entry.index)) }
                                         .onSuccess { loader.reload() }
                                         .onFailure { app.say(it.message ?: "Couldn't remove it.") }
                                 }
@@ -440,6 +460,32 @@ fun PlaylistScreen(id: String) {
                 onDismiss = { menu = false },
                 extraActions = if (mine) listOf(SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true }) else emptyList(),
             )
+        }
+        if (sortSheet) {
+            ModalBottomSheet(onDismissRequest = { sortSheet = false }) {
+                Text(
+                    "Sort by",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+                )
+                PlaylistSort.entries.forEach { option ->
+                    val chosen = option == sort
+                    ListItem(
+                        headlineContent = {
+                            Text(option.label, color = if (chosen) MaterialTheme.colorScheme.primary else Color.Unspecified)
+                        },
+                        trailingContent = { if (chosen) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.primary) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable {
+                            sort = option
+                            sortPrefs.edit().putString(id, option.name).apply()
+                            sortSheet = false
+                        },
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
         }
         if (confirmDelete) {
             AlertDialog(
@@ -548,5 +594,26 @@ fun AlbumsScreen(type: String) {
             },
         )
         AlbumGrid(list, Modifier.fillMaxSize())
+    }
+}
+
+/** How a playlist's songs are listed (and played); kept per playlist. */
+enum class PlaylistSort(val label: String) {
+    CUSTOM("Custom order"),
+    RECENT("Recently added"),
+    TITLE("Title"),
+    ARTIST("Artist"),
+    ALBUM("Album");
+
+    fun apply(songs: List<IndexedValue<Song>>): List<IndexedValue<Song>> {
+        val text = String.CASE_INSENSITIVE_ORDER
+        return when (this) {
+            CUSTOM -> songs
+            // Subsonic doesn't say when a song joined the playlist, so this is when it joined the library.
+            RECENT -> songs.sortedByDescending { it.value.created }
+            TITLE -> songs.sortedWith(compareBy(text) { it.value.title })
+            ARTIST -> songs.sortedWith(compareBy<IndexedValue<Song>, String>(text) { it.value.artist }.thenBy(text) { it.value.album }.thenBy { it.value.disc ?: 0 }.thenBy { it.value.track ?: 0 })
+            ALBUM -> songs.sortedWith(compareBy<IndexedValue<Song>, String>(text) { it.value.album }.thenBy { it.value.disc ?: 0 }.thenBy { it.value.track ?: 0 })
+        }
     }
 }
