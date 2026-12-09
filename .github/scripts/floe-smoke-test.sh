@@ -91,6 +91,10 @@ expect "Test Artist" "The artist isn't in the library"
 tap_text "Test Artist"; sleep 3
 expect "Discography" "The artist page didn't open"
 shot artist
+tap_text "More for the artist" && tap_text "Change the photo"; sleep 8
+expect "Using the server's" "The photo picker didn't open"
+shot artwork
+adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 # Search: browse a genre, then search.
