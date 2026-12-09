@@ -65,6 +65,20 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      # The artwork picker reads these services' answers; this shows whether their shapes still match.
+      - name: Check the artwork sources answer as expected
+        continue-on-error: true
+        run: |
+          ua="Floe-CI (Android music player build check)"
+          curl -sfA "$ua" "https://api.deezer.com/search/album?q=blue%20joni%20mitchell&limit=2" | jq -c '[.data[] | {title, cover_xl}]'
+          curl -sfA "$ua" "https://api.deezer.com/search/artist?q=joni%20mitchell&limit=2" | jq -c '[.data[] | {name, picture_xl}]'
+          curl -sfA "$ua" "https://itunes.apple.com/search?term=blue%20joni%20mitchell&entity=album&limit=2" | jq -c '[.results[] | {collectionName, artworkUrl100}]'
+          id=$(curl -sfA "$ua" "https://musicbrainz.org/ws/2/release-group/?query=releasegroup:%22Blue%22%20AND%20artist:%22Joni%20Mitchell%22&fmt=json&limit=1" | jq -r '."release-groups"[0].id')
+          echo "MusicBrainz release group: $id"
+          curl -sfLA "$ua" "https://coverartarchive.org/release-group/$id" | jq -c '[.images[] | {front, image, t500: .thumbnails."500"}]'
+          curl -sfA "$ua" "https://en.wikipedia.org/w/rest.php/v1/search/page?q=joni%20mitchell&limit=2" | jq -c '[.pages[].key]'
+          curl -sfA "$ua" "https://en.wikipedia.org/api/rest_v1/page/summary/Joni_Mitchell" | jq -c '{title, originalimage}'
+
       - name: Set up signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

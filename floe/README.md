@@ -48,6 +48,12 @@ installed and updated with [Gildroid Manager](../).
   (`data/CoverSaver.kt`) fetches every album and artist cover ahead in the two sizes the
   screens ask for, skipping ones already saved, and runs again when Floe starts on an
   unmetered network.
+- **Artwork** (`ui/screens/ArtworkScreen.kt`): Change the cover (album menu) or Change
+  the photo (artist page) searches Deezer, iTunes, MusicBrainz with the Cover Art Archive
+  and Wikipedia, none of which need a key (`api/Artwork.kt`; only the words searched for are
+  sent). The choice is kept on the phone (`data/ArtworkStore.kt`) and used wherever that
+  cover shows, the notification included; Use the server's puts it back. Subsonic has no
+  way to send pictures to the server, so other apps still show the server's.
 - **Quality**: separate settings for Wi-Fi and mobile data (metered connections).
   Below Original, the server converts to MP3 at that bitrate.
 - **Scrobbling** (`player/ScrobbleTracker.kt`): "now playing" when a song starts, and a

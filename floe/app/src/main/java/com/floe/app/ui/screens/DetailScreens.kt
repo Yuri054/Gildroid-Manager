@@ -32,6 +32,9 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -261,7 +264,12 @@ fun AlbumScreen(id: String) {
                 }
             }
         }
-        if (menu) SongSheet(songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false })
+        if (menu) {
+            SongSheet(
+                songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
+                extraActions = listOf(SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) }),
+            )
+        }
     }
 }
 
@@ -326,6 +334,17 @@ fun ArtistScreen(id: String) {
                                 Spacer(Modifier.width(6.dp))
                             }
                             Text(if (isStarred) "Starred" else "Star")
+                        }
+                        Box {
+                            var more by remember { mutableStateOf(false) }
+                            IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the artist") }
+                            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Change the photo") },
+                                    leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                                    onClick = { more = false; nav.artwork("artist", artist.id) },
+                                )
+                            }
                         }
                     },
                 )

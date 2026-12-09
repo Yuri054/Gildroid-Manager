@@ -17,6 +17,9 @@ object Items {
     private const val YEAR = "floe.year"
     private const val STARRED = "floe.starred"
 
+    /** A picture you've picked for a coverArt id, in place of the server's (set by the app). */
+    @Volatile var artwork: (String) -> String? = { null }
+
     /** What the app hands the player: the song, without where to stream it from (the service adds that). */
     fun of(song: Song, server: Server?): MediaItem {
         val extras = Bundle().apply {
@@ -36,7 +39,10 @@ object Items {
             .setTrackNumber(song.track)
             .setReleaseYear(song.year)
             .setDurationMs(song.duration * 1000L)
-            .setArtworkUri(if (server != null && song.coverArt != null) Uri.parse(server.coverUrl(song.coverArt, 600)) else null)
+            .setArtworkUri(
+                song.coverArt?.let(artwork)?.let(Uri::parse)
+                    ?: if (server != null && song.coverArt != null) Uri.parse(server.coverUrl(song.coverArt, 600)) else null,
+            )
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

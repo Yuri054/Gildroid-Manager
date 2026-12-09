@@ -73,7 +73,8 @@ class CoverSaver(private val app: FloeApp) {
                 offset += 500
             }
             runCatching { api.artists() }.getOrDefault(emptyList()).mapNotNullTo(ids) { it.coverArt }
-            val urls = ids.flatMap { listOf(server.coverUrl(it, COVER_SMALL), server.coverUrl(it, COVER_LARGE)) }
+            val urls = ids.flatMap { listOf(server.coverUrl(it, COVER_SMALL), server.coverUrl(it, COVER_LARGE)) } +
+                app.artwork.overrides.value.values.distinct()
             val loader = app.imageLoader
             val disk = loader.diskCache
             var done = 0

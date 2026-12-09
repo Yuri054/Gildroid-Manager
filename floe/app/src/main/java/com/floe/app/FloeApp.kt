@@ -61,6 +61,9 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Save all covers, in Settings. */
     val covers by lazy { com.floe.app.data.CoverSaver(this) }
 
+    /** Album covers and artist photos you've picked in place of the server's. */
+    val artwork by lazy { com.floe.app.data.ArtworkStore(File(filesDir, "artwork.json")) }
+
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
 
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
@@ -91,6 +94,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         _stars.value = emptyMap()
         vibes.forget()
         covers.stop()
+        artwork.clear()
         settings.setServer(null)
     }
 
@@ -99,6 +103,8 @@ class FloeApp : Application(), ImageLoaderFactory {
         CrashLog.install(this)
         // Covers lived in the cache folder before 1.0.1, where Android may clear them; they're kept now.
         scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
+        com.floe.app.player.Items.artwork = { artwork.of(it) }
+        com.floe.app.api.ArtworkSources.userAgent = "Floe/${BuildConfig.VERSION_NAME} (Android music player)"
         covers.runIfWanted()
     }
 

@@ -87,6 +87,7 @@ import com.floe.app.ui.screens.SettingsScreen
 import com.floe.app.ui.screens.GenreScreen
 import com.floe.app.ui.screens.StarredSongsScreen
 import com.floe.app.ui.screens.VibeScreen
+import com.floe.app.ui.screens.ArtworkScreen
 import com.floe.app.ui.theme.FloeTheme
 
 class MainActivity : ComponentActivity() {
@@ -176,6 +177,7 @@ private const val ROUTE_ALBUMS = "albums/"
 private const val ROUTE_GENRE = "genre/"
 private const val ROUTE_STARRED = "starred"
 private const val ROUTE_VIBE = "vibe"
+private const val ROUTE_ARTWORK = "artwork/"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
@@ -209,6 +211,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun genre(name: String) = goTo(ROUTE_GENRE + name)
             override fun starredSongs() = goTo(ROUTE_STARRED)
             override fun vibe() = goTo(ROUTE_VIBE)
+            override fun artwork(kind: String, id: String) = goTo("$ROUTE_ARTWORK$kind/$id")
             override fun nowPlaying() = goTo(ROUTE_NOW)
             override fun queue() = goTo(ROUTE_QUEUE)
             override fun settings() = goTo(ROUTE_SETTINGS)
@@ -282,6 +285,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_SETTINGS -> SettingsScreen()
                             r == ROUTE_STARRED -> StarredSongsScreen()
                             r == ROUTE_VIBE -> VibeScreen()
+                            r.startsWith(ROUTE_ARTWORK) -> r.removePrefix(ROUTE_ARTWORK).let { ArtworkScreen(it.substringBefore('/'), it.substringAfter('/')) }
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))

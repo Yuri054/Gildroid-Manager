@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,8 @@ interface Nav {
     fun albums(type: String)
     fun genre(name: String)
     fun starredSongs()
+    /** Pick a cover for an album ([kind] "album") or a photo for an artist ("artist"). */
+    fun artwork(kind: String, id: String)
     fun vibe()
     fun nowPlaying()
     fun queue()
@@ -109,6 +112,8 @@ fun Cover(
     // Ask for a few standard sizes only, so the server and the cache keep fewer copies
     // (and Save all covers has fetched the ones that show).
     val ask = coverSize(px)
+    val overrides by app.artwork.overrides.collectAsState()
+    val picked = coverArt?.let { overrides[it] }
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
@@ -123,7 +128,7 @@ fun Cover(
         )
         if (server != null && coverArt != null) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(server.coverUrl(coverArt, ask)).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(picked ?: server.coverUrl(coverArt, ask)).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
