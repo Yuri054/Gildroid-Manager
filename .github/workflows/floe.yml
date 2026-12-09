@@ -78,6 +78,7 @@ jobs:
           curl -sfLA "$ua" "https://coverartarchive.org/release-group/$id" | jq -c '[.images[] | {front, image, t500: .thumbnails."500"}]'
           curl -sfA "$ua" "https://en.wikipedia.org/w/rest.php/v1/search/page?q=joni%20mitchell&limit=2" | jq -c '[.pages[].key]'
           curl -sfA "$ua" "https://en.wikipedia.org/api/rest_v1/page/summary/Joni_Mitchell" | jq -c '{title, originalimage}'
+          curl -sfA "$ua" "https://lrclib.net/api/get?artist_name=Joni%20Mitchell&track_name=River&album_name=Blue&duration=244" | jq -c '{instrumental, synced: (.syncedLyrics // "" | .[0:60]), plain: (.plainLyrics // "" | .[0:40])}'
 
       - name: Set up signing key
         env:
@@ -160,6 +161,11 @@ jobs:
               -metadata album="Test Album" -metadata track="$i" -metadata date=2024 -metadata genre="Ambient" \
               "/music/Test Artist/Test Album/0$i - Song $i.mp3"
           done
+          # Song 2 carries synced lyrics, for the player's lyrics view.
+          ff -i "/music/Test Artist/Test Album/02 - Song 2.mp3" -c copy \
+            -metadata lyrics=$'[00:00.00]Floe sings the first line\n[00:30.00]and later the second' \
+            "/music/Test Artist/Test Album/02 - Song 2 lyrics.mp3"
+          sudo mv "$ALBUM/02 - Song 2 lyrics.mp3" "$ALBUM/02 - Song 2.mp3"
           ff -f lavfi -i "color=c=0x23698C:s=600x600" -frames:v 1 "/music/Test Artist/Test Album/cover.jpg"
           ls -l "$ALBUM"
           docker run -d --name navidrome -p 4533:4533 \

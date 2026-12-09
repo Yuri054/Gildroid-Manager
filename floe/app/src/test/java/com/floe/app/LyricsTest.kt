@@ -1,0 +1,47 @@
+package com.floe.app
+
+import com.floe.app.api.LyricLine
+import com.floe.app.api.LyricsSources
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LyricsTest {
+    @Test fun lrcStampsAndRepeats() {
+        val lines = LyricsSources.lrc("[ar:Someone]\n[00:12.34]First\n[01:02.5][00:05]Twice\n[00:20.123] Third \n")
+        assertEquals(
+            listOf(LyricLine(5_000, "Twice"), LyricLine(12_340, "First"), LyricLine(20_123, "Third"), LyricLine(62_500, "Twice")),
+            lines,
+        )
+    }
+
+    @Test fun openSubsonicPrefersSyncedAndAppliesOffset() {
+        val r = JSONObject("""{"lyricsList":{"structuredLyrics":[
+            {"lang":"eng","synced":false,"line":[{"value":"plain"}]},
+            {"lang":"eng","synced":true,"offset":100,"line":[{"start":1000,"value":"a"},{"start":3000,"value":"b"}]}
+        ]}}""")
+        val l = LyricsSources.openSubsonic(r)!!
+        assertTrue(l.synced)
+        assertEquals(listOf(LyricLine(900, "a"), LyricLine(2900, "b")), l.lines)
+        assertEquals(-1, l.lineAt(500))
+        assertEquals(0, l.lineAt(1000))
+        assertEquals(1, l.lineAt(99_000))
+        assertNull(LyricsSources.openSubsonic(JSONObject("""{"lyricsList":{}}""")))
+    }
+
+    @Test fun classicIsPlain() {
+        val l = LyricsSources.classic(JSONObject("""{"lyrics":{"artist":"A","title":"T","value":"one\r\ntwo"}}"""))!!
+        assertEquals(listOf("one", "two"), l.lines.map { it.text })
+        assertEquals(-1, l.lineAt(10_000))
+        assertNull(LyricsSources.classic(JSONObject("""{"lyrics":{}}""")))
+    }
+
+    @Test fun lrclibSyncedPlainAndInstrumental() {
+        assertTrue(LyricsSources.lrclib("""{"syncedLyrics":"[00:01.00]x","plainLyrics":"x"}""")!!.synced)
+        assertEquals("y", LyricsSources.lrclib("""{"syncedLyrics":null,"plainLyrics":"y"}""")!!.lines.single().text)
+        assertTrue(LyricsSources.lrclib("""{"instrumental":true,"plainLyrics":null,"syncedLyrics":null}""")!!.instrumental)
+        assertNull(LyricsSources.lrclib("""{"syncedLyrics":null,"plainLyrics":null}"""))
+    }
+}

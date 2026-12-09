@@ -76,6 +76,11 @@ expect "Close the player" "The full player didn't open"
 shot nowplaying
 tap_text "Next"; sleep 3
 expect "Song 2" "Next didn't move to the next song"
+tap_text "Lyrics"; sleep 6
+expect "Lyrics from [^\"]*|No lyrics for this song|Instrumental" "The lyrics view didn't open"
+bounds_of "Floe sings the first line" >/dev/null && echo "Server lyrics shown." || echo "::warning::Song 2's embedded lyrics didn't show"
+shot lyrics
+tap_text "Hide the lyrics"
 tap_text "Queue"; sleep 2
 shot queue
 adb shell input keyevent KEYCODE_BACK; sleep 1

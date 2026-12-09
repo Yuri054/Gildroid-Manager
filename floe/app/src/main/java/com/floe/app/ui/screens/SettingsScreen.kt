@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
@@ -92,6 +93,7 @@ fun SettingsScreen() {
     val saveCovers by settings.saveCovers.collectAsState()
     val coverProgress by app.covers.progress.collectAsState()
     val geminiModel by settings.geminiModel.collectAsState()
+    val lyricsOnline by settings.lyricsOnline.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
     var cacheChanged by remember { mutableStateOf(false) }
@@ -132,6 +134,13 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
                 trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
                 modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
+            )
+            ListItem(
+                headlineContent = { Text("Find lyrics online") },
+                supportingContent = { Text("When the server has none, look on LRCLIB. Sends the song's artist, title, album and length") },
+                leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
+                trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
+                modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
             )
 
             SectionHeader("Vibe mix")

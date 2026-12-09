@@ -40,7 +40,13 @@ installed and updated with [Gildroid Manager](../).
   turns with other apps' sound. The full player, in the cover's colour, says what it's
   playing from and has the cover, seeking, shuffle, repeat (all or one), star, a sleep timer (in so many
   minutes or at the end of the song) and the queue, which can be reordered, trimmed or
-  saved as a playlist.
+  saved as a playlist. Its bottom row has lyrics, Android's own panel for choosing where it
+  plays (`player/Output.kt`) and the queue.
+- **Lyrics** (`api/Lyrics.kt`, `data/LyricsRepo.kt`): shown in place of the cover. From the
+  server first (OpenSubsonic's synced `getLyricsBySongId`, then the classic `getLyrics`),
+  then LRCLIB, a free database with no key, which gets the artist, title, album and length
+  (Find lyrics online in Settings turns it off). Synced lyrics follow the song, and tapping
+  a line goes to it.
 - **Caching**: songs are kept on the phone as they play (`CacheDataSource` over a
   `SimpleCache`, least recently played going first, 256 MB to 64 GB or as much as fits while leaving 1 GB free (`player/FreeSpaceEvictor.kt`), 1 GB by default),
   keyed by song and quality rather than address, so they play again without the

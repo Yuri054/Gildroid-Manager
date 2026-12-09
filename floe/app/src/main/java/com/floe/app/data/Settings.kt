@@ -102,4 +102,9 @@ class Settings(context: Context) {
     /** Fetch every album and artist cover ahead, so they show at once and without the network. */
     val saveCovers: StateFlow<Boolean> = _saveCovers.asStateFlow()
     fun setSaveCovers(on: Boolean) { prefs.edit().putBoolean("save_covers", on).apply(); _saveCovers.value = on }
+
+    private val _lyricsOnline = MutableStateFlow(prefs.getBoolean("lyrics_online", true))
+    /** When the server has no lyrics for a song, look on LRCLIB (sends the artist, title, album and length). */
+    val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
+    fun setLyricsOnline(on: Boolean) { prefs.edit().putBoolean("lyrics_online", on).apply(); _lyricsOnline.value = on }
 }

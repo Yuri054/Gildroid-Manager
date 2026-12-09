@@ -55,6 +55,9 @@ class FloeApp : Application(), ImageLoaderFactory {
         )
     }
 
+    /** Song lyrics, from the server or LRCLIB. */
+    val lyrics by lazy { com.floe.app.data.LyricsRepo(this) }
+
     /** Vibe mixes, made by Gemini from your library. */
     val vibes by lazy { com.floe.app.ai.VibeMaker(this) }
 
@@ -95,6 +98,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         vibes.forget()
         covers.stop()
         artwork.clear()
+        lyrics.forget()
         settings.setServer(null)
     }
 
@@ -105,6 +109,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
         com.floe.app.player.Items.artwork = { artwork.of(it) }
         com.floe.app.api.ArtworkSources.userAgent = "Floe/${BuildConfig.VERSION_NAME} (Android music player)"
+        com.floe.app.api.LyricsSources.userAgent = com.floe.app.api.ArtworkSources.userAgent
         covers.runIfWanted()
     }
 
