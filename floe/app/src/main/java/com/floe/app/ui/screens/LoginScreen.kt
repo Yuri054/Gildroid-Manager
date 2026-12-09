@@ -57,22 +57,42 @@ fun LoginScreen(app: FloeApp) {
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    /** Signs in at [address], with a token, or the password if the server can't check tokens. */
+    suspend fun connect(address: String, user: String, password: String): Server {
+        var server = Server.withPassword(address, user, password)
+        try {
+            Subsonic(server).ping()
+        } catch (e: SubsonicException) {
+            // Some servers (LDAP sign-in, for one) can't check a token; use the password itself.
+            if (e.code != 41) throw e
+            server = Server.withHexPassword(address, user, password)
+            Subsonic(server).ping()
+        }
+        return server
+    }
+
     fun signIn() {
         if (busy || url.isBlank() || user.isBlank()) return
         busy = true
         problem = null
         scope.launch {
             try {
-                var server = Server.withPassword(url, user, password)
-                try {
-                    Subsonic(server).ping()
-                } catch (e: SubsonicException) {
-                    // Some servers (LDAP sign-in, for one) can't check a token; use the password itself.
-                    if (e.code != 41) throw e
-                    server = Server.withHexPassword(url, user, password)
-                    Subsonic(server).ping()
+                // Without a scheme, try https first, then plain http: home servers often
+                // listen on http only (Navidrome's :4533, say), and the TLS attempt fails fast.
+                val typed = url.trim()
+                val addresses = if (typed.contains("://")) listOf(typed) else listOf("https://$typed", "http://$typed")
+                var server: Server? = null
+                for ((i, address) in addresses.withIndex()) {
+                    try {
+                        server = connect(address, user, password)
+                        break
+                    } catch (e: SubsonicException) {
+                        throw e // The server answered (a wrong password, say): no point trying http.
+                    } catch (e: java.io.IOException) {
+                        if (i == addresses.lastIndex) throw e
+                    }
                 }
-                app.settings.setServer(server)
+                app.settings.setServer(server!!)
             } catch (e: Exception) {
                 problem = e.message ?: "Couldn't sign in."
             } finally {
@@ -151,7 +171,7 @@ fun LoginScreen(app: FloeApp) {
             Spacer(Modifier.height(16.dp))
             Text(
                 "Floe keeps a token made from your password, not the password itself (unless your server can't take tokens). " +
-                    "Without http:// or https://, it uses https.",
+                    "Without http:// or https://, it tries https, then http.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
