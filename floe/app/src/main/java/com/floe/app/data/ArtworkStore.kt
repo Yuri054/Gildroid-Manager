@@ -56,8 +56,9 @@ class ArtworkStore(private val file: File) {
         val entries = o.optJSONArray("choices") ?: JSONArray()
         for (i in 0 until entries.length()) {
             val e = entries.optJSONObject(i) ?: continue
-            val owner = e.optString("owner").ifEmpty { continue }
-            val url = e.optString("url").ifEmpty { continue }
+            val owner = e.optString("owner")
+            val url = e.optString("url")
+            if (owner.isEmpty() || url.isEmpty()) continue
             val ids = e.optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotEmpty() }
             own[owner] = ids
             ids.forEach { map[it] = url }
