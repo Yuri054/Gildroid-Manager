@@ -38,6 +38,28 @@ class Settings(context: Context) {
     /** The row of Gildroid apps at the bottom of the home screen. */
     val showFamily: StateFlow<Boolean> = _showFamily.asStateFlow()
 
+    private val _hiddenFamily = MutableStateFlow(prefs.getStringSet("hidden_family", null).orEmpty().toSet())
+    /** Gildroid apps (by package name) left out of the row; the rest show. */
+    val hiddenFamily: StateFlow<Set<String>> = _hiddenFamily.asStateFlow()
+
+    fun setFamilyShown(packageName: String, shown: Boolean) {
+        val now = if (shown) _hiddenFamily.value - packageName else _hiddenFamily.value + packageName
+        _hiddenFamily.value = now
+        prefs.edit().putStringSet("hidden_family", now).apply()
+    }
+
+    private val _familySpot = MutableStateFlow(prefs.getInt("family_row", -1).takeIf { it >= 0 })
+    /**
+     * Which row of the home screen's grid (as BarSpot's rows) the Gildroid apps sit on,
+     * or null for their usual place above the bar at the bottom.
+     */
+    val familySpot: StateFlow<Int?> = _familySpot.asStateFlow()
+
+    fun setFamilySpot(row: Int?) {
+        _familySpot.value = row
+        prefs.edit().apply { if (row == null) remove("family_row") else putInt("family_row", row) }.apply()
+    }
+
     private val _showAlarm = MutableStateFlow(prefs.getBoolean("show_alarm", true))
     /** The next alarm, under the date (only when one is set). */
     val showAlarm: StateFlow<Boolean> = _showAlarm.asStateFlow()

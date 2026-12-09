@@ -61,7 +61,9 @@ import com.gildroid.home.ui.components.HomeFavourites
 import com.gildroid.home.ui.components.ShownFavourite
 import com.gildroid.home.ui.components.BAR_HEIGHT
 import com.gildroid.home.ui.components.Shortcut
+import com.gildroid.home.ui.components.FamilyLayer
 import com.gildroid.home.ui.components.ShortcutLayer
+import com.gildroid.home.ui.components.familyRowHeight
 import com.gildroid.home.data.BarSpot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -156,6 +158,9 @@ fun HomeScreen(
     wordNerd: LaunchableApp?,
     /** The Gildroid apps along the bottom, in one row. */
     family: List<LaunchableApp>,
+    /** The grid row the Gildroid apps have been moved to (null: their usual place, above the bar). */
+    familySpot: Int?,
+    onMoveFamily: (Int?) -> Unit,
     /** The phone, music and browser bar, and where it has been moved to (null: under the apps). */
     shortcuts: List<Shortcut>,
     barSpot: BarSpot?,
@@ -182,6 +187,14 @@ fun HomeScreen(
     var barHeld by remember { mutableStateOf(false) }
     // Where the bar sits under the Gildroid apps, when it hasn't been moved.
     var barSlot by remember { mutableStateOf<Offset?>(null) }
+    // Where the Gildroid apps sit when they haven't been moved, and whether they're being moved.
+    var familySlot by remember { mutableStateOf<Offset?>(null) }
+    var movingRow by remember { mutableStateOf(false) }
+    BackHandler(enabled = movingRow) {
+        movingRow = false
+        barHeld = false
+        onBarHeld(false)
+    }
 
     Box(
         modifier
@@ -234,26 +247,15 @@ fun HomeScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            if (family.isNotEmpty()) {
-                // One row, all in view: tiles narrow to fit.
-                val ink = wallpaperInk(darkText)
+            if (family.isNotEmpty() && familySpot == null) {
+                // The row's usual place, above the bar; the row itself is drawn over the screen.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val tile = minOf(MAX_TILE, maxWidth / family.size)
-                    val glyph = minOf(34.dp, tile - 6.dp)
-                    val colour = minOf(40.dp, tile - 6.dp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        for (app in family) {
-                            AppTile(
-                                app,
-                                iconSize = if (simpleIcons) glyph else colour,
-                                labelStyle = null,
-                                onOpen = onOpen,
-                                modifier = Modifier.width(tile),
-                                simpleTint = if (simpleIcons) ink else null,
-                                menu = { bounds, dismiss -> AppMenu(app, bounds, settings, inDrawer = false, onDismiss = dismiss) },
-                            )
-                        }
-                    }
+                    Spacer(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(familyRowHeight(maxWidth, family.size, simpleIcons))
+                            .onGloballyPositioned { familySlot = it.positionInRoot() },
+                    )
                 }
             }
             if (shortcuts.isNotEmpty() && barSpot == null) {
@@ -267,6 +269,32 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
+
+        FamilyLayer(
+            family = family,
+            spot = familySpot,
+            slotInRoot = familySlot,
+            darkText = darkText,
+            simpleIcons = simpleIcons,
+            settings = settings,
+            moving = movingRow,
+            onOpen = onOpen,
+            onStartMoving = {
+                movingRow = true
+                barHeld = true
+                onBarHeld(true)
+            },
+            onMoved = { row ->
+                movingRow = false
+                barHeld = false
+                onBarHeld(false)
+                onMoveFamily(row)
+            },
+            modifier = Modifier
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+        )
 
         ShortcutLayer(
             shortcuts = shortcuts,
@@ -520,7 +548,6 @@ private fun Glance(
 }
 
 /** The widest a Gildroid app's tile gets. */
-private val MAX_TILE = 60.dp
 
 /** The colour of text and glyphs on the wallpaper. */
 fun wallpaperInk(darkText: Boolean): Color = if (darkText) Color(0xDE000000) else Color.White

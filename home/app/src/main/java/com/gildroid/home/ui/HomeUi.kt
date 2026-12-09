@@ -126,6 +126,8 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val pager = rememberPagerState { if (showProgress) 2 else 1 }
     // Where the phone, music and browser bar has been moved to, and whether it's held right now.
     val barSpot by settings.barSpot.collectAsStateWithLifecycle()
+    val hiddenFamily by settings.hiddenFamily.collectAsStateWithLifecycle()
+    val familySpot by settings.familySpot.collectAsStateWithLifecycle()
     val barApps by settings.barApps.collectAsStateWithLifecycle()
     // Adding an app to the bar: first the app, then its icon. Or changing an added app's icon.
     var pickingBarApp by rememberSaveable { mutableStateOf(false) }
@@ -278,7 +280,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     // each in the order chosen (by default: the apps, then phone, music, browser).
     val familyRow = if (showFamily) {
         val byPackage = family.associateBy { it.packageName }
-        IconOrder.arrange(family.map { it.packageName }, iconOrder).mapNotNull { byPackage[it] }
+        IconOrder.arrange(family.map { it.packageName }, iconOrder)
+            .filter { it !in hiddenFamily }
+            .mapNotNull { byPackage[it] }
     } else emptyList()
     fun hidden(what: String) =
         Toast.makeText(context, "$what hidden. Hold the bar and tap Add an app to bring it back.", Toast.LENGTH_LONG).show()
@@ -363,6 +367,8 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         word = if (showWord) word else null,
                         wordNerd = wordNerd,
                         family = familyRow,
+                        familySpot = familySpot,
+                        onMoveFamily = { settings.setFamilySpot(it) },
                         shortcuts = shortcuts,
                         barSpot = barSpot,
                         onMoveBar = settings::setBarSpot,

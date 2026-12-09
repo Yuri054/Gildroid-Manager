@@ -2,6 +2,11 @@
 
 package com.gildroid.home.ui.screens
 
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
+import com.gildroid.home.data.Gildroid
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -154,6 +159,7 @@ fun SettingsScreen(
     val searchKeyboard by settings.searchKeyboard.collectAsStateWithLifecycle()
     val hidden by settings.hidden.collectAsStateWithLifecycle()
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showFamilyDialog by rememberSaveable { mutableStateOf(false) }
     var isDefault by remember { mutableStateOf(isDefaultHome(context)) }
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -281,6 +287,63 @@ fun SettingsScreen(
                     supportingContent = { Text("Flat white icons for the Gildroid apps") },
                     trailingContent = { Switch(checked = simpleIcons, onCheckedChange = settings::setSimpleIcons) },
                 )
+                val installedFamily = remember(allApps) { Gildroid.installed(allApps, context.packageName) }
+                val hiddenFamily by settings.hiddenFamily.collectAsStateWithLifecycle()
+                val familySpot by settings.familySpot.collectAsStateWithLifecycle()
+                val shownCount = installedFamily.count { it.packageName !in hiddenFamily }
+                ListItem(
+                    modifier = Modifier.clickable { showFamilyDialog = true },
+                    leadingContent = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                    headlineContent = { Text("Choose apps") },
+                    supportingContent = {
+                        Text(
+                            if (installedFamily.isEmpty()) "No Gildroid apps installed yet"
+                            else "$shownCount of ${installedFamily.size} shown in the row",
+                        )
+                    },
+                )
+                ListItem(
+                    leadingContent = { Icon(Icons.Outlined.SwapVert, contentDescription = null) },
+                    headlineContent = { Text("Row position") },
+                    supportingContent = {
+                        Text(
+                            if (familySpot == null) "Above the shortcut bar. Hold an app in the row and tap Move the row to put it elsewhere"
+                            else "Moved. Hold an app in the row and tap Move the row to move it again",
+                        )
+                    },
+                    trailingContent = if (familySpot != null) {
+                        { TextButton(onClick = { settings.setFamilySpot(null) }) { Text("Put back") } }
+                    } else null,
+                )
+                if (showFamilyDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showFamilyDialog = false },
+                        title = { Text("Apps in the row") },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                if (installedFamily.isEmpty()) Text("Install a Gildroid app and it will show up here.")
+                                installedFamily.forEach { app ->
+                                    val shown = app.packageName !in hiddenFamily
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .toggleable(
+                                                value = shown,
+                                                role = Role.Checkbox,
+                                                onValueChange = { settings.setFamilyShown(app.packageName, it) },
+                                            )
+                                            .padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(checked = shown, onCheckedChange = null)
+                                        Text(app.label, modifier = Modifier.padding(start = 16.dp))
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showFamilyDialog = false }) { Text("Done") } },
+                    )
+                }
             }
             ListItem(
                 modifier = Modifier.clickable { settings.setShowProgress(!showProgress) },

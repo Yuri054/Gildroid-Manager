@@ -15,6 +15,7 @@ object Gildroid {
         Member("io.github.yuri054.scribidib", "Scribidib"),
         Member("io.github.yuri054.lingwah", "Lingwah"),
         Member("io.github.yuri054.ordelees", "Ordelees"),
+        Member("io.github.yuri054.mule", "Mule"),
         Member(MANAGER, "Gildroid Manager"),
     )
 

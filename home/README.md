@@ -7,7 +7,8 @@ installed and updated with [Gildroid Manager](../).
   next alarm, Word Nerd's word of the day (read from Word Nerd's provider, which only
   Gildroid-signed apps can query), a list of up to eight favourite apps, and a row of the
   installed Gildroid apps (their colour icons, or flat white glyphs from
-  `res/drawable/glyph_*.xml`). Favourites can show as icons and names, names only, or not
+  `res/drawable/glyph_*.xml`). You choose which Gildroid apps the row shows, and can move the row
+  to any line of the screen (hold an app in it, then Move the row). Favourites can show as icons and names, names only, or not
   at all. The next alarm follows `ACTION_NEXT_ALARM_CLOCK_CHANGED`.
 - **Weather** (`data/Weather.kt`): current conditions from Open-Meteo (no key), for the
   approximate location (rounded to 0.01°, about a kilometre) or a place found with

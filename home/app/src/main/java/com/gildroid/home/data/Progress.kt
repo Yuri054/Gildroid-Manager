@@ -42,6 +42,7 @@ object Progress {
         "io.github.yuri054.scribidib",
         "io.github.yuri054.lingwah",
         "io.github.yuri054.ordelees",
+        "io.github.yuri054.mule",
     )
 
     fun uri(packageName: String): Uri = Uri.parse("content://$packageName.progress/today")

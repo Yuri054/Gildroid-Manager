@@ -8,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -54,6 +56,8 @@ fun AppMenu(
     onDismiss: () -> Unit,
     /** For an app in a drawer favourites group: takes it out of the group. */
     onTakeOutOfGroup: (() -> Unit)? = null,
+    /** For a Gildroid app in the row along the bottom: hide it from the row, or move the row. */
+    rowActions: RowActions? = null,
 ) {
     val apps = LocalApps.current
     val context = LocalContext.current
@@ -132,6 +136,29 @@ fun AppMenu(
                     settings.removeDrawerFavourite(app.key)
                     Toast.makeText(context, "${app.label} is hidden. Show it again in Settings.", Toast.LENGTH_SHORT).show()
                     onDismiss()
+                },
+            )
+        }
+        if (rowActions != null) {
+            DropdownMenuItem(
+                text = { Text("Move the row") },
+                leadingIcon = { Icon(Icons.Outlined.SwapVert, contentDescription = null) },
+                onClick = { onDismiss(); rowActions.onMoveRow() },
+            )
+            rowActions.onRowBack?.let { back ->
+                DropdownMenuItem(
+                    text = { Text("Put the row back at the bottom") },
+                    leadingIcon = { Icon(Icons.Outlined.VerticalAlignBottom, contentDescription = null) },
+                    onClick = { onDismiss(); back() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Hide from the row") },
+                leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    rowActions.onHide()
+                    Toast.makeText(context, "${app.label} is off the row. Bring it back in Settings.", Toast.LENGTH_SHORT).show()
                 },
             )
         }

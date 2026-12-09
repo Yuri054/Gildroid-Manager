@@ -123,6 +123,19 @@ object Catalog {
             accent = 0xFFB23A5BL,
             tagPrefix = "ordelees-",
         ),
+        CatalogApp(
+            id = "mule",
+            name = "Mule",
+            summary = "A guitar companion: tuner, riffs, pitch finder and metronome",
+            description = "Tune with a big, steady dial in standard, drop, open or your own tunings. " +
+                "Record riffs as sound or video, tag and sort them, and note their key, tempo and " +
+                "tuning. Sing or play a note to find its pitch, and keep time with a metronome with " +
+                "tap tempo and a daily practice streak.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.mule",
+            accent = 0xFF8C4A1FL,
+            tagPrefix = "mule-",
+        ),
         self,
     )
 

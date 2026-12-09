@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.yuri054.gildroidhome"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.9.2"
+        versionCode = 14
+        versionName = "1.10"
         // Which commit this APK was built from, shown in Settings and crash reports.
         buildConfigField("String", "COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
     }
