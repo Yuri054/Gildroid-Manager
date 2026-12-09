@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A guitar pick with a horseshoe cut through it. -->
+<!-- Mule in the Gildroid style: an open book with a guitar pick over the spine. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,83 C46,79 29,61 29,43 C29,32 40,27 54,27 C68,27 79,32 79,43 C79,61 62,79 54,83 Z M60.81,38.20 A14.5,14.5 0 1 1 47.19,38.20 L50.01,43.49 A8.5,8.5 0 1 0 57.99,43.49 Z M63.27,46.14 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M63.66,54.93 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M58.25,61.15 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M47.45,61.15 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M42.04,54.93 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M42.43,46.14 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- open book, the same shape as the other Gildroid apps' icons -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,42 C47,37 39,36 32,37 L32,70 C39,69 47,70 54,75 Z"/>
+    <path android:fillColor="#FFFFE6D9"
+        android:pathData="M54,42 C61,37 69,36 76,37 L76,70 C69,69 61,70 54,75 Z"/>
+    <!-- lines, like the strings of a tab -->
+    <path android:strokeColor="#FF8C4A1F" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M37,46 L49,47.5 M37,52 L49,53.5 M37,58 L46,59.2 M59,47.5 L71,46 M59,53.5 L71,52 M59,59.2 L68,58"/>
+    <!-- a guitar pick with a horseshoe cut through it, upright -->
+    <group android:pivotX="54" android:pivotY="39">
+        <path android:fillColor="#FFF2B544" android:fillType="evenOdd"
+            android:pathData="M54,39 C49,36.3 42,28.2 42,20.6 C42,15.7 46.9,13 54,13 C61.1,13 66,15.7 66,20.6 C66,28.2 59,36.3 54,39 Z M58.19,20.14 A6.8,6.8 0 1 1 49.81,20.14 L51.72,22.58 A3.7,3.7 0 1 0 56.28,22.58 Z"/>
+    </group>
 </vector>

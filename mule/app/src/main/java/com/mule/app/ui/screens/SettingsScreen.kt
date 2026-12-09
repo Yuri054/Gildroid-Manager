@@ -54,7 +54,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mule.app.AppIcon
 import com.mule.app.BuildConfig
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import com.mule.app.data.Backup
 import com.mule.app.data.Riffs
 import com.mule.app.data.Settings
@@ -77,6 +89,8 @@ fun SettingsScreen(settings: Settings, riffs: Riffs, onBack: () -> Unit) {
     val practice by riffs.practice.collectAsStateWithLifecycle()
     val stats = remember(practice) { Stats.of(practice, LocalDate.now()) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showIconDialog by rememberSaveable { mutableStateOf(false) }
+    var appIcon by remember { mutableStateOf(AppIcon.current(context)) }
     var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
 
     fun say(message: String) {
@@ -179,6 +193,12 @@ fun SettingsScreen(settings: Settings, riffs: Riffs, onBack: () -> Unit) {
                 headlineContent = { Text("Theme") },
                 supportingContent = { Text(themeMode.label) },
             )
+            ListItem(
+                modifier = Modifier.clickable { showIconDialog = true },
+                leadingContent = { IconPreview(appIcon, 24.dp) },
+                headlineContent = { Text("App icon") },
+                supportingContent = { Text(appIcon.label) },
+            )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ListItem(
                     modifier = Modifier.clickable { settings.setDynamicColor(!dynamicColor) },
@@ -219,6 +239,49 @@ fun SettingsScreen(settings: Settings, riffs: Riffs, onBack: () -> Unit) {
         )
     }
 
+    if (showIconDialog) {
+        AlertDialog(
+            onDismissRequest = { showIconDialog = false },
+            title = { Text("App icon") },
+            text = {
+                Column {
+                    AppIcon.entries.forEach { icon ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = icon == appIcon,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        if (icon != appIcon) {
+                                            AppIcon.set(context, icon)
+                                            appIcon = icon
+                                            say("Your home screen may take a moment to show the new icon")
+                                        }
+                                        showIconDialog = false
+                                    },
+                                )
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = icon == appIcon, onClick = null)
+                            Box(Modifier.padding(horizontal = 16.dp)) { IconPreview(icon, 48.dp) }
+                            Column(Modifier.weight(1f)) {
+                                Text(icon.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    icon.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showIconDialog = false }) { Text("Cancel") } },
+        )
+    }
+
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -248,5 +311,17 @@ fun SettingsScreen(settings: Settings, riffs: Riffs, onBack: () -> Unit) {
             },
             confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** The launcher icon as the home screen shows it: the middle of the adaptive icon, in a circle. */
+@Composable
+private fun IconPreview(icon: AppIcon, size: Dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Color(0xFF8C4A1F)),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The foreground is drawn on 108 units, of which the middle 72 show.
+        Image(painterResource(icon.foreground), contentDescription = null, modifier = Modifier.requiredSize(size * 1.5f))
     }
 }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mule: a flat white glyph for the home screen's simple icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Open book, as in every Gildroid icon. -->
+    <path
+        android:pathData="M12,11.2C10,9.9 7,9.5 3.6,9.9V19.4C7,19 10,19.4 12,20.6C14,19.4 17,19 20.4,19.4V9.9C17,9.5 14,9.9 12,11.2ZM12,11.2V20.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <!-- A guitar pick with a horseshoe cut through it (the colour icon's, scaled down). -->
+    <group
+        android:scaleX="0.3"
+        android:scaleY="0.3"
+        android:translateX="-4.2"
+        android:translateY="-2.6">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,39 C49,36.3 42,28.2 42,20.6 C42,15.7 46.9,13 54,13 C61.1,13 66,15.7 66,20.6 C66,28.2 59,36.3 54,39 Z M58.19,20.14 A6.8,6.8 0 1 1 49.81,20.14 L51.72,22.58 A3.7,3.7 0 1 0 56.28,22.58 Z" />
+    </group>
+</vector>

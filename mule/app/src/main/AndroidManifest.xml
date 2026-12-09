@@ -33,12 +33,36 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!--
+          The launcher icon, as two entries for the same screen: only one is switched on at a
+          time, chosen in Settings > App icon (see AppIcon.kt). The book is the default.
+        -->
+        <activity-alias
+            android:name=".IconBook"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconPick"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/ic_launcher_pick"
+            android:roundIcon="@mipmap/ic_launcher_pick"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Hands the camera app a file for a video riff, and shares riffs. -->
         <provider

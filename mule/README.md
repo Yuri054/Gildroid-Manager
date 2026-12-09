@@ -21,6 +21,9 @@ with [Gildroid Manager](../).
 - **Practice streak**: a day counts after a minute of tuning, playing into the pitch finder,
   recording, playing riffs back or the metronome. Shared (numbers only) with Gildroid Home.
 - **Backup and restore** as a zip of every recording, video, detail and setting.
+- **Two app icons** to pick from in Settings: an open book with a guitar pick, like the rest of
+  the Gildroid apps (the default), or a horseshoe through a pick. They're two activity-aliases,
+  one switched on at a time.
 - Material 3 in tobacco brown, Material You on Android 12+, light and dark.
 
 Pitch detection is the YIN method on 46 ms windows every 23 ms, with the unprocessed mic where

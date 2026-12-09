@@ -25,6 +25,7 @@ object Gildroid {
         "io.github.yuri054.scribidib" to R.drawable.glyph_scribidib,
         "io.github.yuri054.lingwah" to R.drawable.glyph_lingwah,
         "io.github.yuri054.ordelees" to R.drawable.glyph_ordelees,
+        "io.github.yuri054.mule" to R.drawable.glyph_mule,
         MANAGER to R.drawable.glyph_manager,
     )
 
