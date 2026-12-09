@@ -12,7 +12,8 @@
     <path android:strokeColor="#FF8C4A1F" android:strokeWidth="1.6" android:strokeLineCap="round"
         android:pathData="M37,46 L49,47.5 M37,52 L49,53.5 M37,58 L46,59.2 M59,47.5 L71,46 M59,53.5 L71,52 M59,59.2 L68,58"/>
     <!-- a guitar pick with a horseshoe cut through it, upright -->
-    <group android:pivotX="54" android:pivotY="39">
+    <!-- Scaled and lowered so all of it shows inside the launcher's round mask. -->
+    <group android:pivotX="54" android:pivotY="39" android:scaleX="0.8" android:scaleY="0.8" android:translateY="5">
         <path android:fillColor="#FFF2B544" android:fillType="evenOdd"
             android:pathData="M54,39 C49,36.3 42,28.2 42,20.6 C42,15.7 46.9,13 54,13 C61.1,13 66,15.7 66,20.6 C66,28.2 59,36.3 54,39 Z M58.19,20.14 A6.8,6.8 0 1 1 49.81,20.14 L51.72,22.58 A3.7,3.7 0 1 0 56.28,22.58 Z"/>
     </group>

@@ -13,11 +13,11 @@
         android:pathData="M37,48 C39,46.6 41,46.6 43,48 C45,49.4 47,49.4 49,48 M37,54 C39,52.6 41,52.6 43,54 C45,55.4 47,55.4 49,54 M37,60 C39,58.6 41,58.6 43,60 C44.3,60.9 45.6,61.1 46.8,60.6 M59,48 C61,46.6 63,46.6 65,48 C67,49.4 69,49.4 71,48 M59,54 C61,52.6 63,52.6 65,54 C67,55.4 69,55.4 71,54 M59,60 C61,58.6 63,58.6 65,60 C66.3,60.9 67.6,61.1 68.8,60.6"/>
     <!-- the floe: a slab of ice across the spine, its top lit and its edge in shade -->
     <path android:fillColor="#FF9CD3EA"
-        android:pathData="M39,36.6 L69,36 L67.4,40.6 L55,43.2 L41,41.6 Z"/>
+        android:pathData="M39,38.6 L69,38 L67.4,42.6 L55,45.2 L41,43.6 Z"/>
     <path android:fillColor="#FFF4FBFE"
-        android:pathData="M39,36.6 L45,32.2 L59,31 L70,33 L69,36 L54.5,38 Z"/>
+        android:pathData="M39,38.6 L45,34.2 L59,33 L70,35 L69,38 L54.5,40 Z"/>
     <!-- a music note standing on it -->
-    <group android:pivotX="53" android:pivotY="29.8" android:scaleX="1.2" android:scaleY="1.2" android:translateX="-0.5" android:translateY="4.7">
+    <group android:pivotX="53" android:pivotY="29.8" android:scaleX="0.8" android:scaleY="0.8" android:translateX="-0.5" android:translateY="6.6">
         <path android:fillColor="#FFF2B544"
             android:pathData="M55.6,11 L57.6,11 C57.9,13.8 60.6,15.3 62.6,16.9 C64.6,18.5 65.1,21.2 63.8,23.4 C64.1,21.4 63.1,19.6 61.4,18.6 C60.2,17.9 58.8,17.4 57.6,16.9 L57.6,26 C57.6,28.6 55.2,30.1 52.6,29.8 C50.3,29.6 48.9,27.9 49.5,26.1 C50.1,24.3 52.4,23.2 54.6,23.5 C55,23.6 55.3,23.7 55.6,23.8 Z"/>
     </group>
