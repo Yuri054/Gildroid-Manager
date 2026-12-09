@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.floe.app.api.AlbumList
 import com.floe.app.ui.components.ActionRow
+import com.floe.app.ui.components.CompactButtonPadding
 import com.floe.app.ui.components.AlbumCard
 import com.floe.app.ui.components.AlbumGrid
 import com.floe.app.ui.components.ArtistRow
@@ -67,7 +68,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         TabHeader("Library")
         PrimaryTabRow(selectedTabIndex = tab) {
             TABS.forEachIndexed { i, label ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, maxLines = 1, softWrap = false) })
             }
         }
         when (tab) {
@@ -165,13 +166,13 @@ private fun StarredTab() {
                     item { SectionHeader("Songs") }
                     item {
                         ActionRow {
-                            Button(onClick = { app.player.play(starred.songs) }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { app.player.play(starred.songs) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp)); Text("Play")
+                                Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
                             }
-                            FilledTonalButton(onClick = { app.player.play(starred.songs, shuffle = true) }, modifier = Modifier.weight(1f)) {
+                            FilledTonalButton(onClick = { app.player.play(starred.songs, shuffle = true) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                                 Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp)); Text("Shuffle")
+                                Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
                             }
                         }
                     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -322,6 +323,9 @@ fun PlaylistRow(playlist: Playlist, modifier: Modifier = Modifier) {
         modifier = modifier.clickable { nav.playlist(playlist.id) },
     )
 }
+
+/** Padding for buttons that share a row with others, so their labels fit on one line. */
+val CompactButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 /** A row of buttons under a header: play, shuffle and the rest. */
 @Composable

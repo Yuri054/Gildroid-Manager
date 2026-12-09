@@ -99,10 +99,10 @@ fun NowPlayingScreen() {
             )
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for this song") }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             Cover(
                 song.coverArt, null,
-                Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f),
+                Modifier.widthIn(max = 480.dp).aspectRatio(1f, matchHeightConstraintsFirst = true),
                 shape = MaterialTheme.shapes.extraLarge,
             )
         }

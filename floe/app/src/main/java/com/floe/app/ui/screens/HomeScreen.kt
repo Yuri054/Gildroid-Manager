@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.floe.app.FloeApp
 import com.floe.app.api.AlbumList
 import com.floe.app.ui.components.ActionRow
+import com.floe.app.ui.components.CompactButtonPadding
 import com.floe.app.ui.components.AlbumCard
 import com.floe.app.ui.components.Empty
 import com.floe.app.ui.components.LocalFloe
@@ -80,20 +81,20 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxSize()) {
         TabHeader()
-        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.weight(1f)) {
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
             Loaded(loader) { sections ->
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                     item {
                         ActionRow {
-                            Button(onClick = { shuffleAll(app) }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { shuffleAll(app) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                                 Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Shuffle all")
+                                Text("Shuffle all", maxLines = 1)
                             }
-                            FilledTonalButton(onClick = { playStarred(app) }, modifier = Modifier.weight(1f)) {
+                            FilledTonalButton(onClick = { playStarred(app) }, modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                                 Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Starred songs")
+                                Text("Starred songs", maxLines = 1)
                             }
                         }
                     }

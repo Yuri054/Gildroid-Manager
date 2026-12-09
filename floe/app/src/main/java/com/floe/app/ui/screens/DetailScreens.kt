@@ -48,6 +48,7 @@ import com.floe.app.FloeApp
 import com.floe.app.api.Song
 import com.floe.app.api.StarKind
 import com.floe.app.ui.components.ActionRow
+import com.floe.app.ui.components.CompactButtonPadding
 import com.floe.app.ui.components.AlbumCard
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.Cover
@@ -102,13 +103,13 @@ private fun Header(coverArt: String?, title: String, subtitle: String?, details:
 @Composable
 private fun PlayButtons(app: FloeApp, songs: List<Song>, trailing: @Composable () -> Unit = {}) {
     ActionRow {
-        Button(onClick = { app.player.play(songs) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f)) {
+        Button(onClick = { app.player.play(songs) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp)); Text("Play")
+            Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
         }
-        FilledTonalButton(onClick = { app.player.play(songs, shuffle = true) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f)) {
+        FilledTonalButton(onClick = { app.player.play(songs, shuffle = true) }, enabled = songs.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
             Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp)); Text("Shuffle")
+            Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
         }
         trailing()
     }
@@ -189,13 +190,13 @@ fun ArtistScreen(id: String) {
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ActionRow {
-                        Button(onClick = { playArtist(app, albums.map { it.id }, shuffle = false) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                        Button(onClick = { playArtist(app, albums.map { it.id }, shuffle = false) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp)); Text("Play")
+                            Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
                         }
-                        FilledTonalButton(onClick = { playArtist(app, albums.map { it.id }, shuffle = true) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                        FilledTonalButton(onClick = { playArtist(app, albums.map { it.id }, shuffle = true) }, enabled = albums.isNotEmpty(), modifier = Modifier.weight(1f), contentPadding = CompactButtonPadding) {
                             Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp)); Text("Shuffle")
+                            Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
                         }
                         IconButton(onClick = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }) {
                             Icon(
