@@ -80,7 +80,7 @@ class HomeTest {
         val family = Gildroid.installed(list, "io.github.yuri054.gildroidhome")
         assertEquals(listOf("Word Nerd", "Buchmory", "Scribidib", "Gildroid Manager", "Future"), family.map { it.label })
         assertTrue(family.none { it.isWork })
-        assertEquals(listOf("Lingwah", "Ordelees", "Mule"), Gildroid.missing(list).map { it.name })
+        assertEquals(listOf("Lingwah", "Ordelees", "Mule", "Floe"), Gildroid.missing(list).map { it.name })
     }
 
     @Test
