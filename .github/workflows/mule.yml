@@ -111,8 +111,8 @@ jobs:
         if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
 
-  # Opens the release APK on an emulator, visits every screen, runs the metronome,
-  # and fails if the app crashes.
+  # Opens the release APK on an emulator, records a riff and plays it back, runs the
+  # metronome, visits every screen, and fails if the app crashes.
   launch-test:
     needs: build
     runs-on: ubuntu-latest
