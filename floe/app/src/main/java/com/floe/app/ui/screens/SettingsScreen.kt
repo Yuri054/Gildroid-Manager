@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -87,6 +89,8 @@ fun SettingsScreen() {
     val theme by settings.themeMode.collectAsState()
     val dynamic by settings.dynamicColor.collectAsState()
     val geminiKey by settings.geminiKey.collectAsState()
+    val saveCovers by settings.saveCovers.collectAsState()
+    val coverProgress by app.covers.progress.collectAsState()
     val geminiModel by settings.geminiModel.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
@@ -168,8 +172,43 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { dialog = "cache" },
             )
             ListItem(
+                headlineContent = { Text("Save all covers") },
+                supportingContent = {
+                    val p = coverProgress
+                    Text(
+                        when {
+                            p?.problem != null -> p.problem
+                            p != null && p.running && p.total == 0 -> "Listing your albums…"
+                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
+                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
+                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
+                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
+                            else -> "Fetches every album and artist cover ahead, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
+                        },
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                trailingContent = {
+                    Switch(checked = saveCovers, onCheckedChange = { on ->
+                        settings.setSaveCovers(on)
+                        if (on) app.covers.start() else app.covers.stop()
+                    })
+                },
+                modifier = Modifier.clickable {
+                    settings.setSaveCovers(!saveCovers)
+                    if (!saveCovers) app.covers.start() else app.covers.stop()
+                },
+            )
+            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
+                val p = coverProgress!!
+                LinearProgressIndicator(
+                    progress = { p.done.toFloat() / p.total },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            ListItem(
                 headlineContent = { Text("Clear what's kept") },
-                supportingContent = { Text("Frees the space; songs stream again when played") },
+                supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },
                 modifier = Modifier.clickable { dialog = "clear" },
             )
 
@@ -209,7 +248,8 @@ fun SettingsScreen() {
             dialog = null
         }
         "theme" -> Choice("Theme", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
-        "clear" -> Confirm("Clear what's kept?", "Songs you've played will stream from the server again.", "Clear", onDismiss = { dialog = null }) {
+        "clear" -> Confirm("Clear what's kept?", "Songs you've played, and saved covers, will come from the server again.", "Clear", onDismiss = { dialog = null }) {
+            app.covers.stop()
             scope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching { app.musicCache.keys.toList().forEach { app.musicCache.removeResource(it) } }

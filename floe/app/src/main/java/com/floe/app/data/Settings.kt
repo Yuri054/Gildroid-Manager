@@ -97,4 +97,9 @@ class Settings(context: Context) {
     private val _geminiModel = MutableStateFlow(prefs.getString("gemini_model", null) ?: com.floe.app.api.Gemini.DEFAULT_MODEL)
     val geminiModel: StateFlow<String> = _geminiModel.asStateFlow()
     fun setGeminiModel(model: String) { prefs.edit().putString("gemini_model", model).apply(); _geminiModel.value = model }
+
+    private val _saveCovers = MutableStateFlow(prefs.getBoolean("save_covers", false))
+    /** Fetch every album and artist cover ahead, so they show at once and without the network. */
+    val saveCovers: StateFlow<Boolean> = _saveCovers.asStateFlow()
+    fun setSaveCovers(on: Boolean) { prefs.edit().putBoolean("save_covers", on).apply(); _saveCovers.value = on }
 }

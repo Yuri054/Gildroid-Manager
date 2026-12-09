@@ -58,6 +58,9 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Vibe mixes, made by Gemini from your library. */
     val vibes by lazy { com.floe.app.ai.VibeMaker(this) }
 
+    /** Save all covers, in Settings. */
+    val covers by lazy { com.floe.app.data.CoverSaver(this) }
+
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
 
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
@@ -87,18 +90,22 @@ class FloeApp : Application(), ImageLoaderFactory {
         queueStore.clear()
         _stars.value = emptyMap()
         vibes.forget()
+        covers.stop()
         settings.setServer(null)
     }
 
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Covers lived in the cache folder before 1.0.1, where Android may clear them; they're kept now.
+        scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
+        covers.runIfWanted()
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .crossfade(true)
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.2).build() }
-        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(200L * 1024 * 1024).build() }
+        .diskCache { DiskCache.Builder().directory(filesDir.resolve("covers")).maxSizeBytes(2048L * 1024 * 1024).build() }
         // Cover art doesn't change; keep it however the server marks it.
         .respectCacheHeaders(false)
         .build()

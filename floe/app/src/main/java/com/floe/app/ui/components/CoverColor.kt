@@ -36,7 +36,7 @@ fun rememberCoverColor(coverArt: String?): Color? {
         if (coverArt == null || color != null) return@LaunchedEffect
         val server = app.settings.server.value ?: return@LaunchedEffect
         val request = ImageRequest.Builder(context)
-            .data(server.coverUrl(coverArt, 120))
+            .data(server.coverUrl(coverArt, COVER_SMALL))
             .size(120)
             .allowHardware(false)
             .build()

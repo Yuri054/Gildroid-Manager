@@ -44,7 +44,10 @@ installed and updated with [Gildroid Manager](../).
 - **Caching**: songs are kept on the phone as they play (`CacheDataSource` over a
   `SimpleCache`, least recently played going first, 256 MB to 64 GB or as much as fits while leaving 1 GB free (`player/FreeSpaceEvictor.kt`), 1 GB by default),
   keyed by song and quality rather than address, so they play again without the
-  network. Covers are cached by Coil.
+  network. Covers are cached by Coil in app storage (up to 2 GB); **Save all covers**
+  (`data/CoverSaver.kt`) fetches every album and artist cover ahead in the two sizes the
+  screens ask for, skipping ones already saved, and runs again when Floe starts on an
+  unmetered network.
 - **Quality**: separate settings for Wi-Fi and mobile data (metered connections).
   Below Original, the server converts to MP3 at that bitrate.
 - **Scrobbling** (`player/ScrobbleTracker.kt`): "now playing" when a song starts, and a

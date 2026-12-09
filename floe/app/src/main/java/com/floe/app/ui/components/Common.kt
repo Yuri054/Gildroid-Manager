@@ -106,8 +106,9 @@ fun Cover(
     val app = LocalFloe.current
     val server = app.settings.server.value
     val px = with(LocalDensity.current) { (size ?: 320.dp).roundToPx() }.coerceIn(64, 1200)
-    // Ask for a few standard sizes only, so the server and the cache keep fewer copies.
-    val ask = listOf(120, 300, 600, 1200).first { it >= px }
+    // Ask for a few standard sizes only, so the server and the cache keep fewer copies
+    // (and Save all covers has fetched the ones that show).
+    val ask = coverSize(px)
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
@@ -129,6 +130,16 @@ fun Cover(
             )
         }
     }
+}
+
+/** The cover sizes Floe asks for, in pixels: [COVER_SMALL] and [COVER_LARGE] cover almost everything. */
+const val COVER_SMALL = 300
+const val COVER_LARGE = 600
+
+fun coverSize(px: Int): Int = when {
+    px <= COVER_SMALL -> COVER_SMALL
+    px <= COVER_LARGE -> COVER_LARGE
+    else -> 1200
 }
 
 sealed interface Load<out T> {
