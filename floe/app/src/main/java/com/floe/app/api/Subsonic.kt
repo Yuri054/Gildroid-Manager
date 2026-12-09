@@ -16,13 +16,17 @@ import javax.net.ssl.SSLException
 class SubsonicException(val code: Int, message: String) : IOException(message)
 
 /** Talks to a Subsonic-compatible server (Navidrome, Gonic, Airsonic, Subsonic…). */
-class Subsonic(val server: Server) {
+class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
 
     /** Calls [method] and returns the "subsonic-response" object, or throws with a message fit to show. */
     suspend fun call(method: String, vararg params: Pair<String, Any?>): JSONObject =
         call(method, params.toList())
 
     suspend fun call(method: String, params: List<Pair<String, Any?>>): JSONObject = withContext(Dispatchers.IO) {
+        val keep = kept != null && method in ResponseCache.KEPT
+        if (coroutineContext[FromPhoneOnly.Key] != null) {
+            return@withContext parse((if (keep) kept?.read(method, params) else null) ?: throw NotKept())
+        }
         val body = try {
             get(server.endpoint(method, params))
         } catch (e: UnknownHostException) {
@@ -34,7 +38,7 @@ class Subsonic(val server: Server) {
         } catch (e: SSLException) {
             throw IOException("A secure connection couldn't be made: ${e.message}", e)
         }
-        parse(body)
+        parse(body).also { if (keep) kept?.write(method, params, body) }
     }
 
     private fun get(address: String): String {

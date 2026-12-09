@@ -258,7 +258,8 @@ fun SettingsScreen() {
         }
         "theme" -> Choice("Theme", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
         "clear" -> Confirm("Clear what's kept?", "Songs you've played, and saved covers, will come from the server again.", "Clear", onDismiss = { dialog = null }) {
-            app.covers.stop()
+            app.covers.forget()
+            app.responses.clear()
             scope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching { app.musicCache.keys.toList().forEach { app.musicCache.removeResource(it) } }

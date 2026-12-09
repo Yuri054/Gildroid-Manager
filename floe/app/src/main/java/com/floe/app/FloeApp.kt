@@ -40,7 +40,10 @@ class FloeApp : Application(), ImageLoaderFactory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** The server you're signed in to, or null. */
-    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s).also { cachedApi = it } }
+    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s, responses).also { cachedApi = it } }
+
+    /** The server's last answers, so screens show at once (see [com.floe.app.api.ResponseCache]). */
+    val responses by lazy { com.floe.app.api.ResponseCache(File(filesDir, "responses")) }
     private var cachedApi: Subsonic? = null
 
     /** Songs as they're played, kept to play again without the network (least recently played go first). */
@@ -96,9 +99,10 @@ class FloeApp : Application(), ImageLoaderFactory {
         queueStore.clear()
         _stars.value = emptyMap()
         vibes.forget()
-        covers.stop()
+        covers.forget()
         artwork.clear()
         lyrics.forget()
+        responses.clear()
         settings.setServer(null)
     }
 
@@ -114,7 +118,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .crossfade(true)
+        .crossfade(120)
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.2).build() }
         .diskCache { DiskCache.Builder().directory(filesDir.resolve("covers")).maxSizeBytes(2048L * 1024 * 1024).build() }
         // Cover art doesn't change; keep it however the server marks it.

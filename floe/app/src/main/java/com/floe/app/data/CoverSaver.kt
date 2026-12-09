@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,18 +39,40 @@ class CoverSaver(private val app: FloeApp) {
 
     val running: Boolean get() = job?.isActive == true
 
-    /** On start: when the setting is on and the phone is on an unmetered network (Wi-Fi, say). */
+    private val prefs = app.getSharedPreferences("covers", Context.MODE_PRIVATE)
+
+    /** Covers known to be saved (hashes of their addresses), so a quick run needn't look each one up. */
+    private val savedFile = java.io.File(app.filesDir, "covers-saved.txt")
+
+    /**
+     * On start: when the setting is on, the phone is on an unmetered network (Wi-Fi, say),
+     * and the last check was over 12 hours ago. Waits a little first, so the screens get the
+     * cache to themselves while they open, and skips covers it already knows are saved.
+     */
     fun runIfWanted() {
         if (!app.settings.saveCovers.value || app.settings.server.value == null) return
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if (cm.isActiveNetworkMetered) return
-        start()
+        if (System.currentTimeMillis() - prefs.getLong("checked_at", 0) < 12 * 60 * 60 * 1000L) return
+        if (running) return
+        job = app.scope.launch { delay(30_000); run(thorough = false) }
     }
 
+    /** From Settings: looks every cover up in the cache. */
     fun start() {
         if (running) return
-        job = app.scope.launch { run() }
+        job = app.scope.launch { run(thorough = true) }
     }
+
+    /** Forgets which covers are saved (on signing out, or when the cache is cleared). */
+    fun forget() {
+        stop()
+        runCatching { savedFile.delete() }
+        prefs.edit().clear().apply()
+    }
+
+    private fun hash(url: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).take(10).joinToString("") { "%02x".format(it) }
 
     fun stop() {
         job?.cancel()
@@ -57,7 +80,7 @@ class CoverSaver(private val app: FloeApp) {
         _progress.value = _progress.value?.copy(running = false)
     }
 
-    private suspend fun run() {
+    private suspend fun run(thorough: Boolean) {
         val api = app.api ?: return
         val server = app.settings.server.value ?: return
         _progress.value = CoverProgress(0, 0, 0, 0, running = true)
@@ -77,6 +100,9 @@ class CoverSaver(private val app: FloeApp) {
                 app.artwork.overrides.value.values.distinct()
             val loader = app.imageLoader
             val disk = loader.diskCache
+            val known: MutableSet<String> = java.util.Collections.synchronizedSet(
+                if (thorough) HashSet() else withContext(Dispatchers.IO) { runCatching { savedFile.readLines().toHashSet() }.getOrDefault(HashSet()) },
+            )
             var done = 0
             var fetched = 0
             var failed = 0
@@ -88,14 +114,19 @@ class CoverSaver(private val app: FloeApp) {
                     chunk.map { url ->
                         async {
                             gate.withPermit {
-                                val have = withContext(Dispatchers.IO) { disk?.openSnapshot(url)?.use { true } ?: false }
-                                if (!have) {
-                                    val request = ImageRequest.Builder(app)
-                                        .data(url)
-                                        .size(64) // Only the file is wanted; decode it small.
-                                        .memoryCachePolicy(CachePolicy.DISABLED)
-                                        .build()
-                                    if (loader.execute(request) is ErrorResult) failed++ else fetched++
+                                val h = hash(url)
+                                if (h !in known) {
+                                    val have = withContext(Dispatchers.IO) { disk?.openSnapshot(url)?.use { true } ?: false }
+                                    if (have) {
+                                        known += h
+                                    } else {
+                                        val request = ImageRequest.Builder(app)
+                                            .data(url)
+                                            .size(64) // Only the file is wanted; decode it small.
+                                            .memoryCachePolicy(CachePolicy.DISABLED)
+                                            .build()
+                                        if (loader.execute(request) is ErrorResult) failed++ else { fetched++; known += h }
+                                    }
                                 }
                                 done++
                                 if (done % 20 == 0) report()
@@ -104,6 +135,8 @@ class CoverSaver(private val app: FloeApp) {
                     }.awaitAll()
                 }
             }
+            withContext(Dispatchers.IO) { runCatching { savedFile.writeText(synchronized(known) { known.joinToString("\n") }) } }
+            prefs.edit().putLong("checked_at", System.currentTimeMillis()).apply()
             _progress.value = CoverProgress(done, urls.size, fetched, failed, running = false)
         } catch (e: CancellationException) {
             throw e

@@ -53,7 +53,11 @@ installed and updated with [Gildroid Manager](../).
   network. Covers are cached by Coil in app storage (up to 2 GB); **Save all covers**
   (`data/CoverSaver.kt`) fetches every album and artist cover ahead in the two sizes the
   screens ask for, skipping ones already saved, and runs again when Floe starts on an
-  unmetered network.
+  unmetered network (at most twice a day, half a minute after starting, skipping covers it
+  has recorded as saved).
+- **Screens open at once** (`api/ResponseCache.kt`): the server's last answers to calls that
+  only read (album lists, albums, artists, playlists, genres, starred) are kept on the phone.
+  A screen shows them straight away, then asks the server again quietly; offline, they stay.
 - **Artwork** (`ui/screens/ArtworkScreen.kt`): Change the cover (album menu) or Change
   the photo (artist page) searches Deezer, iTunes, MusicBrainz with the Cover Art Archive
   and Wikipedia, none of which need a key (`api/Artwork.kt`; only the words searched for are

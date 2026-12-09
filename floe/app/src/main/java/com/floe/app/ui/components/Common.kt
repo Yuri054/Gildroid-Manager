@@ -45,6 +45,7 @@ import coil.request.ImageRequest
 import com.floe.app.FloeApp
 import com.floe.app.ui.theme.TitleFont
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 
 /** The app, for screens and pieces that need the server, the player or the stars. */
 val LocalFloe = staticCompositionLocalOf<FloeApp> { error("No FloeApp") }
@@ -170,14 +171,24 @@ fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
     val app = LocalFloe.current
     LaunchedEffect(attempt, *keys) {
         val had = state is Load.Ready
-        if (had) refreshing = true else state = Load.Loading
+        // First visit: show what the server said last time at once, then ask it again quietly.
+        val fromPhone = !had && try {
+            state = Load.Ready(withContext(com.floe.app.api.FromPhoneOnly) { latest() })
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (had) refreshing = true else if (!fromPhone) state = Load.Loading
         try {
             state = Load.Ready(latest())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val message = e.message ?: "Something went wrong."
-            if (had) app.say(message) else state = Load.Failed(message)
+            // Offline with something kept: keep showing it without complaint.
+            if (had) app.say(message) else if (!fromPhone) state = Load.Failed(message)
         } finally {
             refreshing = false
         }
