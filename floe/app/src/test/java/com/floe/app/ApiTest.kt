@@ -50,7 +50,7 @@ class ApiTest {
             url,
         )
         assertTrue(s.streamUrl("9", 0).endsWith("&id=9&format=raw"))
-        assertTrue(s.streamUrl("9", 128).endsWith("&id=9&maxBitRate=128&format=mp3"))
+        assertTrue(s.streamUrl("9", 128).endsWith("&id=9&maxBitRate=128&format=mp3&estimateContentLength=true"))
         assertTrue(s.coverUrl("al-1", 300).endsWith("&id=al-1&size=300"))
         val hex = Server.withHexPassword("nas", "bob", "pw")
         assertTrue(hex.authQuery().startsWith("u=bob&p=enc:7077&v="))

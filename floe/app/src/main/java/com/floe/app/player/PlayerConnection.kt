@@ -118,7 +118,10 @@ class PlayerConnection(
 
     fun next() = withPlayer { it.seekToNext() }
     fun previous() = withPlayer { it.seekToPrevious() }
-    fun seekTo(ms: Long) = withPlayer { it.seekTo(ms) }
+    fun seekTo(ms: Long) = withPlayer { c ->
+        if (c.isCurrentMediaItemSeekable) c.seekTo(ms)
+        else (context.applicationContext as? com.floe.app.FloeApp)?.say("Can't skip through this song: the server didn't say how long its stream is")
+    }
     fun skipTo(index: Int) = withPlayer { c ->
         if (index in 0 until c.mediaItemCount) {
             c.seekToDefaultPosition(index)

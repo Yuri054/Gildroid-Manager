@@ -33,11 +33,12 @@ data class Server(
 
     /**
      * A song's audio. [maxBitRate] 0 streams the file as it is; otherwise the server
-     * converts it to MP3 at no more than that many kbps.
+     * converts it to MP3 at no more than that many kbps, and estimates its length so the
+     * player can seek in it (a converted stream otherwise has none).
      */
     fun streamUrl(id: String, maxBitRate: Int): String = buildString {
         append(url).append("/rest/stream?").append(authQuery()).append("&id=").append(enc(id))
-        if (maxBitRate > 0) append("&maxBitRate=").append(maxBitRate).append("&format=mp3")
+        if (maxBitRate > 0) append("&maxBitRate=").append(maxBitRate).append("&format=mp3&estimateContentLength=true")
         else append("&format=raw")
     }
 
