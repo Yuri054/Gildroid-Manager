@@ -13,10 +13,20 @@ val BITRATES = listOf(0, 320, 256, 192, 128, 96)
 
 fun bitrateLabel(kbps: Int) = if (kbps == 0) "Original" else "$kbps kbps"
 
-/** How much music to keep on the phone as it plays, in MB. */
-val CACHE_SIZES = listOf(256, 512, 1024, 2048, 4096, 8192)
+/** How much music to keep on the phone as it plays, in MB; [CACHE_ALL] keeps as much as fits. */
+val CACHE_SIZES = listOf(256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 0)
+const val CACHE_ALL = 0
 
-fun cacheLabel(mb: Int) = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB"
+/** Free space "as much as fits" always leaves on the phone. */
+const val CACHE_RESERVE_BYTES = 1024L * 1024 * 1024
+
+fun cacheLabel(mb: Int) = if (mb == CACHE_ALL) "As much as fits" else sizeLabel(mb)
+
+fun sizeLabel(mb: Int) = when {
+    mb < 1024 -> "$mb MB"
+    mb % 1024 == 0 -> "${mb / 1024} GB"
+    else -> "%.1f GB".format(mb / 1024f)
+}
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("floe", Context.MODE_PRIVATE)

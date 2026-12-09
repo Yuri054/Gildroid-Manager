@@ -14,7 +14,10 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.floe.app.api.StarKind
 import com.floe.app.api.Subsonic
+import com.floe.app.data.CACHE_ALL
+import com.floe.app.data.CACHE_RESERVE_BYTES
 import com.floe.app.data.QueueStore
+import com.floe.app.player.FreeSpaceEvictor
 import com.floe.app.data.Settings
 import com.floe.app.player.PlayerConnection
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +47,10 @@ class FloeApp : Application(), ImageLoaderFactory {
     val musicCache: SimpleCache by lazy {
         SimpleCache(
             File(filesDir, "music"),
-            LeastRecentlyUsedCacheEvictor(settings.cacheMb.value * 1024L * 1024L),
+            settings.cacheMb.value.let { mb ->
+                if (mb == CACHE_ALL) FreeSpaceEvictor(filesDir, CACHE_RESERVE_BYTES)
+                else LeastRecentlyUsedCacheEvictor(mb * 1024L * 1024L)
+            },
             StandaloneDatabaseProvider(this),
         )
     }

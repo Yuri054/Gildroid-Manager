@@ -64,6 +64,8 @@ import com.floe.app.data.CACHE_SIZES
 import com.floe.app.data.ThemeMode
 import com.floe.app.data.bitrateLabel
 import com.floe.app.data.cacheLabel
+import com.floe.app.data.CACHE_ALL
+import com.floe.app.data.sizeLabel
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.SectionHeader
@@ -156,8 +158,9 @@ fun SettingsScreen() {
                 headlineContent = { Text("Keep played music on the phone") },
                 supportingContent = {
                     Text(
-                        "Up to ${cacheLabel(cacheMb)}, so songs play again without the network" +
-                            (if (used >= 0) ". Using ${cacheLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
+                        (if (cacheMb == CACHE_ALL) "As much as fits, leaving 1 GB free" else "Up to ${cacheLabel(cacheMb)}") +
+                            ", so songs play again without the network" +
+                            (if (used >= 0) ". Using ${sizeLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
                             (if (cacheChanged) ". The new size applies next time Floe starts" else ""),
                     )
                 },
@@ -232,7 +235,7 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) 
         onDismissRequest = { onChoose(null) },
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { option ->
                     Row(
                         Modifier

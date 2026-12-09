@@ -42,7 +42,7 @@ installed and updated with [Gildroid Manager](../).
   minutes or at the end of the song) and the queue, which can be reordered, trimmed or
   saved as a playlist.
 - **Caching**: songs are kept on the phone as they play (`CacheDataSource` over a
-  `SimpleCache`, least recently played going first, 256 MB to 8 GB, 1 GB by default),
+  `SimpleCache`, least recently played going first, 256 MB to 64 GB or as much as fits while leaving 1 GB free (`player/FreeSpaceEvictor.kt`), 1 GB by default),
   keyed by song and quality rather than address, so they play again without the
   network. Covers are cached by Coil.
 - **Quality**: separate settings for Wi-Fi and mobile data (metered connections).
