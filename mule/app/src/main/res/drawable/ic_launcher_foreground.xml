@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A guitar pick with a horseshoe cut through it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,83 C46,79 29,61 29,43 C29,32 40,27 54,27 C68,27 79,32 79,43 C79,61 62,79 54,83 Z M60.81,38.20 A14.5,14.5 0 1 1 47.19,38.20 L50.01,43.49 A8.5,8.5 0 1 0 57.99,43.49 Z M63.27,46.14 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M63.66,54.93 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M58.25,61.15 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M47.45,61.15 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M42.04,54.93 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z M42.43,46.14 a1.15,1.15 0 1 0 2.30,0 a1.15,1.15 0 1 0 -2.30,0 Z" />
+</vector>

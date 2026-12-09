@@ -36,8 +36,13 @@ tap_text() {
 }
 
 shot today
-# Write in today's entry (the text area sits below the prompt card).
-tap 50 55
+# Write in today's entry: tap its placeholder, found by name, since a blind tap can land on
+# the photo button on a small screen and open the camera instead.
+b=$(bounds_of "Start writing…" || bounds_of "Write whatever's on your mind…") && {
+  set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
+} || tap 50 55
+# If something else came to the front anyway (a camera app's first-run prompt), leave it.
+dump | grep -q "package=\"$PKG\"" || { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 adb shell input text "Testing%sScribidib%son%sthe%semulator"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
 shot written

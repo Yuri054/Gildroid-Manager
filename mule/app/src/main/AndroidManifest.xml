@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The tuner, the pitch finder and recording riffs. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!--
+      Video riffs are filmed by the phone's camera app, which saves them straight into Mule,
+      so Mule itself never needs the camera permission.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
+    </queries>
+
+    <!-- Only the Gildroid apps (signed with the same key) may read your progress. -->
+    <permission
+        android:name="io.github.yuri054.gildroid.READ_PROGRESS"
+        android:protectionLevel="signature" />
+
+    <application
+        android:name=".MuleApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.Mule">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hands the camera app a file for a video riff, and shares riffs. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Your practice streak (numbers only), for Gildroid Home's progress page. -->
+        <provider
+            android:name=".data.ProgressProvider"
+            android:authorities="${applicationId}.progress"
+            android:exported="true"
+            android:readPermission="io.github.yuri054.gildroid.READ_PROGRESS" />
+    </application>
+</manifest>
