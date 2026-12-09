@@ -141,7 +141,7 @@ jobs:
           docker pull -q deluan/navidrome:latest
           ff() { docker run --rm -v "$PWD/music:/music" --entrypoint ffmpeg deluan/navidrome:latest -hide_banner -loglevel error "$@"; }
           for i in 1 2 3; do
-            ff -f lavfi -i "sine=frequency=$((220 * i)):duration=40" -ac 2 -b:a 128k \
+            ff -f lavfi -i "sine=frequency=$((220 * i)):duration=240" -ac 2 -b:a 128k \
               -metadata title="Song $i" -metadata artist="Test Artist" -metadata album_artist="Test Artist" \
               -metadata album="Test Album" -metadata track="$i" -metadata date=2024 -metadata genre="Ambient" \
               "/music/Test Artist/Test Album/0$i - Song $i.mp3"

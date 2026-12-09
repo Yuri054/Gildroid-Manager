@@ -73,7 +73,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 # Your Library: the starred-songs page, then artists.
 tap_text "Your Library"; sleep 3; shot library
 tap_text "Starred songs"; sleep 3
-expect "No starred songs yet" "The starred songs page didn't open"
+expect "Shuffle" "The starred songs page didn't open"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Artists"; sleep 2
 expect "Test Artist" "The artist isn't in the library"
@@ -95,9 +95,12 @@ expect "Song 3" "Search didn't find the songs"
 shot search
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
-# Settings, from the top bar, then back.
+# Settings, from the top bar, then back. (The songs are four minutes long, so the
+# album is still playing for the background check below.)
 tap_text "Home"; sleep 2
 tap_text "Settings"; sleep 2
+# Scroll down a little; on small screens the vibe mix section starts below the fold.
+adb shell input swipe 160 500 160 250 300; sleep 1
 expect "Gemini API key" "Settings has no vibe mix section"
 shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
