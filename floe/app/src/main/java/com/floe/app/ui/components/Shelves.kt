@@ -76,7 +76,7 @@ fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = n
         }
     }
     item(key = "shelf-r-$key") {
-        LazyRow(contentPadding = PaddingValues(horizontal = 10.dp), content = content)
+        LazyRow(contentPadding = PaddingValues(horizontal = if (LocalFloeStyle.current.layout.listHeader == "find") 8.dp else 10.dp), content = content)
     }
 }
 
@@ -138,10 +138,14 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = if (LocalFloeStyle.current.layout.listHeader == "find") 8.dp else 10.dp),
         )
     }
 }
+
+/** How wide a shelf's cards are: Encore's covers are 156dp across, as Spotify's are. */
+@Composable
+fun shelfCardWidth(): androidx.compose.ui.unit.Dp = if (LocalFloeStyle.current.layout.listHeader == "find") 172.dp else 150.dp
 
 /** How tall Home's quick tiles are (their covers are square at this size). */
 @Composable
@@ -300,10 +304,11 @@ fun Modifier.card(onClick: () -> Unit, press: Modifier? = null): Modifier =
             .then(press ?: Modifier.clickable(onClick = onClick))
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
     } else {
+        // Encore, measured against Spotify: 16dp between cards.
         this
             .clip(MaterialTheme.shapes.medium)
             .then(press ?: Modifier.clickable(onClick = onClick))
-            .padding(6.dp)
+            .padding(if (LocalFloeStyle.current.layout.listHeader == "find") 8.dp else 6.dp)
     }
 
 /** A list row's frame: a rounded card when the theme asks for card rows ([ThemeSpec.Layout.rows]). */

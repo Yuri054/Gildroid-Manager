@@ -152,7 +152,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     val output = com.floe.app.player.rememberOutputDevice()
                     Column(Modifier.weight(1f)) {
                         if (output.isPhone || state.error != null) {
-                            Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (deep) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 state.error ?: song.artist,
                                 style = MaterialTheme.typography.bodySmall,
@@ -164,7 +164,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                             // Playing on headphones, a car or a speaker: the song and artist on one line, and where under it.
                             Text(
                                 androidx.compose.ui.text.buildAnnotatedString {
-                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(song.title) }
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = if (deep) FontWeight.Bold else FontWeight.SemiBold)) { append(song.title) }
                                     withStyle(androidx.compose.ui.text.SpanStyle(color = content.copy(alpha = 0.75f))) { append(" • " + song.artist) }
                                 },
                                 style = MaterialTheme.typography.bodyMedium,

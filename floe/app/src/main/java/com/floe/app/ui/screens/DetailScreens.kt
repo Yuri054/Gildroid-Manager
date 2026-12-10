@@ -576,7 +576,7 @@ fun AlbumScreen(id: String) {
             }
             if (page.more.isNotEmpty()) {
                 shelf("more", "More by ${album.artist}", onShowAll = album.artistId?.let { a -> { nav.artist(a) } }) {
-                    items(page.more, key = { it.id }) { AlbumCard(it, width = 150.dp) }
+                    items(page.more, key = { it.id }) { AlbumCard(it, width = com.floe.app.ui.components.shelfCardWidth()) }
                 }
             }
         }

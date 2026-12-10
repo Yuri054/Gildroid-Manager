@@ -311,7 +311,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         if (fade) {
                             // A compact bar of plain icons and small labels, on the fade.
-                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp)) {
+                            // Measured against Spotify: a shorter bar, its labels close above the system bar.
+                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
                                     val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -321,10 +322,10 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                             .fillMaxHeight()
                                             .selectable(selected = selected, role = Role.Tab) { stack.clear(); stack.add(tab.route) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
+                                        verticalArrangement = Arrangement.Bottom,
                                     ) {
                                         Icon(if (selected) tab.lineSelectedIcon else tab.lineIcon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-                                        Spacer(Modifier.height(3.dp))
+                                        Spacer(Modifier.height(1.dp))
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }

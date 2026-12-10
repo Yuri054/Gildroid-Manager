@@ -65,6 +65,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.PlaylistCard
 import com.floe.app.ui.components.QuickTile
+import com.floe.app.ui.components.shelfCardWidth
 import com.floe.app.ui.components.quickTileHeight
 import com.floe.app.ui.components.rememberLoader
 import kotlinx.coroutines.currentCoroutineContext
@@ -152,12 +153,12 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         if (layout.chipsHeader) {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 16.dp),
+                // Measured against Spotify: a lower bar, a 32dp picture 12dp from the first chip.
+                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Avatar()
-                Spacer(Modifier.width(4.dp))
+                Box(Modifier.padding(end = 4.dp)) { Avatar(size = 32.dp) }
                 HomeFilter.entries.forEach { f -> Pill(f.label, selected = filter == f) { filter = f } }
             }
         } else Row(
@@ -215,7 +216,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     if (albums) albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
-                            items(d.playlists, key = { it.id }) { PlaylistCard(it, width = 150.dp) }
+                            items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }
                         }
                     }
                     if (albums) {
@@ -236,7 +237,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: String, title: String, albums: List<Album>, onShowAll: () -> Unit) {
     if (albums.isEmpty()) return
     shelf(key, title, onShowAll) {
-        items(albums, key = { it.id }) { AlbumCard(it, width = 150.dp) }
+        items(albums, key = { it.id }) { AlbumCard(it, width = shelfCardWidth()) }
     }
 }
 

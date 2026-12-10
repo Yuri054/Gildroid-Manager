@@ -105,7 +105,8 @@ fun tabTitleStyle(): androidx.compose.ui.text.TextStyle =
 @Composable
 fun shelfTitleStyle(): androidx.compose.ui.text.TextStyle =
     if (LocalFloeStyle.current.layout.initialAvatar) {
-        MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+        // Measured against Spotify: about 21sp, bold.
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp)
     } else {
         MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
@@ -117,9 +118,9 @@ fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .background(if (selected) scheme.primary else if (LocalFloeStyle.current.layout.listHeader == "find") scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = if (LocalFloeStyle.current.layout.listHeader == "find") 16.dp else 14.dp, vertical = 7.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
     }
