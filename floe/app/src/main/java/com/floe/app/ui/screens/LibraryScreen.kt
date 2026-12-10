@@ -190,9 +190,9 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
                         if (grid) {
-                            CoverCard("Favorite songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, null, it, shape = MaterialTheme.shapes.medium) }
+                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Favorite songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, 56.dp) }
+                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, 56.dp) }
                         }
                     }
                 }
@@ -203,7 +203,7 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     }
                 } else if (entries.isEmpty() && starredCount == 0) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Empty("Make it yours", "Add albums, artists and songs to your favorites, or make playlists, and they'll gather here.")
+                        Empty("Make it yours", "Like albums, artists and songs, or make playlists, and they'll gather here.")
                     }
                 }
             }

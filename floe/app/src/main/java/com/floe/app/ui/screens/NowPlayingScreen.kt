@@ -188,7 +188,7 @@ fun NowPlayingScreen() {
             FilledTonalIconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
                 Icon(
                     if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (isStarred) "Remove from favorites" else "Add to favorites",
+                    contentDescription = if (isStarred) "Unlike" else "Like",
                     tint = if (isStarred) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }

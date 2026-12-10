@@ -129,7 +129,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         )
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
-                        Icon(if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = if (isStarred) "Remove from favorites" else "Add to favorites")
+                        Icon(if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = if (isStarred) "Unlike" else "Like")
                     }
                     IconButton(onClick = app.player::toggle) {
                         Icon(

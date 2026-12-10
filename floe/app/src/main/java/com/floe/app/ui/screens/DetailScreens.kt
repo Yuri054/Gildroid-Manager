@@ -204,7 +204,7 @@ private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
             if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-            contentDescription = if (isStarred) "Remove the $what from favorites" else "Add the $what to favorites",
+            contentDescription = if (isStarred) "Unlike the $what" else "Like the $what",
             tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -339,7 +339,7 @@ fun ArtistScreen(id: String) {
                                 Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                             }
-                            Text(if (isStarred) "In favorites" else "Favorite")
+                            Text(if (isStarred) "Liked" else "Like")
                         }
                         Box {
                             var more by remember { mutableStateOf(false) }
@@ -519,11 +519,11 @@ fun StarredSongsScreen() {
     PageLoaded(loader) { all ->
         // Songs unstarred here drop out straight away.
         val songs = all.filter { stars[it.id] != false }
-        val source = PlaySource("Your library", "Favorite songs")
-        ScrollPage("Favorite songs") {
+        val source = PlaySource("Your library", "Liked songs")
+        ScrollPage("Liked songs") {
             item(key = "header") {
                 CollectionHeader(
-                    null, "Favorite songs", plural(songs.size, "song"),
+                    null, "Liked songs", plural(songs.size, "song"),
                     by = app.settings.server.value?.user,
                     cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
                 )
@@ -532,7 +532,7 @@ fun StarredSongsScreen() {
             itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
                 SongRow(song, onClick = { app.player.play(songs, i, source = source) })
             }
-            if (songs.isEmpty()) item { Empty("No favorites yet", "Tap the heart on a song you love and it'll be here.") }
+            if (songs.isEmpty()) item { Empty("No liked songs yet", "Tap the heart on a song you love and it'll be here.") }
         }
     }
 }

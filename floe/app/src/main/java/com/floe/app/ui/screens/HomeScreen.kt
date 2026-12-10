@@ -70,8 +70,8 @@ fun playStarred(app: FloeApp) {
     val api = app.api ?: return
     app.scope.launch {
         runCatching { api.starred().songs }
-            .onSuccess { if (it.isEmpty()) app.say("Add songs to your favorites and they'll play here.") else app.player.play(it, shuffle = true, source = PlaySource("Your library", "Favorite songs")) }
-            .onFailure { app.say(it.message ?: "Couldn't load your favorites.") }
+            .onSuccess { if (it.isEmpty()) app.say("Like songs and they'll play here.") else app.player.play(it, shuffle = true, source = PlaySource("Your library", "Liked songs")) }
+            .onFailure { app.say(it.message ?: "Couldn't load your liked songs.") }
     }
 }
 
@@ -133,7 +133,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
-                            add(Tile("Favorite songs", Icons.Rounded.Favorite, null) { playStarred(app) })
+                            add(Tile("Liked songs", Icons.Rounded.Favorite, null) { playStarred(app) })
                             add(Tile("Shuffle all", Icons.Rounded.Shuffle, null) { shuffleAll(app) })
                             if (vibeReady.isNotEmpty()) add(Tile("Vibe mix", Icons.Rounded.AutoAwesome, null) { nav.vibe() })
                             quick.forEach { a -> add(Tile(a.name, null, a.coverArt) { nav.album(a.id) }) }

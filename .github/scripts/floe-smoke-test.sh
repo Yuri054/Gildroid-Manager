@@ -99,7 +99,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 
 # Your Library: the starred-songs page, then artists.
 tap_text "Your Library"; sleep 3; shot library
-tap_text "Favorite songs"; sleep 3
+tap_text "Liked songs"; sleep 3
 expect "Shuffle" "The starred songs page didn't open"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Artists"; sleep 2

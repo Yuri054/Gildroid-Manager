@@ -130,7 +130,7 @@ fun SongRow(
             val sub = if (showAlbum && song.album.isNotEmpty()) "${song.artist} · ${song.album}" else song.artist
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isStarred) {
-                    Icon(Icons.Rounded.Favorite, contentDescription = "Favorite", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.Favorite, contentDescription = "Liked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
@@ -193,7 +193,7 @@ fun SongSheet(
             SheetItem("Add to a playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { addTo = true }
             if (single != null) {
                 val isStarred = starred(single.id, single.starred)
-                SheetItem(if (isStarred) "Remove from favorites" else "Add to favorites", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
+                SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                     close { app.setStarred(single.id, StarKind.SONG, !isStarred) }
                 }
                 single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }

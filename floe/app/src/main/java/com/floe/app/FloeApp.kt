@@ -75,7 +75,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    /** Short notes for the user ("Added to the queue", "Couldn't add that to favorites"). */
+    /** Short notes for the user ("Added to the queue", "Couldn't like that"). */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
     fun say(message: String) { _messages.tryEmit(message) }
 
@@ -89,7 +89,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         scope.launch {
             runCatching { api.setStarred(id, kind, starred) }.onFailure { e ->
                 _stars.update { it + (id to !starred) }
-                say(e.message ?: "Couldn't change your favorites.")
+                say(e.message ?: "Couldn't change the like.")
             }
         }
     }
