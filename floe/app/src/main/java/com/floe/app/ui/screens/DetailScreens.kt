@@ -134,6 +134,7 @@ import com.floe.app.ui.components.SongRow
 import com.floe.app.ui.components.SongSheet
 import com.floe.app.ui.components.coverGradient
 import com.floe.app.ui.components.formatLength
+import com.floe.app.ui.components.releaseText
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.rememberLoader
 import com.floe.app.ui.components.shelf
@@ -517,12 +518,13 @@ fun AlbumScreen(id: String) {
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
         val encore = shuffleToggle()
+        val extra by app.settings.extraDetails.collectAsState()
         // Encore: the album's menu sits in the bar, in a round button, as on Spotify.
         ScrollPage(album.name, coverArt = album.coverArt, barActions = { if (encore) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the album") { menu = true } }) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
-                    listOfNotNull("Album", album.year?.toString()).joinToString(if (encore) " • " else " · "),
+                    listOfNotNull("Album", album.year?.toString(), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
                     byCoverArt = album.artistId?.let { "ar-$it" },
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
@@ -559,12 +561,18 @@ fun AlbumScreen(id: String) {
             }
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
             item(key = "footer") {
-                Text(
-                    listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp),
-                )
+                // As on Spotify: the full release date, when the server has it, over the count and length.
+                Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
+                    val released = releaseText(album.releaseDate, album.year)
+                    if (released != null && (extra || album.releaseDate?.contains('-') == true)) {
+                        Text(released, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Text(
+                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(if (encore) ", " else " · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (page.more.isNotEmpty()) {
                 shelf("more", "More by ${album.artist}", onShowAll = album.artistId?.let { a -> { nav.artist(a) } }) {

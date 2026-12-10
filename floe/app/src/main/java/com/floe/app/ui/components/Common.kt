@@ -190,6 +190,18 @@ fun formatLength(seconds: Int): String {
     return if (m >= 60) "${m / 60} hr ${m % 60} min" else "$m min"
 }
 
+/** An album's release date for reading: "12 September 2008", "September 2008" or "2008". */
+fun releaseText(date: String?, year: Int?): String? {
+    val parts = date?.split("-")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+    if (parts.isEmpty()) return year?.toString()
+    val month = parts.getOrNull(1)?.let { java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) }
+    return when {
+        month == null -> "${parts[0]}"
+        parts.size < 3 -> "$month ${parts[0]}"
+        else -> "${parts[2]} $month ${parts[0]}"
+    }
+}
+
 fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
 /** An album cover from the server, with a note in its place until it loads (or if there's none). */

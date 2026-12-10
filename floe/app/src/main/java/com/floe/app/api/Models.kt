@@ -80,6 +80,8 @@ data class Album(
     /** When it was added to the server, and when you starred it (ISO 8601, so they sort as text). */
     val created: String = "",
     val starredAt: String = "",
+    /** The release date as far as the server knows it ("2008", "2008-09" or "2008-09-12"; OpenSubsonic). */
+    val releaseDate: String? = null,
 ) {
     companion object {
         fun from(o: JSONObject): Album = Album(
@@ -95,6 +97,17 @@ data class Album(
             starred = o.has("starred"),
             created = o.optString("created"),
             starredAt = o.optString("starred"),
+            releaseDate = o.optJSONObject("releaseDate")?.let { d ->
+                val y = d.optInt("year")
+                val m = d.optInt("month")
+                val day = d.optInt("day")
+                when {
+                    y <= 0 -> null
+                    m !in 1..12 -> "$y"
+                    day !in 1..31 -> "%d-%02d".format(y, m)
+                    else -> "%d-%02d-%02d".format(y, m, day)
+                }
+            },
         ).also { AlbumCovers.note(it.id, it.coverArt) }
     }
 }

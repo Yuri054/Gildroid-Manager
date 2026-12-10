@@ -442,6 +442,14 @@ fun SettingsScreen() {
                         modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
                     )
                 }
+                val extraDetails by settings.extraDetails.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Extra details") },
+                    supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
+                    leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                    trailingContent = { Switch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
+                    modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
+                )
                 ListItem(
                     headlineContent = { Text("Import a theme") },
                     supportingContent = { Text("Use a Floe theme file") },

@@ -118,6 +118,11 @@ class Settings(context: Context) {
     val keepStats: StateFlow<Boolean> = _keepStats.asStateFlow()
     fun setKeepStats(on: Boolean) { prefs.edit().putBoolean("keep_stats", on).apply(); _keepStats.value = on }
 
+    private val _extraDetails = MutableStateFlow(prefs.getBoolean("extra_details", false))
+    /** More about each song and album: lengths on song rows, and a details list in song menus. */
+    val extraDetails: StateFlow<Boolean> = _extraDetails.asStateFlow()
+    fun setExtraDetails(on: Boolean) { prefs.edit().putBoolean("extra_details", on).apply(); _extraDetails.value = on }
+
     private val _searchWorld = MutableStateFlow(prefs.getBoolean("search_world", true))
     /** Search also asks MusicBrainz, to show songs your server doesn't have, to open in Spotify. */
     val searchWorld: StateFlow<Boolean> = _searchWorld.asStateFlow()

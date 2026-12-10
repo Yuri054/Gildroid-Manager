@@ -107,6 +107,8 @@ fun SongRow(
     var savedIn by remember { mutableStateOf(false) }
     val isStarred = starred(song.id, song.starred)
     val inPlaylists by app.inPlaylists.collectAsState()
+    // Encore leaves the length off, as Spotify does, unless extra details are on.
+    val extra by app.settings.extraDetails.collectAsState()
     LaunchedEffect(showSaved) { if (showSaved) app.loadInPlaylists() }
     // Saved: liked, or in one of your own playlists.
     val saved = isStarred || inPlaylists?.get(song.id).isNullOrEmpty() == false
@@ -154,7 +156,7 @@ fun SongRow(
             val sub = if (withAlbum) "${song.artist} · ${song.album}" else song.artist
             // Encore, as on Spotify: the artist alone, a little larger (13sp).
             Text(
-                if (encore) sub else listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                if (encore && !extra) sub else listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
                 style = if (encore) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -183,6 +185,35 @@ fun SavedTick(title: String, onClick: () -> Unit) {
 }
 
 class SheetAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
+@Composable
+private fun SongDetails(song: Song) {
+    // Extra details: everything the server says about the song, a line each.
+    val added = song.created.take(10).takeIf { it.length == 10 }?.let { d ->
+        runCatching {
+            java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+        }.getOrNull()
+    }
+    val lines = listOfNotNull(
+        song.album.takeIf { it.isNotEmpty() }?.let { "Album" to it },
+        song.track?.let { t -> "Track" to (if (song.disc != null && song.disc > 0) "$t (disc ${song.disc})" else "$t") },
+        song.duration.takeIf { it > 0 }?.let { "Length" to formatTime(it * 1000L) },
+        song.year?.let { "Year" to it.toString() },
+        song.genre?.let { "Genre" to it },
+        listOfNotNull(song.suffix?.uppercase(), song.bitRate?.let { "$it kbps" }).takeIf { it.isNotEmpty() }?.let { "Format" to it.joinToString(" · ") },
+        song.playCount.takeIf { it > 0 }?.let { "Plays" to it.toString() },
+        added?.let { "Added" to it },
+    )
+    if (lines.isEmpty()) return
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        lines.forEach { (label, value) ->
+            Row(Modifier.padding(vertical = 2.dp)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+                Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /**
  * What you can do with [songs]: play next, add to the queue or a playlist, and, for a
@@ -222,6 +253,10 @@ fun SongSheet(
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
+            }
+            if (single != null) {
+                val extra by app.settings.extraDetails.collectAsState()
+                if (extra) SongDetails(single)
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay) {
