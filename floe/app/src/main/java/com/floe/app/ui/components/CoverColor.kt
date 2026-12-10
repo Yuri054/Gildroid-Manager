@@ -36,7 +36,7 @@ fun rememberCoverColor(coverArt: String?): Color? {
         if (coverArt == null || color != null) return@LaunchedEffect
         val server = app.settings.server.value ?: return@LaunchedEffect
         val request = ImageRequest.Builder(context)
-            .data(app.artwork.of(coverArt) ?: server.coverUrl(coverArt, COVER_SMALL))
+            .data(app.artwork.of(coverArt)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) ?: server.coverUrl(coverArt, COVER_SMALL))
             .size(120)
             .allowHardware(false)
             .build()

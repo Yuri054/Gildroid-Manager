@@ -30,7 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -190,9 +190,9 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
                         if (grid) {
-                            CoverCard("Starred songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Star, null, it, shape = MaterialTheme.shapes.medium) }
+                            CoverCard("Favorite songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Starred songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Star, 56.dp) }
+                            LibraryRow("Favorite songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, 56.dp) }
                         }
                     }
                 }
@@ -203,7 +203,7 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     }
                 } else if (entries.isEmpty() && starredCount == 0) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Empty("Make it yours", "Star albums, artists and songs, or make playlists, and they'll gather here.")
+                        Empty("Make it yours", "Add albums, artists and songs to your favorites, or make playlists, and they'll gather here.")
                     }
                 }
             }

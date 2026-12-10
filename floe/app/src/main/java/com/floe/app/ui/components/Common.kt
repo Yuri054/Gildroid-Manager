@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.floe.app.api.ArtworkSources
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,10 +129,19 @@ fun Cover(
             modifier = Modifier.fillMaxSize(0.4f),
         )
         if (server != null && coverArt != null) {
+            // A picked picture first (a smaller copy, then as picked), then the server's, so a
+            // picture that won't load never leaves the cover empty.
+            val tries = remember(picked, coverArt, ask, server) {
+                // The size asked for, then the sizes Save all covers keeps, in case that one can't be had.
+                (listOfNotNull(picked?.let(ArtworkSources::wikimediaSized), picked) +
+                    listOf(ask, COVER_LARGE, COVER_SMALL).map { server.coverUrl(coverArt, it) }).distinct()
+            }
+            var at by remember(tries) { mutableIntStateOf(0) }
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(picked ?: server.coverUrl(coverArt, ask)).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(tries[at]).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { if (at < tries.lastIndex) at++ },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -144,7 +154,8 @@ const val COVER_LARGE = 600
 
 fun coverSize(px: Int): Int = when {
     px <= COVER_SMALL -> COVER_SMALL
-    px <= COVER_LARGE -> COVER_LARGE
+    // Up to half again as big, the saved 600 still looks sharp; only the biggest covers need more.
+    px <= COVER_LARGE * 3 / 2 -> COVER_LARGE
     else -> 1200
 }
 

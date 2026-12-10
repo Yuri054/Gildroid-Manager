@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
@@ -50,7 +50,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -170,7 +170,9 @@ fun NowPlayingScreen() {
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
+                    modifier = Modifier
+                        .clickable(enabled = song.albumId != null) { song.albumId?.let(nav::album) }
+                        .basicMarquee(),
                 )
                 Text(
                     song.artist,
@@ -185,8 +187,8 @@ fun NowPlayingScreen() {
             val isStarred = starred(song.id, song.starred)
             FilledTonalIconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
                 Icon(
-                    if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (isStarred) "Unstar" else "Star",
+                    if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isStarred) "Remove from favorites" else "Add to favorites",
                     tint = if (isStarred) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }

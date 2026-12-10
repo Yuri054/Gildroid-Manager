@@ -58,9 +58,25 @@ class ArtworkTest {
         val photo = """{"title":"Joni Mitchell","description":"Canadian musician","thumbnail":{"source":"https://upload.wikimedia.org/t.jpg"},"originalimage":{"source":"https://upload.wikimedia.org/o.jpg","width":2000,"height":2500}}"""
         val o = ArtworkSources.wikipediaImage(photo)!!
         assertEquals("https://upload.wikimedia.org/o.jpg", o.url)
-        assertEquals(2000, o.size)
+        assertEquals(960, o.size)
         assertNull(ArtworkSources.wikipediaImage("""{"title":"Logo","originalimage":{"source":"https://upload.wikimedia.org/logo.svg","width":100}}"""))
         assertNull(ArtworkSources.wikipediaImage("""{"title":"No picture"}"""))
+    }
+
+    @Test fun wikimediaOriginalsBecomeCopies() {
+        assertEquals(
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Joni_Mitchell_1983.jpg/960px-Joni_Mitchell_1983.jpg",
+            ArtworkSources.wikimediaSized("https://upload.wikimedia.org/wikipedia/commons/a/ab/Joni_Mitchell_1983.jpg"),
+        )
+        val copy = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/330px-X.jpg"
+        assertEquals(copy, ArtworkSources.wikimediaSized(copy))
+        assertEquals("https://e-cdns-images.dzcdn.net/a.jpg", ArtworkSources.wikimediaSized("https://e-cdns-images.dzcdn.net/a.jpg"))
+        assertEquals("https://upload.wikimedia.org/wikipedia/en/c/cd/Logo.svg", ArtworkSources.wikimediaSized("https://upload.wikimedia.org/wikipedia/en/c/cd/Logo.svg"))
+        // A big photo comes as the copy; a small one as it is.
+        val big = """{"title":"J","originalimage":{"source":"https://upload.wikimedia.org/wikipedia/commons/a/ab/J.jpg","width":3000}}"""
+        assertEquals("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/J.jpg/960px-J.jpg", ArtworkSources.wikipediaImage(big)!!.url)
+        val small = """{"title":"J","originalimage":{"source":"https://upload.wikimedia.org/wikipedia/commons/a/ab/J.jpg","width":800}}"""
+        assertEquals("https://upload.wikimedia.org/wikipedia/commons/a/ab/J.jpg", ArtworkSources.wikipediaImage(small)!!.url)
     }
 
     @Test fun interleaveTakesTurns() {

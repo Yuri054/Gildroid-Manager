@@ -29,11 +29,11 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -130,7 +130,7 @@ fun SongRow(
             val sub = if (showAlbum && song.album.isNotEmpty()) "${song.artist} · ${song.album}" else song.artist
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isStarred) {
-                    Icon(Icons.Rounded.Star, contentDescription = "Starred", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.Favorite, contentDescription = "Favorite", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
@@ -193,7 +193,7 @@ fun SongSheet(
             SheetItem("Add to a playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { addTo = true }
             if (single != null) {
                 val isStarred = starred(single.id, single.starred)
-                SheetItem(if (isStarred) "Unstar" else "Star", if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline) {
+                SheetItem(if (isStarred) "Remove from favorites" else "Add to favorites", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                     close { app.setStarred(single.id, StarKind.SONG, !isStarred) }
                 }
                 single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }

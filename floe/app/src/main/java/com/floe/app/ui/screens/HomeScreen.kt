@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,8 +70,8 @@ fun playStarred(app: FloeApp) {
     val api = app.api ?: return
     app.scope.launch {
         runCatching { api.starred().songs }
-            .onSuccess { if (it.isEmpty()) app.say("Star songs and they'll play here.") else app.player.play(it, shuffle = true, source = PlaySource("Your library", "Starred songs")) }
-            .onFailure { app.say(it.message ?: "Couldn't load your starred songs.") }
+            .onSuccess { if (it.isEmpty()) app.say("Add songs to your favorites and they'll play here.") else app.player.play(it, shuffle = true, source = PlaySource("Your library", "Favorite songs")) }
+            .onFailure { app.say(it.message ?: "Couldn't load your favorites.") }
     }
 }
 
@@ -133,7 +133,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
-                            add(Tile("Starred songs", Icons.Rounded.Star, null) { playStarred(app) })
+                            add(Tile("Favorite songs", Icons.Rounded.Favorite, null) { playStarred(app) })
                             add(Tile("Shuffle all", Icons.Rounded.Shuffle, null) { shuffleAll(app) })
                             if (vibeReady.isNotEmpty()) add(Tile("Vibe mix", Icons.Rounded.AutoAwesome, null) { nav.vibe() })
                             quick.forEach { a -> add(Tile(a.name, null, a.coverArt) { nav.album(a.id) }) }

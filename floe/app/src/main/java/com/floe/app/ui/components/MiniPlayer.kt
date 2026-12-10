@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -129,7 +129,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         )
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
-                        Icon(if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline, contentDescription = if (isStarred) "Unstar" else "Star")
+                        Icon(if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = if (isStarred) "Remove from favorites" else "Add to favorites")
                     }
                     IconButton(onClick = app.player::toggle) {
                         Icon(

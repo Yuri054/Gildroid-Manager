@@ -75,7 +75,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    /** Short notes for the user ("Added to the queue", "Couldn't star that"). */
+    /** Short notes for the user ("Added to the queue", "Couldn't add that to favorites"). */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
     fun say(message: String) { _messages.tryEmit(message) }
 
@@ -89,7 +89,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         scope.launch {
             runCatching { api.setStarred(id, kind, starred) }.onFailure { e ->
                 _stars.update { it + (id to !starred) }
-                say(e.message ?: "Couldn't change the star.")
+                say(e.message ?: "Couldn't change your favorites.")
             }
         }
     }
@@ -111,7 +111,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         CrashLog.install(this)
         // Covers lived in the cache folder before 1.0.1, where Android may clear them; they're kept now.
         scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
-        com.floe.app.player.Items.artwork = { artwork.of(it) }
+        com.floe.app.player.Items.artwork = { artwork.of(it)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) }
         com.floe.app.api.ArtworkSources.userAgent = "Floe/${BuildConfig.VERSION_NAME} (Android music player)"
         com.floe.app.api.LyricsSources.userAgent = com.floe.app.api.ArtworkSources.userAgent
         covers.runIfWanted()
@@ -119,6 +119,14 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .crossfade(120)
+        // Wikimedia and others ask apps to name themselves; some refuse a library's default name.
+        .okHttpClient {
+            okhttp3.OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("User-Agent", com.floe.app.api.ArtworkSources.userAgent).build())
+                }
+                .build()
+        }
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.2).build() }
         .diskCache { DiskCache.Builder().directory(filesDir.resolve("covers")).maxSizeBytes(2048L * 1024 * 1024).build() }
         // Cover art doesn't change; keep it however the server marks it.

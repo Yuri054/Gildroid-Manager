@@ -95,7 +95,26 @@ object ArtworkSources {
         val src = original.str("source") ?: return null
         if (src.endsWith(".svg", ignoreCase = true)) return null
         val thumb = o.optJSONObject("thumbnail")?.str("source") ?: src
-        return ArtworkOption(WIKIPEDIA, src, thumb, o.optString("title"), o.optString("description"), original.optInt("width").takeIf { it > 0 })
+        val width = original.optInt("width").takeIf { it > 0 }
+        // Originals can be huge (and slow, or refused); a standard-width copy is plenty for a cover.
+        val url = if (width != null && width > WIKIMEDIA_WIDTH) wikimediaSized(src) else src
+        return ArtworkOption(WIKIPEDIA, url, thumb, o.optString("title"), o.optString("description"), width?.coerceAtMost(WIKIMEDIA_WIDTH))
+    }
+
+    /** A width Wikimedia serves ready-made copies at. */
+    const val WIKIMEDIA_WIDTH = 960
+
+    private val wikimediaOriginal = Regex("""^https://upload\.wikimedia\.org/wikipedia/([^/]+)/([0-9a-f])/([0-9a-f]{2})/([^/]+)$""")
+
+    /**
+     * A Wikimedia original's address turned into its [WIKIMEDIA_WIDTH]-wide copy; anything
+     * else (other sites, copies already, drawings) as it is.
+     */
+    fun wikimediaSized(url: String): String {
+        val m = wikimediaOriginal.matchEntire(url) ?: return url
+        val (wiki, a, ab, name) = m.destructured
+        if (name.endsWith(".svg", ignoreCase = true)) return url
+        return "https://upload.wikimedia.org/wikipedia/$wiki/thumb/$a/$ab/$name/${WIKIMEDIA_WIDTH}px-$name"
     }
 
     private fun String.https() = if (startsWith("http://")) "https://" + removePrefix("http://") else this

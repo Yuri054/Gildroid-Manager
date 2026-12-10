@@ -26,11 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -203,8 +203,8 @@ private fun Actions(
 private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
-            if (isStarred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-            contentDescription = if (isStarred) "Unstar the $what" else "Star the $what",
+            if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = if (isStarred) "Remove the $what from favorites" else "Add the $what to favorites",
             tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -339,7 +339,7 @@ fun ArtistScreen(id: String) {
                                 Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                             }
-                            Text(if (isStarred) "Starred" else "Star")
+                            Text(if (isStarred) "In favorites" else "Favorite")
                         }
                         Box {
                             var more by remember { mutableStateOf(false) }
@@ -519,20 +519,20 @@ fun StarredSongsScreen() {
     PageLoaded(loader) { all ->
         // Songs unstarred here drop out straight away.
         val songs = all.filter { stars[it.id] != false }
-        val source = PlaySource("Your library", "Starred songs")
-        ScrollPage("Starred songs") {
+        val source = PlaySource("Your library", "Favorite songs")
+        ScrollPage("Favorite songs") {
             item(key = "header") {
                 CollectionHeader(
-                    null, "Starred songs", plural(songs.size, "song"),
+                    null, "Favorite songs", plural(songs.size, "song"),
                     by = app.settings.server.value?.user,
-                    cover = { m -> IconCover(Icons.Rounded.Star, null, m, shape = MaterialTheme.shapes.small) },
+                    cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
                 )
             }
             item(key = "actions") { Actions(app, songs, source) }
             itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
                 SongRow(song, onClick = { app.player.play(songs, i, source = source) })
             }
-            if (songs.isEmpty()) item { Empty("No starred songs yet", "Tap the star on a song you love and it'll be here.") }
+            if (songs.isEmpty()) item { Empty("No favorites yet", "Tap the heart on a song you love and it'll be here.") }
         }
     }
 }
