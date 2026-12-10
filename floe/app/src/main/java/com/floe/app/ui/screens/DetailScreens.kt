@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.floe.app.ui.components.coverTint
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.TransformOrigin
@@ -638,14 +640,20 @@ fun PlaylistScreen(id: String) {
                     playlist.coverArt, playlist.name,
                     listOf(plural(detail.songs.size, "song"), formatLength(detail.songs.sumOf { it.duration })).joinToString(" · "),
                     by = playlist.comment.ifEmpty { null },
-                    find = if (find) ({ FindField(query, { query = it }, "Find in playlist") }) else null,
+                    find = if (find) ({
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FindField(query, { query = it }, "Find in playlist", Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            SortButton { sortSheet = true }
+                        }
+                    }) else null,
                     owner = if (find) playlist.owner.ifEmpty { app.settings.server.value?.user } else null,
                 )
             }
             item(key = "actions") {
                 Actions(app, songs, source, leading = {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the playlist") }
-                    IconButton(onClick = { sortSheet = true }) {
+                    if (!find) IconButton(onClick = { sortSheet = true }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.Sort,
                             contentDescription = "Sort by: ${sort.label}",
@@ -677,6 +685,7 @@ fun PlaylistScreen(id: String) {
                 SongRow(
                     song,
                     onClick = { app.player.play(songs, i, source = source) },
+                    modifier = Modifier.animateItem(),
                     extraActions = if (mine) listOf(
                         SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
@@ -701,30 +710,10 @@ fun PlaylistScreen(id: String) {
             )
         }
         if (sortSheet) {
-            ModalBottomSheet(onDismissRequest = { sortSheet = false }) {
-                Text(
-                    "Sort by",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
-                )
-                PlaylistSort.entries.forEach { option ->
-                    val chosen = option == sort
-                    ListItem(
-                        headlineContent = {
-                            Text(option.label, color = if (chosen) MaterialTheme.colorScheme.primary else Color.Unspecified)
-                        },
-                        trailingContent = { if (chosen) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.primary) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable {
-                            sort = option
-                            sortPrefs.edit().putString(id, option.name).apply()
-                            sortSheet = false
-                        },
-                    )
-                }
-                Spacer(Modifier.height(24.dp))
-            }
+            SortSheet(PlaylistSort.entries.map { it.label }, sort.ordinal, onPick = { i ->
+                sort = PlaylistSort.entries[i]
+                sortPrefs.edit().putString(id, sort.name).apply()
+            }, onDismiss = { sortSheet = false })
         }
         if (editing) {
             PlaylistDetailsDialog(playlist.name, playlist.comment, onDismiss = { editing = false }) { name, comment ->
@@ -790,7 +779,7 @@ fun StarredSongsScreen() {
             }
             item(key = "actions") { Actions(app, shown, source) }
             itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
-                SongRow(song, onClick = { app.player.play(shown, i, source = source) })
+                SongRow(song, onClick = { app.player.play(shown, i, source = source) }, modifier = Modifier.animateItem())
             }
             if (songs.isEmpty()) item { Empty("No liked songs yet", "Tap the heart on a song you love and it'll be here.") }
             else if (shown.isEmpty()) item { Empty("Nothing matches", "No liked song has \"${query.trim()}\" in its title, artist or album.") }
@@ -821,8 +810,8 @@ private fun FindHeader(
     onSort: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val glass = Color.White.copy(alpha = 0.14f)
     var sorting by remember { mutableStateOf(false) }
+    if (sorting) SortSheet(sorts, sorts.indexOf(sortLabel), onPick = onSort, onDismiss = { sorting = false })
     Column(
         Modifier
             .fillMaxWidth()
@@ -833,22 +822,7 @@ private fun FindHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             FindField(query, onQuery, hint, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            Box {
-                Box(
-                    Modifier.height(40.dp).clip(MaterialTheme.shapes.small).background(glass).clickable { sorting = true }.padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Sort", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                }
-                DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
-                    sorts.forEachIndexed { i, label ->
-                        DropdownMenuItem(
-                            text = { Text(label, color = if (label == sortLabel) scheme.primary else Color.Unspecified) },
-                            onClick = { onSort(i); sorting = false },
-                        )
-                    }
-                }
-            }
+            SortButton { sorting = true }
         }
         Spacer(Modifier.height(96.dp))
         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -955,4 +929,67 @@ private fun PlaylistDetailsDialog(name: String, comment: String, onDismiss: () -
         confirmButton = { TextButton(onClick = { onSave(newName.trim(), newComment.trim()) }, enabled = newName.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** The Sort button beside a find field. */
+@Composable
+private fun SortButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(40.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Sort", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * The ways to sort a list, in a sheet that rises from the bottom over the dimmed page. Picking
+ * one lets the sheet slide away first, then the songs move into their new places.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Text(
+            "Sort by",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        )
+        options.forEachIndexed { i, label ->
+            val on = i == chosen
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        scope.launch { sheet.hide() }.invokeOnCompletion {
+                            onDismiss()
+                            if (!on) onPick(i)
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (on) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
 }
