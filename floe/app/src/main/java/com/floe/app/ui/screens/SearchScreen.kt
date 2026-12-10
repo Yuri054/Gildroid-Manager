@@ -49,6 +49,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -113,6 +115,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     var results by remember { mutableStateOf<SearchResults?>(null) }
     // Songs whose words match, from the lyrics kept on the phone.
     var lyricHits by remember { mutableStateOf<List<com.floe.app.data.LyricHit>>(emptyList()) }
+    // Songs MusicBrainz knows that the server doesn't have.
+    var worldSongs by remember { mutableStateOf<List<com.floe.app.api.WorldSong>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -142,12 +146,20 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(query) {
         val q = query.trim()
-        if (q.isEmpty()) { results = null; lyricHits = emptyList(); problem = null; return@LaunchedEffect }
+        if (q.isEmpty()) { results = null; lyricHits = emptyList(); worldSongs = emptyList(); problem = null; return@LaunchedEffect }
         delay(300)
         searching = true
         try {
             lyricHits = app.lyricsIndex.search(q)
+            worldSongs = emptyList()
             results = app.api?.search(q)
+            if (app.settings.searchWorld.value) {
+                // After the server's own, so they never hold those up; quietly nothing if it can't be reached.
+                val mine = results?.songs.orEmpty() + lyricHits.map { it.song }
+                worldSongs = runCatching { com.floe.app.api.MusicBrainz.songs(q) }.getOrDefault(emptyList())
+                    .filterNot { com.floe.app.api.MusicBrainz.onServer(it, mine) }
+                    .take(12)
+            }
             problem = null
             // A search you stay on for a moment, that found something, is kept for next time.
             if (results?.isEmpty == false) { searching = false; delay(1_500); keepSearch(q) }
@@ -227,7 +239,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
-            r.isEmpty && lyricHits.isEmpty() -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
+            r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
             else -> {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -252,6 +264,10 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 item(key = "lyrics-h") { ResultsHeader("In the lyrics") }
                                 items(lyricHits.take(4), key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
                             }
+                            if (worldSongs.isNotEmpty()) {
+                                item(key = "world-h") { ResultsHeader("Not on your server") }
+                                items(worldSongs.take(5), key = { "w-" + it.id }) { WorldRow(it) }
+                            }
                             if (r.artists.isNotEmpty()) {
                                 shelf("artists", "Artists") { items(r.artists, key = { it.id }) { ArtistCard(it, width = 130.dp) } }
                             }
@@ -259,8 +275,14 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 shelf("albums", "Albums") { items(r.albums, key = { it.id }) { AlbumCard(it, width = 150.dp) } }
                             }
                         }
-                        Filter.SONGS -> items(r.songs, key = { "s-" + it.id }) { song ->
-                            SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                        Filter.SONGS -> {
+                            items(r.songs, key = { "s-" + it.id }) { song ->
+                                SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                            }
+                            if (worldSongs.isNotEmpty()) {
+                                item(key = "world-h") { ResultsHeader("Not on your server") }
+                                items(worldSongs, key = { "w-" + it.id }) { WorldRow(it) }
+                            }
                         }
                         Filter.LYRICS -> items(lyricHits, key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
                         Filter.ALBUMS -> items(r.albums, key = { "al-" + it.id }) { a ->
@@ -275,7 +297,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     val empty = when (filter) {
-                        Filter.SONGS -> r.songs.isEmpty()
+                        Filter.SONGS -> r.songs.isEmpty() && worldSongs.isEmpty()
                         Filter.ALBUMS -> r.albums.isEmpty()
                         Filter.ARTISTS -> r.artists.isEmpty()
                         Filter.LYRICS -> lyricHits.isEmpty()
@@ -286,6 +308,51 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     } else if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A song your server doesn't have, from MusicBrainz: its cover, title, artist and album, and a
+ * tap opens it in Spotify (a search there for its title and artist), or on Spotify's website.
+ */
+@Composable
+private fun WorldRow(song: com.floe.app.api.WorldSong) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun open() {
+        val q = song.lookup
+        val app = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:" + android.net.Uri.encode(q)))
+        val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com/search/" + android.net.Uri.encode(q)))
+        runCatching { context.startActivity(app) }.onFailure { runCatching { context.startActivity(web) } }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = ::open).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (song.coverUrl != null) {
+                coil.compose.AsyncImage(
+                    model = song.coverUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOf(song.artist, song.album, song.year).filter { it.isNotEmpty() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = ::open) {
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open in Spotify", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

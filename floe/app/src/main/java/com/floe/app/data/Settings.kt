@@ -118,6 +118,11 @@ class Settings(context: Context) {
     val keepStats: StateFlow<Boolean> = _keepStats.asStateFlow()
     fun setKeepStats(on: Boolean) { prefs.edit().putBoolean("keep_stats", on).apply(); _keepStats.value = on }
 
+    private val _searchWorld = MutableStateFlow(prefs.getBoolean("search_world", true))
+    /** Search also asks MusicBrainz, to show songs your server doesn't have, to open in Spotify. */
+    val searchWorld: StateFlow<Boolean> = _searchWorld.asStateFlow()
+    fun setSearchWorld(on: Boolean) { prefs.edit().putBoolean("search_world", on).apply(); _searchWorld.value = on }
+
     private val _lyricsOnline = MutableStateFlow(prefs.getBoolean("lyrics_online", true))
     /** When the server has no lyrics for a song, look on LRCLIB (sends the artist, title, album and length). */
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()

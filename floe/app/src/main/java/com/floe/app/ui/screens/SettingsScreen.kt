@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -308,6 +309,17 @@ fun SettingsScreen() {
                     supportingContent = { Text("Empties Your stats and every Floe Rewind") },
                     leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
                     modifier = Modifier.clickable { dialog = "clear-stats" },
+                )
+            }
+
+            SettingsGroup("Search") {
+                val world by settings.searchWorld.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Songs beyond your server") },
+                    supportingContent = { Text("Search also looks on MusicBrainz and shows songs your server doesn't have, to open in Spotify. Sends what you search for to MusicBrainz") },
+                    leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                    trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
+                    modifier = Modifier.clickable { settings.setSearchWorld(!world) },
                 )
             }
 
