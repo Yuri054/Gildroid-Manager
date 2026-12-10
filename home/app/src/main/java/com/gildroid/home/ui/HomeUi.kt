@@ -127,6 +127,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     // Where the phone, music and browser bar has been moved to, and whether it's held right now.
     val barSpot by settings.barSpot.collectAsStateWithLifecycle()
     val hiddenFamily by settings.hiddenFamily.collectAsStateWithLifecycle()
+    val hiddenProgress by settings.hiddenProgress.collectAsStateWithLifecycle()
     val familySpot by settings.familySpot.collectAsStateWithLifecycle()
     val barApps by settings.barApps.collectAsStateWithLifecycle()
     // Adding an app to the bar: first the app, then its icon. Or changing an added app's icon.
@@ -395,7 +396,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     )
                 } else {
                     ProgressScreen(
-                        progressRows, darkText, simpleIcons, onOpen = ::open,
+                        progressRows?.filter { it.app.packageName !in hiddenProgress }, darkText, simpleIcons, onOpen = ::open,
                         modifier = Modifier.then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier),
                     )
                 }

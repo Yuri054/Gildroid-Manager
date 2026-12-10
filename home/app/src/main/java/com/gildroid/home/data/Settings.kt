@@ -48,6 +48,16 @@ class Settings(context: Context) {
         prefs.edit().putStringSet("hidden_family", now).apply()
     }
 
+    private val _hiddenProgress = MutableStateFlow(prefs.getStringSet("hidden_progress", null).orEmpty().toSet())
+    /** Gildroid apps left off the progress page, by package name; separate from the row's. */
+    val hiddenProgress: StateFlow<Set<String>> = _hiddenProgress.asStateFlow()
+
+    fun setProgressShown(packageName: String, shown: Boolean) {
+        val now = if (shown) _hiddenProgress.value - packageName else _hiddenProgress.value + packageName
+        _hiddenProgress.value = now
+        prefs.edit().putStringSet("hidden_progress", now).apply()
+    }
+
     private val _familySpot = MutableStateFlow(prefs.getInt("family_row", -1).takeIf { it >= 0 })
     /**
      * Which row of the home screen's grid (as BarSpot's rows) the Gildroid apps sit on,

@@ -160,6 +160,7 @@ fun SettingsScreen(
     val hidden by settings.hidden.collectAsStateWithLifecycle()
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showFamilyDialog by rememberSaveable { mutableStateOf(false) }
+    var showProgressDialog by rememberSaveable { mutableStateOf(false) }
     var isDefault by remember { mutableStateOf(isDefaultHome(context)) }
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -316,33 +317,7 @@ fun SettingsScreen(
                     } else null,
                 )
                 if (showFamilyDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showFamilyDialog = false },
-                        title = { Text("Apps in the row") },
-                        text = {
-                            Column(Modifier.verticalScroll(rememberScrollState())) {
-                                if (installedFamily.isEmpty()) Text("Install a Gildroid app and it will show up here.")
-                                installedFamily.forEach { app ->
-                                    val shown = app.packageName !in hiddenFamily
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .toggleable(
-                                                value = shown,
-                                                role = Role.Checkbox,
-                                                onValueChange = { settings.setFamilyShown(app.packageName, it) },
-                                            )
-                                            .padding(vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Checkbox(checked = shown, onCheckedChange = null)
-                                        Text(app.label, modifier = Modifier.padding(start = 16.dp))
-                                    }
-                                }
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { showFamilyDialog = false }) { Text("Done") } },
-                    )
+                    FamilyPicker("Apps in the row", installedFamily, hiddenFamily, settings::setFamilyShown) { showFamilyDialog = false }
                 }
             }
             ListItem(
@@ -352,6 +327,24 @@ fun SettingsScreen(
                 supportingContent = { Text("Swipe left on the home screen for your Gildroid apps' daily streaks") },
                 trailingContent = { Switch(checked = showProgress, onCheckedChange = settings::setShowProgress) },
             )
+            if (showProgress) {
+                val installedFamily = remember(allApps) { Gildroid.installed(allApps, context.packageName) }
+                val hiddenProgress by settings.hiddenProgress.collectAsStateWithLifecycle()
+                ListItem(
+                    modifier = Modifier.clickable { showProgressDialog = true },
+                    leadingContent = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                    headlineContent = { Text("Choose apps") },
+                    supportingContent = {
+                        Text(
+                            if (installedFamily.isEmpty()) "No Gildroid apps installed yet"
+                            else "${installedFamily.count { it.packageName !in hiddenProgress }} of ${installedFamily.size} shown on the progress page",
+                        )
+                    },
+                )
+                if (showProgressDialog) {
+                    FamilyPicker("Apps on the progress page", installedFamily, hiddenProgress, settings::setProgressShown) { showProgressDialog = false }
+                }
+            }
             val barSpot by settings.barSpot.collectAsStateWithLifecycle()
             ListItem(
                 modifier = Modifier.clickable(onClick = onAddToBar),
@@ -683,5 +676,39 @@ private fun PlaceDialog(weather: Weather, onChosen: (Place) -> Unit, onDismiss: 
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A checklist of the installed Gildroid apps: ticked ones show, unticked ones are in [hidden]. */
+@Composable
+private fun FamilyPicker(
+    title: String,
+    installed: List<LaunchableApp>,
+    hidden: Set<String>,
+    onShown: (String, Boolean) -> Unit,
+    onDone: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (installed.isEmpty()) Text("Install a Gildroid app and it will show up here.")
+                installed.forEach { app ->
+                    val shown = app.packageName !in hidden
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = shown, role = Role.Checkbox, onValueChange = { onShown(app.packageName, it) })
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = shown, onCheckedChange = null)
+                        Text(app.label, modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
     )
 }
