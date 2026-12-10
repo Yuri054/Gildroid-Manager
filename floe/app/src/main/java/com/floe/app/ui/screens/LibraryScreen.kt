@@ -220,6 +220,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query: String = "") {
+    val sideMenu = LocalFloeStyle.current.layout.initialAvatar
     val app = LocalFloe.current
     val nav = LocalNav.current
     val loader = rememberLoader {
@@ -249,7 +250,8 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query:
             }.filter { found(query, it.title, it.subtitle) }
                 .let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list.sortedByDescending { it.sortDate } }
             val starredCount = starred?.songs?.size ?: 0
-            val showStats = kind == null && found(query, "Your stats")
+            // With a side menu, your stats live there instead.
+            val showStats = kind == null && !sideMenu && found(query, "Your stats")
             val showLiked = kind == null && found(query, "Liked songs")
             EntryGrid(grid) {
                 if (showStats) {

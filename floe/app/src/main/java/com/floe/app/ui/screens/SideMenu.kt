@@ -32,7 +32,7 @@ import com.floe.app.ui.components.LocalNav
 
 /**
  * What slides in from the left: you at the top (your picture and name, opening Settings), then
- * Floe Rewind, your stats, what you've played lately, and Settings. [close] runs before each goes.
+ * your listening stats, Floe Rewind, what you've played lately, and Settings. [close] runs before each goes.
  */
 @Composable
 fun SideMenu(close: () -> Unit) {
@@ -54,6 +54,7 @@ fun SideMenu(close: () -> Unit) {
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        MenuItem(Icons.Outlined.Insights, "Listening stats", "Top artists, songs and albums") { go(nav::stats) }
         MenuItem(
             Icons.Outlined.AutoAwesome, "Floe Rewind",
             when {
@@ -63,7 +64,6 @@ fun SideMenu(close: () -> Unit) {
             },
             enabled = rewind != null,
         ) { rewind?.let { p -> go { nav.rewind(p.key) } } }
-        MenuItem(Icons.Outlined.Insights, "Your stats", "Top artists, songs and albums") { go(nav::stats) }
         MenuItem(Icons.Outlined.History, "Recently played", null) { go { nav.albums(AlbumList.RECENT.type) } }
         MenuItem(Icons.Outlined.Settings, "Settings", null) { go(nav::settings) }
     }
