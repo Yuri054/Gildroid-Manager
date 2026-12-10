@@ -2,6 +2,9 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -85,18 +88,25 @@ fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Floa
     val layout = LocalFloeStyle.current.layout
     val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
     val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back) }
+    // Themes with find-style list tops have a slimmer bar with a smaller, bold title.
+    val slim = layout.listHeader == "find"
+    val height = if (slim) BarHeightSlim else TopAppBarDefaults.TopAppBarExpandedHeight
     val text: @Composable () -> Unit = {
         Text(
             title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = if (slim) MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold) else LocalTextStyle.current,
             modifier = if (titleAlpha != null) Modifier.graphicsLayer { alpha = titleAlpha() } else Modifier,
         )
     }
     if (centred ?: layout.centered) {
-        CenterAlignedTopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
+        CenterAlignedTopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors, expandedHeight = height)
     } else {
-        TopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
+        TopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors, expandedHeight = height)
     }
 }
+
+/** The slim bar's height. */
+val BarHeightSlim = 56.dp
 
 /** A bar's button: a plain icon, or in a filled circle when the theme asks for that. */
 @Composable

@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.BarHeightSlim
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.floe.app.ui.components.coverTint
@@ -165,11 +166,13 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
     val density = LocalDensity.current
     val dock = remember { DockedPlay() }
     val statusTop = WindowInsets.statusBars.getTop(density)
-    val barBottom = statusTop + with(density) { 64.dp.toPx() }
+    val barBottom = statusTop + with(density) { BarHeightSlim.toPx() }
     val fadeFrom = with(density) { 110.dp.toPx() }
     val fadeOver = with(density) { 50.dp.toPx() }
     val fabSize = with(density) { 56.dp.toPx() }
-    val dockAt = barBottom - with(density) { 12.dp.toPx() }
+    // Docked, the button sits across the bar's lower edge, a little smaller.
+    val dockAt = barBottom
+    val shrinkOver = with(density) { 48.dp.toPx() }
     // How far the bar has filled in: as the bottom of the header, below the title, rises to it.
     val filled by remember(barBottom) {
         derivedStateOf {
@@ -193,7 +196,7 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
         }
     }
     val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
-    val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.35f)
+    val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalDockedPlay provides dock, LocalPageScroll provides state) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
@@ -214,7 +217,15 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
                     .align(Alignment.TopEnd)
                     .padding(end = 16.dp)
                     .offset { IntOffset(0, ((fabAt ?: -10_000f) - fabSize / 2).roundToInt()) }
-                    .graphicsLayer { alpha = if (fabAt == null) 0f else 1f },
+                    .graphicsLayer {
+                        val y = fabAt
+                        alpha = if (y == null) 0f else 1f
+                        // Shrinks as it reaches the bar: from full size to six-sevenths.
+                        val docking = if (y == null) 0f else ((dockAt + shrinkOver - y) / shrinkOver).coerceIn(0f, 1f)
+                        val scale = 1f - docking / 7f
+                        scaleX = scale
+                        scaleY = scale
+                    },
             ) {
                 PlayFab(onClick = { if (playing) app.player.toggle() else dock.play(false) }, playing = playing, enabled = dock.enabled)
             }
@@ -528,7 +539,7 @@ fun ArtistScreen(id: String) {
         val isStarred = starred(artist.id, artist.starred)
         val source = PlaySource("Artist", artist.name)
         val popular = page.popular.take(5)
-        ScrollPage(artist.name) {
+        ScrollPage(artist.name, coverArt = artist.coverArt) {
             item(key = "header") {
                 Box(Modifier.fillMaxWidth().height(320.dp)) {
                     Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.fillMaxSize(), shape = RectangleShape)
