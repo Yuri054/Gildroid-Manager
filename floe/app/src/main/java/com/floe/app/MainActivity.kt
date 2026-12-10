@@ -228,9 +228,10 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
     val stateHolder = rememberSaveableStateHolder()
-    // Leaving the Search tab forgets the search: coming back starts from Search's first screen.
+    // Leaving a tab forgets where you were in it: coming back to Home, Search or Your Library
+    // starts at the top, with no search typed in.
     val tabRoot = stack.firstOrNull()
-    LaunchedEffect(tabRoot) { if (tabRoot != ROUTE_SEARCH) stateHolder.removeState(ROUTE_SEARCH) }
+    LaunchedEffect(tabRoot) { Tab.entries.forEach { if (it.route != tabRoot) stateHolder.removeState(it.route) } }
     val snackbar = remember { SnackbarHostState() }
     val playerState by app.player.state.collectAsStateWithLifecycle()
 
