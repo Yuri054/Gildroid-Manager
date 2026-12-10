@@ -34,6 +34,9 @@ installed and updated with [Gildroid Manager](../).
   genre, year and a like mark (liked songs first, then a random pick if the library is
   over about 100k tokens), and asks for JSON with the numbers, so every song it picks is
   one you have. The model is picked in Settings from the ones the key can use.
+  **From your listening** sends your most played artists, songs and genres (from Your
+  stats) as well, puts your most played songs first in the list, and asks for about a third
+  favourites and the rest songs you rarely play that fit; a typed vibe is optional then.
 - **Playing** (`player/PlaybackService.kt`): Media3 ExoPlayer in a media session
   service, so it plays on in the background with the notification, lock screen,
   headphone, Bluetooth and car controls; pauses when headphones come out; and takes

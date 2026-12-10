@@ -4,6 +4,10 @@ import com.floe.app.FloeApp
 import com.floe.app.api.Gemini
 import com.floe.app.api.Song
 import com.floe.app.api.Subsonic
+import com.floe.app.data.Period
+import com.floe.app.data.Stats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,25 +53,45 @@ class VibeMaker(private val app: FloeApp) {
         }
     }
 
-    suspend fun make(vibe: String, count: Int, progress: (String) -> Unit): VibeMix {
+    /**
+     * Asks Gemini for a mix to [vibe]; or, [fromListening], to what you play most (with [vibe],
+     * which may then be blank, as something extra).
+     */
+    suspend fun make(vibe: String, count: Int, fromListening: Boolean = false, progress: (String) -> Unit): VibeMix {
         val api = app.api ?: error("Not signed in.")
         val key = app.settings.geminiKey.value.ifBlank { error("Add a Gemini API key in Settings first.") }
+        val stats = if (fromListening) {
+            progress("Reading your listening stats…")
+            val plays = withContext(Dispatchers.IO) { app.plays.all() }
+            Stats.of(plays, Period.ALL)
+        } else {
+            null
+        }
+        val taste = stats?.let(Vibe::taste)
+        if (fromListening && taste == null) {
+            error("Floe needs a few more listens first (${Vibe.MIN_TASTE_PLAYS} or so) to know what you like.")
+        }
         progress("Looking through your library…")
         val all = library(api) { progress("Looking through your library… $it songs") }
         if (all.isEmpty()) error("Your server has no songs yet.")
-        val catalogue = Vibe.catalogue(all)
+        val catalogue = Vibe.catalogue(all, first = stats?.topSongs?.take(200)?.map { it.key }?.toSet().orEmpty())
         progress(
             if (catalogue.songs.size < catalogue.total) "Asking Gemini, with ${catalogue.songs.size} of your ${catalogue.total} songs…"
             else "Asking Gemini, with all ${catalogue.total} of your songs…",
         )
-        val request = Gemini.request(Vibe.system, Vibe.prompt(vibe, count, catalogue), Vibe.schema)
+        val prompt = if (taste != null) Vibe.tastePrompt(vibe, count, taste, catalogue) else Vibe.prompt(vibe, count, catalogue)
+        val request = Gemini.request(Vibe.system, prompt, Vibe.schema)
         val text = Gemini.generate(key, app.settings.geminiModel.value, request)
-        return Vibe.parse(vibe, text, catalogue, count).also { _last.value = it }
+        val asked = if (taste != null) vibe.ifBlank { FROM_LISTENING } else vibe
+        return Vibe.parse(asked, text, catalogue, count).also { _last.value = it }
     }
 
-    private companion object {
-        const val PAGE = 500
-        const val MAX_SONGS = 30_000
-        const val KEEP_MS = 6 * 60 * 60 * 1000L
+    companion object {
+        /** What a mix from your listening is asked as, when nothing was typed. */
+        const val FROM_LISTENING = "Made from your listening"
+
+        private const val PAGE = 500
+        private const val MAX_SONGS = 30_000
+        private const val KEEP_MS = 6 * 60 * 60 * 1000L
     }
 }

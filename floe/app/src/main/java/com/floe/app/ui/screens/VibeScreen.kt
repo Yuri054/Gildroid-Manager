@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AssistChip
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.floe.app.ai.VibeMaker
 import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.LocalFloe
@@ -81,7 +83,8 @@ fun VibeScreen() {
     val nav = LocalNav.current
     val key by app.settings.geminiKey.collectAsState()
     val mix by app.vibes.last.collectAsState()
-    var vibe by rememberSaveable { mutableStateOf(mix?.vibe.orEmpty()) }
+    var fromListening by rememberSaveable { mutableStateOf(mix?.vibe == VibeMaker.FROM_LISTENING) }
+    var vibe by rememberSaveable { mutableStateOf(mix?.vibe?.takeIf { it != VibeMaker.FROM_LISTENING }.orEmpty()) }
     var length by rememberSaveable { mutableIntStateOf(30) }
     var working by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -89,12 +92,12 @@ fun VibeScreen() {
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     fun make() {
-        if (vibe.isBlank() || working != null) return
+        if ((vibe.isBlank() && !fromListening) || working != null) return
         keyboard?.hide()
         problem = null
         job = scope.launch {
             try {
-                app.vibes.make(vibe, length) { working = it }
+                app.vibes.make(vibe, length, fromListening) { working = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -123,7 +126,7 @@ fun VibeScreen() {
                 Button(onClick = nav::settings) { Text("Open Settings") }
             }
         } else {
-            VibeBody(vibe, { vibe = it }, length, { length = it }, working, problem, ::make, { job?.cancel() })
+            VibeBody(vibe, { vibe = it }, fromListening, { fromListening = it }, length, { length = it }, working, problem, ::make, { job?.cancel() })
         }
     }
 }
@@ -132,6 +135,8 @@ fun VibeScreen() {
 private fun VibeBody(
     vibe: String,
     setVibe: (String) -> Unit,
+    fromListening: Boolean,
+    setFromListening: (Boolean) -> Unit,
     length: Int,
     setLength: (Int) -> Unit,
     working: String?,
@@ -148,9 +153,25 @@ private fun VibeBody(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "ask") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
+                    FilterChip(
+                        selected = fromListening,
+                        onClick = { setFromListening(!fromListening) },
+                        enabled = working == null,
+                        label = { Text("From your listening") },
+                        leadingIcon = { Icon(Icons.Rounded.Insights, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        shape = CircleShape,
+                    )
+                    if (fromListening) {
+                        Text(
+                            "A mix to your taste, from the artists, songs and genres you play most: some favourites, and more you rarely play that fit. Add a vibe too if you like.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
                     OutlinedTextField(
                         vibe, setVibe,
-                        label = { Text("Describe a vibe") },
+                        label = { Text(if (fromListening) "Add a vibe (optional)" else "Describe a vibe") },
                         placeholder = { Text("Cosy autumn evening, warm and slow") },
                         minLines = 2,
                         maxLines = 4,
@@ -159,7 +180,7 @@ private fun VibeBody(
                         keyboardActions = KeyboardActions(onGo = { make() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (vibe.isBlank()) {
+                    if (vibe.isBlank() && !fromListening) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IDEAS.forEach { idea -> AssistChip(onClick = { setVibe(idea) }, label = { Text(idea) }) }
                         }
@@ -180,7 +201,7 @@ private fun VibeBody(
                         if (working != null) {
                             androidx.compose.material3.TextButton(onClick = stop) { Text("Stop") }
                         } else {
-                            Button(onClick = make, enabled = vibe.isNotBlank()) {
+                            Button(onClick = make, enabled = vibe.isNotBlank() || fromListening) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Make a mix")
@@ -238,7 +259,8 @@ private fun VibeBody(
                 item {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            "Your song titles, artists, albums and genres, with what you type, are sent to Google's Gemini to choose the songs.",
+                            "Your song titles, artists, albums and genres, with what you type, are sent to Google's Gemini to choose the songs. " +
+                                "From your listening also sends your most played artists, songs and genres.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

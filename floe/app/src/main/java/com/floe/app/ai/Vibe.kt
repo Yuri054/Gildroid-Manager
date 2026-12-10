@@ -2,6 +2,7 @@ package com.floe.app.ai
 
 import com.floe.app.api.GeminiException
 import com.floe.app.api.Song
+import com.floe.app.data.StatsResult
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -25,12 +26,13 @@ object Vibe {
             .joinToString("|").trimEnd('|')
 
     /**
-     * The library as numbered lines, as much of it as fits in [budget]: starred songs first,
-     * then a random pick of the rest, listed by artist and album.
+     * The library as numbered lines, as much of it as fits in [budget]: the songs in [first]
+     * (your most played, say) and starred songs first, then a random pick of the rest, listed
+     * by artist and album.
      */
-    fun catalogue(library: List<Song>, budget: Int = BUDGET_CHARS, random: Random = Random.Default): Catalogue {
+    fun catalogue(library: List<Song>, budget: Int = BUDGET_CHARS, random: Random = Random.Default, first: Set<String> = emptySet()): Catalogue {
         val unique = library.distinctBy { it.id }
-        val (starred, rest) = unique.partition { it.starred }
+        val (starred, rest) = unique.partition { it.starred || it.id in first }
         val picked = mutableListOf<Song>()
         var size = 0
         for (s in starred + rest.shuffled(random)) {
@@ -56,6 +58,38 @@ object Vibe {
 
     fun prompt(vibe: String, count: Int, catalogue: Catalogue): String =
         "The vibe: ${vibe.trim()}\n\nChoose about $count songs (fewer if not enough fit).\n\nThe library:\n${catalogue.text}"
+
+    /**
+     * What the listener plays most, from their listening stats, for a mix made to their taste.
+     * Null when there's too little to go on.
+     */
+    fun taste(stats: StatsResult): String? {
+        if (stats.plays < MIN_TASTE_PLAYS || stats.topArtists.isEmpty()) return null
+        return buildString {
+            append("What they play most (").append(stats.plays).append(" plays):\n")
+            append("Top artists: ")
+            append(stats.topArtists.take(15).joinToString("; ") { "${clean(it.title)} (${it.plays})" })
+            append("\nTop songs: ")
+            append(stats.topSongs.take(25).joinToString("; ") { "${clean(it.title)} by ${clean(it.subtitle)} (${it.plays})" })
+            if (stats.topGenres.isNotEmpty()) {
+                append("\nTop genres: ")
+                append(stats.topGenres.take(8).joinToString("; ") { "${clean(it.title)} (${it.plays})" })
+            }
+        }
+    }
+
+    /** Plays needed before a mix can be made from someone's taste. */
+    const val MIN_TASTE_PLAYS = 15
+
+    /** A mix from what they play most, with [vibe] (which may be blank) as something extra they asked for. */
+    fun tastePrompt(vibe: String, count: Int, taste: String, catalogue: Catalogue): String = buildString {
+        append("Make a mix for this listener from what they play most.\n\n").append(taste).append("\n\n")
+        if (vibe.isNotBlank()) append("They also asked for: ").append(vibe.trim()).append("\n\n")
+        append("Choose about $count songs (fewer if not enough fit). Make roughly a third of them songs they already play a lot, ")
+        append("and the rest songs from the list they've rarely or never played that suit the same taste: other songs by their top artists, ")
+        append("and artists and genres close to them. Name the mix after its feel, not \"your favourites\".\n\nThe library:\n")
+        append(catalogue.text)
+    }
 
     val schema: JSONObject = JSONObject()
         .put("type", "OBJECT")
