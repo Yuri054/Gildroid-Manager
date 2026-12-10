@@ -1,5 +1,19 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.width
+import com.floe.app.ui.components.shelfTitleStyle
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.theme.accentColors
@@ -95,7 +109,29 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     var searching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     val vibeKey by app.settings.geminiKey.collectAsState()
+    val light = LocalFloeStyle.current.layout.searchField == "light"
+    var focused by remember { mutableStateOf(false) }
+    // A light-field theme swaps the header for a back arrow and a round field while you search.
+    val typing = light && (focused || query.isNotEmpty())
+    val recentPrefs = remember { app.getSharedPreferences("search", android.content.Context.MODE_PRIVATE) }
+    var recents by remember { mutableStateOf(recentPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
+    fun keepSearch(q: String) {
+        val t = q.trim()
+        if (t.isEmpty()) return
+        recents = (listOf(t) + recents.filter { !it.equals(t, ignoreCase = true) }).take(12)
+        recentPrefs.edit().putString("recent", recents.joinToString("\n")).apply()
+    }
+    fun forgetSearch(q: String) {
+        recents = recents - q
+        recentPrefs.edit().putString("recent", recents.joinToString("\n")).apply()
+    }
+    fun leave() {
+        query = ""
+        focus.clearFocus()
+    }
+    BackHandler(typing) { leave() }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -105,6 +141,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         try {
             results = app.api?.search(q)
             problem = null
+            // A search you stay on for a moment, that found something, is kept for next time.
+            if (results?.isEmpty == false) { searching = false; delay(1_500); keepSearch(q) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -115,12 +153,18 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize()) {
-        TabHeader("Search")
-        val light = LocalFloeStyle.current.layout.searchField == "light"
+        AnimatedVisibility(!typing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { TabHeader("Search") }
+        Row(
+            Modifier.fillMaxWidth().then(if (typing) Modifier.statusBarsPadding().padding(top = 8.dp) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        AnimatedVisibility(typing, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+            IconButton(onClick = ::leave, modifier = Modifier.padding(start = 4.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Stop searching") }
+        }
         TextField(
             query, { query = it },
-            placeholder = { Text("Songs, albums or artists") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            placeholder = { Text(if (light) "What do you want to hear?" else "Songs, albums or artists") },
+            leadingIcon = if (typing) null else ({ Icon(Icons.Rounded.Search, contentDescription = null) }),
             trailingIcon = {
                 when {
                     searching -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
@@ -128,9 +172,16 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                 }
             },
             singleLine = true,
-            shape = if (light) MaterialTheme.shapes.small else RoundedCornerShape(12.dp),
-            // A light field is white with dark text, whatever the theme.
-            colors = if (light) {
+            shape = if (typing) CircleShape else if (light) MaterialTheme.shapes.small else RoundedCornerShape(12.dp),
+            // A light field is white with dark text, whatever the theme; while searching, a grey pill.
+            colors = if (typing) {
+                TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
+            } else if (light) {
                 TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
@@ -155,11 +206,16 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                 )
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); keepSearch(query) }),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+                .onFocusChanged { focused = it.isFocused },
         )
+        }
         val r = results
         when {
+            query.isBlank() && typing -> RecentSearches(recents, onPick = { query = it }, onForget = ::forgetSearch)
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
@@ -317,6 +373,32 @@ private fun Browse(showVibe: Boolean) {
                         Text(genre.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** What you searched for before, newest first, each with a way to forget it. */
+@Composable
+private fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onForget: (String) -> Unit) {
+    if (recents.isEmpty()) {
+        Empty("Find your music", "Search for songs, albums or artists.")
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
+        item(key = "h") { Text("Recent searches", style = shelfTitleStyle(), modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+        items(recents, key = { it }) { q ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onPick(q) }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).animateItem(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Spacer(Modifier.width(14.dp))
+                Text(q, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onForget(q) }) { Icon(Icons.Rounded.Close, contentDescription = "Forget \"$q\"") }
             }
         }
     }

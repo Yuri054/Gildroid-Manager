@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.isSource
+import com.floe.app.ui.components.Pill
 import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.runtime.setValue
@@ -104,7 +106,7 @@ private class HomeData(
     val playlists: List<Playlist>,
 )
 
-private class Tile(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val coverArt: String?, val onClick: () -> Unit)
+private class Tile(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val coverArt: String?, val source: PlaySource? = null, val onClick: () -> Unit)
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
     in 5..11 -> "Good morning"
@@ -182,16 +184,16 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     if (albums) item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
-                            add(Tile("Liked songs", Icons.Rounded.Favorite, null) { playStarred(app) })
-                            add(Tile("Shuffle all", Icons.Rounded.Shuffle, null) { shuffleAll(app) })
+                            add(Tile("Liked songs", Icons.Rounded.Favorite, null, PlaySource("Your library", "Liked songs")) { playStarred(app) })
+                            add(Tile("Shuffle all", Icons.Rounded.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
                             if (vibeReady.isNotEmpty()) add(Tile("Vibe mix", Icons.Rounded.AutoAwesome, null) { nav.vibe() })
-                            quick.forEach { a -> add(Tile(a.name, null, a.coverArt) { nav.album(a.id) }) }
+                            quick.forEach { a -> add(Tile(a.name, null, a.coverArt, PlaySource("Album", a.name)) { nav.album(a.id) }) }
                         }
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             tiles.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pair.forEach { t ->
-                                        QuickTile(t.title, t.onClick, Modifier.weight(1f)) {
+                                        QuickTile(t.title, t.onClick, Modifier.weight(1f), current = t.source?.let { isSource(it.kind, it.name) } == true) {
                                             if (t.icon == Icons.Rounded.Favorite) LikedCover(56.dp) else if (t.icon != null) IconCover(t.icon, 56.dp)
                                             else Cover(t.coverArt, 56.dp, shape = MaterialTheme.shapes.extraSmall)
                                         }
@@ -235,18 +237,3 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: Strin
 }
 
 private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists") }
-
-/** A rounded filter chip: filled in the primary colour when chosen. */
-@Composable
-private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
-    }
-}

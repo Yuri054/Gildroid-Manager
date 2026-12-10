@@ -2,6 +2,11 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.player.PlaySource
+import com.floe.app.ui.components.tabTitleStyle
+import com.floe.app.ui.components.isSource
+import com.floe.app.ui.components.Pill
 import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.components.Avatar
@@ -86,6 +91,8 @@ private class Entry(
     val coverArt: String?,
     val round: Boolean,
     val sortDate: String,
+    /** What playing it from here is called, to show it in the accent while it plays. */
+    val source: PlaySource?,
     val open: () -> Unit,
 )
 
@@ -106,7 +113,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         ) {
             Avatar()
             Spacer(Modifier.width(12.dp))
-            Text("Your Library", style = MaterialTheme.typography.headlineSmall, fontFamily = TitleFont, fontWeight = TitleWeight, modifier = Modifier.weight(1f))
+            Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
             BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
         }
         Row(
@@ -121,7 +128,11 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
             Kind.entries.forEach { k ->
                 if (kind == null || kind == k) {
-                    FilterChip(selected = kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k.label) }, shape = CircleShape)
+                    if (LocalFloeStyle.current.layout.chipsHeader) {
+                        Pill(k.label, selected = kind == k) { kind = if (kind == k) null else k }
+                    } else {
+                        FilterChip(selected = kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k.label) }, shape = CircleShape)
+                    }
                 }
             }
         }
@@ -164,14 +175,14 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
         Loaded(loader) { (playlists, starred) ->
             val entries = buildList {
                 playlists.forEach { p ->
-                    add(Entry("p-${p.id}", p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, false, p.changed) { nav.playlist(p.id) })
+                    add(Entry("p-${p.id}", p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, false, p.changed, PlaySource("Playlist", p.name)) { nav.playlist(p.id) })
                 }
                 if (kind == null && starred != null) {
                     starred.albums.forEach { a ->
-                        add(Entry("al-${a.id}", a.name, "Album · ${a.artist}", a.coverArt, false, a.starredAt) { nav.album(a.id) })
+                        add(Entry("al-${a.id}", a.name, "Album · ${a.artist}", a.coverArt, false, a.starredAt, PlaySource("Album", a.name)) { nav.album(a.id) })
                     }
                     starred.artists.forEach { a ->
-                        add(Entry("ar-${a.id}", a.name, "Artist", a.coverArt, true, a.starredAt) { nav.artist(a.id) })
+                        add(Entry("ar-${a.id}", a.name, "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
                     }
                 }
             }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list.sortedByDescending { it.sortDate } }
@@ -187,10 +198,11 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     }
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
+                        val likedPlaying = isSource("Your library", "Liked songs")
                         if (grid) {
-                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs) { LikedCover(null, it, shape = MaterialTheme.shapes.medium) }
+                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs) { LikedCover(56.dp) }
+                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(56.dp) }
                         }
                     }
                 }
@@ -225,7 +237,7 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean) {
             else artists.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
             EntryGrid(grid) {
                 items(sorted, key = { it.id }) { a ->
-                    EntryView(Entry(a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, true, a.starredAt) { nav.artist(a.id) }, grid)
+                    EntryView(Entry(a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }, grid)
                 }
             }
         }
@@ -244,12 +256,13 @@ private fun EntryGrid(grid: Boolean, content: androidx.compose.foundation.lazy.g
 
 @Composable
 private fun EntryView(e: Entry, grid: Boolean) {
+    val current = e.source?.let { isSource(it.kind, it.name) } == true
     if (grid) {
-        CoverCard(e.title, e.subtitle, onClick = e.open, round = e.round) {
+        CoverCard(e.title, e.subtitle, onClick = e.open, round = e.round, current = current) {
             Cover(e.coverArt, null, it, shape = if (e.round) CircleShape else MaterialTheme.shapes.medium)
         }
     } else {
-        LibraryRow(e.title, e.subtitle, onClick = e.open) {
+        LibraryRow(e.title, e.subtitle, onClick = e.open, current = current) {
             Cover(e.coverArt, 56.dp, shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
         }
     }

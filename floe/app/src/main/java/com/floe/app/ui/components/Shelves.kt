@@ -66,8 +66,8 @@ fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = n
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 20.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (onShowAll != null) TextButton(onClick = onShowAll) { Text("Show all") }
+            Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f))
+            if (onShowAll != null) TextButton(onClick = onShowAll) { Text("Show all", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold) }
         }
     }
     item(key = "shelf-r-$key") {
@@ -113,7 +113,7 @@ fun LikedCover(size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedC
 
 /** One of the home screen's quick picks: a small cover and a name, two to a row. */
 @Composable
-fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, cover: @Composable () -> Unit) {
+fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, current: Boolean = false, cover: @Composable () -> Unit) {
     val filled = LocalFloeStyle.current.layout.filledCards
     Row(
         modifier
@@ -129,7 +129,8 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (LocalFloeStyle.current.layout.initialAvatar) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp),
@@ -178,6 +179,7 @@ fun LibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    current: Boolean = false,
     cover: @Composable () -> Unit,
 ) {
     val card = LocalFloeStyle.current.layout.cardRows
@@ -202,7 +204,8 @@ fun LibraryRow(
         cover()
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // What's playing came from here: its name in the accent.
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -223,6 +226,7 @@ fun CoverCard(
     modifier: Modifier = Modifier,
     width: Dp? = null,
     round: Boolean = false,
+    current: Boolean = false,
     cover: @Composable (Modifier) -> Unit,
 ) {
     Column(
@@ -231,7 +235,7 @@ fun CoverCard(
     ) {
         cover(Modifier.fillMaxWidth().aspectRatio(1f))
         Spacer(Modifier.height(8.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -241,7 +245,7 @@ fun CoverCard(
 @Composable
 fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, width: Dp? = null) {
     val nav = LocalNav.current
-    CoverCard(playlist.name, plural(playlist.songCount, "song"), onClick = { nav.playlist(playlist.id) }, modifier = modifier, width = width) {
+    CoverCard(playlist.name, plural(playlist.songCount, "song"), onClick = { nav.playlist(playlist.id) }, modifier = modifier, width = width, current = isSource("Playlist", playlist.name)) {
         Cover(playlist.coverArt, null, it, shape = MaterialTheme.shapes.medium)
     }
 }
@@ -249,7 +253,7 @@ fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, width: Dp? =
 @Composable
 fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null) {
     val nav = LocalNav.current
-    CoverCard(artist.name, "Artist", onClick = { nav.artist(artist.id) }, modifier = modifier, width = width, round = true) {
+    CoverCard(artist.name, "Artist", onClick = { nav.artist(artist.id) }, modifier = modifier, width = width, round = true, current = isSource("Artist", artist.name)) {
         Cover(artist.coverArt, null, it, shape = CircleShape)
     }
 }

@@ -1,5 +1,8 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.RowScope
+import com.floe.app.ui.components.isSource
+import com.floe.app.ui.components.shelfTitleStyle
 import androidx.compose.ui.graphics.lerp
 import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.BarHeightSlim
@@ -134,10 +137,12 @@ private fun ScrollPage(
     title: String,
     state: LazyListState = rememberLazyListState(),
     coverArt: String? = null,
+    dock: Boolean = true,
+    barActions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        MovingPage(title, state, coverArt, content)
+        MovingPage(title, state, coverArt, dock, barActions, content)
         return
     }
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
@@ -163,10 +168,17 @@ private val LocalPageScroll = compositionLocalOf<LazyListState?> { null }
  * play button stops under the bar.
  */
 @Composable
-private fun MovingPage(title: String, state: LazyListState, coverArt: String?, content: LazyListScope.() -> Unit) {
+private fun MovingPage(
+    title: String,
+    state: LazyListState,
+    coverArt: String?,
+    dock: Boolean,
+    barActions: @Composable RowScope.() -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
     val app = LocalFloe.current
     val density = LocalDensity.current
-    val dock = remember { DockedPlay() }
+    val dockedPlay = remember { DockedPlay() }
     val statusTop = WindowInsets.statusBars.getTop(density)
     val barBottom = statusTop + with(density) { BarHeightSlim.toPx() }
     val fadeFrom = with(density) { 110.dp.toPx() }
@@ -200,7 +212,7 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
     val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
     val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalDockedPlay provides dock, LocalPageScroll provides state) {
+        CompositionLocalProvider(LocalDockedPlay provides dockedPlay.takeIf { dock }, LocalPageScroll provides state) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
         }
         Box(
@@ -210,8 +222,8 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
                 .graphicsLayer { alpha = filled }
                 .background(barColour),
         )
-        BackBar(title, transparent = true, titleAlpha = { filled }, centred = true)
-        val source = dock.source
+        BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = barActions)
+        val source = dockedPlay.source.takeIf { dock }
         if (source != null) {
             val playing = playingFrom(source)
             Box(
@@ -229,7 +241,7 @@ private fun MovingPage(title: String, state: LazyListState, coverArt: String?, c
                         scaleY = scale
                     },
             ) {
-                PlayFab(onClick = { if (playing) app.player.toggle() else dock.play(false) }, playing = playing, enabled = dock.enabled)
+                PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(false) }, playing = playing, enabled = dockedPlay.enabled)
             }
         }
     }
@@ -541,7 +553,23 @@ fun ArtistScreen(id: String) {
         val isStarred = starred(artist.id, artist.starred)
         val source = PlaySource("Artist", artist.name)
         val popular = page.popular.take(5)
-        ScrollPage(artist.name, coverArt = artist.coverArt) {
+        val find = LocalFloeStyle.current.layout.listHeader == "find"
+        var photoMenu by remember { mutableStateOf(false) }
+        var allReleases by rememberSaveable(id) { mutableStateOf(false) }
+        // The artist's menu: in the bar on a moving page, or beside the star.
+        val artistMenu: @Composable () -> Unit = {
+            Box {
+                IconButton(onClick = { photoMenu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the artist") }
+                DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Change the photo") },
+                        leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                        onClick = { photoMenu = false; nav.artwork("artist", artist.id) },
+                    )
+                }
+            }
+        }
+        ScrollPage(artist.name, coverArt = artist.coverArt, dock = !find, barActions = { if (find) artistMenu() }) {
             item(key = "header") {
                 Box(Modifier.fillMaxWidth().height(320.dp)) {
                     Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.fillMaxSize(), shape = RectangleShape)
@@ -571,17 +599,7 @@ fun ArtistScreen(id: String) {
                     play = { shuffle -> playArtist(app, albums.map { it.id }, shuffle, source) },
                     leading = {
                         StarButton(isStarred, "artist") { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
-                        Box {
-                            var more by remember { mutableStateOf(false) }
-                            IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the artist") }
-                            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Change the photo") },
-                                    leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                                    onClick = { more = false; nav.artwork("artist", artist.id) },
-                                )
-                            }
-                        }
+                        if (!find) artistMenu()
                     },
                 )
             }
@@ -591,10 +609,17 @@ fun ArtistScreen(id: String) {
                     SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
                 }
             }
-            if (albums.isNotEmpty()) {
+            if (albums.isNotEmpty() && find) {
+                // The newest first, marked as the latest release; four until Show all.
+                val shown = if (allReleases) albums else albums.take(4)
+                item(key = "disco-h") { PageHeading("Popular releases", onShowAll = if (albums.size > 4 && !allReleases) ({ allReleases = true }) else null) }
+                itemsIndexed(shown, key = { _, a -> "al-" + a.id }) { i, a ->
+                    ReleaseRow(a, latest = i == 0, current = isSource("Album", a.name), modifier = Modifier.animateItem()) { nav.album(a.id) }
+                }
+            } else if (albums.isNotEmpty()) {
                 item(key = "disco-h") { PageHeading("Discography") }
                 items(albums, key = { "al-" + it.id }) { a ->
-                    LibraryRow(a.name, listOfNotNull(a.year?.toString(), "Album").joinToString(" · "), onClick = { nav.album(a.id) }) {
+                    LibraryRow(a.name, listOfNotNull(a.year?.toString(), "Album").joinToString(" · "), onClick = { nav.album(a.id) }, current = isSource("Album", a.name)) {
                         Cover(a.coverArt, 72.dp, shape = MaterialTheme.shapes.small)
                     }
                 }
@@ -611,8 +636,11 @@ fun ArtistScreen(id: String) {
 }
 
 @Composable
-private fun PageHeading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp))
+private fun PageHeading(text: String, onShowAll: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = shelfTitleStyle(), modifier = Modifier.weight(1f))
+        if (onShowAll != null) TextButton(onClick = onShowAll) { Text("Show all", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold) }
+    }
 }
 
 /** Plays every song of an artist's albums, newest album first (or shuffled). */
@@ -1009,5 +1037,32 @@ private fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit,
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** One of an artist's releases: a big cover, "Latest release" over the newest, then "Album • 2007". */
+@Composable
+private fun ReleaseRow(album: Album, latest: Boolean, current: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(album.coverArt, 88.dp, shape = MaterialTheme.shapes.small)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            if (latest) Text("Latest release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                album.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull("Album", album.year?.toString()).joinToString(" • "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

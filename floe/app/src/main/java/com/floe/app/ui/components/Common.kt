@@ -1,5 +1,6 @@
 package com.floe.app.ui.components
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.layout.ColumnScope
@@ -82,7 +83,51 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 /** The app's name in the same bold serif as the other Gildroid apps. */
 @Composable
 fun AppTitle(text: String = "Floe") {
-    Text(text, style = MaterialTheme.typography.headlineMedium, fontFamily = TitleFont, fontWeight = TitleWeight)
+    Text(text, style = tabTitleStyle(), fontFamily = TitleFont)
+}
+
+/**
+ * A tab's title: large, and in a theme that leads with the account's initial, larger and
+ * tighter still, like a streaming app's.
+ */
+@Composable
+fun tabTitleStyle(): androidx.compose.ui.text.TextStyle =
+    if (LocalFloeStyle.current.layout.initialAvatar) {
+        MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+    } else {
+        MaterialTheme.typography.headlineMedium.copy(fontWeight = TitleWeight)
+    }
+
+/** A section's heading: bigger and bolder in a theme that leads with the account's initial. */
+@Composable
+fun shelfTitleStyle(): androidx.compose.ui.text.TextStyle =
+    if (LocalFloeStyle.current.layout.initialAvatar) {
+        MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+    } else {
+        MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
+
+/** A round filter button: solid accent when chosen, a grey pill when not. */
+@Composable
+fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
+    }
+}
+
+/** Whether what's playing was started from [kind] [name] (an album, a playlist), playing or paused. */
+@Composable
+fun isSource(kind: String, name: String): Boolean {
+    val state by LocalFloe.current.player.state.collectAsState()
+    val s = state.source
+    return s != null && s.kind == kind && s.name == name
 }
 
 @Composable

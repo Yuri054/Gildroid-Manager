@@ -293,7 +293,13 @@ fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null) {
     Column((if (width != null) modifier.width(width) else modifier).card { nav.album(album.id) }) {
         Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
-        Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            album.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (isSource("Album", album.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(
             album.artist,
             style = MaterialTheme.typography.bodySmall,
