@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.yuri054.floe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.3.14"
+        versionCode = 24
+        versionName = "1.3.15"
         // Which commit this APK was built from, shown in Settings and crash reports.
         buildConfigField("String", "COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
     }
