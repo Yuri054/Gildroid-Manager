@@ -35,7 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.DropdownMenu
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -333,14 +331,7 @@ fun ArtistScreen(id: String) {
                     enabled = albums.isNotEmpty(),
                     play = { shuffle -> playArtist(app, albums.map { it.id }, shuffle, source) },
                     leading = {
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                            if (isStarred) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Text(if (isStarred) "Liked" else "Like")
-                        }
+                        StarButton(isStarred, "artist") { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
                         Box {
                             var more by remember { mutableStateOf(false) }
                             IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the artist") }

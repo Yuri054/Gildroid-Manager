@@ -47,7 +47,8 @@ data class Song(
             artistId = o.str("artistId"),
             album = o.optString("album"),
             albumId = o.str("albumId") ?: o.str("parent"),
-            coverArt = o.str("coverArt"),
+            // The album's cover when it's known: the same picture, fetched and kept once.
+            coverArt = AlbumCovers.of(o.str("albumId")) ?: o.str("coverArt"),
             duration = o.optInt("duration"),
             track = o.int("track"),
             disc = o.int("discNumber"),
@@ -77,7 +78,7 @@ data class Album(
     val starredAt: String = "",
 ) {
     companion object {
-        fun from(o: JSONObject) = Album(
+        fun from(o: JSONObject): Album = Album(
             id = o.getString("id"),
             name = o.optString("name").ifEmpty { o.optString("title") }.ifEmpty { o.optString("album") }.ifEmpty { "Untitled" },
             artist = o.optString("artist"),
@@ -90,7 +91,7 @@ data class Album(
             starred = o.has("starred"),
             created = o.optString("created"),
             starredAt = o.optString("starred"),
-        )
+        ).also { AlbumCovers.note(it.id, it.coverArt) }
     }
 }
 

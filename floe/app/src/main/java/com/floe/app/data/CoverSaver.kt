@@ -7,6 +7,7 @@ import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
 import com.floe.app.FloeApp
+import com.floe.app.api.coverCacheKey
 import com.floe.app.ui.components.COVER_LARGE
 import com.floe.app.ui.components.COVER_SMALL
 import kotlinx.coroutines.CancellationException
@@ -41,7 +42,7 @@ class CoverSaver(private val app: FloeApp) {
 
     private val prefs = app.getSharedPreferences("covers", Context.MODE_PRIVATE)
 
-    /** Covers known to be saved (hashes of their addresses), so a quick run needn't look each one up. */
+    /** Covers known to be saved (hashes of their [coverCacheKey]s), so a quick run needn't look each one up. */
     private val savedFile = java.io.File(app.filesDir, "covers-saved.txt")
 
     /**
@@ -114,9 +115,11 @@ class CoverSaver(private val app: FloeApp) {
                     chunk.map { url ->
                         async {
                             gate.withPermit {
-                                val h = hash(url)
+                                val key = coverCacheKey(url)
+                                val h = hash(key)
                                 if (h !in known) {
-                                    val have = withContext(Dispatchers.IO) { disk?.openSnapshot(url)?.use { true } ?: false }
+                                    // A cover saved under its old name is moved over by the loader below, not fetched.
+                                    val have = withContext(Dispatchers.IO) { disk?.openSnapshot(key)?.use { true } ?: false }
                                     if (have) {
                                         known += h
                                     } else {

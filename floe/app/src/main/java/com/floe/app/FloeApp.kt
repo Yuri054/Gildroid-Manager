@@ -11,6 +11,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import coil.imageLoader
 import coil.memory.MemoryCache
 import com.floe.app.api.StarKind
 import com.floe.app.api.Subsonic
@@ -103,6 +104,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         _stars.value = emptyMap()
         vibes.forget()
         covers.forget()
+        com.floe.app.api.AlbumCovers.clear()
         artwork.clear()
         lyrics.forget()
         responses.clear()
@@ -112,6 +114,21 @@ class FloeApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Which cover each album has, before anything reads songs (the saved queue, say).
+        val albumCovers = filesDir.resolve("album-covers.txt")
+        runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }
+        scope.launch(Dispatchers.IO) {
+            // Open the cover cache now, so the first screen doesn't wait while it reads its index.
+            runCatching { imageLoader.diskCache?.openSnapshot("floe-warm-up")?.close() }
+            while (true) {
+                kotlinx.coroutines.delay(15_000)
+                if (com.floe.app.api.AlbumCovers.changed) runCatching {
+                    val tmp = filesDir.resolve("album-covers.txt.tmp")
+                    tmp.writeText(com.floe.app.api.AlbumCovers.dump())
+                    if (!tmp.renameTo(albumCovers)) { albumCovers.delete(); tmp.renameTo(albumCovers) }
+                }
+            }
+        }
         // Covers lived in the cache folder before 1.0.1, where Android may clear them; they're kept now.
         scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
         com.floe.app.player.Items.artwork = { artwork.of(it)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) }
@@ -121,7 +138,10 @@ class FloeApp : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .crossfade(120)
+        // Covers from the phone show at once; only ones coming over the network fade in.
+        .transitionFactory(com.floe.app.data.NetworkCrossfade(120))
+        // Kept under the cover's name, not its address with the sign-in in it.
+        .components { add(com.floe.app.data.CoverKeys { imageLoader.diskCache }) }
         // Wikimedia and others ask apps to name themselves; some refuse a library's default name.
         .okHttpClient {
             okhttp3.OkHttpClient.Builder()

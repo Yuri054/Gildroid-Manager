@@ -86,3 +86,18 @@ data class Server(
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     }
 }
+
+/**
+ * The name a server cover is kept under on the phone: the user, the cover and the size. Not
+ * its full address, which holds the server's address and the sign-in's token, so saved
+ * covers outlast signing in again or reaching the server at another address. Other pictures
+ * keep their address.
+ */
+fun coverCacheKey(url: String): String {
+    val at = url.indexOf(COVER_PATH)
+    if (at < 0) return url
+    val p = url.substring(at + COVER_PATH.length).split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+    return "cover:${p["u"]}:${p["id"]}:${p["size"]}"
+}
+
+private const val COVER_PATH = "/rest/getCoverArt?"

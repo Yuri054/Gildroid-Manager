@@ -48,6 +48,9 @@ import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.PlaylistCard
 import com.floe.app.ui.components.QuickTile
 import com.floe.app.ui.components.rememberLoader
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
+import com.floe.app.api.FromPhoneOnly
 import com.floe.app.ui.components.shelf
 import com.floe.app.ui.theme.TitleFont
 import kotlinx.coroutines.async
@@ -92,6 +95,9 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
     else -> "Good evening"
 }
 
+/** Whether Discover has picked its albums since Floe started. */
+private var discoverPicked = false
+
 /** Quick picks up top, then shelves of albums and playlists. */
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
@@ -107,7 +113,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             val recent = quiet(AlbumList.RECENT)
             val frequent = quiet(AlbumList.FREQUENT)
             val starred = quiet(AlbumList.STARRED)
-            val random = quiet(AlbumList.RANDOM)
+            // Discover picks new albums once a run (or on pull to refresh), then keeps them, so
+            // coming back to Home doesn't swap in a shelf of covers that have to load.
+            val fromPhone = currentCoroutineContext()[FromPhoneOnly.Key] != null
+            val random = if (!discoverPicked) quiet(AlbumList.RANDOM).also { if (!fromPhone) discoverPicked = true } else async {
+                runCatching { withContext(FromPhoneOnly) { api.albumList(AlbumList.RANDOM, 20) } }.getOrNull()
+                    ?: runCatching { api.albumList(AlbumList.RANDOM, 20) }.getOrDefault(emptyList())
+            }
             val playlists = async { runCatching { api.playlists() }.getOrDefault(emptyList()) }
             HomeData(recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await())
         }
@@ -126,7 +138,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             )
             IconButton(onClick = nav::settings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
         }
-        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.weight(1f)) {
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
