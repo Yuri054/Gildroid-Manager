@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
@@ -43,6 +45,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +75,7 @@ import com.floe.app.data.bitrateLabel
 import com.floe.app.data.cacheLabel
 import com.floe.app.data.CACHE_ALL
 import com.floe.app.data.sizeLabel
+import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.SectionHeader
@@ -84,6 +89,36 @@ fun SettingsScreen() {
     val settings = app.settings
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Listening history to a file you pick, and back.
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val plays = app.plays.all()
+                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't write the backup there.")
+                    out.use { it.write(com.floe.app.data.PlayBackup.write(plays).toByteArray()) }
+                    plays.size
+                }
+            }
+                .onSuccess { app.say("Backed up ${plural(it, "listen")}") }
+                .onFailure { app.say(it.message ?: "Couldn't back up your listening history.") }
+        }
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                        ?: error("Couldn't open that file.")
+                    app.plays.restore(com.floe.app.data.PlayBackup.read(text))
+                }
+            }
+                .onSuccess { added -> app.say(if (added == 0) "Nothing new in that backup" else "Restored ${plural(added, "listen")}") }
+                .onFailure { app.say(it.message ?: "Couldn't restore that backup.") }
+        }
+    }
     val server by settings.server.collectAsState()
     val wifi by settings.wifiBitrate.collectAsState()
     val mobile by settings.mobileBitrate.collectAsState()
@@ -153,6 +188,18 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
                 trailingContent = { Switch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
                 modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
+            )
+            ListItem(
+                headlineContent = { Text("Back up listening history") },
+                supportingContent = { Text("Saves every listen to a file you choose, to keep or move to another phone") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                modifier = Modifier.clickable { backup.launch("Floe listening history ${java.time.LocalDate.now()}.json") },
+            )
+            ListItem(
+                headlineContent = { Text("Restore listening history") },
+                supportingContent = { Text("Adds the listens from a backup that aren't here yet") },
+                leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
+                modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             )
             ListItem(
                 headlineContent = { Text("Clear listening history") },

@@ -79,7 +79,8 @@ installed and updated with [Gildroid Manager](../).
   listen, for 7 days, a month, a year or all time. Floe Rewind recaps each month and year with
   10+ plays as swipeable pages you can share as pictures, play or save as a playlist; Home shows
   the newest one early in the month (and in December and January for the year). Settings can
-  turn logging off or clear it.
+  turn logging off, clear it, or back it up to a JSON file you pick and restore from one
+  (`data/PlayBackup.kt`; restoring adds only listens not already there).
 - **The queue is kept** (`data/QueueStore.kt`) and comes back paused where you were; play
   on headphones after Floe was closed picks it up too.
 - Material You colours on Android 12+ (a glacier blue otherwise), light and dark, a crash

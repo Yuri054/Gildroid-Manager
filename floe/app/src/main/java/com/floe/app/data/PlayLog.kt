@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Every time a song was on, kept on the phone for the Stats page and Floe Rewind. Only
- * Floe writes it, only you see it; Clear listening history in Settings empties it. Signing
+ * Floe writes it, only you see it; Clear listening history in Settings empties it, and
+ * Settings can back it up to a file ([PlayBackup]) and restore it. Signing
  * out leaves it, so signing in again (to fix the address, say) doesn't lose your history.
  */
 class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1) {
@@ -68,6 +69,23 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
             }
         }
         return out
+    }
+
+    /** Adds the listens in a backup that aren't here yet; returns how many. */
+    @Synchronized
+    fun restore(backup: List<Play>): Int {
+        val add = PlayBackup.newOnes(all(), backup)
+        if (add.isEmpty()) return 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            add.forEach { db.insert("plays", null, values(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        _changes.value++
+        return add.size
     }
 
     @Synchronized
