@@ -37,7 +37,8 @@
     "searchField": "light",
     "playButton": "light",
     "playerButtons": "plain",
-    "listHeader": "find"
+    "listHeader": "find",
+    "player": "scroll"
   },
   "gradient": [],
   "colors": {

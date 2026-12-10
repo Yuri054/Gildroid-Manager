@@ -1,5 +1,8 @@
 package com.floe.app
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -327,6 +330,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 targetState = route,
                 transitionSpec = {
                     when {
+                        // A scrolling player rises from the bottom over the screen, and sinks away again.
+                        targetState == ROUTE_NOW && layout.player == "scroll" ->
+                            slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } togetherWith ExitTransition.KeepUntilTransitionsFinished
+                        initialState == ROUTE_NOW && layout.player == "scroll" ->
+                            (EnterTransition.None togetherWith slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it })
+                                .apply { targetContentZIndex = -1f }
                         targetState == ROUTE_NOW ->
                             slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(250)) togetherWith fadeOut(tween(200))
                         initialState == ROUTE_NOW ->

@@ -3,6 +3,7 @@ package com.floe.app.player
 import android.content.ComponentName
 import android.content.Context
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -30,6 +31,8 @@ data class PlayerState(
     val error: String? = null,
     /** What the queue was started from, for "Playing from" (null when not known). */
     val source: PlaySource? = null,
+    /** The queue's places in the order they play, which shuffle changes. */
+    val order: List<Int> = emptyList(),
 ) {
     val current: Song? get() = queue.getOrNull(index)
 }
@@ -122,11 +125,12 @@ class PlayerConnection(
         if (c.isCurrentMediaItemSeekable) c.seekTo(ms)
         else (context.applicationContext as? com.floe.app.FloeApp)?.say("Can't skip through this song: the server didn't say how long its stream is")
     }
-    fun skipTo(index: Int) = withPlayer { c ->
+    /** Goes to the song at [index]; with [play] false, it stays paused if it was. */
+    fun skipTo(index: Int, play: Boolean = true) = withPlayer { c ->
         if (index in 0 until c.mediaItemCount) {
             c.seekToDefaultPosition(index)
             c.prepare()
-            c.play()
+            if (play) c.play()
         }
     }
     fun remove(index: Int) = withPlayer { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }
@@ -211,6 +215,19 @@ class PlayerConnection(
         }
     }
 
+    /** The queue's places in the order they will play, from the first. */
+    private fun playOrder(c: MediaController): List<Int> {
+        val t = c.currentTimeline
+        if (t.isEmpty) return emptyList()
+        val out = ArrayList<Int>(t.windowCount)
+        var i = t.getFirstWindowIndex(c.shuffleModeEnabled)
+        while (i != C.INDEX_UNSET && out.size < t.windowCount) {
+            out += i
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+        }
+        return out
+    }
+
     private fun refresh(c: MediaController, queueChanged: Boolean) {
         _state.update { s ->
             s.copy(
@@ -220,6 +237,7 @@ class PlayerConnection(
                 buffering = c.playbackState == Player.STATE_BUFFERING,
                 shuffle = c.shuffleModeEnabled,
                 repeat = c.repeatMode,
+                order = playOrder(c),
                 error = if (c.playerError == null) null else s.error ?: c.playerError?.let(::describe),
             )
         }

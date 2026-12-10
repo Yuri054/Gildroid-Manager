@@ -40,7 +40,8 @@ The built-in themes are theme files too:
     "searchField": "filled",
     "playButton": "accent",
     "playerButtons": "tonal",
-    "listHeader": "cover"
+    "listHeader": "cover",
+    "player": "standard"
   },
   "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
@@ -109,6 +110,9 @@ everything else has a default (Floe Classic's layout and Material's own colours)
     title, artist or album; playlists show who made them). With `find`, albums, playlists and Liked
     songs also move as you scroll: the cover shrinks under the bar, the bar fills in with the
     title, and the play button stops under it.
+  - `player`: `standard` (everything on one screen) or `scroll` (in the cover's colour, swipe the
+    cover to change songs, and scroll on to a lyrics preview and the artist; the queue opens as a
+    sheet with Shuffle, Repeat and Timer).
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

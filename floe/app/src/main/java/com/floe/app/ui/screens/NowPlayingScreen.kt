@@ -101,7 +101,8 @@ fun NowPlayingScreen() {
     val app = LocalFloe.current
     val song = app.player.state.collectAsState().value.current
     // A theme with a cover accent colours the player's buttons in the song's colour.
-    CoverAccent(song?.coverArt) { PlayerScreen() }
+    val scroll = LocalFloeStyle.current.layout.player == "scroll"
+    CoverAccent(song?.coverArt) { if (scroll) ScrollPlayer() else PlayerScreen() }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -335,7 +336,7 @@ private fun LyricsPane(song: Song) {
 }
 
 @Composable
-private fun SyncedLines(lyrics: Lyrics) {
+internal fun SyncedLines(lyrics: Lyrics) {
     val app = LocalFloe.current
     val list = rememberLazyListState()
     val progress = rememberProgress(app.player, everyMs = 200)
@@ -370,7 +371,7 @@ private fun SyncedLines(lyrics: Lyrics) {
 }
 
 @Composable
-private fun sleepLabel(sleep: SleepTimer?): String {
+internal fun sleepLabel(sleep: SleepTimer?): String {
     if (sleep == null) return "Sleep timer"
     if (sleep.endOfSong) return "Stops after this song"
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -381,7 +382,7 @@ private fun sleepLabel(sleep: SleepTimer?): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeekBar() {
+internal fun SeekBar() {
     val app = LocalFloe.current
     val progress = rememberProgress(app.player)
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -421,7 +422,7 @@ private fun SeekBar() {
 }
 
 @Composable
-private fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
+internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
     val app = LocalFloe.current
     AlertDialog(
         onDismissRequest = onDismiss,

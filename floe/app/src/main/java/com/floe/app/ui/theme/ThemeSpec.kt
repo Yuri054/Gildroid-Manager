@@ -77,6 +77,8 @@ data class ThemeSpec(
         val playerButtons: String = "tonal",
         /** Liked songs' top: a big cover ("cover"), or a wash of colour with find and sort ("find"). */
         val listHeader: String = "cover",
+        /** The player: everything on one screen ("standard"), or one that scrolls on to lyrics and the artist, with the queue in a sheet ("scroll"). */
+        val player: String = "standard",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
@@ -138,6 +140,7 @@ data class ThemeSpec(
             "playButton" to setOf("accent", "light"),
             "playerButtons" to setOf("tonal", "plain"),
             "listHeader" to setOf("cover", "find"),
+            "player" to setOf("standard", "scroll"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -220,7 +223,7 @@ data class ThemeSpec(
                     choice("accent", dl.accent), choice("edges", dl.edges),
                     choice("homeHeader", dl.homeHeader), choice("avatar", dl.avatar), choice("searchField", dl.searchField),
                     choice("playButton", dl.playButton), choice("playerButtons", dl.playerButtons),
-                    choice("listHeader", dl.listHeader),
+                    choice("listHeader", dl.listHeader), choice("player", dl.player),
                 ),
                 gradient = gradient,
             )
@@ -251,7 +254,7 @@ data class ThemeSpec(
                         .put("accent", t.layout.accent).put("edges", t.layout.edges)
                         .put("homeHeader", t.layout.homeHeader).put("avatar", t.layout.avatar).put("searchField", t.layout.searchField)
                         .put("playButton", t.layout.playButton).put("playerButtons", t.layout.playerButtons)
-                        .put("listHeader", t.layout.listHeader),
+                        .put("listHeader", t.layout.listHeader).put("player", t.layout.player),
                 )
                 .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)

@@ -99,7 +99,7 @@ fun QueueScreen() {
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     song: Song,
     current: Boolean,
     played: Boolean,

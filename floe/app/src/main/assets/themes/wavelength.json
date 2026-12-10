@@ -37,7 +37,8 @@
     "searchField": "filled",
     "playButton": "accent",
     "playerButtons": "tonal",
-    "listHeader": "cover"
+    "listHeader": "cover",
+    "player": "standard"
   },
   "gradient": [
     "#FFFFFF",
