@@ -65,6 +65,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.PlaylistCard
 import com.floe.app.ui.components.QuickTile
+import com.floe.app.ui.components.quickTileHeight
 import com.floe.app.ui.components.rememberLoader
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
@@ -194,8 +195,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pair.forEach { t ->
                                         QuickTile(t.title, t.onClick, Modifier.weight(1f), current = t.source?.let { isSource(it.kind, it.name) } == true) {
-                                            if (t.icon == Icons.Rounded.Favorite) LikedCover(56.dp) else if (t.icon != null) IconCover(t.icon, 56.dp)
-                                            else Cover(t.coverArt, 56.dp, shape = MaterialTheme.shapes.extraSmall)
+                                            val side = if (LocalFloeStyle.current.layout.filledCards) 56.dp else quickTileHeight()
+                                            if (t.icon == Icons.Rounded.Favorite) LikedCover(side) else if (t.icon != null) IconCover(t.icon, side)
+                                            else Cover(t.coverArt, side, shape = MaterialTheme.shapes.extraSmall)
                                         }
                                     }
                                     if (pair.size == 1) Box(Modifier.weight(1f))

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Favorite
@@ -91,6 +93,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val plain = kind == "plain"
     // "deep": a dark shade of the cover's colour, always with light text, like a lit panel.
     val deep = kind == "deep"
+    val check = LocalFloeStyle.current.layout.player == "scroll"
     val tinted = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
     val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, accent = true) ?: rememberCoverColor(song.coverArt)) else null
     val deepBackground by androidx.compose.animation.animateColorAsState(shade ?: MaterialTheme.colorScheme.surfaceContainerHigh, label = "mini")
@@ -157,7 +160,13 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
                         Icon(
-                            if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            when {
+                                // With the scrolling player, a tick in a circle, as on its like button.
+                                check && isStarred -> Icons.Rounded.CheckCircle
+                                check -> Icons.Outlined.AddCircleOutline
+                                isStarred -> Icons.Rounded.Favorite
+                                else -> Icons.Outlined.FavoriteBorder
+                            },
                             contentDescription = if (isStarred) "Unlike" else "Like",
                             tint = when {
                                 isStarred && accent != null -> accent

@@ -28,6 +28,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableStateMapOf
+import com.floe.app.api.AlbumList
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -163,7 +168,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         }
         TextField(
             query, { query = it },
-            placeholder = { Text(if (light) "What do you want to hear?" else "Songs, albums or artists") },
+            placeholder = { Text(if (light) "What do you want to hear?" else "Songs, albums or artists", fontWeight = if (light) FontWeight.SemiBold else null) },
             leadingIcon = if (typing) null else ({ Icon(Icons.Rounded.Search, contentDescription = null) }),
             trailingIcon = {
                 when {
@@ -321,6 +326,9 @@ private data class Top(val title: String, val kind: String, val cover: String?, 
 private fun Browse(showVibe: Boolean) {
     val app = LocalFloe.current
     val nav = LocalNav.current
+    val light = LocalFloeStyle.current.layout.searchField == "light"
+    // One album cover per genre, fetched as its tile first shows and kept while you browse.
+    val covers = remember { mutableStateMapOf<String, String?>() }
     val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
     LazyVerticalGrid(
         // Two tiles across on a phone.
@@ -361,6 +369,10 @@ private fun Browse(showVibe: Boolean) {
                     Empty("No genres yet", "Genres show up here once your music is tagged with them.")
                 }
                 items(g, key = { it.name }) { genre ->
+                    if (light) {
+                        GenreTile(genre.name, covers) { nav.genre(genre.name) }
+                        return@items
+                    }
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -375,6 +387,46 @@ private fun Browse(showVibe: Boolean) {
                 }
             }
         }
+    }
+}
+
+/** A genre in its colour, its name on top and one of its albums tipped into the corner. */
+@Composable
+private fun GenreTile(name: String, covers: MutableMap<String, String?>, onClick: () -> Unit) {
+    val app = LocalFloe.current
+    LaunchedEffect(name) {
+        if (name !in covers) {
+            covers[name] = runCatching { app.api?.albumList(AlbumList.BY_GENRE, size = 1, genre = name)?.firstOrNull()?.coverArt }.getOrNull()
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(80.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(genreColour(name))
+            .clickable(onClick = onClick),
+    ) {
+        covers[name]?.let { art ->
+            Cover(
+                art, 60.dp,
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 14.dp, y = 4.dp)
+                    .graphicsLayer { rotationZ = 25f }
+                    .shadow(6.dp, RoundedCornerShape(4.dp)),
+                shape = RoundedCornerShape(4.dp),
+            )
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 44.dp),
+        )
     }
 }
 

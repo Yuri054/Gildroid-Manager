@@ -117,7 +117,7 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     val filled = LocalFloeStyle.current.layout.filledCards
     Row(
         modifier
-            .height(if (filled) 68.dp else 56.dp)
+            .height(quickTileHeight())
             .clip(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .edges(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
@@ -136,6 +136,14 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             modifier = Modifier.padding(horizontal = 10.dp),
         )
     }
+}
+
+/** How tall Home's quick tiles are (their covers are square at this size). */
+@Composable
+fun quickTileHeight(): androidx.compose.ui.unit.Dp = when {
+    LocalFloeStyle.current.layout.filledCards -> 68.dp
+    LocalFloeStyle.current.layout.initialAvatar -> 48.dp
+    else -> 56.dp
 }
 
 /** The big round play button of album, playlist and artist pages. */
@@ -197,7 +205,7 @@ fun LibraryRow(
             modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 16.dp, vertical = 7.dp)
+                .padding(horizontal = 16.dp, vertical = if (LocalFloeStyle.current.layout.initialAvatar) 8.dp else 7.dp)
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {

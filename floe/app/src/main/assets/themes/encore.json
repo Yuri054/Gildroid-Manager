@@ -39,7 +39,8 @@
     "playerButtons": "plain",
     "listHeader": "find",
     "player": "scroll",
-    "likedCover": "wash"
+    "likedCover": "wash",
+    "text": "tight"
   },
   "gradient": [],
   "colors": {

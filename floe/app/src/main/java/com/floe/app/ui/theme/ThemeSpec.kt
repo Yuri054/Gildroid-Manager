@@ -81,6 +81,8 @@ data class ThemeSpec(
         val player: String = "standard",
         /** Liked songs' cover: the theme's accent ("accent"), or a wash from tertiaryContainer to tertiary with a white heart ("wash"). */
         val likedCover: String = "accent",
+        /** Text spacing: Material's ("standard"), or letters set closer, as on a dense music app ("tight"). */
+        val text: String = "standard",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
@@ -91,6 +93,7 @@ data class ThemeSpec(
         val bevelled get() = edges == "bevel"
         val chipsHeader get() = homeHeader == "chips"
         val initialAvatar get() = avatar == "initial"
+        val tightText get() = text == "tight"
     }
 
     /** The colours for dark or light; a theme with one look uses it whatever the system says. */
@@ -144,6 +147,7 @@ data class ThemeSpec(
             "listHeader" to setOf("cover", "find"),
             "player" to setOf("standard", "scroll"),
             "likedCover" to setOf("accent", "wash"),
+            "text" to setOf("standard", "tight"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -226,7 +230,7 @@ data class ThemeSpec(
                     choice("accent", dl.accent), choice("edges", dl.edges),
                     choice("homeHeader", dl.homeHeader), choice("avatar", dl.avatar), choice("searchField", dl.searchField),
                     choice("playButton", dl.playButton), choice("playerButtons", dl.playerButtons),
-                    choice("listHeader", dl.listHeader), choice("player", dl.player), choice("likedCover", dl.likedCover),
+                    choice("listHeader", dl.listHeader), choice("player", dl.player), choice("likedCover", dl.likedCover), choice("text", dl.text),
                 ),
                 gradient = gradient,
             )
@@ -257,7 +261,7 @@ data class ThemeSpec(
                         .put("accent", t.layout.accent).put("edges", t.layout.edges)
                         .put("homeHeader", t.layout.homeHeader).put("avatar", t.layout.avatar).put("searchField", t.layout.searchField)
                         .put("playButton", t.layout.playButton).put("playerButtons", t.layout.playerButtons)
-                        .put("listHeader", t.layout.listHeader).put("player", t.layout.player).put("likedCover", t.layout.likedCover),
+                        .put("listHeader", t.layout.listHeader).put("player", t.layout.player).put("likedCover", t.layout.likedCover).put("text", t.layout.text),
                 )
                 .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)

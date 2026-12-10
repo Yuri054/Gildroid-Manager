@@ -38,6 +38,17 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.outlined.GridView as OutlinedGridView
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.ButtonDefaults
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.AlertDialog
@@ -105,16 +116,53 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     var grid by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val dense = LocalFloeStyle.current.layout.initialAvatar
+    BackHandler(finding) { finding = false; query = "" }
 
     Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Avatar()
-            Spacer(Modifier.width(12.dp))
-            Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
-            BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
+        if (finding) {
+            // Finding: the title gives way to a field that narrows everything below as you type.
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { finding = false; query = "" }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Stop finding") }
+                Row(
+                    Modifier.weight(1f).height(40.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text("Find in Your Library", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        BasicTextField(
+                            query, { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp).clickable { query = "" })
+                    }
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar()
+                Spacer(Modifier.width(12.dp))
+                Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
+                BarButton(Icons.Rounded.Search, "Find in Your Library") { finding = true }
+                BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
+            }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -137,30 +185,39 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { alphabetical = !alphabetical }) {
-                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+            TextButton(
+                onClick = { alphabetical = !alphabetical },
+                colors = if (dense) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.textButtonColors(),
+            ) {
+                Icon(if (dense) Icons.Rounded.SwapVert else Icons.AutoMirrored.Rounded.Sort, contentDescription = null, modifier = Modifier.size(if (dense) 20.dp else 18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (alphabetical) "Alphabetical" else "Recents")
+                Text(if (alphabetical) "Alphabetical" else "Recents", fontWeight = if (dense) FontWeight.SemiBold else null)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { grid = !grid }) {
                 Icon(
-                    if (grid) Icons.AutoMirrored.Rounded.List else Icons.Rounded.GridView,
+                    when {
+                        grid -> Icons.AutoMirrored.Rounded.List
+                        dense -> Icons.Outlined.OutlinedGridView
+                        else -> Icons.Rounded.GridView
+                    },
                     contentDescription = if (grid) "Show as a list" else "Show as a grid",
                 )
             }
         }
-        when (kind) {
-            Kind.ALBUMS -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
-            Kind.ARTISTS -> AllArtists(alphabetical, grid)
-            else -> Everything(kind, alphabetical, grid)
+        val q = query.trim()
+        when {
+            // Finding among albums looks through the ones you've liked; the server's whole list is too long to narrow here.
+            kind == Kind.ALBUMS && q.isEmpty() -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
+            kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
+            else -> Everything(kind, alphabetical, grid, q)
         }
     }
     if (creating) NewPlaylistDialog(onDone = { creating = false })
 }
 
 @Composable
-private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
+private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query: String = "") {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val loader = rememberLoader {
@@ -174,40 +231,51 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
         Loaded(loader) { (playlists, starred) ->
             val entries = buildList {
-                playlists.forEach { p ->
+                if (kind == null || kind == Kind.PLAYLISTS) playlists.forEach { p ->
                     add(Entry("p-${p.id}", p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, false, p.changed, PlaySource("Playlist", p.name)) { nav.playlist(p.id) })
                 }
-                if (kind == null && starred != null) {
+                if ((kind == null || kind == Kind.ALBUMS) && starred != null) {
                     starred.albums.forEach { a ->
                         add(Entry("al-${a.id}", a.name, "Album · ${a.artist}", a.coverArt, false, a.starredAt, PlaySource("Album", a.name)) { nav.album(a.id) })
                     }
+                }
+                if (kind == null && starred != null) {
                     starred.artists.forEach { a ->
                         add(Entry("ar-${a.id}", a.name, "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
                     }
                 }
-            }.let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list.sortedByDescending { it.sortDate } }
+            }.filter { found(query, it.title, it.subtitle) }
+                .let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list.sortedByDescending { it.sortDate } }
             val starredCount = starred?.songs?.size ?: 0
+            val showStats = kind == null && found(query, "Your stats")
+            val showLiked = kind == null && found(query, "Liked songs")
             EntryGrid(grid) {
-                if (kind == null) {
+                if (showStats) {
                     item(key = "stats") {
                         if (grid) {
                             CoverCard("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, 56.dp) }
+                            LibraryRow("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, rowCoverSize()) }
                         }
                     }
+                }
+                if (showLiked) {
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
                         val likedPlaying = isSource("Your library", "Liked songs")
                         if (grid) {
                             CoverCard("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(56.dp) }
+                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(rowCoverSize()) }
                         }
                     }
                 }
                 items(entries, key = { it.key }) { e -> EntryView(e, grid) }
-                if (entries.isEmpty() && kind != null) {
+                if (query.isNotEmpty() && entries.isEmpty() && !showStats && !showLiked) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Empty("Nothing matches \"$query\"", "Try another name, or search all your music from Search.")
+                    }
+                } else if (entries.isEmpty() && kind == Kind.PLAYLISTS) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Empty("No playlists yet", "Tap + to make one, or add songs to one from their menu.")
                     }
@@ -222,7 +290,7 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
 }
 
 @Composable
-private fun AllArtists(alphabetical: Boolean, grid: Boolean) {
+private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "") {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val loader = rememberLoader { app.api?.artists().orEmpty() }
@@ -233,8 +301,9 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean) {
                 return@Loaded
             }
             // "Recents" puts the artists you've starred first, latest first.
-            val sorted = if (alphabetical) artists.sortedBy { it.name.lowercase() }
-            else artists.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
+            val shown = artists.filter { found(query, it.name) }
+            val sorted = if (alphabetical) shown.sortedBy { it.name.lowercase() }
+            else shown.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
             EntryGrid(grid) {
                 items(sorted, key = { it.id }) { a ->
                     EntryView(Entry(a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }, grid)
@@ -263,10 +332,17 @@ private fun EntryView(e: Entry, grid: Boolean) {
         }
     } else {
         LibraryRow(e.title, e.subtitle, onClick = e.open, current = current) {
-            Cover(e.coverArt, 56.dp, shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
+            Cover(e.coverArt, rowCoverSize(), shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
         }
     }
 }
+
+/** Whether any of [texts] has [query] in it (everything does when there's no query). */
+private fun found(query: String, vararg texts: String) = query.isEmpty() || texts.any { it.contains(query, ignoreCase = true) }
+
+/** Covers in Your Library's list: bigger in a dense theme, as its rows are. */
+@Composable
+private fun rowCoverSize() = if (LocalFloeStyle.current.layout.initialAvatar) 64.dp else 56.dp
 
 /** Names a new, empty playlist and opens it. */
 @Composable

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.floe.app.data.ThemeStore
 
 // Floe Classic's palette (deep glacier blue, like the icon), also in assets/themes/floe-classic.json.
@@ -139,6 +140,13 @@ private fun Typography.withFont(f: FontFamily) = Typography(
     labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
 )
 
+/** Letters set closer: no extra tracking on titles, body text or labels. */
+private fun Typography.tight() = copy(
+    titleLarge = titleLarge.copy(letterSpacing = 0.sp), titleMedium = titleMedium.copy(letterSpacing = 0.sp), titleSmall = titleSmall.copy(letterSpacing = 0.sp),
+    bodyLarge = bodyLarge.copy(letterSpacing = 0.sp), bodyMedium = bodyMedium.copy(letterSpacing = 0.sp), bodySmall = bodySmall.copy(letterSpacing = 0.sp),
+    labelLarge = labelLarge.copy(letterSpacing = 0.sp), labelMedium = labelMedium.copy(letterSpacing = 0.sp), labelSmall = labelSmall.copy(letterSpacing = 0.sp),
+)
+
 /**
  * The app in [spec]'s look: dark when [wantDark] (if the theme has both looks), Material You
  * colours when [dynamicColor] is on and the theme allows it (Android 12+).
@@ -167,7 +175,10 @@ fun FloeTheme(
             large = RoundedCornerShape(c.large.dp), extraLarge = RoundedCornerShape(c.extraLarge.dp),
         )
     }
-    val typography = remember(spec.bodyFont) { spec.bodyFont.family()?.let { Typography().withFont(it) } ?: Typography() }
+    val typography = remember(spec.bodyFont, spec.layout.text) {
+        val base = spec.bodyFont.family()?.let { Typography().withFont(it) } ?: Typography()
+        if (spec.layout.tightText) base.tight() else base
+    }
     val style = remember(spec, dark) {
         FloeStyle(spec, dark, spec.titleFont.family() ?: FontFamily.Default, FontWeight(spec.titleWeight))
     }
