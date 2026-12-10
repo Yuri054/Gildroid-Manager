@@ -295,12 +295,12 @@ fun SongSheet(
                 val saved = single != null && (starred(single.id, single.starred) || inPlaylists?.get(single.id).isNullOrEmpty() == false)
                 SheetItem("Add to playlist", { PlusCheck(saved, size = 22.dp, contentDescription = null) }, addToPlaylist)
                 val (removes, others) = extraActions.partition { it.label.startsWith("Remove") }
-                removes.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
-                SheetItem("Add to Queue", Icons.AutoMirrored.Outlined.PlaylistAdd, addToQueue)
-                SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
-                SheetItem("Go to Queue", Icons.AutoMirrored.Outlined.QueueMusic) { close { nav.queue() } }
-                single?.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
-                single?.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
+                removes.forEach { a -> SheetItem(a.label, { MenuGlyphIcon(MenuGlyph.MINUS_CIRCLE) }) { close(a.onClick) } }
+                SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
+                SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
+                SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
+                single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
+                single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
             } else {
                 SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
