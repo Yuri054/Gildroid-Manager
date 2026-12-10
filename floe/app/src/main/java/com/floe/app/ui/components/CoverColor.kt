@@ -4,12 +4,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.geometry.Offset
 import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.background
@@ -17,6 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -93,54 +91,88 @@ fun Modifier.coverGradient(coverArt: String?): Modifier {
 fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drift: Boolean = false, playing: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
     val cover = if (kind == "cover") rememberCoverColor(coverArt) else null
-    val target = cover?.let(::vivid) ?: scheme.primary
+    val target = cover?.let(::vivid) ?: accentColors(emptyList()).firstOrNull() ?: scheme.primary
     val c by animateColorAsState(target, tween(900), label = "glow")
-    // A second glow, from the theme's gradient or a shifted hue of the first.
-    val accents = accentColors(emptyList())
-    val second by animateColorAsState(accents.lastOrNull() ?: shiftHue(target, 40f), tween(900), label = "glow2")
     val peak = 0.2f + strength.coerceIn(0, 100) / 100f * 0.55f
-    // Drifts and breathes while something plays; rests otherwise.
-    val moving = drift && playing
-    // Only runs while moving; read while drawing, so it redraws without recomposing.
-    val motion = if (moving) rememberInfiniteTransition(label = "drift") else null
-    val phase = motion?.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "phase")
-    val breath = motion?.animateFloat(0.85f, 1f, infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     val background = scheme.background
+    if (!drift) {
+        return this
+            .background(background)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawRect(
+                    Brush.radialGradient(
+                        0f to c.copy(alpha = peak),
+                        0.45f to c.copy(alpha = peak * 0.4f),
+                        1f to Color.Transparent,
+                        center = Offset(w / 2, h * 1.05f),
+                        radius = maxOf(w * 1.1f, h * 0.6f),
+                    ),
+                )
+            }
+    }
+    // Drifting: light washes in from the top and rises from the bottom, wandering and slowly
+    // sweeping through the hues around the cover's while music plays, and resting where it
+    // stopped when it doesn't. The clock is only read while drawing, so it never recomposes.
+    var clock by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                clock += (now - last) / 1_000_000_000f
+                last = now
+            }
+        }
+    }
     return this
         .background(background)
         .drawBehind {
             val w = size.width
             val h = size.height
-            val r = maxOf(w * 1.1f, h * 0.6f)
-            val p = phase?.value ?: 0.5f
-            val a = breath?.value ?: 1f
-            if (drift) {
-                drawRect(
-                    Brush.radialGradient(
-                        0f to second.copy(alpha = peak * 0.7f * a),
-                        1f to Color.Transparent,
-                        center = Offset(w * (0.9f - p * 0.5f), h * 1.02f),
-                        radius = r * 0.8f,
-                    ),
-                )
-            }
+            val t = clock
+            val hue = hueOf(c)
+            // Each wash sweeps up to 55° either side of the cover's hue, out of step with the others.
+            fun wash(offset: Float, speed: Float, phase: Float, alpha: Float) =
+                Color.hsv(((hue + offset + 55f * sin(t * speed + phase)) % 360f + 360f) % 360f, 0.8f, 0.95f, alpha.coerceIn(0f, 1f))
+            val breath = 0.88f + 0.12f * sin(t * 1.3f)
+            val r = maxOf(w, h * 0.55f)
+            // From the bottom, wandering side to side.
             drawRect(
                 Brush.radialGradient(
-                    0f to c.copy(alpha = peak * a),
-                    0.45f to c.copy(alpha = peak * 0.4f * a),
+                    0f to wash(0f, 0.21f, 0f, peak * breath),
+                    0.5f to wash(0f, 0.21f, 0f, peak * 0.35f * breath),
                     1f to Color.Transparent,
-                    center = Offset(if (drift) w * (0.2f + p * 0.5f) else w / 2, h * 1.05f),
+                    center = Offset(w * (0.5f + 0.35f * sin(t * 0.17f)), h * 1.04f),
                     radius = r,
+                ),
+            )
+            // A second, shifted colour from the lower corner opposite it.
+            drawRect(
+                Brush.radialGradient(
+                    0f to wash(55f, 0.15f, 2f, peak * 0.7f),
+                    1f to Color.Transparent,
+                    center = Offset(w * (0.5f - 0.45f * sin(t * 0.17f + 0.8f)), h * (0.92f + 0.06f * cos(t * 0.23f))),
+                    radius = r * 0.75f,
+                ),
+            )
+            // A quieter wash from the top, as behind a title.
+            drawRect(
+                Brush.radialGradient(
+                    0f to wash(-45f, 0.12f, 4f, peak * 0.45f * breath),
+                    1f to Color.Transparent,
+                    center = Offset(w * (0.5f + 0.4f * cos(t * 0.11f)), -h * 0.06f),
+                    radius = r * 0.8f,
                 ),
             )
         }
 }
 
-private fun shiftHue(c: Color, by: Float): Color {
+private fun hueOf(c: Color): Float {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[0] = (hsv[0] + by) % 360f
-    return Color(android.graphics.Color.HSVToColor(hsv))
+    return hsv[0]
 }
 
 /** The same hue, bright and saturated enough to glow. */

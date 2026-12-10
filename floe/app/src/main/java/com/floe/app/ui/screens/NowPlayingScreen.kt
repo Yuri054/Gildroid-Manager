@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.ui.components.themeGlow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
@@ -109,10 +111,18 @@ fun NowPlayingScreen() {
     val surface = MaterialTheme.colorScheme.surface
     val tint = coverTint(song.coverArt, surface, strength = 1.3f)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val layout = LocalFloeStyle.current.layout
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to tint, 0.7f to surface))
+            .then(
+                // A theme with a glow lights the player with it too.
+                if (layout.glow == "none") {
+                    Modifier.background(Brush.verticalGradient(0f to tint, 0.7f to surface))
+                } else {
+                    Modifier.themeGlow(layout.glow, song.coverArt, layout.glowStrength, layout.glowMotion == "drift", state.playing)
+                },
+            )
             .systemBarsPadding()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

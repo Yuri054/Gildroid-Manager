@@ -77,8 +77,8 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `rows`: `plain` lists or `cards` (each row in a rounded card), for Library's list view
     and artist and playlist rows.
   - `glowStrength`: 0 to 100, how bright the glow is.
-  - `glowMotion`: `still`, or `drift` (two glows that drift and breathe slowly while music
-    plays; the second takes the gradient's last colour).
+  - `glowMotion`: `still`, or `drift` (washes of light from the top and bottom that wander
+    and slowly shift through the hues around the cover's while music plays).
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons, the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 
