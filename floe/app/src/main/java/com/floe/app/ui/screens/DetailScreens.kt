@@ -1,5 +1,8 @@
 package com.floe.app.ui.screens
 
+import androidx.activity.compose.BackHandler
+import com.floe.app.ui.components.AddToPlaylistDialog
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -874,6 +877,11 @@ fun PlaylistScreen(id: String) {
     var sortSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var reordering by remember { mutableStateOf(false) }
+    var selecting by remember(id) { mutableStateOf(false) }
+    val picked = remember(id) { androidx.compose.runtime.mutableStateListOf<Int>() }
+    var addPicked by remember { mutableStateOf(false) }
     var query by rememberSaveable(id) { mutableStateOf("") }
     val find = LocalFloeStyle.current.layout.listHeader == "find"
     val sortPrefs = remember { app.getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE) }
@@ -894,8 +902,11 @@ fun PlaylistScreen(id: String) {
                     find = if (find) ({
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FindField(query, { query = it }, "Find in playlist", Modifier.weight(1f))
-                            Spacer(Modifier.width(8.dp))
-                            SortButton { sortSheet = true }
+                            // Your own playlists have Sort among their tools below.
+                            if (!mine) {
+                                Spacer(Modifier.width(8.dp))
+                                SortButton { sortSheet = true }
+                            }
                         }
                     }) else null,
                     owner = if (find) playlist.owner.ifEmpty { app.settings.server.value?.user } else null,
@@ -915,24 +926,27 @@ fun PlaylistScreen(id: String) {
             }
             if (find && mine) {
                 item(key = "owner-actions") {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
-                            onClick = { editing = true },
-                            contentPadding = CompactButtonPadding,
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Name & details")
-                        }
-                    }
+                    PlaylistTools(
+                        selecting = selecting,
+                        onAdd = { adding = true },
+                        onEdit = { reordering = true },
+                        onDetails = { editing = true },
+                        onSort = { sortSheet = true },
+                        onSelect = { selecting = !selecting; picked.clear() },
+                    )
                 }
             }
             itemsIndexed(ordered, key = { _, s -> "${s.index}-${s.value.id}" }) { i, entry ->
                 val song = entry.value
+                if (selecting) {
+                    val on = entry.index in picked
+                    fun flip() { if (on) picked.remove(entry.index) else picked.add(entry.index) }
+                    Row(Modifier.animateItem().fillMaxWidth().clickable(onClick = ::flip).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = on, onCheckedChange = { flip() })
+                        Box(Modifier.weight(1f)) { SongRow(song, onClick = ::flip) }
+                    }
+                    return@itemsIndexed
+                }
                 SongRow(
                     song,
                     onClick = { app.player.play(songs, i, source = source) },
@@ -959,6 +973,56 @@ fun PlaylistScreen(id: String) {
                 onDismiss = { menu = false },
                 extraActions = if (mine) listOf(SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true }) else emptyList(),
             )
+        }
+        if (selecting) {
+            BackHandler { selecting = false; picked.clear() }
+            val bottom = with(LocalDensity.current) { (LocalBottomInset.current + 8.dp).roundToPx() }
+            androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, -bottom)) {
+                val chosen = picked.sorted().mapNotNull { detail.songs.getOrNull(it) }
+                SelectionBar(
+                    picked.size,
+                    canRemove = mine,
+                    onRemove = {
+                        val at = picked.toList()
+                        selecting = false; picked.clear()
+                        app.api?.let { api ->
+                            app.scope.launch {
+                                runCatching { api.removeFromPlaylist(playlist.id, at) }
+                                    .onSuccess { app.say(if (at.size == 1) "Removed 1 song" else "Removed ${at.size} songs"); loader.reload() }
+                                    .onFailure { app.say(it.message ?: "Couldn't remove them.") }
+                            }
+                        }
+                    },
+                    onAddTo = { addPicked = true },
+                    onQueue = {
+                        app.player.addToQueue(chosen)
+                        app.say(if (chosen.size == 1) "Added to the queue" else "${plural(chosen.size, "song")} added to the queue")
+                        selecting = false; picked.clear()
+                    },
+                )
+            }
+        }
+        if (addPicked) {
+            val chosen = picked.sorted().mapNotNull { detail.songs.getOrNull(it) }
+            AddToPlaylistDialog(chosen, onDone = { addPicked = false; selecting = false; picked.clear() })
+        }
+        if (adding) {
+            AddToThisPlaylistPage(playlist.id, detail.songs.map { it.id }.toSet()) { added ->
+                adding = false
+                if (added) loader.reload()
+            }
+        }
+        if (reordering) {
+            EditPlaylistPage(detail.songs, onCancel = { reordering = false }) { newOrder ->
+                reordering = false
+                app.api?.let { api ->
+                    app.scope.launch {
+                        runCatching { api.replacePlaylist(playlist.id, newOrder.map { it.id }) }
+                            .onSuccess { app.say("Saved the playlist"); loader.reload() }
+                            .onFailure { app.say(it.message ?: "Couldn't save the playlist.") }
+                    }
+                }
+            }
         }
         if (sortSheet) {
             SortSheet(PlaylistSort.entries.map { it.label }, sort.ordinal, onPick = { i ->

@@ -156,6 +156,11 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         return call("createPlaylist", params).optJSONObject("playlist")?.str("id")
     }
 
+    /** Sets a playlist's songs to exactly [songIds], in that order. */
+    suspend fun replacePlaylist(playlistId: String, songIds: List<String>) {
+        call("createPlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songId" to it })
+    }
+
     suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songIdToAdd" to it })
     }
