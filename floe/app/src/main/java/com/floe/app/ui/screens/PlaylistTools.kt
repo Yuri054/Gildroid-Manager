@@ -1,6 +1,11 @@
 package com.floe.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.HideImage
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -324,5 +329,121 @@ internal fun SelectionBar(count: Int, canRemove: Boolean, onRemove: () -> Unit, 
         if (canRemove) IconButton(onClick = onRemove, enabled = count > 0) { Icon(Icons.Outlined.Delete, contentDescription = "Remove from this playlist") }
         IconButton(onClick = onAddTo, enabled = count > 0) { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = "Add to a playlist") }
         IconButton(onClick = onQueue, enabled = count > 0) { Icon(Icons.AutoMirrored.Outlined.QueueMusic, contentDescription = "Add to queue") }
+    }
+}
+
+/**
+ * "Name & details" as a sheet: Cancel, the title and Save along the top; the cover (tap to choose
+ * a photo of your own) beside the name and description; then Make private or public, and Delete.
+ * Save lights up once something has changed.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun NameDetailsSheet(
+    playlist: com.floe.app.api.Playlist,
+    onDismiss: () -> Unit,
+    onSave: (name: String, comment: String, public: Boolean) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val app = LocalFloe.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    var name by remember { mutableStateOf(playlist.name) }
+    var comment by remember { mutableStateOf(playlist.comment) }
+    var public by remember { mutableStateOf(playlist.public) }
+    val changed = name.trim() != playlist.name || comment.trim() != playlist.comment || public != playlist.public
+    val canSave = changed && name.isNotBlank()
+    val owner = "playlist:${playlist.id}"
+    val ids = listOfNotNull(playlist.coverArt)
+    val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (ids.isEmpty()) { app.say("Your server gives this playlist no cover to replace yet. Add a song first."); return@rememberLauncherForActivityResult }
+        app.scope.launch {
+            // A new file each time, so the old picture isn't shown from the cache.
+            val dir = java.io.File(context.filesDir, "playlist-covers")
+            val file = java.io.File(dir, "${playlist.id}-${System.currentTimeMillis()}.jpg")
+            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.floe.app.data.ProfilePicture.saveSquare(context, uri, file) } }
+                .onSuccess {
+                    dir.listFiles { f -> f.name.startsWith("${playlist.id}-") && f != file }?.forEach { it.delete() }
+                    app.artwork.set(owner, ids, android.net.Uri.fromFile(file).toString())
+                    app.say("Cover changed")
+                }
+                .onFailure { app.say(it.message ?: "Couldn't use that picture.") }
+        }
+    }
+    val overrides by app.artwork.overrides.collectAsState()
+    val hasOwnCover = ids.any { it in overrides }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surfaceContainer,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(vertical = 8.dp))
+                Text("Name & details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+                Text(
+                    "Save",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (canSave) scheme.primary else scheme.primary.copy(alpha = 0.4f),
+                    modifier = Modifier.clip(CircleShape).clickable(enabled = canSave) { onSave(name.trim(), comment.trim(), public) }.padding(vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    Modifier.size(112.dp).clip(RoundedCornerShape(4.dp)).clickable {
+                        pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                ) {
+                    Cover(playlist.coverArt, 112.dp, shape = RoundedCornerShape(4.dp))
+                    Icon(
+                        Icons.Outlined.Edit,
+                        contentDescription = "Change the cover",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(20.dp),
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DetailsField(name, { name = it }, "Name", singleLine = true, minHeight = 40)
+                    DetailsField(comment, { comment = it }, "Add a description", singleLine = false, minHeight = 76)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            SheetRow(if (public) Icons.Outlined.Lock else Icons.Outlined.Public, if (public) "Make private" else "Make public") { public = !public }
+            if (hasOwnCover) SheetRow(Icons.Outlined.HideImage, "Use the server's cover") { app.artwork.reset(owner); app.say("Cover reset") }
+            SheetRow(Icons.Outlined.Delete, "Delete playlist", onClick = onDelete)
+        }
+    }
+}
+
+@Composable
+private fun DetailsField(value: String, onValue: (String) -> Unit, hint: String, singleLine: Boolean, minHeight: Int) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = minHeight.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 10.dp),
+    ) {
+        if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+        BasicTextField(
+            value,
+            onValue,
+            singleLine = singleLine,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+            cursorBrush = SolidColor(scheme.primary),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(16.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

@@ -129,6 +129,8 @@ data class Playlist(
     val comment: String = "",
     /** When it last changed (ISO 8601). */
     val changed: String = "",
+    /** Whether other people on the server can see it. */
+    val public: Boolean = false,
 ) {
     companion object {
         fun from(o: JSONObject) = Playlist(
@@ -140,6 +142,7 @@ data class Playlist(
             owner = o.optString("owner"),
             comment = o.optString("comment"),
             changed = o.optString("changed").ifEmpty { o.optString("created") },
+            public = o.optBoolean("public"),
         )
     }
 }

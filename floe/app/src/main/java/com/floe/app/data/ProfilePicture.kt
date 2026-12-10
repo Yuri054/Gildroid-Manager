@@ -18,7 +18,10 @@ object ProfilePicture {
      * Copies the photo at [uri] in as the profile picture: turned upright, cropped to its centre
      * square and scaled to [SIDE] pixels. Slow; call it off the main thread.
      */
-    fun save(context: Context, uri: Uri) {
+    fun save(context: Context, uri: Uri) = saveSquare(context, uri, file(context))
+
+    /** Copies the photo at [uri] to [into] as an upright, centre-cropped square of [SIDE] pixels. Slow. */
+    fun saveSquare(context: Context, uri: Uri, into: File) {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         // Measuring only: decodeStream returns null here by design, and fills in [bounds].
@@ -43,7 +46,8 @@ object ProfilePicture {
         val scale = SIDE.toFloat() / side
         val matrix = Matrix().apply { postScale(scale, scale); postRotate(turn) }
         val square = Bitmap.createBitmap(decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side, matrix, true)
-        file(context).outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        into.parentFile?.mkdirs()
+        into.outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     }
 
     fun remove(context: Context) { file(context).delete() }

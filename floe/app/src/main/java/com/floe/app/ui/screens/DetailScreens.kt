@@ -1030,7 +1030,22 @@ fun PlaylistScreen(id: String) {
                 sortPrefs.edit().putString(id, sort.name).apply()
             }, onDismiss = { sortSheet = false })
         }
-        if (editing) {
+        if (editing && find) {
+            NameDetailsSheet(
+                playlist,
+                onDismiss = { editing = false },
+                onDelete = { editing = false; confirmDelete = true },
+            ) { name, comment, public ->
+                editing = false
+                app.api?.let { api ->
+                    app.scope.launch {
+                        runCatching { api.updatePlaylistDetails(playlist.id, name, comment, public.takeIf { it != playlist.public }) }
+                            .onSuccess { loader.reload() }
+                            .onFailure { app.say(it.message ?: "Couldn't change it.") }
+                    }
+                }
+            }
+        } else if (editing) {
             PlaylistDetailsDialog(playlist.name, playlist.comment, onDismiss = { editing = false }) { name, comment ->
                 editing = false
                 app.api?.let { api ->
