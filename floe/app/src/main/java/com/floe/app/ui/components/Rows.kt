@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.floe.app.ui.theme.LocalFloeStyle
