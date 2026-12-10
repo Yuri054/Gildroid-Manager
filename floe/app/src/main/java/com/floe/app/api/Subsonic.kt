@@ -17,6 +17,9 @@ class SubsonicException(val code: Int, message: String) : IOException(message)
 
 /** Talks to a Subsonic-compatible server (Navidrome, Gonic, Airsonic, Subsonic…). */
 class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
+    /** Told after any change to a playlist's songs, or a playlist made or deleted. */
+    var onPlaylistsChanged: (() -> Unit)? = null
+
 
     /** Calls [method] and returns the "subsonic-response" object, or throws with a message fit to show. */
     suspend fun call(method: String, vararg params: Pair<String, Any?>): JSONObject =
@@ -153,20 +156,23 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
 
     suspend fun createPlaylist(name: String, songIds: List<String>): String? {
         val params = listOf<Pair<String, Any?>>("name" to name) + songIds.map { "songId" to it }
-        return call("createPlaylist", params).optJSONObject("playlist")?.str("id")
+        return call("createPlaylist", params).optJSONObject("playlist")?.str("id").also { onPlaylistsChanged?.invoke() }
     }
 
     /** Sets a playlist's songs to exactly [songIds], in that order. */
     suspend fun replacePlaylist(playlistId: String, songIds: List<String>) {
         call("createPlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songId" to it })
+        onPlaylistsChanged?.invoke()
     }
 
     suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songIdToAdd" to it })
+        onPlaylistsChanged?.invoke()
     }
 
     suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + indexes.map { "songIndexToRemove" to it })
+        onPlaylistsChanged?.invoke()
     }
 
     /** Renames a playlist and sets its description. */
@@ -174,7 +180,10 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId, "name" to name, "comment" to comment, "public" to public))
     }
 
-    suspend fun deletePlaylist(id: String) { call("deletePlaylist", "id" to id) }
+    suspend fun deletePlaylist(id: String) {
+        call("deletePlaylist", "id" to id)
+        onPlaylistsChanged?.invoke()
+    }
 
     companion object {
         /** Unwraps a JSON reply, turning a "failed" status into a [SubsonicException]. */

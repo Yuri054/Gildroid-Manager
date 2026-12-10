@@ -32,6 +32,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 
 class FloeApp : Application(), ImageLoaderFactory {
@@ -41,7 +44,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** The server you're signed in to, or null. */
-    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s, responses).also { cachedApi = it } }
+    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s, responses).also { it.onPlaylistsChanged = { loadInPlaylists(force = true) }; cachedApi = it } }
 
     /** The server's last answers, so screens show at once (see [com.floe.app.api.ResponseCache]). */
     val responses by lazy { com.floe.app.api.ResponseCache(File(filesDir, "responses")) }
@@ -101,7 +104,35 @@ class FloeApp : Application(), ImageLoaderFactory {
         }
     }
 
+    // Every song in one of your own playlists, so a song shows as saved there too. Loaded once
+    // when a song list first needs it, and again after any playlist changes.
+    private val _inPlaylists = MutableStateFlow<Set<String>?>(null)
+    val inPlaylists: StateFlow<Set<String>?> = _inPlaylists.asStateFlow()
+    private var inPlaylistsJob: kotlinx.coroutines.Job? = null
+
+    fun loadInPlaylists(force: Boolean = false) {
+        if (!force && (_inPlaylists.value != null || inPlaylistsJob?.isActive == true)) return
+        val api = api ?: return
+        inPlaylistsJob?.cancel()
+        inPlaylistsJob = scope.launch {
+            // Several changes in a row (a Done with many ticks) settle before one reload.
+            if (force) kotlinx.coroutines.delay(600)
+            val user = settings.server.value?.user
+            val mine = runCatching { api.playlists() }.getOrNull()
+                ?.filter { it.owner.isEmpty() || it.owner == user } ?: return@launch
+            val gate = kotlinx.coroutines.sync.Semaphore(4)
+            val ids = kotlinx.coroutines.coroutineScope {
+                mine.map { p ->
+                    async { gate.withPermit { runCatching { api.playlist(p.id).songs.map { it.id } }.getOrDefault(emptyList()) } }
+                }.awaitAll()
+            }
+            _inPlaylists.value = ids.flatten().toSet()
+        }
+    }
+
     fun signOut() {
+        inPlaylistsJob?.cancel()
+        _inPlaylists.value = null
         player.stopAndClear()
         queueStore.clear()
         _stars.value = emptyMap()

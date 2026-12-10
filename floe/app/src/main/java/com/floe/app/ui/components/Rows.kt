@@ -51,6 +51,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,10 @@ fun SongRow(
     var menu by remember { mutableStateOf(false) }
     var savedIn by remember { mutableStateOf(false) }
     val isStarred = starred(song.id, song.starred)
+    val inPlaylists by app.inPlaylists.collectAsState()
+    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    // Saved: liked, or in one of your own playlists.
+    val saved = isStarred || inPlaylists?.contains(song.id) == true
     Row(
         modifier
             .fillMaxWidth()
@@ -149,7 +154,7 @@ fun SongRow(
             )
         }
         // Saved songs carry a filled tick by the menu; it opens where the song is saved.
-        if (isStarred) SavedTick(song.title) { savedIn = true }
+        if (saved) SavedTick(song.title) { savedIn = true }
         IconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}")
         }
