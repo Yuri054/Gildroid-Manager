@@ -21,7 +21,10 @@ object ProfilePicture {
     fun save(context: Context, uri: Uri) {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: error("Couldn't open that picture.")
+        // Measuring only: decodeStream returns null here by design, and fills in [bounds].
+        val stream = resolver.openInputStream(uri) ?: error("Couldn't open that picture.")
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("That doesn't look like a picture Floe can read.")
         var sample = 1
         while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIDE) sample *= 2
         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }

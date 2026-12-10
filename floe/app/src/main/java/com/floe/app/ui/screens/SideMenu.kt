@@ -19,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +41,7 @@ fun SideMenu(close: () -> Unit) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val server = app.settings.server.value
+    val chosen by app.settings.displayName.collectAsState()
     val rewind = rememberRewindPick()
     fun go(action: () -> Unit) { close(); action() }
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp)) {
@@ -49,7 +52,7 @@ fun SideMenu(close: () -> Unit) {
             Avatar(size = 52.dp, onClick = { go(nav::settings) })
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(server?.user.orEmpty().ifEmpty { "You" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(chosen.ifEmpty { server?.user.orEmpty() }.ifEmpty { "You" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Profile and settings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -62,6 +62,11 @@ class Settings(context: Context) {
         _server.value = server
     }
 
+    private val _displayName = MutableStateFlow(prefs.getString("display_name", "").orEmpty())
+    /** The name shown for you in Floe, set on this phone only; empty to use the server username. */
+    val displayName: StateFlow<String> = _displayName.asStateFlow()
+    fun setDisplayName(name: String) { prefs.edit().putString("display_name", name.trim()).apply(); _displayName.value = name.trim() }
+
     private val _profileStamp = MutableStateFlow(prefs.getLong("profile_stamp", 0L))
     /** When the profile picture was last set, so it redraws when changed; 0 when there's none. */
     val profileStamp: StateFlow<Long> = _profileStamp.asStateFlow()

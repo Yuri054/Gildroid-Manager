@@ -349,7 +349,8 @@ fun Empty(title: String, body: String, modifier: Modifier = Modifier) {
 fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = null) {
     val app = LocalFloe.current
     val nav = LocalNav.current
-    val user = app.settings.server.value?.user.orEmpty()
+    val chosen by app.settings.displayName.collectAsState()
+    val user = chosen.ifEmpty { app.settings.server.value?.user.orEmpty() }
     val stamp by app.settings.profileStamp.collectAsState()
     val tap = onClick ?: LocalSideMenu.current ?: nav::settings
     androidx.compose.foundation.layout.Box(

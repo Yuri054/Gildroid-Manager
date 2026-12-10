@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.SignalCellularAlt
@@ -202,6 +203,13 @@ fun SettingsScreen() {
                         }
                     },
                     modifier = Modifier.clickable(onClick = pick),
+                )
+                val chosen by settings.displayName.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Name") },
+                    supportingContent = { Text(chosen.ifEmpty { server?.user.orEmpty() } + if (chosen.isEmpty()) " (your server username)" else "") },
+                    leadingContent = { Icon(Icons.Outlined.Badge, contentDescription = null) },
+                    modifier = Modifier.clickable { dialog = "name" },
                 )
             }
             SettingsGroup("Server") {
@@ -477,6 +485,34 @@ fun SettingsScreen() {
         }
         "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
         "gemini-model" -> GeminiModelDialog(geminiKey, geminiModel, onDone = { dialog = null }) { settings.setGeminiModel(it) }
+        "name" -> {
+            var name by remember { mutableStateOf(settings.displayName.value.ifEmpty { server?.user.orEmpty() }) }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Your name") },
+                text = {
+                    Column {
+                        Text(
+                            "Shown in Floe on this phone only; your server account keeps its username.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        // The server username itself, or nothing, means no name of your own.
+                        settings.setDisplayName(if (name.trim() == server?.user) "" else name)
+                        dialog = null
+                    }) { Text("Save") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { settings.setDisplayName(""); dialog = null }) { Text("Use username") }
+                },
+            )
+        }
         "signout" -> Confirm("Sign out?", "Floe stops playing and forgets ${server?.url.orEmpty()}.", "Sign out", onDismiss = { dialog = null }) {
             app.signOut()
         }
