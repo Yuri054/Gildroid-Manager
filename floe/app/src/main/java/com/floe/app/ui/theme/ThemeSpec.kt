@@ -47,7 +47,7 @@ data class ThemeSpec(
         val headerButtons: String = "plain",
         /** Settings as flat lists or in rounded groups: "flat" or "groups". */
         val settings: String = "flat",
-        /** A soft glow rising from the bottom of the screen: "none", "cover" (the song's colours) or "accent". */
+        /** Behind the screens: "none", a soft glow from the bottom ("cover" in the song's colours, or "accent"), or "wave" (ribbons of light on a gradient). */
         val glow: String = "none",
         /** The mini player tinted by the cover ("cover") or in the theme's colours ("plain"). */
         val miniPlayer: String = "cover",
@@ -63,7 +63,7 @@ data class ThemeSpec(
         val glowMotion: String = "still",
         /** The player's buttons in the theme's accent ("theme") or in the playing song's cover colour ("cover"). */
         val accent: String = "theme",
-        /** Cards and panels with flat edges ("flat") or raised, bevelled ones ("bevel"). */
+        /** Cards and panels with flat edges ("flat"), raised, bevelled ones ("bevel") or glossy ones ("gloss"). */
         val edges: String = "flat",
     ) {
         val centered get() = headerAlign == "center"
@@ -110,14 +110,14 @@ data class ThemeSpec(
             "headerAlign" to setOf("start", "center"),
             "headerButtons" to setOf("plain", "circle"),
             "settings" to setOf("flat", "groups"),
-            "glow" to setOf("none", "cover", "accent"),
+            "glow" to setOf("none", "cover", "accent", "wave"),
             "miniPlayer" to setOf("cover", "plain"),
             "navBar" to setOf("container", "background"),
             "cards" to setOf("plain", "filled"),
             "rows" to setOf("plain", "cards"),
             "glowMotion" to setOf("still", "drift"),
             "accent" to setOf("theme", "cover"),
-            "edges" to setOf("flat", "bevel"),
+            "edges" to setOf("flat", "bevel", "gloss"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */

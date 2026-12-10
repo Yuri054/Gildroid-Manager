@@ -1,0 +1,80 @@
+{
+  "format": "floe-theme",
+  "version": 1,
+  "id": "wavelength",
+  "name": "Wavelength",
+  "author": "Floe",
+  "description": "An early-2000s gadget: a deep blue gradient with glassy ribbons of light rolling across it, glossy rounded panels, thin type and ice-silver buttons.",
+  "dynamicColor": false,
+  "fonts": {
+    "title": "sans",
+    "titleWeight": 300,
+    "body": "default"
+  },
+  "corners": {
+    "extraSmall": 6,
+    "small": 10,
+    "medium": 16,
+    "large": 20,
+    "extraLarge": 28,
+    "group": 22
+  },
+  "layout": {
+    "headerAlign": "start",
+    "headerButtons": "circle",
+    "settings": "groups",
+    "glow": "wave",
+    "miniPlayer": "plain",
+    "navBar": "background",
+    "cards": "filled",
+    "rows": "cards",
+    "glowStrength": 60,
+    "glowMotion": "drift",
+    "accent": "theme",
+    "edges": "gloss"
+  },
+  "gradient": [
+    "#FFFFFF",
+    "#A6E1FF",
+    "#4A95E6"
+  ],
+  "colors": {
+    "dark": {
+      "primary": "#8FD8FF",
+      "onPrimary": "#00243A",
+      "primaryContainer": "#1D56A6",
+      "onPrimaryContainer": "#E2F3FF",
+      "inversePrimary": "#1F6FB8",
+      "secondary": "#C6DBF5",
+      "onSecondary": "#0D2447",
+      "secondaryContainer": "#2A528E",
+      "onSecondaryContainer": "#E6F1FF",
+      "tertiary": "#D9C6FF",
+      "onTertiary": "#2A1650",
+      "tertiaryContainer": "#45307A",
+      "onTertiaryContainer": "#EFE6FF",
+      "background": "#051434",
+      "onBackground": "#EEF4FF",
+      "surface": "#051434",
+      "onSurface": "#EEF4FF",
+      "surfaceVariant": "#173468",
+      "onSurfaceVariant": "#A9BEDC",
+      "surfaceTint": "#8FD8FF",
+      "inverseSurface": "#EEF4FF",
+      "inverseOnSurface": "#10234A",
+      "outline": "#5672A0",
+      "outlineVariant": "#2A4576",
+      "surfaceBright": "#24467F",
+      "surfaceDim": "#041029",
+      "surfaceContainerLowest": "#030D24",
+      "surfaceContainerLow": "#0A1E4A",
+      "surfaceContainer": "#0F2858",
+      "surfaceContainerHigh": "#163366",
+      "surfaceContainerHighest": "#1E3F78",
+      "error": "#FF8A80",
+      "onError": "#3D0606",
+      "errorContainer": "#6B1B1B",
+      "onErrorContainer": "#FFDAD6"
+    }
+  }
+}

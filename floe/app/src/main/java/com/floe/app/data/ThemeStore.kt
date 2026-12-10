@@ -67,7 +67,7 @@ class ThemeStore(private val context: Context) {
     companion object {
         private const val KEY = "theme_id"
         /** In the order they're offered; the first is the default. */
-        val BUILT_IN = listOf("floe-classic", "nightglow", "hi-fi")
+        val BUILT_IN = listOf("floe-classic", "nightglow", "wavelength")
 
         /** Only if the built-in files can't be read: Material's own colours. */
         val FALLBACK = ThemeSpec("floe-classic", "Floe Classic", dark = emptyMap(), light = emptyMap(), dynamicColor = true)

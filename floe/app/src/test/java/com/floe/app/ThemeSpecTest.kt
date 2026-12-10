@@ -47,21 +47,20 @@ class ThemeSpecTest {
         assertFalse(t.layout.bevelled)
     }
 
-    @Test fun hiFiIsSquareAndBevelled() {
-        val t = builtIn("hi-fi")
-        assertEquals("Hi-Fi", t.name)
+    @Test fun wavelengthIsGlossyWithWaves() {
+        val t = builtIn("wavelength")
+        assertEquals("Wavelength", t.name)
         assertNull(t.light)
-        assertEquals(ThemeSpec.Font.MONO, t.titleFont)
-        assertTrue(t.layout.bevelled && t.layout.filledCards && t.layout.cardRows)
-        assertFalse(t.layout.coverAccent)
-        assertEquals("none", t.layout.glow)
-        assertEquals(0xFFFFB000L, t.dark!!["primary"])
-        assertTrue(t.corners.large <= 4)
+        assertEquals(300, t.titleWeight)
+        assertEquals("wave", t.layout.glow)
+        assertEquals("gloss", t.layout.edges)
+        assertTrue(t.layout.filledCards && t.layout.cardRows)
+        assertFalse(t.layout.bevelled || t.layout.coverAccent)
         assertEquals(3, t.gradient.size)
     }
 
     @Test fun exportedThemesReadBackTheSame() {
-        for (name in listOf("floe-classic", "nightglow", "hi-fi")) {
+        for (name in listOf("floe-classic", "nightglow", "wavelength")) {
             val t = builtIn(name)
             assertEquals(t, ThemeSpec.parse(ThemeSpec.write(t)))
         }
@@ -83,7 +82,7 @@ class ThemeSpecTest {
         assertEquals("\"primery\" isn't a colour Floe knows.", problem("""{"format":"floe-theme","name":"x","colors":{"dark":{"primery":"#000000"}}}"""))
         assertEquals("\"blue\" for primary isn't a colour like #1A2B3C.", problem("""{"format":"floe-theme","name":"x","colors":{"dark":{"primary":"blue"}}}"""))
         assertEquals(
-            "layout.glow can be none or cover or accent, not \"rainbow\".",
+            "layout.glow can be none or cover or accent or wave, not \"rainbow\".",
             problem("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"layout":{"glow":"rainbow"}}"""),
         )
         assertEquals("A gradient needs two to four colours.", problem("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"gradient":["#000000"]}"""))

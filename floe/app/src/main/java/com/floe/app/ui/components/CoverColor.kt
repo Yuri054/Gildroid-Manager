@@ -1,5 +1,8 @@
 package com.floe.app.ui.components
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
 import android.graphics.drawable.BitmapDrawable
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
@@ -144,6 +147,7 @@ fun Modifier.coverGradient(coverArt: String?): Modifier {
  */
 @Composable
 fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drift: Boolean = false, playing: Boolean = false): Modifier {
+    if (kind == "wave") return waves(strength, drift, playing)
     val scheme = MaterialTheme.colorScheme
     // Grey covers have no hue to glow in, so they take the theme's accent.
     val cover = if (kind == "cover") rememberCoverColor(coverArt, accent = true) else null
@@ -242,4 +246,84 @@ private fun vivid(c: Color): Color {
     hsv[1] = hsv[1].coerceAtLeast(0.55f)
     hsv[2] = hsv[2].coerceIn(0.75f, 0.95f)
     return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/**
+ * The "wave" background: the theme's background deepening down into its primary container, with
+ * glassy ribbons of light flowing across the middle. With [drift] they roll slowly while music
+ * plays.
+ */
+@Composable
+private fun Modifier.waves(strength: Int, drift: Boolean, playing: Boolean): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val top = scheme.background
+    val bottom = scheme.primaryContainer
+    val clock = rememberClock(drift && playing)
+    val a = 0.4f + strength.coerceIn(0, 100) / 100f * 0.9f
+    return drawBehind {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(0f to top, 0.55f to lerp(top, bottom, 0.55f), 1f to bottom))
+        val t = clock.floatValue
+        val steps = 48
+        val line = 1.2.dp.toPx()
+        // Each ribbon: where it sits, how tall it swings, its thickness, speed and phase.
+        val ribbons = listOf(
+            floatArrayOf(0.50f, 0.07f, 0.10f, 0.35f, 0f, 1.00f),
+            floatArrayOf(0.56f, 0.05f, 0.06f, -0.25f, 1.7f, 0.75f),
+            floatArrayOf(0.62f, 0.09f, 0.14f, 0.18f, 3.1f, 0.55f),
+        )
+        for (r in ribbons) {
+            val base = r[0] * h
+            val swing = r[1] * h
+            val thick = r[2] * h
+            val k = (2 * Math.PI / (w * 1.35f)).toFloat()
+            val upper = Path()
+            val lower = ArrayList<Offset>(steps + 1)
+            for (i in 0..steps) {
+                val x = w * i / steps
+                val y = base + swing * sin(k * x + t * r[3] + r[4])
+                val y2 = y + thick * (0.55f + 0.45f * sin(k * 0.7f * x - t * r[3] * 0.8f + r[4] * 2f))
+                if (i == 0) upper.moveTo(x, y) else upper.lineTo(x, y)
+                lower += Offset(x, y2)
+            }
+            val crest = Path().apply { addPath(upper) }
+            for (p in lower.asReversed()) upper.lineTo(p.x, p.y)
+            upper.close()
+            val alpha = r[5] * a
+            drawPath(
+                upper,
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = (0.16f * alpha).coerceAtMost(1f)),
+                    1f to Color.White.copy(alpha = 0f),
+                    startY = base - swing,
+                    endY = base + swing + thick,
+                ),
+            )
+            drawPath(crest, Color.White.copy(alpha = (0.45f * alpha).coerceAtMost(1f)), style = Stroke(line))
+        }
+    }
+}
+
+/**
+ * Seconds of motion so far, ticking only while [running] and at Android's animation speed (so
+ * it holds still when animations are turned off). Read it while drawing, so it never recomposes.
+ */
+@Composable
+private fun rememberClock(running: Boolean): androidx.compose.runtime.MutableFloatState {
+    val clock = remember { mutableFloatStateOf(0f) }
+    val context = LocalContext.current
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        val speed = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (speed <= 0f) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                clock.floatValue += (now - last) / 1_000_000_000f / speed
+                last = now
+            }
+        }
+    }
+    return clock
 }

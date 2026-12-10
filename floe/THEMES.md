@@ -70,7 +70,8 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `headerButtons`: `plain` icons or `circle` (in filled circles).
   - `settings`: `flat` lists or `groups` (rounded cards under quiet labels).
   - `glow`: `none`, `cover` (a soft light rising from the bottom in the playing song's
-    colours) or `accent` (in the theme's primary colour).
+    colours), `accent` (in the theme's primary colour) or `wave` (the background deepening
+    down into `primaryContainer`, with ribbons of light across the middle).
   - `miniPlayer`: `cover` (tinted by the cover) or `plain` (a rounded pill in the theme's
     colours).
   - `navBar`: `container` (a raised bar) or `background` (on the background).
@@ -79,15 +80,15 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `rows`: `plain` lists or `cards` (each row in a rounded card), for Library's list view
     and artist and playlist rows.
   - `glowStrength`: 0 to 100, how bright the glow is.
-  - `glowMotion`: `still`, or `drift` (washes of light from the top and bottom that wander
-    and slowly shift through the hues around the cover's while music plays).
+  - `glowMotion`: `still`, or `drift` (while music plays, a `cover` glow's washes of light
+    wander and shift through the hues around the cover's, and `wave` ribbons roll).
   - `accent`: `theme` (the player's buttons in the theme's primary colour) or `cover` (the
     play button, heart, seek bar, shuffle and repeat, the mini player's heart and progress line,
     and the playing song in lists take the playing song's cover colour; grey covers keep the
     theme's).
-  - `edges`: `flat`, or `bevel` (cards, rows, quick tiles, settings groups and the mini player
-    get raised edges, light along the top and left and shadowed along the bottom and right;
-    best with small corners).
+  - `edges`: how cards, rows, quick tiles, settings groups and the mini player are edged:
+    `flat`; `bevel` (raised, light along the top and left and shadowed along the bottom and
+    right; best with small corners); or `gloss` (a sheen over the top half and a fine light rim).
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

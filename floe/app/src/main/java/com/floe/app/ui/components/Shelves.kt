@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import com.floe.app.ui.theme.contentOnColours
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Size
@@ -94,7 +96,7 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .height(if (filled) 68.dp else 56.dp)
             .clip(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .bevel()
+            .edges(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -162,7 +164,7 @@ fun LibraryRow(
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .bevel()
+                .edges(MaterialTheme.shapes.large)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         } else {
@@ -239,7 +241,7 @@ fun Modifier.card(onClick: () -> Unit): Modifier =
             .padding(4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .bevel()
+            .edges(MaterialTheme.shapes.large)
             .clickable(onClick = onClick)
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
     } else {
@@ -257,30 +259,45 @@ fun Modifier.rowCard(onClick: () -> Unit): Modifier =
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .bevel()
+            .edges(MaterialTheme.shapes.large)
             .clickable(onClick = onClick)
     } else {
         this.clickable(onClick = onClick)
     }
 
 /**
- * A raised, bevelled edge like an old hi-fi's panels: light along the top and left, shadow along
- * the bottom and right. Only when the theme asks for it ([ThemeSpec.Layout.edges] "bevel").
+ * A panel's edge, as the theme asks ([ThemeSpec.Layout.edges]): nothing ("flat"); raised like an
+ * old hi-fi's panels ("bevel"), light along the top and left and shadow along the bottom and
+ * right; or glossy ("gloss"), a sheen over the top half and a fine light rim around [shape].
  */
 @Composable
-fun Modifier.bevel(): Modifier {
-    if (!LocalFloeStyle.current.layout.bevelled) return this
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val light = Color.White.copy(alpha = if (dark) 0.2f else 0.9f)
-    val shade = Color.Black.copy(alpha = if (dark) 0.6f else 0.35f)
-    return drawWithContent {
-        drawContent()
-        val s = 1.5.dp.toPx()
-        val w = size.width
-        val h = size.height
-        drawRect(light, Offset.Zero, Size(w, s))
-        drawRect(light, Offset.Zero, Size(s, h))
-        drawRect(shade, Offset(0f, h - s), Size(w, s))
-        drawRect(shade, Offset(w - s, 0f), Size(s, h))
+fun Modifier.edges(shape: Shape): Modifier = when (LocalFloeStyle.current.layout.edges) {
+    "bevel" -> {
+        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val light = Color.White.copy(alpha = if (dark) 0.2f else 0.9f)
+        val shade = Color.Black.copy(alpha = if (dark) 0.6f else 0.35f)
+        drawWithContent {
+            drawContent()
+            val s = 1.5.dp.toPx()
+            val w = size.width
+            val h = size.height
+            drawRect(light, Offset.Zero, Size(w, s))
+            drawRect(light, Offset.Zero, Size(s, h))
+            drawRect(shade, Offset(0f, h - s), Size(w, s))
+            drawRect(shade, Offset(w - s, 0f), Size(s, h))
+        }
     }
+    "gloss" -> this
+        .drawBehind {
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.16f),
+                    0.5f to Color.White.copy(alpha = 0.04f),
+                    0.5001f to Color.Transparent,
+                    1f to Color.Transparent,
+                ),
+            )
+        }
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f))), shape)
+    else -> this
 }
