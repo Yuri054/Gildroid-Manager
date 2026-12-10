@@ -527,7 +527,7 @@ fun AlbumScreen(id: String) {
                     item(key = "disc-${song.disc}-$i") { SectionHeader("Disc ${song.disc}") }
                 }
                 item(key = "song-$i-${song.id}") {
-                    SongRow(song, onClick = { app.player.play(songs, i, source = source) }, showAlbum = false, showCover = false)
+                    SongRow(song, onClick = { app.player.play(songs, i, source = source) }, showAlbum = false, showCover = false, showSaved = true)
                 }
             }
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
@@ -779,7 +779,7 @@ private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, on
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (liked) com.floe.app.ui.components.PlusCheck(true, size = 22.dp, contentDescription = "Liked")
+        if (liked) com.floe.app.ui.components.PlusCheck(true, size = 18.dp, contentDescription = "Liked")
         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}") }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })

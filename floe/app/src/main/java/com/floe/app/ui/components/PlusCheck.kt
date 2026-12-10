@@ -59,7 +59,7 @@ fun PlusCheck(
             if (p > 0f) drawCircle(fill, radius = r * sqrt(p))
 
             // The plus, turned toward an X, then folded into a tick.
-            val a = r * 0.48f
+            val a = r * 0.62f
             val turn = (p / 0.45f).coerceIn(0f, 1f)
             val fold = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
             val angle = (PI / 4 * turn).toFloat()
@@ -72,7 +72,7 @@ fun PlusCheck(
             val joint = Offset(-0.12f * a, 0.38f * a)
             val end = Offset(0.52f * a, -0.32f * a)
             val c = center
-            val stroke = r * 0.15f
+            val stroke = r * 0.17f
             val colour = lerp(ring, mark, p)
             val one = blend(turned(-a, 0f), start) to blend(turned(a, 0f), joint)
             val two = blend(turned(0f, -a), end) to blend(turned(0f, a), joint)

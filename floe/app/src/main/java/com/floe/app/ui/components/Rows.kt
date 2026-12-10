@@ -93,6 +93,8 @@ fun SongRow(
     showAlbum: Boolean = true,
     showCover: Boolean = true,
     extraActions: List<SheetAction> = emptyList(),
+    /** The tick on saved songs: on an album's page only, where it tells you which of its songs you have. */
+    showSaved: Boolean = false,
 ) {
     val app = LocalFloe.current
     val playerState by app.player.state.collectAsState()
@@ -103,7 +105,7 @@ fun SongRow(
     var savedIn by remember { mutableStateOf(false) }
     val isStarred = starred(song.id, song.starred)
     val inPlaylists by app.inPlaylists.collectAsState()
-    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    LaunchedEffect(showSaved) { if (showSaved) app.loadInPlaylists() }
     // Saved: liked, or in one of your own playlists.
     val saved = isStarred || inPlaylists?.get(song.id).isNullOrEmpty() == false
     Row(
@@ -154,7 +156,7 @@ fun SongRow(
             )
         }
         // Saved songs carry a filled tick by the menu; it opens where the song is saved.
-        if (saved) SavedTick(song.title) { savedIn = true }
+        if (showSaved && saved) SavedTick(song.title) { savedIn = true }
         IconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}")
         }
@@ -170,7 +172,7 @@ fun SavedTick(title: String, onClick: () -> Unit) {
         Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PlusCheck(true, size = 22.dp, contentDescription = "Saved: change where $title is saved")
+        PlusCheck(true, size = 18.dp, contentDescription = "Saved: change where $title is saved")
     }
 }
 

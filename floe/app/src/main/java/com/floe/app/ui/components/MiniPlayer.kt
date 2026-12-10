@@ -182,7 +182,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         // With the scrolling player, the plus that becomes a tick, as on its like button.
                         if (check) PlusCheck(
                             isStarred,
-                            size = 24.dp,
+                            size = 22.dp,
                             contentDescription = if (isStarred) "Unlike" else "Like",
                             ring = LocalContentColor.current,
                             fill = accent ?: MaterialTheme.colorScheme.primary,
