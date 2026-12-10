@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,11 +35,8 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,9 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -58,7 +52,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -230,77 +223,9 @@ private fun SheetItem(label: String, icon: ImageVector, onClick: () -> Unit) {
     )
 }
 
-/** Adds [songs] to one of your playlists, or to a new one. */
+/** Adds [songs] to your playlists (or takes one out), or to a new one: see [SavedInSheet]. */
 @Composable
-fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) {
-    val app = LocalFloe.current
-    val loader = rememberLoader { app.api?.playlists().orEmpty() }
-    var naming by rememberSaveable { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf("") }
-    val ids = songs.map { it.id }
-    fun addTo(p: Playlist) {
-        val api = app.api ?: return
-        app.scope.launch {
-            runCatching { api.addToPlaylist(p.id, ids) }
-                .onSuccess { app.say("Added to ${p.name}") }
-                .onFailure { app.say(it.message ?: "Couldn't add to ${p.name}") }
-        }
-        onDone()
-    }
-    fun create() {
-        val api = app.api ?: return
-        val n = name.trim().ifEmpty { "New playlist" }
-        app.scope.launch {
-            runCatching { api.createPlaylist(n, ids) }
-                .onSuccess { app.say("Made the playlist $n") }
-                .onFailure { app.say(it.message ?: "Couldn't make the playlist") }
-        }
-        onDone()
-    }
-    if (naming && LocalFloeStyle.current.layout.initialAvatar) {
-        NamePlaylistPage(loader.value?.let(::nextPlaylistName), onCancel = { naming = false }) { n ->
-            name = n
-            create()
-        }
-        return
-    }
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text(if (naming) "New playlist" else "Add to a playlist") },
-        text = {
-            if (naming) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            } else {
-                Box(Modifier.heightIn(min = 80.dp, max = 400.dp)) {
-                    when (val s = loader.state) {
-                        is Load.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                        is Load.Failed -> Text(s.message)
-                        is Load.Ready -> LazyColumn {
-                            item {
-                                ListItem(
-                                    headlineContent = { Text("New playlist…") },
-                                    leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                                    modifier = Modifier.clickable { naming = true },
-                                )
-                            }
-                            items(s.value, key = { it.id }) { p ->
-                                ListItem(
-                                    headlineContent = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    supportingContent = { Text(plural(p.songCount, "song")) },
-                                    modifier = Modifier.clickable { addTo(p) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (naming) TextButton(onClick = ::create) { Text("Make it") }
-        },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
-    )
-}
+fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) = SavedInSheet(songs, onDone)
 
 /** An album as a square cover with its name and artist under it. */
 @Composable
