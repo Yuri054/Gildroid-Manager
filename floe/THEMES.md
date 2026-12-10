@@ -104,9 +104,11 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `searchField`: `filled` (in the theme's colours) or `light` (white with dark text).
   - `playButton`: `accent` (the player's play button in `primary`) or `light` (white, dark icon).
   - `playerButtons`: `tonal` (the player's like and more buttons in circles) or `plain` icons.
-  - `listHeader`: Liked songs' top: `cover` (a big cover) or `find` (a wash of
-    `tertiaryContainer` with a field to find songs and a Sort button: recently added, title,
-    artist or album).
+  - `listHeader`: Liked songs' and playlists' tops: `cover` (a big cover) or `find` (a field to
+    find songs; Liked songs gets a wash of `tertiaryContainer` and a Sort button: recently added,
+    title, artist or album; playlists show who made them). With `find`, albums, playlists and Liked
+    songs also move as you scroll: the cover shrinks under the bar, the bar fills in with the
+    title, and the play button stops under it.
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

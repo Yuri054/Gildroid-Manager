@@ -1,5 +1,25 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.coverTint
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.Arrangement
+import com.floe.app.ui.components.CompactButtonPadding
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -105,11 +125,98 @@ import kotlinx.coroutines.launch
  * header has scrolled away.
  */
 @Composable
-private fun ScrollPage(title: String, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+private fun ScrollPage(
+    title: String,
+    state: LazyListState = rememberLazyListState(),
+    coverArt: String? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    if (LocalFloeStyle.current.layout.listHeader == "find") {
+        MovingPage(title, state, coverArt, content)
+        return
+    }
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
         BackBar(if (scrolled) title else "", transparent = !scrolled)
+    }
+}
+
+/** The play button of a page whose button docks under its top bar as you scroll. */
+private class DockedPlay {
+    var source by mutableStateOf<PlaySource?>(null)
+    var enabled by mutableStateOf(false)
+    var play by mutableStateOf<(Boolean) -> Unit>({})
+}
+
+private val LocalDockedPlay = compositionLocalOf<DockedPlay?> { null }
+private val LocalPageScroll = compositionLocalOf<LazyListState?> { null }
+
+/**
+ * A page that moves as it scrolls: the cover stays under the bar, shrinking and fading, the bar
+ * fills in the cover's colour with the title as the page's own title passes under it, and the
+ * play button stops under the bar.
+ */
+@Composable
+private fun MovingPage(title: String, state: LazyListState, coverArt: String?, content: LazyListScope.() -> Unit) {
+    val app = LocalFloe.current
+    val density = LocalDensity.current
+    val dock = remember { DockedPlay() }
+    val statusTop = WindowInsets.statusBars.getTop(density)
+    val barBottom = statusTop + with(density) { 64.dp.toPx() }
+    val fadeFrom = with(density) { 110.dp.toPx() }
+    val fadeOver = with(density) { 50.dp.toPx() }
+    val fabSize = with(density) { 56.dp.toPx() }
+    val dockAt = barBottom - with(density) { 12.dp.toPx() }
+    // How far the bar has filled in: as the bottom of the header, below the title, rises to it.
+    val filled by remember(barBottom) {
+        derivedStateOf {
+            if (state.firstVisibleItemIndex > 0) 1f
+            else {
+                val header = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
+                val bottom = header.size - state.firstVisibleItemScrollOffset
+                ((barBottom + fadeFrom - bottom) / fadeOver).coerceIn(0f, 1f)
+            }
+        }
+    }
+    // Where the play button's middle is: with its row, until the row reaches the bar.
+    val fabAt by remember(dockAt) {
+        derivedStateOf {
+            val row = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "actions" }
+            when {
+                row != null -> maxOf(row.offset + row.size / 2f, dockAt)
+                state.firstVisibleItemIndex > 0 -> dockAt
+                else -> null
+            }
+        }
+    }
+    val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
+    val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.35f)
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalDockedPlay provides dock, LocalPageScroll provides state) {
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(with(density) { barBottom.toDp() })
+                .graphicsLayer { alpha = filled }
+                .background(barColour),
+        )
+        BackBar(title, transparent = true, titleAlpha = { filled }, centred = true)
+        val source = dock.source
+        if (source != null) {
+            val playing = playingFrom(source)
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 16.dp)
+                    .offset { IntOffset(0, ((fabAt ?: -10_000f) - fabSize / 2).roundToInt()) }
+                    .graphicsLayer { alpha = if (fabAt == null) 0f else 1f },
+            ) {
+                PlayFab(onClick = { if (playing) app.player.toggle() else dock.play(false) }, playing = playing, enabled = dock.enabled)
+            }
+        }
     }
 }
 
@@ -123,9 +230,44 @@ private fun CollectionHeader(
     byCoverArt: String? = null,
     onBy: (() -> Unit)? = null,
     cover: (@Composable (Modifier) -> Unit)? = null,
+    find: (@Composable () -> Unit)? = null,
+    owner: String? = null,
 ) {
+    val scroll = LocalPageScroll.current
+    var findHeight by remember { mutableIntStateOf(0) }
+    // How far the header has scrolled, or far enough when it has gone.
+    fun scrolled(): Float = when {
+        scroll == null -> 0f
+        scroll.firstVisibleItemIndex == 0 -> scroll.firstVisibleItemScrollOffset.toFloat()
+        else -> 100_000f
+    }
     Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = 64.dp)) {
-        val coverModifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(0.62f).widthIn(max = 280.dp).aspectRatio(1f)
+        if (find != null) {
+            Box(
+                Modifier
+                    .onSizeChanged { findHeight = it.height }
+                    .graphicsLayer { alpha = if (findHeight == 0) 1f else (1f - scrolled() / (findHeight * 0.7f)).coerceIn(0f, 1f) }
+                    .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            ) { find() }
+        }
+        val coverModifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .fillMaxWidth(0.62f)
+            .widthIn(max = 280.dp)
+            .aspectRatio(1f)
+            .then(
+                if (scroll == null) Modifier
+                else Modifier.graphicsLayer {
+                    // Once the find field has gone, the cover stays under the bar, shrinking and fading.
+                    val pinned = (scrolled() - findHeight).coerceIn(0f, size.height * 2)
+                    val p = (pinned / size.height).coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    translationY = pinned
+                    scaleX = 1f - 0.45f * p
+                    scaleY = 1f - 0.45f * p
+                    alpha = (1f - 1.15f * p).coerceIn(0f, 1f)
+                },
+            )
         if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
         Spacer(Modifier.height(18.dp))
         Text(
@@ -136,7 +278,16 @@ private fun CollectionHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        if (!by.isNullOrEmpty()) {
+        if (!by.isNullOrEmpty() && owner != null) {
+            Text(
+                by,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp),
+            )
+        } else if (!by.isNullOrEmpty()) {
             Row(
                 Modifier
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp)
@@ -150,6 +301,16 @@ private fun CollectionHeader(
                 Text(by, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (!owner.isNullOrEmpty()) {
+            // Who made it, with their initial.
+            Row(Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Text(owner.first().uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(owner, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Text(
             details,
             style = MaterialTheme.typography.bodySmall,
@@ -157,6 +318,38 @@ private fun CollectionHeader(
             modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp),
         )
     }
+}
+
+/** A field to find within a list, on a pane of light over the page's colour. */
+@Composable
+private fun FindField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.text.BasicTextField(
+                query, onQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface, fontWeight = FontWeight.SemiBold),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.onSurface),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp).clickable { onQuery("") })
+        }
+    }
+}
+
+/** Whether a song has [query] in its title, artist or album. */
+private fun matches(song: Song, query: String): Boolean {
+    val q = query.trim()
+    return q.isEmpty() || listOf(song.title, song.artist, song.album).any { it.contains(q, ignoreCase = true) }
 }
 
 /** Like [Loaded], with a way back while it loads or if it fails. */
@@ -197,10 +390,24 @@ private fun Actions(
         leading()
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { play(true) }, enabled = enabled) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+            Icon(
+                Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp),
+                tint = if (LocalFloeStyle.current.layout.listHeader == "find" && enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
         }
         Spacer(Modifier.width(8.dp))
-        PlayFab(onClick = { if (playing) app.player.toggle() else play(false) }, playing = playing, enabled = enabled)
+        val dock = LocalDockedPlay.current
+        if (dock != null) {
+            // The page draws the button, so it can stop under the bar.
+            SideEffect {
+                dock.source = source
+                dock.enabled = enabled
+                dock.play = play
+            }
+            Spacer(Modifier.size(56.dp))
+        } else {
+            PlayFab(onClick = { if (playing) app.player.toggle() else play(false) }, playing = playing, enabled = enabled)
+        }
     }
 }
 
@@ -233,7 +440,7 @@ fun AlbumScreen(id: String) {
         val songs = page.songs
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
-        ScrollPage(album.name) {
+        ScrollPage(album.name, coverArt = album.coverArt) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
@@ -413,21 +620,26 @@ fun PlaylistScreen(id: String) {
     var menu by remember { mutableStateOf(false) }
     var sortSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var query by rememberSaveable(id) { mutableStateOf("") }
+    val find = LocalFloeStyle.current.layout.listHeader == "find"
     val sortPrefs = remember { app.getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE) }
     var sort by remember(id) { mutableStateOf(PlaylistSort.entries.firstOrNull { it.name == sortPrefs.getString(id, null) } ?: PlaylistSort.CUSTOM) }
     PageLoaded(loader) { detail ->
         val playlist = detail.playlist
         // Each song with its place in the playlist itself, which removing needs whatever the sort.
-        val ordered = remember(detail.songs, sort) { sort.apply(detail.songs.withIndex().toList()) }
+        val ordered = remember(detail.songs, sort, query) { sort.apply(detail.songs.withIndex().toList()).filter { matches(it.value, query) } }
         val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
         val source = PlaySource("Playlist", playlist.name)
-        ScrollPage(playlist.name) {
+        ScrollPage(playlist.name, coverArt = playlist.coverArt) {
             item(key = "header") {
                 CollectionHeader(
                     playlist.coverArt, playlist.name,
-                    listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(" · "),
+                    listOf(plural(detail.songs.size, "song"), formatLength(detail.songs.sumOf { it.duration })).joinToString(" · "),
                     by = playlist.comment.ifEmpty { null },
+                    find = if (find) ({ FindField(query, { query = it }, "Find in playlist") }) else null,
+                    owner = if (find) playlist.owner.ifEmpty { app.settings.server.value?.user } else null,
                 )
             }
             item(key = "actions") {
@@ -441,6 +653,24 @@ fun PlaylistScreen(id: String) {
                         )
                     }
                 })
+            }
+            if (find && mine) {
+                item(key = "owner-actions") {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { editing = true },
+                            contentPadding = CompactButtonPadding,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Name & details")
+                        }
+                    }
+                }
             }
             itemsIndexed(ordered, key = { _, s -> "${s.index}-${s.value.id}" }) { i, entry ->
                 val song = entry.value
@@ -460,7 +690,8 @@ fun PlaylistScreen(id: String) {
                     ) else emptyList(),
                 )
             }
-            if (songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
+            if (detail.songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
+            else if (songs.isEmpty()) item { Empty("Nothing matches", "No song here has \"${query.trim()}\" in its title, artist or album.") }
         }
         if (menu) {
             SongSheet(
@@ -493,6 +724,18 @@ fun PlaylistScreen(id: String) {
                     )
                 }
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+        if (editing) {
+            PlaylistDetailsDialog(playlist.name, playlist.comment, onDismiss = { editing = false }) { name, comment ->
+                editing = false
+                app.api?.let { api ->
+                    app.scope.launch {
+                        runCatching { api.updatePlaylistDetails(playlist.id, name, comment) }
+                            .onSuccess { loader.reload() }
+                            .onFailure { app.say(it.message ?: "Couldn't change it.") }
+                    }
+                }
             }
         }
         if (confirmDelete) {
@@ -530,12 +773,7 @@ fun StarredSongsScreen() {
     PageLoaded(loader) { all ->
         // Songs unstarred here drop out straight away.
         val songs = all.filter { stars[it.id] != false }
-        val shown = remember(songs, query, sort) {
-            val q = query.trim()
-            songs
-                .filter { q.isEmpty() || listOf(it.title, it.artist, it.album).any { f -> f.contains(q, ignoreCase = true) } }
-                .let(sort.order)
-        }
+        val shown = remember(songs, query, sort) { songs.filter { matches(it, query) }.let(sort.order) }
         val source = PlaySource("Your library", "Liked songs")
         ScrollPage("Liked songs") {
             item(key = "header") {
@@ -593,26 +831,7 @@ private fun FindHeader(
             .padding(top = 64.dp, start = 16.dp, end = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).height(40.dp).clip(MaterialTheme.shapes.small).background(glass).padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    androidx.compose.foundation.text.BasicTextField(
-                        query, onQuery,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface, fontWeight = FontWeight.SemiBold),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.onSurface),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp).clickable { onQuery("") })
-                }
-            }
+            FindField(query, onQuery, hint, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             Box {
                 Box(
@@ -717,4 +936,23 @@ enum class PlaylistSort(val label: String) {
             ALBUM -> songs.sortedWith(compareBy<IndexedValue<Song>, String>(text) { it.value.album }.thenBy { it.value.disc ?: 0 }.thenBy { it.value.track ?: 0 })
         }
     }
+}
+
+/** Renaming a playlist and writing its description. */
+@Composable
+private fun PlaylistDetailsDialog(name: String, comment: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var newName by remember { mutableStateOf(name) }
+    var newComment by remember { mutableStateOf(comment) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Name & details") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(newName, { newName = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(newComment, { newComment = it }, label = { Text("Description") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(newName.trim(), newComment.trim()) }, enabled = newName.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

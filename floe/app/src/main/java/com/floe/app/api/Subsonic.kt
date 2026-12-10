@@ -152,6 +152,11 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + indexes.map { "songIndexToRemove" to it })
     }
 
+    /** Renames a playlist and sets its description. */
+    suspend fun updatePlaylistDetails(playlistId: String, name: String, comment: String) {
+        call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId, "name" to name, "comment" to comment))
+    }
+
     suspend fun deletePlaylist(id: String) { call("deletePlaylist", "id" to id) }
 
     companion object {

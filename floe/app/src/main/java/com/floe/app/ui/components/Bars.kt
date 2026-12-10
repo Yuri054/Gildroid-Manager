@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import com.floe.app.ui.theme.LocalFloeStyle
@@ -79,13 +80,18 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
 
 /** A detail screen's bar, with a way back. */
 @Composable
-fun BackBar(title: String, transparent: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
+fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Float)? = null, centred: Boolean? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
     val layout = LocalFloeStyle.current.layout
     val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
     val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back) }
-    val text: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    if (layout.centered) {
+    val text: @Composable () -> Unit = {
+        Text(
+            title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (titleAlpha != null) Modifier.graphicsLayer { alpha = titleAlpha() } else Modifier,
+        )
+    }
+    if (centred ?: layout.centered) {
         CenterAlignedTopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
     } else {
         TopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
