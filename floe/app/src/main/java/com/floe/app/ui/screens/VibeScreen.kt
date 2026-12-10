@@ -238,6 +238,8 @@ private fun VibeBody(
                 }
                 item(key = "actions") {
                     val playing = playerState.playing && playerState.source == source
+                    val toggle = shuffleToggle()
+                    val shuffleOn = playerState.shuffle
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { saveMix(app, m) }) {
                             Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save as a playlist")
@@ -246,11 +248,23 @@ private fun VibeBody(
                             Icon(Icons.Rounded.Refresh, contentDescription = "Make another")
                         }
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { app.player.play(m.songs, shuffle = true, source = source) }) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+                        if (toggle) {
+                            // A switch, as on playlists: on, Play starts somewhere random and keeps shuffling.
+                            IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
+                                Icon(
+                                    Icons.Rounded.Shuffle,
+                                    contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
+                                    tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = { app.player.play(m.songs, shuffle = true, source = source) }) {
+                                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
-                        PlayFab(onClick = { if (playing) app.player.toggle() else app.player.play(m.songs, source = source) }, playing = playing)
+                        PlayFab(onClick = { if (playing) app.player.toggle() else app.player.play(m.songs, shuffle = toggle && shuffleOn, source = source) }, playing = playing)
                     }
                 }
                 itemsIndexed(m.songs, key = { i, s -> "v-$i-${s.id}" }) { i, song ->

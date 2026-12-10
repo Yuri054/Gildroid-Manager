@@ -464,7 +464,7 @@ private fun Actions(
 
 /** Whether the shuffle button beside Play is a switch (Encore's pages) rather than "play shuffled". */
 @Composable
-private fun shuffleToggle(): Boolean = LocalFloeStyle.current.layout.listHeader == "find"
+internal fun shuffleToggle(): Boolean = LocalFloeStyle.current.layout.listHeader == "find"
 
 @Composable
 private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
@@ -1296,6 +1296,7 @@ internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit
         sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
+        com.floe.app.ui.components.SheetUnderNavBar()
         Text(
             "Sort by",
             style = MaterialTheme.typography.titleSmall,

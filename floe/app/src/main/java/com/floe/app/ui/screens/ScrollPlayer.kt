@@ -673,6 +673,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
         sheetState = rememberModalBottomSheetState(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
+        com.floe.app.ui.components.SheetUnderNavBar()
         Column(Modifier.fillMaxHeight(0.94f)) {
             Text("Queue", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
             Text(

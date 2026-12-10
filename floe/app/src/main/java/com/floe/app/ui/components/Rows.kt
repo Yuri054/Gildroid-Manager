@@ -13,6 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -95,6 +99,7 @@ fun SongRow(
     // The playing song stands out in the theme's accent, or the cover's where the theme uses it.
     val playingColour = if (isCurrent && LocalFloeStyle.current.layout.coverAccent) coverAccent(playerState.current?.coverArt) else MaterialTheme.colorScheme.primary
     var menu by remember { mutableStateOf(false) }
+    var savedIn by remember { mutableStateOf(false) }
     val isStarred = starred(song.id, song.starred)
     Row(
         modifier
@@ -135,25 +140,35 @@ fun SongRow(
                 )
             }
             val sub = if (showAlbum && song.album.isNotEmpty()) "${song.artist} · ${song.album}" else song.artist
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isStarred) {
-                    Icon(Icons.Rounded.Favorite, contentDescription = "Liked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(
-                    listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        // Saved songs carry a filled tick by the menu; it opens where the song is saved.
+        if (isStarred) SavedTick(song.title) { savedIn = true }
         IconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}")
         }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, extraActions = extraActions, onDismiss = { menu = false })
+    if (savedIn) AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })
+}
+
+/** The filled tick on a saved song: a circle in the accent with a dark tick cut into it. */
+@Composable
+fun SavedTick(title: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Check, contentDescription = "Saved: change where $title is saved", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        }
+    }
 }
 
 class SheetAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
@@ -180,13 +195,19 @@ fun SongSheet(
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        SheetUnderNavBar()
+        // Scrolls rather than being cut short when there's more than fits.
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(coverArt, 52.dp, shape = MaterialTheme.shapes.small)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -216,11 +237,32 @@ fun SongSheet(
 
 @Composable
 private fun SheetItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, contentDescription = null) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+    // A plain row on the sheet's own colour: lighter than a list item, which paints its own darker fill.
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(18.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * Lets a bottom sheet's colour run on under a three-button navigation bar, as the rest of the
+ * app does, instead of stopping at a dark band above it.
+ */
+@Composable
+fun SheetUnderNavBar() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        var v: android.view.ViewParent? = view.parent
+        while (v != null && v !is androidx.compose.ui.window.DialogWindowProvider) v = v.parent
+        val window = (v as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    }
 }
 
 /** Adds [songs] to your playlists (or takes one out), or to a new one: see [SavedInSheet]. */

@@ -144,6 +144,7 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainer,
     ) {
+        SheetUnderNavBar()
         Box(Modifier.fillMaxHeight(0.95f)) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -247,6 +247,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
             sheetState = sheet,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
+            com.floe.app.ui.components.SheetUnderNavBar()
             Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (item.type == LibraryType.LIKED) {
