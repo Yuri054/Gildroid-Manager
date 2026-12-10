@@ -22,6 +22,8 @@ data class Song(
     val genre: String? = null,
     /** When it was added to the server (ISO 8601, so it sorts as text). */
     val created: String = "",
+    /** How many times you've played it, where the server counts. */
+    val playCount: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -37,6 +39,7 @@ data class Song(
         bitRate?.let { put("bitRate", it) }
         genre?.let { put("genre", it) }
         if (created.isNotEmpty()) put("created", created)
+        if (playCount > 0) put("playCount", playCount)
     }
 
     companion object {
@@ -58,6 +61,7 @@ data class Song(
             bitRate = o.int("bitRate"),
             genre = o.str("genre"),
             created = o.optString("created"),
+            playCount = o.optInt("playCount"),
         )
     }
 }
@@ -152,6 +156,7 @@ data class Genre(val name: String, val songCount: Int = 0, val albumCount: Int =
 
 class ArtistDetail(val artist: Artist, val albums: List<Album>)
 class AlbumDetail(val album: Album, val songs: List<Song>)
+class ArtistInfo(val biography: String?, val lastFmUrl: String?, val musicBrainzId: String?, val similar: List<Artist>)
 class PlaylistDetail(val playlist: Playlist, val songs: List<Song>)
 class SearchResults(val artists: List<Artist>, val albums: List<Album>, val songs: List<Song>) {
     val isEmpty get() = artists.isEmpty() && albums.isEmpty() && songs.isEmpty()

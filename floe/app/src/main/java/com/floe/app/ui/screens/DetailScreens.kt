@@ -1,5 +1,16 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import com.floe.app.ui.components.PlayingBars
 import androidx.compose.foundation.layout.RowScope
 import com.floe.app.ui.components.isSource
 import com.floe.app.ui.components.shelfTitleStyle
@@ -518,12 +529,13 @@ fun AlbumScreen(id: String) {
     }
 }
 
-private class ArtistExtras(val popular: List<Song>, val similar: List<com.floe.app.api.Artist>)
+private class ArtistExtras(val popular: List<Song>, val similar: List<com.floe.app.api.Artist>, val info: com.floe.app.api.ArtistInfo?)
 
 private class ArtistPage(
     val detail: com.floe.app.api.ArtistDetail,
     val popular: List<Song>,
     val similar: List<com.floe.app.api.Artist>,
+    val info: com.floe.app.api.ArtistInfo?,
 )
 
 @Composable
@@ -539,23 +551,27 @@ fun ArtistScreen(id: String) {
     val name = loader.value?.artist?.name
     val extras = rememberLoader(id, name) {
         val api = app.api ?: error("Not signed in.")
-        if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList())
+        if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList(), null)
         coroutineScope {
             val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
-            val similar = async { runCatching { api.similarArtists(id, 12) }.getOrDefault(emptyList()) }
-            ArtistExtras(popular.await(), similar.await())
+            val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
+            val about = info.await()
+            ArtistExtras(popular.await(), about?.similar.orEmpty(), about)
         }
     }
     PageLoaded(loader) { detail ->
-        val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty())
+        val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
         val artist = page.detail.artist
         val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
         val isStarred = starred(artist.id, artist.starred)
         val source = PlaySource("Artist", artist.name)
-        val popular = page.popular.take(5)
         val find = LocalFloeStyle.current.layout.listHeader == "find"
+        var morePopular by rememberSaveable(id) { mutableStateOf(false) }
+        val popular = page.popular.take(if (find && morePopular) 10 else 5)
         var photoMenu by remember { mutableStateOf(false) }
         var allReleases by rememberSaveable(id) { mutableStateOf(false) }
+        var aboutOpen by rememberSaveable(id) { mutableStateOf(false) }
+        val songTotal = albums.sumOf { it.songCount }
         // The artist's menu: in the bar on a moving page, or beside the star.
         val artistMenu: @Composable () -> Unit = {
             Box {
@@ -584,13 +600,22 @@ fun ArtistScreen(id: String) {
                     )
                     Text(
                         artist.name,
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
+                        style = if (find) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall,
+                        fontWeight = if (find) FontWeight.ExtraBold else FontWeight.Bold,
+                        lineHeight = if (find) 50.sp else TextUnit.Unspecified,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
+            }
+            if (find) item(key = "counts") {
+                Text(
+                    listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · ") + " on your server",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
             }
             item(key = "actions") {
                 Actions(
@@ -598,15 +623,26 @@ fun ArtistScreen(id: String) {
                     enabled = albums.isNotEmpty(),
                     play = { shuffle -> playArtist(app, albums.map { it.id }, shuffle, source) },
                     leading = {
-                        StarButton(isStarred, "artist") { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
-                        if (!find) artistMenu()
+                        if (find) {
+                            Spacer(Modifier.width(8.dp))
+                            Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.size(width = 30.dp, height = 40.dp), shape = RoundedCornerShape(4.dp))
+                            Spacer(Modifier.width(12.dp))
+                            FollowButton(isStarred) { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
+                        } else {
+                            StarButton(isStarred, "artist") { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
+                            artistMenu()
+                        }
                     },
                 )
             }
             if (popular.isNotEmpty()) {
                 item(key = "popular-h") { PageHeading("Popular") }
                 itemsIndexed(popular, key = { i, s -> "pop-$i-${s.id}" }) { i, song ->
-                    SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
+                    if (find) PopularRow(song, i + 1, Modifier.animateItem()) { app.player.play(page.popular, i, source = source) }
+                    else SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
+                }
+                if (find && page.popular.size > 5) item(key = "popular-more") {
+                    SeeButton(if (morePopular) "See less" else "See more") { morePopular = !morePopular }
                 }
             }
             if (albums.isNotEmpty() && find) {
@@ -615,6 +651,9 @@ fun ArtistScreen(id: String) {
                 item(key = "disco-h") { PageHeading("Popular releases", onShowAll = if (albums.size > 4 && !allReleases) ({ allReleases = true }) else null) }
                 itemsIndexed(shown, key = { _, a -> "al-" + a.id }) { i, a ->
                     ReleaseRow(a, latest = i == 0, current = isSource("Album", a.name), modifier = Modifier.animateItem()) { nav.album(a.id) }
+                }
+                if (albums.size > 4) item(key = "disco-more") {
+                    SeeButton(if (allReleases) "See less" else "See discography") { allReleases = !allReleases }
                 }
             } else if (albums.isNotEmpty()) {
                 item(key = "disco-h") { PageHeading("Discography") }
@@ -627,8 +666,165 @@ fun ArtistScreen(id: String) {
                 item { Empty("No albums", "This artist has no albums on the server.") }
             }
             if (page.similar.isNotEmpty()) {
-                shelf("similar", "Similar artists") {
-                    items(page.similar, key = { it.id }) { ArtistCard(it, width = 130.dp) }
+                shelf("similar", if (find) "Fans also like" else "Similar artists") {
+                    items(page.similar, key = { it.id }) { ArtistCard(it, width = if (find) 150.dp else 130.dp) }
+                }
+            }
+            if (find) item(key = "about") {
+                AboutCard(
+                    artist, albums.firstOrNull()?.coverArt, page.info, isStarred,
+                    summary = listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
+                    open = aboutOpen,
+                    onToggle = { aboutOpen = !aboutOpen },
+                    onFollow = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) },
+                )
+            }
+        }
+    }
+}
+
+/** "Follow" or "Following" in a slim outlined pill: liking the artist. */
+@Composable
+private fun FollowButton(following: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.height(32.dp),
+    ) {
+        Text(if (following) "Following" else "Follow", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** A centred outlined pill under a list: See more, See less, See discography. */
+@Composable
+private fun SeeButton(label: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        OutlinedButton(
+            onClick = onClick,
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/**
+ * One of an artist's popular songs: its place, cover, title, and under it how often you've
+ * played it (or its album), with a tick if it's liked and the song's menu.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val app = LocalFloe.current
+    val playerState by app.player.state.collectAsState()
+    val isCurrent = playerState.current?.id == song.id
+    val liked = starred(song.id, song.starred)
+    var menu by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+            if (isCurrent) PlayingBars(playerState.playing, scheme.primary, Modifier.size(14.dp))
+            else Text("$place", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        }
+        Cover(song.coverArt, 48.dp, shape = RoundedCornerShape(2.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isCurrent) scheme.primary else scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (song.playCount > 0) "%,d".format(song.playCount) + (if (song.playCount == 1) " play" else " plays") else song.album,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (liked) Icon(Icons.Rounded.CheckCircle, contentDescription = "Liked", tint = scheme.primary, modifier = Modifier.size(22.dp))
+        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}") }
+    }
+    if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
+}
+
+/**
+ * The artist's About: their photo across the top of a card, their name, Follow, what's on your
+ * server and the start of their biography. Tapping opens the whole biography and their links.
+ */
+@Composable
+private fun AboutCard(
+    artist: com.floe.app.api.Artist,
+    fallbackCover: String?,
+    info: com.floe.app.api.ArtistInfo?,
+    following: Boolean,
+    summary: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onFollow: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    fun browse(url: String) {
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+    }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text("About", style = shelfTitleStyle(), modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(scheme.surfaceContainerHigh).clickable(onClick = onToggle).animateContentSize(),
+        ) {
+            Cover(artist.coverArt ?: fallbackCover, null, Modifier.fillMaxWidth().height(if (open) 320.dp else 200.dp), shape = RectangleShape)
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(artist.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("$summary on your server", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    FollowButton(following, onFollow)
+                }
+                val bio = info?.biography
+                if (bio != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        bio,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = if (open) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!open) Text("see more", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+                } else if (info != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Your server has no biography for this artist.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                if (open) {
+                    val links = listOfNotNull(
+                        info?.lastFmUrl?.let { "Last.fm" to it },
+                        info?.musicBrainzId?.let { "MusicBrainz" to "https://musicbrainz.org/artist/$it" },
+                    )
+                    if (links.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                    links.forEach { (label, url) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { browse(url) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
             }
         }

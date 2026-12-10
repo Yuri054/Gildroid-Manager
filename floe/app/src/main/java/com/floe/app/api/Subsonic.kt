@@ -77,6 +77,18 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
     suspend fun topSongs(artistName: String, count: Int = 10): List<Song> =
         call("getTopSongs", "artist" to artistName, "count" to count).optJSONObject("topSongs").list("song").map(Song::from)
 
+    /** What the server knows about an artist from the internet: a biography, links and similar artists. */
+    suspend fun artistInfo(id: String, count: Int = 12): ArtistInfo {
+        val o = call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2")
+        val similar = o.list("similarArtist").map(Artist::from).map { a -> AlbumCovers.ofArtist(a.id)?.let { a.copy(coverArt = it) } ?: a }
+        return ArtistInfo(
+            biography = o?.str("biography")?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }?.ifEmpty { null },
+            lastFmUrl = o?.str("lastFmUrl"),
+            musicBrainzId = o?.str("musicBrainzId"),
+            similar = similar,
+        )
+    }
+
     /** Artists like this one, where the server knows them. */
     suspend fun similarArtists(id: String, count: Int = 12): List<Artist> =
         call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2").list("similarArtist").map(Artist::from)
