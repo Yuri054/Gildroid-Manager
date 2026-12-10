@@ -44,11 +44,11 @@ object FloeIcons {
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             path(
                 fill = if (filled) ink else null,
-                stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round,
+                stroke = ink, strokeLineWidth = 2.4f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round,
             ) {
-                moveTo(3.5f, 10f); lineTo(12f, 3f); lineTo(20.5f, 10f)
-                lineTo(20.5f, 21f); lineTo(14.5f, 21f); lineTo(14.5f, 15f)
-                lineTo(9.5f, 15f); lineTo(9.5f, 21f); lineTo(3.5f, 21f); close()
+                moveTo(3.2f, 10.2f); lineTo(12f, 3.6f); lineTo(20.8f, 10.2f)
+                lineTo(20.8f, 20.6f); lineTo(15f, 20.6f); lineTo(15f, 14.6f)
+                lineTo(9f, 14.6f); lineTo(9f, 20.6f); lineTo(3.2f, 20.6f); close()
             }
         }.build()
     }
@@ -56,7 +56,7 @@ object FloeIcons {
     /** A magnifier filling the square, centred; [bold] for the chosen tab. */
     private fun lens(name: String, bold: Boolean): ImageVector {
         val ink = SolidColor(Color.Black)
-        val w = if (bold) 3f else 2.2f
+        val w = if (bold) 3.2f else 2.5f
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = ink, strokeLineWidth = w) {
                 moveTo(17.5f, 10.5f)
@@ -74,15 +74,19 @@ object FloeIcons {
     private fun books(name: String, filled: Boolean): ImageVector {
         val ink = SolidColor(Color.Black)
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
-                moveTo(4f, 3.5f); lineTo(4f, 20.5f)
-                moveTo(8.8f, 3.5f); lineTo(8.8f, 20.5f)
+            path(stroke = ink, strokeLineWidth = 2.6f, strokeLineCap = StrokeCap.Round) {
+                moveTo(4f, 3.8f); lineTo(4f, 20.4f)
+                moveTo(9f, 3.8f); lineTo(9f, 20.4f)
             }
+            // The third book stands almost upright, its far side rounded.
             path(
                 fill = if (filled) ink else null,
-                stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round,
+                stroke = ink, strokeLineWidth = 2.4f, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(13f, 4.2f); lineTo(16.4f, 3.4f); lineTo(20.6f, 19.6f); lineTo(17.2f, 20.5f); close()
+                moveTo(13.6f, 20.4f); lineTo(13.6f, 5f)
+                quadTo(13.6f, 3.8f, 14.8f, 3.9f)
+                quadTo(20.6f, 4.6f, 20.6f, 12.2f)
+                lineTo(20.6f, 20.4f); close()
             }
         }.build()
     }
