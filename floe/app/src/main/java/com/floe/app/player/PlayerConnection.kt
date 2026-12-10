@@ -49,7 +49,9 @@ class PlayerConnection(
     private val scope: CoroutineScope,
     private val server: () -> Server?,
 ) {
-    private val _state = MutableStateFlow(PlayerState())
+    // Where the queue came from outlives the app: the music can keep playing after Android closes it.
+    private val saved = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(PlayerState(source = savedSource()))
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private var controller: MediaController? = null
@@ -66,6 +68,8 @@ class PlayerConnection(
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(listener)
+            // Nothing queued any more: whatever it came from no longer applies.
+            if (c.mediaItemCount == 0 && _state.value.source != null) setSource(null)
             refresh(c, queueChanged = true)
             val todo = waiting.toList()
             waiting.clear()
@@ -84,10 +88,24 @@ class PlayerConnection(
 
     private fun items(songs: List<Song>): List<MediaItem> = songs.map { Items.of(it, server()) }
 
+    private fun savedSource(): PlaySource? {
+        val kind = saved.getString("sourceKind", null) ?: return null
+        return PlaySource(kind, saved.getString("sourceName", null) ?: return null)
+    }
+
+    /** Remembers [source] as where the queue came from, in memory and across restarts. */
+    private fun setSource(source: PlaySource?) {
+        _state.update { it.copy(source = source) }
+        saved.edit().apply {
+            if (source == null) remove("sourceKind").remove("sourceName")
+            else putString("sourceKind", source.kind).putString("sourceName", source.name)
+        }.apply()
+    }
+
     /** Plays [songs] from [start] (or from a random one, shuffled). */
     fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: PlaySource? = null) {
         if (songs.isEmpty()) return
-        _state.update { it.copy(source = source) }
+        setSource(source)
         withPlayer { c ->
             c.shuffleModeEnabled = shuffle
             val first = if (shuffle) songs.indices.random() else start.coerceIn(0, songs.lastIndex)
@@ -99,6 +117,7 @@ class PlayerConnection(
 
     fun playNext(songs: List<Song>) = withPlayer { c ->
         if (c.mediaItemCount == 0) {
+            setSource(null)
             c.setMediaItems(items(songs)); c.prepare(); c.play()
         } else {
             c.addMediaItems(c.currentMediaItemIndex + 1, items(songs))
@@ -107,6 +126,7 @@ class PlayerConnection(
 
     fun addToQueue(songs: List<Song>) = withPlayer { c ->
         val wasEmpty = c.mediaItemCount == 0
+        if (wasEmpty) setSource(null)
         c.addMediaItems(items(songs))
         if (wasEmpty) { c.prepare(); c.play() }
     }

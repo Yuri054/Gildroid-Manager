@@ -307,7 +307,7 @@ private fun TopRow(kind: String?, name: String?, sleep: String?, onClose: () -> 
         IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the player") }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (kind != null) "Playing from ${kind.lowercase()}" else "Now playing",
+                if (kind != null) "Playing from $kind" else "Now playing",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 maxLines = 1,
