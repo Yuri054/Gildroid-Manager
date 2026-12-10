@@ -327,6 +327,7 @@ private fun Browse(showVibe: Boolean) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val light = LocalFloeStyle.current.layout.searchField == "light"
+    val wash = LocalFloeStyle.current.layout.likedCover == "wash"
     // One album cover per genre, fetched as its tile first shows and kept while you browse.
     val covers = remember { mutableStateMapOf<String, String?>() }
     val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
@@ -344,15 +345,17 @@ private fun Browse(showVibe: Boolean) {
                     Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(accentColors(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
+                        .background(if (wash) com.floe.app.ui.components.washBrush() else androidx.compose.ui.graphics.Brush.linearGradient(accentColors(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
                         .clickable(onClick = nav::vibe)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                    // On the wash, white reads on both the deep and the pale end.
+                    val ink = if (wash) Color.White else MaterialTheme.colorScheme.onPrimary
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = ink)
                     Column(Modifier.padding(start = 14.dp)) {
-                        Text("Vibe mix", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                        Text("Describe a mood and get a queue from your music", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary)
+                        Text("Vibe mix", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
+                        Text("Describe a mood and get a queue from your music", style = MaterialTheme.typography.bodySmall, color = ink)
                     }
                 }
             }

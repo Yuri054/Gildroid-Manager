@@ -76,40 +76,40 @@ fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = n
 }
 
 /** A square of colour with an icon, for things with no cover of their own (starred songs, shuffle). */
+/**
+ * A cover made of an icon: on the theme's accent gradient, or, in a theme whose Liked songs cover
+ * is a wash ([ThemeSpec.Layout.likedCover] "wash"), on that same wash with the icon in white, so
+ * every icon cover matches Liked songs.
+ */
 @Composable
 fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
     val scheme = MaterialTheme.colorScheme
+    val wash = LocalFloeStyle.current.layout.likedCover == "wash"
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
-            .background(Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))),
+            .background(if (wash) washBrush() else Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.fillMaxSize(0.45f))
+        Icon(
+            icon, contentDescription = null,
+            tint = if (wash) Color.White else scheme.onPrimary,
+            modifier = Modifier.fillMaxSize(if (wash && icon == Icons.Rounded.Favorite) 0.36f else if (wash) 0.4f else 0.45f),
+        )
     }
 }
 
-/**
- * Liked songs' cover: the theme's accent with the heart, or for a theme with a wash
- * ([ThemeSpec.Layout.likedCover] "wash"), tertiaryContainer fading corner to corner into
- * tertiary, with a white heart.
- */
+/** The wash behind Liked songs: tertiaryContainer fading corner to corner into tertiary. */
 @Composable
-fun LikedCover(size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
-    if (LocalFloeStyle.current.layout.likedCover != "wash") {
-        IconCover(Icons.Rounded.Favorite, size, modifier, shape)
-        return
-    }
+fun washBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        (if (size != null) modifier.size(size) else modifier)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(scheme.tertiaryContainer, lerp(scheme.tertiaryContainer, scheme.tertiary, 0.55f), scheme.tertiary))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.fillMaxSize(0.36f))
-    }
+    return Brush.linearGradient(listOf(scheme.tertiaryContainer, lerp(scheme.tertiaryContainer, scheme.tertiary, 0.55f), scheme.tertiary))
 }
+
+/** Liked songs' cover: a heart on the theme's accent, or on the wash (see [IconCover]). */
+@Composable
+fun LikedCover(size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) =
+    IconCover(Icons.Rounded.Favorite, size, modifier, shape)
 
 /** One of the home screen's quick picks: a small cover and a name, two to a row. */
 @Composable
