@@ -57,6 +57,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
@@ -212,7 +213,8 @@ internal fun ScrollPlayer() {
         val screen = maxHeight
         Column(Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(scroll)) {
             Column(Modifier.height(screen).systemBarsPadding().padding(horizontal = 16.dp)) {
-                TopRow(state.source?.kind, state.source?.name, sleep?.let { sleepLabel(it) }, onClose = nav::back, onMore = { menu = true })
+                val from = playingFrom(state.source, song)
+                TopRow(from?.first, from?.second, sleep?.let { sleepLabel(it) }, onClose = nav::back, onMore = { menu = true })
                 CoverPager(Modifier.weight(1f))
                 TitleRow(song)
                 SeekBar()
@@ -259,6 +261,10 @@ internal fun ScrollPlayer() {
                             Spacer(Modifier.width(8.dp))
                             Text(output.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    // Straight to the song's lyrics, beside the queue.
+                    IconButton(onClick = { lyricsOpen = true }) {
+                        Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics")
                     }
                     IconButton(onClick = { queueOpen = true }) {
                         Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue")
@@ -317,6 +323,16 @@ private fun rememberLyrics(song: Song): LyricsLoad {
         value = LyricsLoad(true, runCatching { app.lyrics.of(song) }.getOrNull())
     }
     return load
+}
+
+/**
+ * What the player says it's playing from. A search isn't a place to go back to, so a song
+ * started from one shows its album instead.
+ */
+internal fun playingFrom(source: com.floe.app.player.PlaySource?, song: Song?): Pair<String, String>? = when {
+    source == null -> null
+    source.kind == "Search" && !song?.album.isNullOrEmpty() -> "Album" to song!!.album
+    else -> source.kind to source.name
 }
 
 @Composable

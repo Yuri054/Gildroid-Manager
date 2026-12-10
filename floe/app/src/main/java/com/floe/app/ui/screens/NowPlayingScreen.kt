@@ -143,7 +143,7 @@ private fun PlayerScreen() {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = nav::back) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the player") }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                val source = state.source
+                val source = playingFrom(state.source, song)?.let { (kind, name) -> com.floe.app.player.PlaySource(kind, name) }
                 Text(
                     if (source != null) "Playing from ${source.kind.lowercase()}" else "Playing ${state.index + 1} of ${state.queue.size}",
                     style = MaterialTheme.typography.labelMedium,
