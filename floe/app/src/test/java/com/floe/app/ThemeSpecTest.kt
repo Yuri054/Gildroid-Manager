@@ -32,6 +32,16 @@ class ThemeSpecTest {
         assertEquals(ThemeSpec.Font.SANS, t.titleFont)
         assertEquals(500, t.titleWeight)
         assertFalse(t.dynamicColor)
+        assertTrue(t.layout.filledCards && t.layout.cardRows)
+        assertEquals("drift", t.layout.glowMotion)
+        assertEquals(85, t.layout.glowStrength)
+        assertEquals(listOf(0xFF4C8DF6L, 0xFF9B72CBL, 0xFFD96570L), t.gradient)
+    }
+
+    @Test fun glowStrengthStaysInRange() {
+        val t = ThemeSpec.parse("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"layout":{"glowStrength":400}}""")
+        assertEquals(100, t.layout.glowStrength)
+        assertFalse(t.layout.filledCards)
     }
 
     @Test fun exportedThemesReadBackTheSame() {
@@ -60,5 +70,7 @@ class ThemeSpecTest {
             "layout.glow can be none or cover or accent, not \"rainbow\".",
             problem("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"layout":{"glow":"rainbow"}}"""),
         )
+        assertEquals("A gradient needs two to four colours.", problem("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"gradient":["#000000"]}"""))
+        assertEquals("\"pink\" in gradient isn't a colour like #1A2B3C.", problem("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"gradient":["#000000","pink"]}"""))
     }
 }

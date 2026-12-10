@@ -4,6 +4,14 @@ import android.graphics.drawable.BitmapDrawable
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.geometry.Offset
+import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -82,27 +90,57 @@ fun Modifier.coverGradient(coverArt: String?): Modifier {
  * song's colours ([kind] "cover", made vivid) or the theme's accent ("accent").
  */
 @Composable
-fun Modifier.themeGlow(kind: String, coverArt: String?): Modifier {
+fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drift: Boolean = false, playing: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
     val cover = if (kind == "cover") rememberCoverColor(coverArt) else null
     val target = cover?.let(::vivid) ?: scheme.primary
     val c by animateColorAsState(target, tween(900), label = "glow")
+    // A second glow, from the theme's gradient or a shifted hue of the first.
+    val accents = accentColors(emptyList())
+    val second by animateColorAsState(accents.lastOrNull() ?: shiftHue(target, 40f), tween(900), label = "glow2")
+    val peak = 0.2f + strength.coerceIn(0, 100) / 100f * 0.55f
+    // Drifts and breathes while something plays; rests otherwise.
+    val moving = drift && playing
+    // Only runs while moving; read while drawing, so it redraws without recomposing.
+    val motion = if (moving) rememberInfiniteTransition(label = "drift") else null
+    val phase = motion?.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "phase")
+    val breath = motion?.animateFloat(0.85f, 1f, infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     val background = scheme.background
     return this
         .background(background)
         .drawBehind {
             val w = size.width
             val h = size.height
+            val r = maxOf(w * 1.1f, h * 0.6f)
+            val p = phase?.value ?: 0.5f
+            val a = breath?.value ?: 1f
+            if (drift) {
+                drawRect(
+                    Brush.radialGradient(
+                        0f to second.copy(alpha = peak * 0.7f * a),
+                        1f to Color.Transparent,
+                        center = Offset(w * (0.9f - p * 0.5f), h * 1.02f),
+                        radius = r * 0.8f,
+                    ),
+                )
+            }
             drawRect(
                 Brush.radialGradient(
-                    0f to c.copy(alpha = 0.55f),
-                    0.45f to c.copy(alpha = 0.22f),
+                    0f to c.copy(alpha = peak * a),
+                    0.45f to c.copy(alpha = peak * 0.4f * a),
                     1f to Color.Transparent,
-                    center = androidx.compose.ui.geometry.Offset(w / 2, h * 1.05f),
-                    radius = maxOf(w * 1.1f, h * 0.6f),
+                    center = Offset(if (drift) w * (0.2f + p * 0.5f) else w / 2, h * 1.05f),
+                    radius = r,
                 ),
             )
         }
+}
+
+private fun shiftHue(c: Color, by: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    hsv[0] = (hsv[0] + by) % 360f
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /** The same hue, bright and saturated enough to glow. */

@@ -2,6 +2,9 @@
 
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.graphics.Brush
+import com.floe.app.ui.theme.hasGradient
+import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,7 +136,12 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         ) {
             Text(
                 greeting(),
-                style = MaterialTheme.typography.headlineSmall,
+                // In the theme's gradient, if it has one.
+                style = if (hasGradient) {
+                    MaterialTheme.typography.headlineSmall.copy(brush = Brush.linearGradient(accentColors(emptyList())))
+                } else {
+                    MaterialTheme.typography.headlineSmall
+                },
                 fontFamily = TitleFont,
                 fontWeight = TitleWeight,
                 modifier = Modifier.weight(1f),

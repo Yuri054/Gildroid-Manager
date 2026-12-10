@@ -1,5 +1,8 @@
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.Brush
+import com.floe.app.ui.theme.hasGradient
+import com.floe.app.ui.theme.accentColors
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -143,7 +146,11 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                 }
                 // The song's progress, as a thin line along the bottom.
                 Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
-                    Box(Modifier.fillMaxWidth(progress.fraction).height(2.dp).background(content))
+                    Box(
+                        Modifier.fillMaxWidth(progress.fraction).height(2.dp).then(
+                            if (hasGradient) Modifier.background(Brush.horizontalGradient(accentColors(emptyList()))) else Modifier.background(content),
+                        ),
+                    )
                 }
                 Spacer(Modifier.height(2.dp))
             }

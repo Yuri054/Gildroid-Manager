@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -285,12 +287,7 @@ fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) {
 @Composable
 fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null) {
     val nav = LocalNav.current
-    Column(
-        (if (width != null) modifier.width(width) else modifier)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable { nav.album(album.id) }
-            .padding(6.dp),
-    ) {
+    Column((if (width != null) modifier.width(width) else modifier).card { nav.album(album.id) }) {
         Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
         Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -311,7 +308,8 @@ fun ArtistRow(artist: Artist, modifier: Modifier = Modifier) {
         headlineContent = { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (artist.albumCount > 0) ({ Text(plural(artist.albumCount, "album")) }) else null,
         leadingContent = { Cover(artist.coverArt, 48.dp, shape = CircleShape) },
-        modifier = modifier.clickable { nav.artist(artist.id) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = modifier.rowCard { nav.artist(artist.id) },
     )
 }
 
@@ -324,7 +322,8 @@ fun PlaylistRow(playlist: Playlist, modifier: Modifier = Modifier) {
             Text(listOfNotNull(plural(playlist.songCount, "song"), playlist.duration.takeIf { it > 0 }?.let(::formatLength)).joinToString(" · "))
         },
         leadingContent = { Cover(playlist.coverArt, 48.dp, shape = MaterialTheme.shapes.small) },
-        modifier = modifier.clickable { nav.playlist(playlist.id) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = modifier.rowCard { nav.playlist(playlist.id) },
     )
 }
 

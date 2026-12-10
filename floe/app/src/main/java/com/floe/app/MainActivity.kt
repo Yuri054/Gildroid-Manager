@@ -240,10 +240,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val route = stack.last()
     val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND)
     CompositionLocalProvider(LocalNav provides nav) {
-        val glow = LocalFloeStyle.current.layout.glow
+        val layout = LocalFloeStyle.current.layout
+        val glow = layout.glow
         Scaffold(
             // With a glow, the screens sit on it rather than on a plain background.
-            modifier = if (glow == "none") Modifier else Modifier.themeGlow(glow, playerState.current?.coverArt),
+            modifier = if (glow == "none") Modifier else Modifier.themeGlow(glow, playerState.current?.coverArt, layout.glowStrength, layout.glowMotion == "drift", playerState.playing),
             containerColor = if (glow == "none") MaterialTheme.colorScheme.background else Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbar) },

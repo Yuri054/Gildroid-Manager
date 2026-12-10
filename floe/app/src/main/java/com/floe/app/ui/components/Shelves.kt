@@ -2,6 +2,11 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import com.floe.app.ui.theme.hasGradient
+import com.floe.app.ui.theme.accentColors
+import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +73,7 @@ fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(scheme.primary, scheme.tertiary))),
+            .background(Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.fillMaxSize(0.45f))
@@ -78,15 +83,17 @@ fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape
 /** One of the home screen's quick picks: a small cover and a name, two to a row. */
 @Composable
 fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, cover: @Composable () -> Unit) {
+    val filled = LocalFloeStyle.current.layout.filledCards
     Row(
         modifier
-            .height(56.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .height(if (filled) 68.dp else 56.dp)
+            .clip(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        cover()
+        // On a filled card the cover sits inside it, with its own corners.
+        if (filled) Box(Modifier.padding(6.dp).clip(MaterialTheme.shapes.small)) { cover() } else cover()
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
@@ -101,12 +108,27 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 /** The big round play button of album, playlist and artist pages. */
 @Composable
 fun PlayFab(onClick: () -> Unit, playing: Boolean = false, enabled: Boolean = true) {
+    val gradient = hasGradient
+    val colors = accentColors(emptyList())
     FilledIconButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        modifier = Modifier.size(56.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(),
+        // With a gradient, the button is the gradient, glowing a little in its colours.
+        modifier = if (gradient) {
+            Modifier
+                .size(56.dp)
+                .shadow(14.dp, CircleShape, ambientColor = colors.first(), spotColor = colors.last())
+                .clip(CircleShape)
+                .background(Brush.linearGradient(colors))
+        } else {
+            Modifier.size(56.dp)
+        },
+        colors = if (gradient) {
+            IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = Color.White)
+        } else {
+            IconButtonDefaults.filledIconButtonColors()
+        },
     ) {
         Icon(
             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -126,11 +148,22 @@ fun LibraryRow(
     onLongClick: (() -> Unit)? = null,
     cover: @Composable () -> Unit,
 ) {
+    val card = LocalFloeStyle.current.layout.cardRows
     Row(
-        modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+        if (card) {
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 7.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         cover()
@@ -160,10 +193,7 @@ fun CoverCard(
     cover: @Composable (Modifier) -> Unit,
 ) {
     Column(
-        (if (width != null) modifier.width(width) else modifier)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
-            .padding(6.dp),
+        (if (width != null) modifier.width(width) else modifier).card(onClick),
         horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         cover(Modifier.fillMaxWidth().aspectRatio(1f))
@@ -190,3 +220,36 @@ fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null)
         Cover(artist.coverArt, null, it, shape = CircleShape)
     }
 }
+
+/**
+ * A card's frame: just a tap target with a little room ([ThemeSpec.Layout.cards] "plain"), or a
+ * rounded card in the theme's colours ("filled").
+ */
+@Composable
+fun Modifier.card(onClick: () -> Unit): Modifier =
+    if (LocalFloeStyle.current.layout.filledCards) {
+        this
+            .padding(4.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
+    } else {
+        this
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(6.dp)
+    }
+
+/** A list row's frame: a rounded card when the theme asks for card rows ([ThemeSpec.Layout.rows]). */
+@Composable
+fun Modifier.rowCard(onClick: () -> Unit): Modifier =
+    if (LocalFloeStyle.current.layout.cardRows) {
+        this
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+    } else {
+        this.clickable(onClick = onClick)
+    }

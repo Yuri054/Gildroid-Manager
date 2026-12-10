@@ -4,7 +4,7 @@
   "id": "nightglow",
   "name": "Nightglow",
   "author": "Floe",
-  "description": "Pure black with soft grey cards, clean sans-serif type, and a glow from the song's colours rising behind everything.",
+  "description": "Pure black with soft grey cards, clean sans-serif type, a blue-violet-rose accent, and a living glow in the song's colours rising behind everything.",
   "dynamicColor": false,
   "fonts": {
     "title": "sans",
@@ -13,11 +13,11 @@
   },
   "corners": {
     "extraSmall": 8,
-    "small": 12,
-    "medium": 18,
-    "large": 24,
-    "extraLarge": 32,
-    "group": 26
+    "small": 14,
+    "medium": 20,
+    "large": 26,
+    "extraLarge": 34,
+    "group": 28
   },
   "layout": {
     "headerAlign": "center",
@@ -25,18 +25,27 @@
     "settings": "groups",
     "glow": "cover",
     "miniPlayer": "plain",
-    "navBar": "background"
+    "navBar": "background",
+    "cards": "filled",
+    "rows": "cards",
+    "glowStrength": 85,
+    "glowMotion": "drift"
   },
+  "gradient": [
+    "#4C8DF6",
+    "#9B72CB",
+    "#D96570"
+  ],
   "colors": {
     "dark": {
-      "primary": "#4C8DF6",
+      "primary": "#5B9BFF",
       "onPrimary": "#FFFFFF",
-      "primaryContainer": "#1D3A6E",
-      "onPrimaryContainer": "#D8E5FF",
+      "primaryContainer": "#1B3B78",
+      "onPrimaryContainer": "#DCE7FF",
       "inversePrimary": "#1F5FC7",
-      "secondary": "#A8C7FA",
+      "secondary": "#B6CCFF",
       "onSecondary": "#0B2D63",
-      "secondaryContainer": "#2A2B2E",
+      "secondaryContainer": "#25272B",
       "onSecondaryContainer": "#E3E3E3",
       "tertiary": "#C69CF9",
       "onTertiary": "#2C0F4A",
@@ -63,8 +72,8 @@
       "surfaceContainerLowest": "#000000",
       "surfaceContainerLow": "#0C0C0D",
       "surfaceContainer": "#141415",
-      "surfaceContainerHigh": "#1E1F20",
-      "surfaceContainerHighest": "#282A2C"
+      "surfaceContainerHigh": "#1C1D20",
+      "surfaceContainerHighest": "#26282C"
     }
   }
 }

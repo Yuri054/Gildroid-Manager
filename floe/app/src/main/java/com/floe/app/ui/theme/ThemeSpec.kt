@@ -25,6 +25,8 @@ data class ThemeSpec(
     val bodyFont: Font = Font.DEFAULT,
     val corners: Corners = Corners(),
     val layout: Layout = Layout(),
+    /** Two to four colours for play buttons, icon tiles, the greeting and progress; empty for the plain accent. */
+    val gradient: List<Long> = emptyList(),
 ) {
     enum class Font { DEFAULT, SANS, SERIF, MONO }
 
@@ -51,10 +53,20 @@ data class ThemeSpec(
         val miniPlayer: String = "cover",
         /** The tab bar on a raised surface ("container") or on the background ("background"). */
         val navBar: String = "container",
+        /** Album, playlist and artist cards: just the cover and names ("plain") or on a card ("filled"). */
+        val cards: String = "plain",
+        /** Rows in Your Library and search: a plain list ("plain") or each on a card ("cards"). */
+        val rows: String = "plain",
+        /** How bright the glow is, 0 to 100. */
+        val glowStrength: Int = 55,
+        /** The glow stays put ("still") or slowly drifts and breathes ("drift"). */
+        val glowMotion: String = "still",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
         val groupedSettings get() = settings == "groups"
+        val filledCards get() = cards == "filled"
+        val cardRows get() = rows == "cards"
     }
 
     /** The colours for dark or light; a theme with one look uses it whatever the system says. */
@@ -95,6 +107,9 @@ data class ThemeSpec(
             "glow" to setOf("none", "cover", "accent"),
             "miniPlayer" to setOf("cover", "plain"),
             "navBar" to setOf("container", "background"),
+            "cards" to setOf("plain", "filled"),
+            "rows" to setOf("plain", "cards"),
+            "glowMotion" to setOf("still", "drift"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -139,6 +154,11 @@ data class ThemeSpec(
                 return Font.entries.firstOrNull { it.name.equals(v, ignoreCase = true) }
                     ?: throw IllegalArgumentException("\"$v\" isn't a font Floe has (default, sans, serif or mono).")
             }
+            val g = o.optJSONArray("gradient")
+            val gradient = if (g == null) emptyList() else (0 until g.length()).map { i ->
+                colour(g.optString(i)) ?: throw IllegalArgumentException("\"${g.optString(i)}\" in gradient isn't a colour like #1A2B3C.")
+            }
+            if (gradient.size == 1 || gradient.size > 4) throw IllegalArgumentException("A gradient needs two to four colours.")
             val c = o.optJSONObject("corners") ?: JSONObject()
             val d = Corners()
             fun corner(key: String, default: Int) = c.optInt(key, default).coerceIn(0, 64)
@@ -167,7 +187,10 @@ data class ThemeSpec(
                 layout = Layout(
                     choice("headerAlign", dl.headerAlign), choice("headerButtons", dl.headerButtons), choice("settings", dl.settings),
                     choice("glow", dl.glow), choice("miniPlayer", dl.miniPlayer), choice("navBar", dl.navBar),
+                    choice("cards", dl.cards), choice("rows", dl.rows),
+                    l.optInt("glowStrength", dl.glowStrength).coerceIn(0, 100), choice("glowMotion", dl.glowMotion),
                 ),
+                gradient = gradient,
             )
         }
 
@@ -190,8 +213,11 @@ data class ThemeSpec(
                 .put(
                     "layout",
                     JSONObject().put("headerAlign", t.layout.headerAlign).put("headerButtons", t.layout.headerButtons).put("settings", t.layout.settings)
-                        .put("glow", t.layout.glow).put("miniPlayer", t.layout.miniPlayer).put("navBar", t.layout.navBar),
+                        .put("glow", t.layout.glow).put("miniPlayer", t.layout.miniPlayer).put("navBar", t.layout.navBar)
+                        .put("cards", t.layout.cards).put("rows", t.layout.rows)
+                        .put("glowStrength", t.layout.glowStrength).put("glowMotion", t.layout.glowMotion),
                 )
+                .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)
                 .toString(2)
         }

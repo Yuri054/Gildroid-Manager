@@ -194,3 +194,13 @@ fun FloeTheme(
     }
     MaterialTheme(colorScheme = colorScheme, content = content)
 }
+
+/** The theme's accent gradient, or [fallback] when it has none (Floe Classic). */
+@Composable
+@ReadOnlyComposable
+fun accentColors(fallback: List<Color>): List<Color> =
+    LocalFloeStyle.current.spec.gradient.takeIf { it.size >= 2 }?.map { Color(it) } ?: fallback
+
+/** Whether the theme has an accent gradient. */
+val hasGradient: Boolean
+    @Composable @ReadOnlyComposable get() = LocalFloeStyle.current.spec.gradient.size >= 2

@@ -28,8 +28,13 @@ The built-in themes are theme files too:
     "settings": "flat",
     "glow": "none",
     "miniPlayer": "cover",
-    "navBar": "container"
+    "navBar": "container",
+    "cards": "plain",
+    "rows": "plain",
+    "glowStrength": 55,
+    "glowMotion": "still"
   },
+  "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
     "dark":  { "primary": "#8FCDF6", "background": "#0F1418" },
     "light": { "primary": "#23698C", "background": "#F6FAFE" }
@@ -67,6 +72,15 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `miniPlayer`: `cover` (tinted by the cover) or `plain` (a rounded pill in the theme's
     colours).
   - `navBar`: `container` (a raised bar) or `background` (on the background).
+  - `cards`: `plain` (covers with text under them) or `filled` (each in a rounded card),
+    for the album, playlist and artist cards on Home and in Library, and the quick tiles.
+  - `rows`: `plain` lists or `cards` (each row in a rounded card), for Library's list view
+    and artist and playlist rows.
+  - `glowStrength`: 0 to 100, how bright the glow is.
+  - `glowMotion`: `still`, or `drift` (two glows that drift and breathe slowly while music
+    plays; the second takes the gradient's last colour).
+- **gradient**: two to four colours. With one, the Home greeting, the play buttons, the mini
+  player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 
 A file Floe can't use is refused with what's wrong, such as an unknown colour name or a
 value that isn't a colour.
