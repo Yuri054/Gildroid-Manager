@@ -238,19 +238,37 @@ fun SongSheet(
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     if (showSheet) ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // Encore, sampled from Spotify: #1F1F1F, a compact handle, a 48dp cover and plain-weight title.
+        containerColor = if (encore) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        dragHandle = if (encore) {
+            {
+                Box(
+                    Modifier.padding(top = 10.dp, bottom = 8.dp).size(36.dp, 4.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), CircleShape),
+                )
+            }
+        } else {
+            { androidx.compose.material3.BottomSheetDefaults.DragHandle() }
+        },
     ) {
         SheetUnderNavBar()
         // Scrolls rather than being cut short when there's more than fits.
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(coverArt, 52.dp, shape = MaterialTheme.shapes.small)
-                Spacer(Modifier.width(14.dp))
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = if (encore) 10.dp else 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(coverArt, if (encore) 48.dp else 52.dp, shape = MaterialTheme.shapes.small)
+                Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        title,
+                        style = if (encore) MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp) else MaterialTheme.typography.titleMedium,
+                        fontWeight = if (encore) FontWeight.Medium else FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -258,26 +276,46 @@ fun SongSheet(
                 val extra by app.settings.extraDetails.collectAsState()
                 if (extra) SongDetails(single)
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay) {
+            HorizontalDivider(Modifier.padding(top = 8.dp, bottom = if (encore) 0.dp else 8.dp))
+            val playNext = {
                 close { app.player.playNext(songs); app.say(if (songs.size == 1) "Plays next" else "${plural(songs.size, "song")} play next") }
             }
-            SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic) {
+            val addToQueue = {
                 close { app.player.addToQueue(songs); app.say(if (songs.size == 1) "Added to the queue" else "${plural(songs.size, "song")} added to the queue") }
             }
             // This menu slides away first, then where to save it rises in its place.
-            SheetItem("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) {
+            val addToPlaylist = {
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; addTo = true }
+                Unit
             }
-            if (single != null) {
-                val isStarred = starred(single.id, single.starred)
-                SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
-                    close { app.setStarred(single.id, StarKind.SONG, !isStarred) }
+            if (encore) {
+                // Spotify's order: save first (Liked songs is in Save in, so there's no Like here),
+                // then removing it from this playlist, the queue, and where it's from.
+                val inPlaylists by app.inPlaylists.collectAsState()
+                val saved = single != null && (starred(single.id, single.starred) || inPlaylists?.get(single.id).isNullOrEmpty() == false)
+                SheetItem("Add to playlist", { PlusCheck(saved, size = 22.dp, contentDescription = null) }, addToPlaylist)
+                val (removes, others) = extraActions.partition { it.label.startsWith("Remove") }
+                removes.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+                SheetItem("Add to Queue", Icons.AutoMirrored.Outlined.PlaylistAdd, addToQueue)
+                SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
+                SheetItem("Go to Queue", Icons.AutoMirrored.Outlined.QueueMusic) { close { nav.queue() } }
+                single?.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
+                single?.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
+                others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+            } else {
+                SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
+                SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic, addToQueue)
+                SheetItem("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd, addToPlaylist)
+                if (single != null) {
+                    val isStarred = starred(single.id, single.starred)
+                    SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
+                        close { app.setStarred(single.id, StarKind.SONG, !isStarred) }
+                    }
+                    single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
+                    single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                 }
-                single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
-                single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
+                extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
             }
-            extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
         }
     }
     if (addTo) {
@@ -286,14 +324,24 @@ fun SongSheet(
 }
 
 @Composable
-private fun SheetItem(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun SheetItem(label: String, icon: ImageVector, onClick: () -> Unit) =
+    SheetItem(label, { Icon(icon, contentDescription = null) }, onClick)
+
+@Composable
+private fun SheetItem(label: String, icon: @Composable () -> Unit, onClick: () -> Unit) {
     // A plain row on the sheet's own colour: lighter than a list item, which paints its own darker fill.
+    // Encore, measured against Spotify: rows 56dp apart, grey icons, the label 52dp in.
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = if (encore) 16.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null)
-        Spacer(Modifier.width(18.dp))
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides if (encore) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.material3.LocalContentColor.current,
+            ) { icon() }
+        }
+        Spacer(Modifier.width(if (encore) 12.dp else 18.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
