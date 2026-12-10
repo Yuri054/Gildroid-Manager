@@ -348,8 +348,8 @@ internal fun SyncedLines(lyrics: Lyrics) {
     LaunchedEffect(current) {
         if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
-    // The lines fade out toward the bottom edge (and a little at the top) rather than being cut off.
-    val fadeTop = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    // The lines fade out toward the top and bottom edges rather than being cut off.
+    val fadeTop = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
     val fadeBottom = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     LazyColumn(
         Modifier
@@ -369,7 +369,7 @@ internal fun SyncedLines(lyrics: Lyrics) {
                 )
             },
         state = list,
-        contentPadding = PaddingValues(top = 24.dp, bottom = 72.dp),
+        contentPadding = PaddingValues(top = 56.dp, bottom = 72.dp),
     ) {
         itemsIndexed(lyrics.lines) { i, line ->
             val on = !lyrics.synced || i == current
