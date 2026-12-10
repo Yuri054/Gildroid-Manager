@@ -16,6 +16,12 @@ import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.NavigationBarItemDefaults
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.DrawerValue
 import com.floe.app.ui.components.FloeIcons
 import android.content.Intent
 import android.os.Build
@@ -260,7 +266,31 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
 
     val route = stack.last()
     val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND)
-    CompositionLocalProvider(LocalNav provides nav) {
+    // A theme that leads with the avatar has a side menu: tap the avatar or swipe right on a tab.
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    val hasMenu = LocalFloeStyle.current.layout.initialAvatar
+    BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
+    CompositionLocalProvider(
+        LocalNav provides nav,
+        com.floe.app.ui.components.LocalSideMenu provides if (hasMenu) ({ drawerScope.launch { drawer.open() }; Unit }) else null,
+    ) {
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = hasMenu && (drawer.isOpen || depth(route) == 0),
+        drawerContent = {
+            if (hasMenu) {
+                ModalDrawerSheet(
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    drawerShape = androidx.compose.ui.graphics.RectangleShape,
+                    windowInsets = WindowInsets(0),
+                    modifier = Modifier.fillMaxWidth(0.86f),
+                ) {
+                    com.floe.app.ui.screens.SideMenu(close = { drawerScope.launch { drawer.close() } })
+                }
+            }
+        },
+    ) {
         val layout = LocalFloeStyle.current.layout
         val glow = layout.glow
         Scaffold(
@@ -386,6 +416,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 }
             }
         }
+    }
     }
 }
 

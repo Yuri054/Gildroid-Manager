@@ -181,6 +181,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
+                val sideMenu = LocalFloeStyle.current.layout.initialAvatar
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     if (albums) item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
@@ -205,7 +206,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    if (filter == HomeFilter.ALL) item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    // With a side menu, Rewind lives there instead.
+                    if (filter == HomeFilter.ALL && !sideMenu) item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     if (listOf(d.recent, d.newest, d.random).all { it.isEmpty() }) {
                         item { Empty("No music yet", "Your server has no albums yet, or it's still scanning. Pull down to check again.") }
                     }

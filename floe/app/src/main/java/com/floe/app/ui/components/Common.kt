@@ -80,6 +80,9 @@ interface Nav {
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 
+/** Opens the side menu, where the theme has one (the avatar then opens it); null where it doesn't. */
+val LocalSideMenu = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
 /** The app's name in the same bold serif as the other Gildroid apps. */
 @Composable
 fun AppTitle(text: String = "Floe") {
@@ -348,12 +351,13 @@ fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = n
     val nav = LocalNav.current
     val user = app.settings.server.value?.user.orEmpty()
     val stamp by app.settings.profileStamp.collectAsState()
+    val tap = onClick ?: LocalSideMenu.current ?: nav::settings
     androidx.compose.foundation.layout.Box(
         Modifier
             .size(size)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable(onClick = onClick ?: nav::settings),
+            .clickable(onClick = tap),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         if (stamp > 0L) {

@@ -446,6 +446,25 @@ private fun ordinal(n: Int): String {
 }
 
 /**
+ * The Rewind to offer from the side menu: the one Home's banner would show, or else the latest
+ * one there's enough listening for; null before there's any.
+ */
+@Composable
+fun rememberRewindPick(): Period? {
+    val plays = rememberPlays() ?: return null
+    val today = java.time.LocalDate.now()
+    return remember(plays, today) {
+        val all = Stats.rewinds(plays)
+        val ready = all.associateBy { it.key }
+        listOfNotNull(
+            if (today.monthValue == 12) Period.year(today.year) else null,
+            if (today.monthValue == 1) Period.year(today.year - 1) else null,
+            if (today.dayOfMonth <= 10) Period.month(java.time.YearMonth.from(today).minusMonths(1)) else null,
+        ).firstOrNull { it.key in ready } ?: all.firstOrNull()
+    }
+}
+
+/**
  * On Home, when a Rewind has just become ready: last month's in its first ten days, this
  * year's through December, last year's through January. Nothing otherwise.
  */
