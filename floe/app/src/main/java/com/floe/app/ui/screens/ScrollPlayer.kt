@@ -422,24 +422,12 @@ private fun TitleRow(song: Song) {
         val isStarred = starred(song.id, song.starred)
         IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
             // A like pops in; taking it back just fades.
-            AnimatedContent(
+            com.floe.app.ui.components.PlusCheck(
                 isStarred,
-                transitionSpec = {
-                    if (targetState) {
-                        (scaleIn(spring(dampingRatio = 0.4f, stiffness = 500f), initialScale = 0.4f) + fadeIn(tween(120))) togetherWith fadeOut(tween(90))
-                    } else {
-                        fadeIn(tween(150)) togetherWith (scaleOut(tween(150), targetScale = 0.6f) + fadeOut(tween(150)))
-                    }
-                },
-                label = "like",
-            ) { on ->
-                Icon(
-                    if (on) Icons.Rounded.CheckCircle else Icons.Outlined.AddCircleOutline,
-                    contentDescription = if (on) "Unlike" else "Like",
-                    tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
+                size = 28.dp,
+                contentDescription = if (isStarred) "Unlike" else "Like",
+                ring = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

@@ -779,7 +779,7 @@ private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, on
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (liked) Icon(Icons.Rounded.CheckCircle, contentDescription = "Liked", tint = scheme.primary, modifier = Modifier.size(22.dp))
+        if (liked) com.floe.app.ui.components.PlusCheck(true, size = 22.dp, contentDescription = "Liked")
         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}") }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })

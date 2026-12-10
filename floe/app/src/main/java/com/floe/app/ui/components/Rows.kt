@@ -170,9 +170,7 @@ fun SavedTick(title: String, onClick: () -> Unit) {
         Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, contentDescription = "Saved: change where $title is saved", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
-        }
+        PlusCheck(true, size = 22.dp, contentDescription = "Saved: change where $title is saved")
     }
 }
 

@@ -217,12 +217,7 @@ internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onC
                             val done = s.id in added
                             SongLine(s, Modifier.clickable { add(s) }) {
                                 IconButton(onClick = { add(s) }) {
-                                    Icon(
-                                        if (done) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
-                                        contentDescription = if (done) "Added" else "Add ${s.title}",
-                                        tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(28.dp),
-                                    )
+                                    com.floe.app.ui.components.PlusCheck(done, size = 26.dp, contentDescription = if (done) "Added" else "Add ${s.title}")
                                 }
                             }
                         }

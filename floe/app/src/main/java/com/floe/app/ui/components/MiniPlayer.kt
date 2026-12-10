@@ -178,7 +178,15 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         }
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
-                        Icon(
+                        // With the scrolling player, the plus that becomes a tick, as on its like button.
+                        if (check) PlusCheck(
+                            isStarred,
+                            size = 24.dp,
+                            contentDescription = if (isStarred) "Unlike" else "Like",
+                            ring = LocalContentColor.current,
+                            fill = accent ?: MaterialTheme.colorScheme.primary,
+                            mark = if (accent != null) Color.Black else MaterialTheme.colorScheme.onPrimary,
+                        ) else Icon(
                             when {
                                 // With the scrolling player, a tick in a circle, as on its like button.
                                 check && isStarred -> Icons.Rounded.CheckCircle

@@ -288,34 +288,8 @@ private fun SavedRow(title: String, subtitle: String?, on: Boolean, onToggle: ()
     }
 }
 
-/**
- * A plus in a ring, or a filled tick in the accent once chosen: the tick pops in, swelling past
- * its size and settling, and the plus shrinks back in when taken away.
- */
+/** The plus that becomes a tick, at the size the sheets and pages use. */
 @Composable
 internal fun SaveToggle(on: Boolean, title: String) {
-    val scheme = MaterialTheme.colorScheme
-    val scale = remember { Animatable(1f) }
-    var shown by remember { mutableStateOf(on) }
-    LaunchedEffect(on) {
-        if (on == shown) {
-            scale.animateTo(1f)
-            return@LaunchedEffect
-        }
-        scale.animateTo(0.6f, tween(70))
-        shown = on
-        scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 700f))
-    }
-    Box(
-        Modifier.size(28.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (shown) {
-            Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, contentDescription = "Saved in $title", tint = scheme.onPrimary, modifier = Modifier.size(17.dp))
-            }
-        } else {
-            Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Add to $title", tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
-        }
-    }
+    PlusCheck(on, size = 26.dp, contentDescription = if (on) "Saved in $title" else "Add to $title")
 }
