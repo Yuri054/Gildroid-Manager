@@ -63,6 +63,8 @@ data class ThemeSpec(
         val glowMotion: String = "still",
         /** The player's buttons in the theme's accent ("theme") or in the playing song's cover colour ("cover"). */
         val accent: String = "theme",
+        /** Cards and panels with flat edges ("flat") or raised, bevelled ones ("bevel"). */
+        val edges: String = "flat",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
@@ -70,6 +72,7 @@ data class ThemeSpec(
         val filledCards get() = cards == "filled"
         val cardRows get() = rows == "cards"
         val coverAccent get() = accent == "cover"
+        val bevelled get() = edges == "bevel"
     }
 
     /** The colours for dark or light; a theme with one look uses it whatever the system says. */
@@ -114,6 +117,7 @@ data class ThemeSpec(
             "rows" to setOf("plain", "cards"),
             "glowMotion" to setOf("still", "drift"),
             "accent" to setOf("theme", "cover"),
+            "edges" to setOf("flat", "bevel"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -193,7 +197,7 @@ data class ThemeSpec(
                     choice("glow", dl.glow), choice("miniPlayer", dl.miniPlayer), choice("navBar", dl.navBar),
                     choice("cards", dl.cards), choice("rows", dl.rows),
                     l.optInt("glowStrength", dl.glowStrength).coerceIn(0, 100), choice("glowMotion", dl.glowMotion),
-                    choice("accent", dl.accent),
+                    choice("accent", dl.accent), choice("edges", dl.edges),
                 ),
                 gradient = gradient,
             )
@@ -221,7 +225,7 @@ data class ThemeSpec(
                         .put("glow", t.layout.glow).put("miniPlayer", t.layout.miniPlayer).put("navBar", t.layout.navBar)
                         .put("cards", t.layout.cards).put("rows", t.layout.rows)
                         .put("glowStrength", t.layout.glowStrength).put("glowMotion", t.layout.glowMotion)
-                        .put("accent", t.layout.accent),
+                        .put("accent", t.layout.accent).put("edges", t.layout.edges),
                 )
                 .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)

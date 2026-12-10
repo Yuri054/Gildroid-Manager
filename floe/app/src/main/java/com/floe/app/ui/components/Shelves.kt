@@ -2,6 +2,11 @@
 
 package com.floe.app.ui.components
 
+import com.floe.app.ui.theme.contentOnColours
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import com.floe.app.ui.theme.hasGradient
@@ -89,6 +94,7 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .height(if (filled) 68.dp else 56.dp)
             .clip(if (filled) MaterialTheme.shapes.medium else RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .bevel()
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -125,7 +131,7 @@ fun PlayFab(onClick: () -> Unit, playing: Boolean = false, enabled: Boolean = tr
             Modifier.size(56.dp)
         },
         colors = if (gradient) {
-            IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = Color.White)
+            IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = contentOnColours(colors))
         } else {
             IconButtonDefaults.filledIconButtonColors()
         },
@@ -156,6 +162,7 @@ fun LibraryRow(
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .bevel()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         } else {
@@ -232,6 +239,7 @@ fun Modifier.card(onClick: () -> Unit): Modifier =
             .padding(4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .bevel()
             .clickable(onClick = onClick)
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
     } else {
@@ -249,7 +257,30 @@ fun Modifier.rowCard(onClick: () -> Unit): Modifier =
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .bevel()
             .clickable(onClick = onClick)
     } else {
         this.clickable(onClick = onClick)
     }
+
+/**
+ * A raised, bevelled edge like an old hi-fi's panels: light along the top and left, shadow along
+ * the bottom and right. Only when the theme asks for it ([ThemeSpec.Layout.edges] "bevel").
+ */
+@Composable
+fun Modifier.bevel(): Modifier {
+    if (!LocalFloeStyle.current.layout.bevelled) return this
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val light = Color.White.copy(alpha = if (dark) 0.2f else 0.9f)
+    val shade = Color.Black.copy(alpha = if (dark) 0.6f else 0.35f)
+    return drawWithContent {
+        drawContent()
+        val s = 1.5.dp.toPx()
+        val w = size.width
+        val h = size.height
+        drawRect(light, Offset.Zero, Size(w, s))
+        drawRect(light, Offset.Zero, Size(s, h))
+        drawRect(shade, Offset(0f, h - s), Size(w, s))
+        drawRect(shade, Offset(w - s, 0f), Size(s, h))
+    }
+}

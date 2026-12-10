@@ -1,0 +1,80 @@
+{
+  "format": "floe-theme",
+  "version": 1,
+  "id": "hi-fi",
+  "name": "Hi-Fi",
+  "author": "Floe",
+  "description": "A late-nineties stereo: charcoal panels with raised, bevelled edges, square corners, a typewriter display font, amber lights and chrome buttons.",
+  "dynamicColor": false,
+  "fonts": {
+    "title": "mono",
+    "titleWeight": 700,
+    "body": "default"
+  },
+  "corners": {
+    "extraSmall": 0,
+    "small": 2,
+    "medium": 2,
+    "large": 3,
+    "extraLarge": 4,
+    "group": 3
+  },
+  "layout": {
+    "headerAlign": "start",
+    "headerButtons": "plain",
+    "settings": "groups",
+    "glow": "none",
+    "miniPlayer": "plain",
+    "navBar": "container",
+    "cards": "filled",
+    "rows": "cards",
+    "glowStrength": 55,
+    "glowMotion": "still",
+    "accent": "theme",
+    "edges": "bevel"
+  },
+  "gradient": [
+    "#F4F4F2",
+    "#B9B9B6",
+    "#7D7D7A"
+  ],
+  "colors": {
+    "dark": {
+      "primary": "#FFB000",
+      "onPrimary": "#1F1500",
+      "primaryContainer": "#4D3500",
+      "onPrimaryContainer": "#FFDB94",
+      "inversePrimary": "#7A5400",
+      "secondary": "#C8C6C0",
+      "onSecondary": "#1B1B1D",
+      "secondaryContainer": "#45454A",
+      "onSecondaryContainer": "#ECEAE4",
+      "tertiary": "#6FE38F",
+      "onTertiary": "#00290F",
+      "tertiaryContainer": "#0E4A22",
+      "onTertiaryContainer": "#A8F5BC",
+      "background": "#19191B",
+      "onBackground": "#E6E3DA",
+      "surface": "#19191B",
+      "onSurface": "#E6E3DA",
+      "surfaceVariant": "#2E2E32",
+      "onSurfaceVariant": "#A9A59B",
+      "surfaceTint": "#FFB000",
+      "inverseSurface": "#E6E3DA",
+      "inverseOnSurface": "#232325",
+      "outline": "#5C5C62",
+      "outlineVariant": "#3B3B40",
+      "surfaceBright": "#3A3A3F",
+      "surfaceDim": "#141416",
+      "surfaceContainerLowest": "#101012",
+      "surfaceContainerLow": "#1F1F22",
+      "surfaceContainer": "#252528",
+      "surfaceContainerHigh": "#2E2E32",
+      "surfaceContainerHighest": "#38383D",
+      "error": "#FF6B5A",
+      "onError": "#3A0700",
+      "errorContainer": "#5C1308",
+      "onErrorContainer": "#FFDAD4"
+    }
+  }
+}

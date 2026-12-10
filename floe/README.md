@@ -86,8 +86,8 @@ installed and updated with [Gildroid Manager](../).
 - **Themes** (`ui/theme/`, `data/ThemeStore.kt`, [THEMES.md](THEMES.md)): JSON theme files set
   the colours (dark and/or light), fonts, corners and a few layout choices (bar titles and
   buttons, grouped settings, a glow from the cover, the mini player, the tab bar). Built in:
-  Floe Classic (Material You on Android 12+, a glacier blue otherwise; the default) and
-  Nightglow. Import your own, or export the one in use. A crash report shows on the next
+  Floe Classic (Material You on Android 12+, a glacier blue otherwise; the default),
+  Nightglow and Hi-Fi. Import your own, or export the one in use. A crash report shows on the next
   launch after a crash; edge to edge.
 
 ## Building

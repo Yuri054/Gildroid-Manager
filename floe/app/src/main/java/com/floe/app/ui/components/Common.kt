@@ -122,6 +122,7 @@ fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
             .fillMaxWidth()
             .clip(style.groupShape)
             .background(card)
+            .bevel()
             .padding(vertical = 4.dp),
     ) {
         MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surface = card)) { Column(content = content) }

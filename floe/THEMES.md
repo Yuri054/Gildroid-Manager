@@ -33,7 +33,8 @@ The built-in themes are theme files too:
     "rows": "plain",
     "glowStrength": 55,
     "glowMotion": "still",
-    "accent": "theme"
+    "accent": "theme",
+    "edges": "flat"
   },
   "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
@@ -84,7 +85,10 @@ everything else has a default (Floe Classic's layout and Material's own colours)
     play button, heart, seek bar, shuffle and repeat, the mini player's heart and progress line,
     and the playing song in lists take the playing song's cover colour; grey covers keep the
     theme's).
-- **gradient**: two to four colours. With one, the Home greeting, the play buttons, the mini
+  - `edges`: `flat`, or `bevel` (cards, rows, quick tiles, settings groups and the mini player
+    get raised edges, light along the top and left and shadowed along the bottom and right;
+    best with small corners).
+- **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 
 A file Floe can't use is refused with what's wrong, such as an unknown colour name or a

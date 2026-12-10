@@ -100,6 +100,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(if (plain) MaterialTheme.shapes.extraLarge else RoundedCornerShape(10.dp))
             .background(background)
+            .then(if (plain) Modifier.bevel() else Modifier)
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {

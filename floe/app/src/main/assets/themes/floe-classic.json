@@ -30,7 +30,8 @@
     "rows": "plain",
     "glowStrength": 55,
     "glowMotion": "still",
-    "accent": "theme"
+    "accent": "theme",
+    "edges": "flat"
   },
   "gradient": [],
   "colors": {

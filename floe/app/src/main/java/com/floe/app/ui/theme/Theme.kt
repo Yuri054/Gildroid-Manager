@@ -1,5 +1,6 @@
 package com.floe.app.ui.theme
 
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -204,3 +205,7 @@ fun accentColors(fallback: List<Color>): List<Color> =
 /** Whether the theme has an accent gradient. */
 val hasGradient: Boolean
     @Composable @ReadOnlyComposable get() = LocalFloeStyle.current.spec.gradient.size >= 2
+
+/** Black or white, whichever reads better on [colors] (the theme's gradient, say). */
+fun contentOnColours(colors: List<Color>): Color =
+    if (colors.isNotEmpty() && colors.map { it.luminance() }.average() > 0.5) Color.Black else Color.White

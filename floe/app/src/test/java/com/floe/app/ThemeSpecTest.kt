@@ -44,10 +44,24 @@ class ThemeSpecTest {
         assertEquals(100, t.layout.glowStrength)
         assertFalse(t.layout.filledCards)
         assertFalse(t.layout.coverAccent)
+        assertFalse(t.layout.bevelled)
+    }
+
+    @Test fun hiFiIsSquareAndBevelled() {
+        val t = builtIn("hi-fi")
+        assertEquals("Hi-Fi", t.name)
+        assertNull(t.light)
+        assertEquals(ThemeSpec.Font.MONO, t.titleFont)
+        assertTrue(t.layout.bevelled && t.layout.filledCards && t.layout.cardRows)
+        assertFalse(t.layout.coverAccent)
+        assertEquals("none", t.layout.glow)
+        assertEquals(0xFFFFB000L, t.dark!!["primary"])
+        assertTrue(t.corners.large <= 4)
+        assertEquals(3, t.gradient.size)
     }
 
     @Test fun exportedThemesReadBackTheSame() {
-        for (name in listOf("floe-classic", "nightglow")) {
+        for (name in listOf("floe-classic", "nightglow", "hi-fi")) {
             val t = builtIn(name)
             assertEquals(t, ThemeSpec.parse(ThemeSpec.write(t)))
         }

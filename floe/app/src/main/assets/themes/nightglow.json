@@ -30,7 +30,8 @@
     "rows": "cards",
     "glowStrength": 72,
     "glowMotion": "drift",
-    "accent": "cover"
+    "accent": "cover",
+    "edges": "flat"
   },
   "gradient": [
     "#4C8DF6",
