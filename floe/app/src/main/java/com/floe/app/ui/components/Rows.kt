@@ -146,7 +146,9 @@ fun SongRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val sub = if (showAlbum && song.album.isNotEmpty()) "${song.artist} · ${song.album}" else song.artist
+            // Encore, as on Spotify, names only the artist under a song.
+            val withAlbum = showAlbum && song.album.isNotEmpty() && LocalFloeStyle.current.layout.listHeader != "find"
+            val sub = if (withAlbum) "${song.artist} · ${song.album}" else song.artist
             Text(
                 listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
