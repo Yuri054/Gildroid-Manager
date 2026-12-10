@@ -244,7 +244,8 @@ private fun Browse(showVibe: Boolean) {
     val nav = LocalNav.current
     val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
     LazyVerticalGrid(
-        GridCells.Adaptive(160.dp),
+        // Two tiles across on a phone.
+        GridCells.Adaptive(140.dp),
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -284,7 +285,7 @@ private fun Browse(showVibe: Boolean) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(92.dp)
+                            .height(84.dp)
                             .clip(MaterialTheme.shapes.medium)
                             .background(genreColour(genre.name))
                             .clickable { nav.genre(genre.name) }

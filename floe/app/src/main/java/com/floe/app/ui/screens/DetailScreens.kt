@@ -526,7 +526,6 @@ fun StarredSongsScreen() {
             item(key = "header") {
                 CollectionHeader(
                     null, "Liked songs", plural(songs.size, "song"),
-                    by = app.settings.server.value?.user,
                     cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
                 )
             }

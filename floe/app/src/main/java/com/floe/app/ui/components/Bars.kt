@@ -2,6 +2,9 @@
 
 package com.floe.app.ui.components
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -99,7 +102,7 @@ fun AlbumGrid(
     var done by remember(type, genre) { mutableStateOf(false) }
     var loading by remember(type, genre) { mutableStateOf(false) }
     var problem by remember(type, genre) { mutableStateOf<String?>(null) }
-    val page = 60
+    val page = 100
     fun more() {
         val api = app.api ?: return
         if (loading || done) return
@@ -123,9 +126,21 @@ fun AlbumGrid(
         return
     }
     val nav = LocalNav.current
+    val gridState = rememberLazyGridState()
+    // Fetch the next page well before the end, so a fast fling doesn't run out of list and stop.
+    LaunchedEffect(gridState, type, genre) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            (albums.isNotEmpty() && last >= info.totalItemsCount - 40) to albums.size
+        }
+            .distinctUntilChanged()
+            .collect { (nearEnd, _) -> if (nearEnd) more() }
+    }
     LazyVerticalGrid(
         columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(150.dp),
         modifier = modifier,
+        state = gridState,
         contentPadding = if (asList) PaddingValues(vertical = 4.dp) else PaddingValues(horizontal = 10.dp, vertical = 4.dp),
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
