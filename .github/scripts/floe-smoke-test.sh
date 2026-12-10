@@ -139,6 +139,8 @@ tap_text "Settings"; sleep 2
 scroll_to "Gemini API key" || { echo "::error::Settings has no vibe mix section"; FAILED=1; }
 # Save all covers: the test server's album and artist covers, in two sizes each.
 scroll_to "Save all covers" && tap_text "Save all covers"; sleep 10
+# Its status line can sit under the mini player once tapped, so bring it into view first.
+scroll_to "All [0-9]+ saved[^\"]*"
 expect "All [0-9]+ saved[^\"]*" "Save all covers didn't finish"
 shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
