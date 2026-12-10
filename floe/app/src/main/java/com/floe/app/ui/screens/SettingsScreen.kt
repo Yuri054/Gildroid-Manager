@@ -233,6 +233,16 @@ fun SettingsScreen() {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
+            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
+            if (shown.memory + shown.phone + shown.downloaded > 0) {
+                Text(
+                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
+                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                )
+            }
             ListItem(
                 headlineContent = { Text("Clear what's kept") },
                 supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },

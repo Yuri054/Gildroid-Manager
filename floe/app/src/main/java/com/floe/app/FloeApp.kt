@@ -142,6 +142,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         .transitionFactory(com.floe.app.data.NetworkCrossfade(120))
         // Kept under the cover's name, not its address with the sign-in in it.
         .components { add(com.floe.app.data.CoverKeys { imageLoader.diskCache }) }
+        .eventListener(com.floe.app.data.CoverSources)
         // Wikimedia and others ask apps to name themselves; some refuse a library's default name.
         .okHttpClient {
             okhttp3.OkHttpClient.Builder()

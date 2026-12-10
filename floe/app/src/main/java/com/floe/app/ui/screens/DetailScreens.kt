@@ -278,6 +278,8 @@ fun AlbumScreen(id: String) {
     }
 }
 
+private class ArtistExtras(val popular: List<Song>, val similar: List<com.floe.app.api.Artist>)
+
 private class ArtistPage(
     val detail: com.floe.app.api.ArtistDetail,
     val popular: List<Song>,
@@ -288,16 +290,24 @@ private class ArtistPage(
 fun ArtistScreen(id: String) {
     val app = LocalFloe.current
     val nav = LocalNav.current
+    // The page shows once the artist and albums come; Popular and Similar artists (which the
+    // server may look up on the internet) fill in after.
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
+        api.artist(id)
+    }
+    val name = loader.value?.artist?.name
+    val extras = rememberLoader(id, name) {
+        val api = app.api ?: error("Not signed in.")
+        if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList())
         coroutineScope {
-            val detail = api.artist(id)
-            val popular = async { runCatching { api.topSongs(detail.artist.name, 10) }.getOrDefault(emptyList()) }
+            val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
             val similar = async { runCatching { api.similarArtists(id, 12) }.getOrDefault(emptyList()) }
-            ArtistPage(detail, popular.await(), similar.await())
+            ArtistExtras(popular.await(), similar.await())
         }
     }
-    PageLoaded(loader) { page ->
+    PageLoaded(loader) { detail ->
+        val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty())
         val artist = page.detail.artist
         val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
         val isStarred = starred(artist.id, artist.starred)

@@ -80,9 +80,15 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
     /** Artists like this one, where the server knows them. */
     suspend fun similarArtists(id: String, count: Int = 12): List<Artist> =
         call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2").list("similarArtist").map(Artist::from)
+            // With the picture the artist list names (and Save all covers saved), when it's known.
+            .map { a -> AlbumCovers.ofArtist(a.id)?.let { a.copy(coverArt = it) } ?: a }
 
     suspend fun artists(): List<Artist> =
-        call("getArtists").optJSONObject("artists").list("index").flatMap { it.list("artist") }.map(Artist::from)
+        call("getArtists").optJSONObject("artists").list("index").flatMap { it.list("artist") }.map { o ->
+            // The artist list says which picture each artist has; elsewhere the server may name it differently.
+            AlbumCovers.noteArtist(o.getString("id"), o.str("coverArt"))
+            Artist.from(o)
+        }
 
     suspend fun artist(id: String): ArtistDetail {
         val o = call("getArtist", "id" to id).getJSONObject("artist")
