@@ -237,6 +237,7 @@ private fun MovingPage(
         val source = dockedPlay.source.takeIf { dock }
         if (source != null) {
             val playing = playingFrom(source)
+            val toggleShuffle = shuffleToggle()
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -252,7 +253,7 @@ private fun MovingPage(
                         scaleY = scale
                     },
             ) {
-                PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(false) }, playing = playing, enabled = dockedPlay.enabled)
+                PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(toggleShuffle && app.player.state.value.shuffle) }, playing = playing, enabled = dockedPlay.enabled)
             }
         }
     }
@@ -421,17 +422,26 @@ private fun Actions(
     enabled: Boolean = songs.isNotEmpty(),
 ) {
     val playing = playingFrom(source)
+    val toggle = shuffleToggle()
+    val shuffleOn = app.player.state.collectAsState().value.shuffle
     Row(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { play(true) }, enabled = enabled) {
-            Icon(
-                Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp),
-                tint = if (LocalFloeStyle.current.layout.listHeader == "find" && enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-            )
+        if (toggle) {
+            // Shuffle is a switch, as in the player: on, Play starts somewhere random and keeps shuffling.
+            IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
+                    modifier = Modifier.size(28.dp),
+                    tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else IconButton(onClick = { play(true) }, enabled = enabled) {
+            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.width(8.dp))
         val dock = LocalDockedPlay.current
@@ -444,10 +454,14 @@ private fun Actions(
             }
             Spacer(Modifier.size(56.dp))
         } else {
-            PlayFab(onClick = { if (playing) app.player.toggle() else play(false) }, playing = playing, enabled = enabled)
+            PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
         }
     }
 }
+
+/** Whether the shuffle button beside Play is a switch (Encore's pages) rather than "play shuffled". */
+@Composable
+private fun shuffleToggle(): Boolean = LocalFloeStyle.current.layout.listHeader == "find"
 
 @Composable
 private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
