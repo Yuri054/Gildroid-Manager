@@ -3,6 +3,11 @@
 package com.floe.app.ui.screens
 
 import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.ui.components.MenuGlyph
+import com.floe.app.ui.components.MenuGlyphIcon
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.tabTitleStyle
 import com.floe.app.ui.components.isSource
@@ -126,6 +131,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var finding by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val dense = LocalFloeStyle.current.layout.initialAvatar
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     BackHandler(finding) { finding = false; query = "" }
 
     Column(modifier.fillMaxSize()) {
@@ -161,18 +167,32 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 16.dp, end = 4.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().height(if (encore) 52.dp else 64.dp).padding(start = 16.dp, end = if (encore) 0.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar()
-                Spacer(Modifier.width(12.dp))
-                Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
-                BarButton(Icons.Rounded.Search, "Find in Your Library") { finding = true }
-                BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
+                if (encore) {
+                    // Measured against Spotify: a 32dp picture, the title 16dp from it, and thin
+                    // search and plus icons, the plus 13dp from the edge.
+                    Avatar(size = 32.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { finding = true }) {
+                        Box(Modifier.semantics { contentDescription = "Find in Your Library" }) { MenuGlyphIcon(MenuGlyph.SEARCH, 24.dp) }
+                    }
+                    IconButton(onClick = { creating = true }) {
+                        Box(Modifier.semantics { contentDescription = "New playlist" }) { MenuGlyphIcon(MenuGlyph.PLUS, 24.dp) }
+                    }
+                } else {
+                    Avatar()
+                    Spacer(Modifier.width(12.dp))
+                    Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
+                    BarButton(Icons.Rounded.Search, "Find in Your Library") { finding = true }
+                    BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
+                }
             }
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = if (encore) 8.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -184,14 +204,36 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             Kind.entries.forEach { k ->
                 if (kind == null || kind == k) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
-                        Pill(k.label, selected = kind == k) { kind = if (kind == k) null else k }
+                        Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
                         FilterChip(selected = kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k.label) }, shape = CircleShape)
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (encore) Row(
+            // Measured against Spotify: further below the chips, nearer the list, with thin icons.
+            Modifier.fillMaxWidth().padding(top = 22.dp, start = 12.dp, end = 8.dp).height(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.fillMaxHeight().clip(CircleShape).clickable { sorting = true }.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MenuGlyphIcon(MenuGlyph.SORT, 17.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(sort.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).clickable { grid = !grid }
+                    .semantics { contentDescription = if (grid) "Show as a list" else "Show as a grid" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (grid) Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, modifier = Modifier.size(20.dp))
+                else MenuGlyphIcon(MenuGlyph.GRID, 15.dp)
+            }
+        } else Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = { sorting = true },
                 colors = if (dense) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.textButtonColors(),
@@ -261,15 +303,16 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
         Loaded(loader) { (playlists, starred) ->
             val starredCount = starred?.songs?.size ?: 0
+            val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
             val all = buildList {
                 // Liked songs sorts as the newest thing, so it stays near the top even unpinned.
-                add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist · ${plural(starredCount, "song")}", null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
+                add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist$dot${plural(starredCount, "song")}", null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
                 playlists.forEach { p ->
-                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
+                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot${plural(p.songCount, "song")}", p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
                 }
                 // What you've just taken out of your library goes at once.
                 starred?.albums?.filter { stars[it.id] != false }?.forEach { a ->
-                    add(LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, "Album · ${a.artist}", a.coverArt, a.starredAt, PlaySource("Album", a.name), album = a) { nav.album(a.id) })
+                    add(LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, "Album$dot${a.artist}", a.coverArt, a.starredAt, PlaySource("Album", a.name), album = a) { nav.album(a.id) })
                 }
                 starred?.artists?.filter { stars[it.id] != false }?.forEach { a ->
                     add(LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
@@ -461,12 +504,13 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
             }
             // "Recents" puts the artists you've starred first, latest first.
             val shown = artists.filter { found(query, it.name) }
+            val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
             val sorted = if (alphabetical) shown.sortedBy { it.name.lowercase() }
             else shown.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
             var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
             EntryGrid(grid) {
                 items(sorted, key = { it.id }) { a ->
-                    val item = LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }
+                    val item = LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, if (a.albumCount > 0) "Artist$dot${plural(a.albumCount, "album")}" else "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }
                     EntryView(item, grid, pinned = false, press = rememberLibraryPress(item.key, onTap = item.open, onMenu = { menuFor = item }, onDragStart = null))
                 }
             }
@@ -485,7 +529,7 @@ private fun EntryGrid(
         state = state,
         columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
+        contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
         content = content,
     )
 }
@@ -511,7 +555,11 @@ private fun found(query: String, vararg texts: String) = query.isEmpty() || text
 
 /** Covers in Your Library's list: bigger in a dense theme, as its rows are. */
 @Composable
-private fun rowCoverSize() = if (LocalFloeStyle.current.layout.initialAvatar) 64.dp else 56.dp
+private fun rowCoverSize() = when {
+    LocalFloeStyle.current.layout.listHeader == "find" -> 66.dp
+    LocalFloeStyle.current.layout.initialAvatar -> 64.dp
+    else -> 56.dp
+}
 
 /** Names a new, empty playlist and opens it. */
 @Composable

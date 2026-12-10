@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Encore's song-menu icons: thin, even outlines on a 24-unit grid, in the content colour. */
-enum class MenuGlyph { MINUS_CIRCLE, ADD_TO_QUEUE, QUEUE, ALBUM, ARTIST, PLAY_NEXT }
+enum class MenuGlyph { MINUS_CIRCLE, ADD_TO_QUEUE, QUEUE, ALBUM, ARTIST, PLAY_NEXT, SEARCH, PLUS, SORT, GRID }
 
 @Composable
 fun MenuGlyphIcon(glyph: MenuGlyph, size: Dp = 24.dp) {
@@ -59,6 +59,31 @@ fun MenuGlyphIcon(glyph: MenuGlyph, size: Dp = 24.dp) {
                 drawCircle(colour, 3.9f * u, p(12f, 8f), style = thin)
                 drawArc(colour, 180f, 180f, false, p(4.75f, 14.25f), Size(14.5f * u, 12f * u), style = thin)
                 line(4.75f, 20.25f, 19.25f, 20.25f, 1.5f)
+            }
+            MenuGlyph.SEARCH -> {
+                drawCircle(colour, 8.4f * u, p(10.2f, 10.2f), style = Stroke(1.6f * u))
+                line(16.3f, 16.3f, 22.2f, 22.2f, 1.7f, StrokeCap.Round)
+            }
+            MenuGlyph.PLUS -> {
+                line(1.2f, 12f, 22.8f, 12f, 1.6f)
+                line(12f, 1.2f, 12f, 22.8f, 1.6f)
+            }
+            MenuGlyph.SORT -> {
+                // A chevron up, a line, a chevron down.
+                fun chevron(y1: Float, y2: Float) = drawPath(
+                    Path().apply { moveTo(6.5f * u, y1 * u); lineTo(12f * u, y2 * u); lineTo(17.5f * u, y1 * u) },
+                    colour, style = Stroke(2f * u, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                )
+                chevron(6.5f, 1.8f)
+                line(1.2f, 12f, 22.8f, 12f, 2f, StrokeCap.Round)
+                chevron(17.5f, 22.2f)
+            }
+            MenuGlyph.GRID -> {
+                val side = 9.2f * u
+                val stroke = Stroke(2f * u)
+                for (x in listOf(1.4f, 13.4f)) for (y in listOf(1.4f, 13.4f)) {
+                    drawRoundRect(colour, p(x, y), Size(side, side), CornerRadius(1.6f * u), style = stroke)
+                }
             }
             MenuGlyph.PLAY_NEXT -> {
                 line(3f, 5.5f, 17f, 5.5f)

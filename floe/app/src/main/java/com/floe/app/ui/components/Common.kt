@@ -96,7 +96,9 @@ fun AppTitle(text: String = "Floe") {
 @Composable
 fun tabTitleStyle(): androidx.compose.ui.text.TextStyle =
     if (LocalFloeStyle.current.layout.initialAvatar) {
-        MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+        // Encore, measured against Spotify: about 24sp, bold.
+        if (LocalFloeStyle.current.layout.listHeader == "find") MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.4).sp)
+        else MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
     } else {
         MaterialTheme.typography.headlineMedium.copy(fontWeight = TitleWeight)
     }
@@ -113,16 +115,23 @@ fun shelfTitleStyle(): androidx.compose.ui.text.TextStyle =
 
 /** A round filter button: solid accent when chosen, a grey pill when not. */
 @Composable
-fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
+fun Pill(label: String, selected: Boolean, compact: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // Encore, measured against Spotify: Home's chips are lighter with wider padding; Your
+    // Library's ([compact]) keep the tile grey, with smaller type and less padding.
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     Box(
         Modifier
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (selected) scheme.primary else if (LocalFloeStyle.current.layout.listHeader == "find") scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
+            .background(if (selected) scheme.primary else if (encore && !compact) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (LocalFloeStyle.current.layout.listHeader == "find") 16.dp else 14.dp, vertical = 7.dp),
+            .padding(horizontal = if (encore) (if (compact) 10.dp else 16.dp) else 14.dp, vertical = 7.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
+        Text(
+            label,
+            style = if (encore && compact) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp) else MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+        )
     }
 }
 

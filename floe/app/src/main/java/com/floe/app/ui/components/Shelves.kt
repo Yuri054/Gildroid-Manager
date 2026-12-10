@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.floe.app.api.Artist
 import com.floe.app.api.Playlist
 
@@ -205,6 +206,7 @@ fun LibraryRow(
     cover: @Composable () -> Unit,
 ) {
     val card = LocalFloeStyle.current.layout.cardRows
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     val tap = press ?: Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     Row(
         if (card) {
@@ -217,23 +219,28 @@ fun LibraryRow(
                 .then(tap)
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         } else {
+            // Encore, measured against Spotify: covers 10dp in, rows 80dp apart.
             modifier
                 .fillMaxWidth()
                 .then(tap)
-                .padding(horizontal = 16.dp, vertical = if (LocalFloeStyle.current.layout.initialAvatar) 8.dp else 7.dp)
+                .padding(
+                    horizontal = if (encore) 10.dp else 16.dp,
+                    vertical = if (encore) 7.dp else if (LocalFloeStyle.current.layout.initialAvatar) 8.dp else 7.dp,
+                )
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         cover()
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
         Column(Modifier.weight(1f)) {
             // What's playing came from here: its name in the accent.
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (encore) Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (pinned) PinMark()
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (encore) MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp) else MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
