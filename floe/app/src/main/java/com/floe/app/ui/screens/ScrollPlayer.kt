@@ -468,7 +468,7 @@ private fun BigPlayButton(playing: Boolean, buffering: Boolean, onClick: () -> U
         if (buffering && !playing) {
             CircularProgressIndicator(Modifier.size((size * 0.45f).dp), color = Color.Black, strokeWidth = 3.dp)
         } else {
-            Crossfade(playing, tween(150), label = "play") { p ->
+            Crossfade(playing, animationSpec = tween(150), label = "play") { p ->
                 Icon(if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size((size * 0.55f).dp))
             }
         }
