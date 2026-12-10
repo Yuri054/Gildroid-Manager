@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.floe.app.FloeApp
 import com.floe.app.ui.theme.TitleFont
@@ -133,16 +134,21 @@ fun Cover(
             modifier = Modifier.fillMaxSize(0.4f),
         )
         if (server != null && coverArt != null) {
-            // A picked picture first (a smaller copy, then as picked), then the server's, so a
-            // picture that won't load never leaves the cover empty.
+            // A picked picture first (a smaller copy, then as picked). Then the server's: any size
+            // already on the phone, so a saved cover shows at once even if it's not the size
+            // asked for, and only then the network (the size asked for, then the ones Save all
+            // covers keeps). A picture that won't load never leaves the cover empty.
             val tries = remember(picked, coverArt, ask, server) {
-                // The size asked for, then the sizes Save all covers keeps, in case that one can't be had.
-                (listOfNotNull(picked?.let(ArtworkSources::wikimediaSized), picked) +
-                    listOf(ask, COVER_LARGE, COVER_SMALL).map { server.coverUrl(coverArt, it) }).distinct()
+                val sizes = listOf(ask, COVER_LARGE, COVER_SMALL).distinct().map { server.coverUrl(coverArt, it) }
+                listOfNotNull(picked?.let(ArtworkSources::wikimediaSized), picked).distinct().map { it to false } +
+                    sizes.map { it to true } + sizes.map { it to false }
             }
             var at by remember(tries) { mutableIntStateOf(0) }
+            val (url, phoneOnly) = tries[at]
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(tries[at]).build(),
+                model = ImageRequest.Builder(LocalContext.current).data(url)
+                    .apply { if (phoneOnly) networkCachePolicy(CachePolicy.DISABLED) }
+                    .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onError = { if (at < tries.lastIndex) at++ },

@@ -145,6 +145,8 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Wikimedia and others ask apps to name themselves; some refuse a library's default name.
         .okHttpClient {
             okhttp3.OkHttpClient.Builder()
+                // OkHttp allows 5 at a time to one server; Save all covers alone takes 4 of them.
+                .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
                 .addInterceptor { chain ->
                     chain.proceed(chain.request().newBuilder().header("User-Agent", com.floe.app.api.ArtworkSources.userAgent).build())
                 }
