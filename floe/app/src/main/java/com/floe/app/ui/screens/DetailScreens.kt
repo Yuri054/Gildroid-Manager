@@ -928,7 +928,7 @@ fun AlbumsScreen(type: String) {
                 AlbumList.RECENT -> "Jump back in"
                 AlbumList.NEWEST -> "Recently added"
                 AlbumList.FREQUENT -> "Most played"
-                AlbumList.STARRED -> "Starred albums"
+                AlbumList.STARRED -> "Liked albums"
                 AlbumList.RANDOM -> "Discover"
                 else -> list.label
             },

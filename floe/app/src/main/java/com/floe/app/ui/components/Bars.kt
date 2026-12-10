@@ -213,7 +213,7 @@ fun AlbumGrid(
         } else if (albums.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Empty("No albums here", "Albums show up here once your server has some" +
-                    if (type == AlbumList.STARRED) " starred." else if (type == AlbumList.RECENT || type == AlbumList.FREQUENT) " played." else ".")
+                    if (type == AlbumList.STARRED) " liked." else if (type == AlbumList.RECENT || type == AlbumList.FREQUENT) " played." else ".")
             }
         }
     }

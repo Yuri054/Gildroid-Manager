@@ -218,7 +218,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     }
                     if (albums) {
                         albumShelf("frequent", "Most played", d.frequent) { nav.albums(AlbumList.FREQUENT.type) }
-                        albumShelf("starred", "Starred albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
+                        albumShelf("starred", "Liked albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
                         albumShelf("random", "Discover", d.random) { nav.albums(AlbumList.RANDOM.type) }
                     }
                     if (!albums && d.playlists.isEmpty()) {

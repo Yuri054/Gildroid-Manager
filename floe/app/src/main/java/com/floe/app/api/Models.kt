@@ -163,7 +163,7 @@ enum class AlbumList(val type: String, val label: String) {
     NEWEST("newest", "Recently added"),
     RECENT("recent", "Recently played"),
     FREQUENT("frequent", "Most played"),
-    STARRED("starred", "Starred"),
+    STARRED("starred", "Liked"),
     RANDOM("random", "Discover"),
     BY_NAME("alphabeticalByName", "A to Z"),
     BY_ARTIST("alphabeticalByArtist", "By artist"),
