@@ -293,7 +293,7 @@ private fun SavedRow(title: String, subtitle: String?, on: Boolean, onToggle: ()
  * its size and settling, and the plus shrinks back in when taken away.
  */
 @Composable
-private fun SaveToggle(on: Boolean, title: String) {
+internal fun SaveToggle(on: Boolean, title: String) {
     val scheme = MaterialTheme.colorScheme
     val scale = remember { Animatable(1f) }
     var shown by remember { mutableStateOf(on) }

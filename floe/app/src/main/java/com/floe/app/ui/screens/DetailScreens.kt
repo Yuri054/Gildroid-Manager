@@ -508,7 +508,15 @@ fun AlbumScreen(id: String) {
             item(key = "actions") {
                 val isStarred = starred(album.id, album.starred)
                 Actions(app, songs, source, leading = {
-                    StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
+                    if (shuffleToggle()) {
+                        // Encore: a plus in a ring saves it to Your Library, and turns to a filled tick.
+                        IconButton(onClick = {
+                            app.setStarred(album.id, StarKind.ALBUM, !isStarred)
+                            app.say(if (isStarred) "Removed from Your Library" else "Added to Your Library")
+                        }) { com.floe.app.ui.components.SaveToggle(isStarred, "Your Library") }
+                    } else {
+                        StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
+                    }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the album") }
                 })
             }
