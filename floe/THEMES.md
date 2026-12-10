@@ -1,0 +1,72 @@
+# Floe themes
+
+A theme is a JSON file that changes how Floe looks: its colours, fonts, corners and the
+layout of a few parts of the app. Choose one in **Settings → Look → Theme**, or use
+**Import a theme** to add your own. **Export this theme** saves the one in use as a file,
+which is the easiest way to start: export, edit, import.
+
+The built-in themes are theme files too:
+[`floe-classic.json`](app/src/main/assets/themes/floe-classic.json) (Floe's original look) and
+[`nightglow.json`](app/src/main/assets/themes/nightglow.json).
+
+## The file
+
+```json
+{
+  "format": "floe-theme",
+  "version": 1,
+  "id": "sea-glass",
+  "name": "Sea Glass",
+  "author": "You",
+  "description": "One line shown in the theme list.",
+  "dynamicColor": false,
+  "fonts": { "title": "serif", "titleWeight": 700, "body": "default" },
+  "corners": { "extraSmall": 4, "small": 8, "medium": 12, "large": 16, "extraLarge": 28, "group": 24 },
+  "layout": {
+    "headerAlign": "start",
+    "headerButtons": "plain",
+    "settings": "flat",
+    "glow": "none",
+    "miniPlayer": "cover",
+    "navBar": "container"
+  },
+  "colors": {
+    "dark":  { "primary": "#8FCDF6", "background": "#0F1418" },
+    "light": { "primary": "#23698C", "background": "#F6FAFE" }
+  }
+}
+```
+
+Only `format`, `name` and at least one of `colors.dark` / `colors.light` are needed;
+everything else has a default (Floe Classic's layout and Material's own colours).
+
+- **id**: kept with the theme; importing a theme with the same id replaces it. Made from the
+  name if left out. A theme can't replace a built-in one (its id gets `-custom` added).
+- **colors.dark / colors.light**: either or both. With both, Settings offers light, dark or
+  follow the system; with one, the theme always uses it. Colours are `#RRGGBB` or
+  `#AARRGGBB`, named after Material 3's colour roles:
+  `primary onPrimary primaryContainer onPrimaryContainer inversePrimary secondary onSecondary
+  secondaryContainer onSecondaryContainer tertiary onTertiary tertiaryContainer
+  onTertiaryContainer background onBackground surface onSurface surfaceVariant
+  onSurfaceVariant surfaceTint inverseSurface inverseOnSurface error onError errorContainer
+  onErrorContainer outline outlineVariant scrim surfaceBright surfaceDim
+  surfaceContainerLowest surfaceContainerLow surfaceContainer surfaceContainerHigh
+  surfaceContainerHighest`. Roles left out take Material's default for dark or light.
+- **dynamicColor**: `true` lets "Colours from your wallpaper" (Android 12+) replace the
+  theme's colours.
+- **fonts**: `title` (big headings and the tab titles) and `body` (everything else), each
+  `default`, `sans`, `serif` or `mono`; `titleWeight` 100 to 900.
+- **corners**: radii in dp for Material's shape sizes (cards, sheets, buttons) and `group`
+  for grouped settings.
+- **layout**:
+  - `headerAlign`: `start` or `center`, the title in a screen's bar.
+  - `headerButtons`: `plain` icons or `circle` (in filled circles).
+  - `settings`: `flat` lists or `groups` (rounded cards under quiet labels).
+  - `glow`: `none`, `cover` (a soft light rising from the bottom in the playing song's
+    colours) or `accent` (in the theme's primary colour).
+  - `miniPlayer`: `cover` (tinted by the cover) or `plain` (a rounded pill in the theme's
+    colours).
+  - `navBar`: `container` (a raised bar) or `background` (on the background).
+
+A file Floe can't use is refused with what's wrong, such as an unknown colour name or a
+value that isn't a colour.

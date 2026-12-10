@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.floe.app.api.AlbumList
 import com.floe.app.api.Artist
+import com.floe.app.ui.components.BarButton
 import com.floe.app.ui.components.AlbumGrid
 import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.CoverCard
@@ -67,6 +68,7 @@ import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.rememberLoader
 import com.floe.app.ui.theme.TitleFont
+import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -116,8 +118,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Text("Your Library", style = MaterialTheme.typography.headlineSmall, fontFamily = TitleFont, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { creating = true }) { Icon(Icons.Rounded.Add, contentDescription = "New playlist") }
+            Text("Your Library", style = MaterialTheme.typography.headlineSmall, fontFamily = TitleFont, fontWeight = TitleWeight, modifier = Modifier.weight(1f))
+            BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),

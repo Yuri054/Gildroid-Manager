@@ -65,6 +65,7 @@ import com.floe.app.ui.components.contentOn
 import com.floe.app.ui.components.coverTint
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.theme.TitleFont
+import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -180,7 +181,7 @@ fun StatsScreen() {
 @Composable
 private fun Totals(s: StatsResult) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(hours(s.minutes), style = MaterialTheme.typography.displaySmall, fontFamily = TitleFont, fontWeight = FontWeight.Bold)
+        Text(hours(s.minutes), style = MaterialTheme.typography.displaySmall, fontFamily = TitleFont, fontWeight = TitleWeight)
         Text("listened", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -318,7 +319,7 @@ private fun RewindCard(period: Period, plays: List<Play>, onClick: () -> Unit) {
         Icon(Icons.Rounded.Replay, contentDescription = null, tint = ink)
         Spacer(Modifier.weight(1f))
         Text("Floe Rewind", style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
-        Text(period.label, style = MaterialTheme.typography.titleLarge, fontFamily = TitleFont, fontWeight = FontWeight.Bold, color = ink, maxLines = 2)
+        Text(period.label, style = MaterialTheme.typography.titleLarge, fontFamily = TitleFont, fontWeight = TitleWeight, color = ink, maxLines = 2)
         Text(if (running) "So far" else hours(stats.minutes), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f))
     }
 }

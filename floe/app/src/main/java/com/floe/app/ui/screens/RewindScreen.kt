@@ -75,6 +75,7 @@ import com.floe.app.ui.components.contentOn
 import com.floe.app.ui.components.coverTint
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.theme.TitleFont
+import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -416,7 +417,7 @@ private fun Big(text: String, ink: Color, size: Int = 40, center: Boolean = fals
     fontSize = size.sp,
     lineHeight = (size * 1.1).sp,
     fontFamily = TitleFont,
-    fontWeight = FontWeight.Bold,
+    fontWeight = TitleWeight,
     color = ink,
     maxLines = 3,
     overflow = TextOverflow.Ellipsis,
@@ -478,7 +479,7 @@ fun RewindBanner(modifier: Modifier = Modifier) {
             Text("Floe Rewind", style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
             Text(
                 if (System.currentTimeMillis() < period.end) "Your ${period.label} so far" else "Your ${period.label} is ready",
-                style = MaterialTheme.typography.titleLarge, fontFamily = TitleFont, fontWeight = FontWeight.Bold, color = ink,
+                style = MaterialTheme.typography.titleLarge, fontFamily = TitleFont, fontWeight = TitleWeight, color = ink,
             )
             Text("${hours(stats.minutes)} · top artist ${stats.topArtists.firstOrNull()?.title.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

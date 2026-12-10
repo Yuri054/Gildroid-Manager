@@ -1,5 +1,6 @@
 package com.floe.app.ui.components
 
+import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -80,7 +81,9 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val state by app.player.state.collectAsState()
     val song = state.current ?: return
     val progress = rememberProgress(app.player, everyMs = 500)
-    val background = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
+    val plain = LocalFloeStyle.current.layout.miniPlayer == "plain"
+    val tinted = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
+    val background = if (plain) MaterialTheme.colorScheme.surfaceContainerHigh else tinted
     val content = contentOn(background)
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -90,7 +93,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(if (plain) MaterialTheme.shapes.extraLarge else RoundedCornerShape(10.dp))
             .background(background)
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
@@ -139,7 +142,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     }
                 }
                 // The song's progress, as a thin line along the bottom.
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
                     Box(Modifier.fillMaxWidth(progress.fraction).height(2.dp).background(content))
                 }
                 Spacer(Modifier.height(2.dp))

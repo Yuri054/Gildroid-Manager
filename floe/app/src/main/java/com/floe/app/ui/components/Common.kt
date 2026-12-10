@@ -1,5 +1,7 @@
 package com.floe.app.ui.components
 
+import com.floe.app.ui.theme.LocalFloeStyle
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +48,7 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.floe.app.FloeApp
 import com.floe.app.ui.theme.TitleFont
+import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
@@ -78,17 +81,51 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 /** The app's name in the same bold serif as the other Gildroid apps. */
 @Composable
 fun AppTitle(text: String = "Floe") {
-    Text(text, style = MaterialTheme.typography.headlineMedium, fontFamily = TitleFont, fontWeight = FontWeight.Bold)
+    Text(text, style = MaterialTheme.typography.headlineMedium, fontFamily = TitleFont, fontWeight = TitleWeight)
 }
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-    )
+    if (LocalFloeStyle.current.layout.groupedSettings) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier.padding(start = 28.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        )
+    } else {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        )
+    }
+}
+
+/**
+ * A titled group of settings: a plain list, or a rounded card when the theme groups them
+ * (the rows inside take the card's colour).
+ */
+@Composable
+fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    SectionHeader(title)
+    val style = LocalFloeStyle.current
+    if (!style.layout.groupedSettings) {
+        Column(content = content)
+        return
+    }
+    val card = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(
+        Modifier
+            .padding(horizontal = 12.dp)
+            .fillMaxWidth()
+            .clip(style.groupShape)
+            .background(card)
+            .padding(vertical = 4.dp),
+    ) {
+        MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surface = card)) { Column(content = content) }
+    }
 }
 
 /** "0:07", "3:25", "1:02:09". */

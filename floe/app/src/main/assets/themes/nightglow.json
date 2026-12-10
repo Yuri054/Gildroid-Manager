@@ -1,0 +1,70 @@
+{
+  "format": "floe-theme",
+  "version": 1,
+  "id": "nightglow",
+  "name": "Nightglow",
+  "author": "Floe",
+  "description": "Pure black with soft grey cards, clean sans-serif type, and a glow from the song's colours rising behind everything.",
+  "dynamicColor": false,
+  "fonts": {
+    "title": "sans",
+    "titleWeight": 500,
+    "body": "default"
+  },
+  "corners": {
+    "extraSmall": 8,
+    "small": 12,
+    "medium": 18,
+    "large": 24,
+    "extraLarge": 32,
+    "group": 26
+  },
+  "layout": {
+    "headerAlign": "center",
+    "headerButtons": "circle",
+    "settings": "groups",
+    "glow": "cover",
+    "miniPlayer": "plain",
+    "navBar": "background"
+  },
+  "colors": {
+    "dark": {
+      "primary": "#4C8DF6",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#1D3A6E",
+      "onPrimaryContainer": "#D8E5FF",
+      "inversePrimary": "#1F5FC7",
+      "secondary": "#A8C7FA",
+      "onSecondary": "#0B2D63",
+      "secondaryContainer": "#2A2B2E",
+      "onSecondaryContainer": "#E3E3E3",
+      "tertiary": "#C69CF9",
+      "onTertiary": "#2C0F4A",
+      "tertiaryContainer": "#3C2560",
+      "onTertiaryContainer": "#F0DCFF",
+      "background": "#000000",
+      "onBackground": "#E3E3E3",
+      "surface": "#000000",
+      "onSurface": "#E3E3E3",
+      "surfaceVariant": "#2A2B2E",
+      "onSurfaceVariant": "#A9ACB1",
+      "surfaceTint": "#000000",
+      "inverseSurface": "#E3E3E3",
+      "inverseOnSurface": "#1E1F20",
+      "error": "#F2B8B5",
+      "onError": "#601410",
+      "errorContainer": "#8C1D18",
+      "onErrorContainer": "#F9DEDC",
+      "outline": "#5F6368",
+      "outlineVariant": "#2E3033",
+      "scrim": "#000000",
+      "surfaceBright": "#2E2F31",
+      "surfaceDim": "#000000",
+      "surfaceContainerLowest": "#000000",
+      "surfaceContainerLow": "#0C0C0D",
+      "surfaceContainer": "#141415",
+      "surfaceContainerHigh": "#1E1F20",
+      "surfaceContainerHighest": "#282A2C"
+    }
+  }
+}

@@ -38,6 +38,7 @@ import com.floe.app.api.Album
 import com.floe.app.api.AlbumList
 import com.floe.app.api.Playlist
 import com.floe.app.player.PlaySource
+import com.floe.app.ui.components.BarButton
 import com.floe.app.ui.components.AlbumCard
 import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.Empty
@@ -53,6 +54,7 @@ import kotlinx.coroutines.withContext
 import com.floe.app.api.FromPhoneOnly
 import com.floe.app.ui.components.shelf
 import com.floe.app.ui.theme.TitleFont
+import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -133,10 +135,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 greeting(),
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = TitleFont,
-                fontWeight = FontWeight.Bold,
+                fontWeight = TitleWeight,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = nav::settings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+            BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->

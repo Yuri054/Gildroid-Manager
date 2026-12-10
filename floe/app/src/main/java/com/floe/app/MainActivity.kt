@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -91,6 +92,8 @@ import com.floe.app.ui.screens.StarredSongsScreen
 import com.floe.app.ui.screens.VibeScreen
 import com.floe.app.ui.screens.ArtworkScreen
 import com.floe.app.ui.theme.FloeTheme
+import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.ui.components.themeGlow
 
 class MainActivity : ComponentActivity() {
     /** Set when the notification asks for the full player. */
@@ -125,7 +128,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            FloeTheme(darkTheme = dark, dynamicColor = dynamicColor) {
+            val theme by app.themes.current.collectAsStateWithLifecycle()
+            FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
                         if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })
@@ -236,7 +240,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val route = stack.last()
     val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND)
     CompositionLocalProvider(LocalNav provides nav) {
+        val glow = LocalFloeStyle.current.layout.glow
         Scaffold(
+            // With a glow, the screens sit on it rather than on a plain background.
+            modifier = if (glow == "none") Modifier else Modifier.themeGlow(glow, playerState.current?.coverArt),
+            containerColor = if (glow == "none") MaterialTheme.colorScheme.background else Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
@@ -244,7 +252,10 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     Column {
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         run {
-                            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                            val style = LocalFloeStyle.current
+                            NavigationBar(
+                                containerColor = if (style.layout.navBar == "background") Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
                                     NavigationBarItem(

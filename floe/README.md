@@ -83,8 +83,12 @@ installed and updated with [Gildroid Manager](../).
   (`data/PlayBackup.kt`; restoring adds only listens not already there).
 - **The queue is kept** (`data/QueueStore.kt`) and comes back paused where you were; play
   on headphones after Floe was closed picks it up too.
-- Material You colours on Android 12+ (a glacier blue otherwise), light and dark, a crash
-  report on the next launch after a crash, edge to edge.
+- **Themes** (`ui/theme/`, `data/ThemeStore.kt`, [THEMES.md](THEMES.md)): JSON theme files set
+  the colours (dark and/or light), fonts, corners and a few layout choices (bar titles and
+  buttons, grouped settings, a glow from the cover, the mini player, the tab bar). Built in:
+  Floe Classic (Material You on Android 12+, a glacier blue otherwise; the default) and
+  Nightglow. Import your own, or export the one in use. A crash report shows on the next
+  launch after a crash; edge to edge.
 
 ## Building
 

@@ -1,18 +1,29 @@
 package com.floe.app.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.floe.app.data.ThemeStore
 
-// Fallback palette (deep glacier blue, like the icon) for devices without Material You.
+// Floe Classic's palette (deep glacier blue, like the icon), also in assets/themes/floe-classic.json.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF23698C), onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFC6E7FF), onPrimaryContainer = Color(0xFF001E2E),
@@ -45,10 +56,126 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF8B9198), outlineVariant = Color(0xFF41484D),
 )
 
-/** Serif face for the title and big headings, like the other Gildroid apps. */
-val TitleFont = FontFamily.Serif
+/** How the theme in use lays things out, and its title face; read by the parts that change with it. */
+data class FloeStyle(
+    val spec: ThemeSpec,
+    val dark: Boolean,
+    val titleFont: FontFamily,
+    val titleWeight: FontWeight,
+) {
+    val layout: ThemeSpec.Layout get() = spec.layout
+    val groupShape: Shape get() = RoundedCornerShape(spec.corners.group.dp)
+}
 
-/** Material 3 theme shared by the Gildroid apps. Uses Material You dynamic colour on Android 12+. */
+val LocalFloeStyle = staticCompositionLocalOf {
+    FloeStyle(ThemeStore.FALLBACK, dark = false, titleFont = FontFamily.Serif, titleWeight = FontWeight.Bold)
+}
+
+/** The theme's face for the title and big headings (serif in Floe Classic). */
+val TitleFont: FontFamily
+    @Composable @ReadOnlyComposable get() = LocalFloeStyle.current.titleFont
+
+/** The weight for [TitleFont]. */
+val TitleWeight: FontWeight
+    @Composable @ReadOnlyComposable get() = LocalFloeStyle.current.titleWeight
+
+private fun ThemeSpec.Font.family(): FontFamily? = when (this) {
+    ThemeSpec.Font.DEFAULT -> null
+    ThemeSpec.Font.SANS -> FontFamily.SansSerif
+    ThemeSpec.Font.SERIF -> FontFamily.Serif
+    ThemeSpec.Font.MONO -> FontFamily.Monospace
+}
+
+/** A colour scheme from Material's defaults with the theme's colours on top. */
+private fun scheme(roles: Map<String, Long>, dark: Boolean): ColorScheme =
+    roles.entries.fold(if (dark) darkColorScheme() else lightColorScheme()) { s, (role, argb) -> s.with(role, Color(argb)) }
+
+private fun ColorScheme.with(role: String, c: Color): ColorScheme = when (role) {
+    "primary" -> copy(primary = c)
+    "onPrimary" -> copy(onPrimary = c)
+    "primaryContainer" -> copy(primaryContainer = c)
+    "onPrimaryContainer" -> copy(onPrimaryContainer = c)
+    "inversePrimary" -> copy(inversePrimary = c)
+    "secondary" -> copy(secondary = c)
+    "onSecondary" -> copy(onSecondary = c)
+    "secondaryContainer" -> copy(secondaryContainer = c)
+    "onSecondaryContainer" -> copy(onSecondaryContainer = c)
+    "tertiary" -> copy(tertiary = c)
+    "onTertiary" -> copy(onTertiary = c)
+    "tertiaryContainer" -> copy(tertiaryContainer = c)
+    "onTertiaryContainer" -> copy(onTertiaryContainer = c)
+    "background" -> copy(background = c)
+    "onBackground" -> copy(onBackground = c)
+    "surface" -> copy(surface = c)
+    "onSurface" -> copy(onSurface = c)
+    "surfaceVariant" -> copy(surfaceVariant = c)
+    "onSurfaceVariant" -> copy(onSurfaceVariant = c)
+    "surfaceTint" -> copy(surfaceTint = c)
+    "inverseSurface" -> copy(inverseSurface = c)
+    "inverseOnSurface" -> copy(inverseOnSurface = c)
+    "error" -> copy(error = c)
+    "onError" -> copy(onError = c)
+    "errorContainer" -> copy(errorContainer = c)
+    "onErrorContainer" -> copy(onErrorContainer = c)
+    "outline" -> copy(outline = c)
+    "outlineVariant" -> copy(outlineVariant = c)
+    "scrim" -> copy(scrim = c)
+    "surfaceBright" -> copy(surfaceBright = c)
+    "surfaceDim" -> copy(surfaceDim = c)
+    "surfaceContainerLowest" -> copy(surfaceContainerLowest = c)
+    "surfaceContainerLow" -> copy(surfaceContainerLow = c)
+    "surfaceContainer" -> copy(surfaceContainer = c)
+    "surfaceContainerHigh" -> copy(surfaceContainerHigh = c)
+    "surfaceContainerHighest" -> copy(surfaceContainerHighest = c)
+    else -> this
+}
+
+private fun Typography.withFont(f: FontFamily) = Typography(
+    displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+    headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+    titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+    bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+    labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
+)
+
+/**
+ * The app in [spec]'s look: dark when [wantDark] (if the theme has both looks), Material You
+ * colours when [dynamicColor] is on and the theme allows it (Android 12+).
+ */
+@Composable
+fun FloeTheme(
+    spec: ThemeSpec,
+    wantDark: Boolean,
+    dynamicColor: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val dark = spec.isDark(wantDark)
+    val useDynamic = spec.dynamicColor && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = remember(spec, dark, useDynamic, context) {
+        when {
+            useDynamic && dark -> dynamicDarkColorScheme(context)
+            useDynamic -> dynamicLightColorScheme(context)
+            else -> scheme(spec.look(dark), dark)
+        }
+    }
+    val c = spec.corners
+    val shapes = remember(c) {
+        Shapes(
+            extraSmall = RoundedCornerShape(c.extraSmall.dp), small = RoundedCornerShape(c.small.dp), medium = RoundedCornerShape(c.medium.dp),
+            large = RoundedCornerShape(c.large.dp), extraLarge = RoundedCornerShape(c.extraLarge.dp),
+        )
+    }
+    val typography = remember(spec.bodyFont) { spec.bodyFont.family()?.let { Typography().withFont(it) } ?: Typography() }
+    val style = remember(spec, dark) {
+        FloeStyle(spec, dark, spec.titleFont.family() ?: FontFamily.Default, FontWeight(spec.titleWeight))
+    }
+    CompositionLocalProvider(LocalFloeStyle provides style) {
+        MaterialTheme(colorScheme = colorScheme, shapes = shapes, typography = typography, content = content)
+    }
+}
+
+/** Floe Classic's own colours, for the crash screen (which doesn't read theme files). */
 @Composable
 fun FloeTheme(
     darkTheme: Boolean,

@@ -61,6 +61,7 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Every listen, for Stats and Floe Rewind. */
     val plays by lazy { com.floe.app.data.PlayLog(this) }
+    val themes by lazy { com.floe.app.data.ThemeStore(this) }
 
     /** Song lyrics, from the server or LRCLIB. */
     val lyrics by lazy { com.floe.app.data.LyricsRepo(this) }

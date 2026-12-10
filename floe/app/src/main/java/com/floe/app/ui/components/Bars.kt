@@ -2,6 +2,11 @@
 
 package com.floe.app.ui.components
 
+import com.floe.app.ui.theme.LocalFloeStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.CenterAlignedTopAppBar
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -60,7 +65,7 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
     ) {
         Box(Modifier.weight(1f)) { AppTitle(title) }
         actions()
-        IconButton(onClick = nav::settings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+        BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
     }
 }
 
@@ -68,14 +73,32 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
 @Composable
 fun BackBar(title: String, transparent: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
-    TopAppBar(
-        colors = if (transparent) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-            IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-        },
-        actions = actions,
-    )
+    val layout = LocalFloeStyle.current.layout
+    val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
+    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back) }
+    val text: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (layout.centered) {
+        CenterAlignedTopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
+    } else {
+        TopAppBar(title = text, navigationIcon = back, actions = actions, colors = colors)
+    }
+}
+
+/** A bar's button: a plain icon, or in a filled circle when the theme asks for that. */
+@Composable
+fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    if (LocalFloeStyle.current.layout.circleButtons) {
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.padding(horizontal = 4.dp),
+        ) { Icon(icon, contentDescription = description) }
+    } else {
+        IconButton(onClick = onClick) { Icon(icon, contentDescription = description) }
+    }
 }
 
 /** A section title with "See all" at the end. */
