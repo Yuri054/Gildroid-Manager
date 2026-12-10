@@ -343,24 +343,40 @@ fun Empty(title: String, body: String, modifier: Modifier = Modifier) {
 
 /** The account's initial in a circle; tap it for Settings. */
 @Composable
-fun Avatar() {
+fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = null) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val user = app.settings.server.value?.user.orEmpty()
+    val stamp by app.settings.profileStamp.collectAsState()
     androidx.compose.foundation.layout.Box(
         Modifier
-            .size(34.dp)
+            .size(size)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable(onClick = nav::settings),
+            .clickable(onClick = onClick ?: nav::settings),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Text(
-            user.firstOrNull()?.uppercase() ?: "F",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        )
+        if (stamp > 0L) {
+            // Your picture, keyed by when it was set so a new one replaces the old at once.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(com.floe.app.data.ProfilePicture.file(context))
+                    .memoryCacheKey("profile-$stamp")
+                    .diskCachePolicy(CachePolicy.DISABLED)
+                    .build(),
+                contentDescription = "Your profile picture",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                user.firstOrNull()?.uppercase() ?: "F",
+                style = if (size > 40.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+        }
     }
 }
 

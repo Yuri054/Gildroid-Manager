@@ -62,6 +62,11 @@ class Settings(context: Context) {
         _server.value = server
     }
 
+    private val _profileStamp = MutableStateFlow(prefs.getLong("profile_stamp", 0L))
+    /** When the profile picture was last set, so it redraws when changed; 0 when there's none. */
+    val profileStamp: StateFlow<Long> = _profileStamp.asStateFlow()
+    fun setProfileStamp(stamp: Long) { prefs.edit().putLong("profile_stamp", stamp).apply(); _profileStamp.value = stamp }
+
     private val _wifiBitrate = MutableStateFlow(prefs.getInt("wifi_bitrate", 0))
     val wifiBitrate: StateFlow<Int> = _wifiBitrate.asStateFlow()
     fun setWifiBitrate(kbps: Int) { prefs.edit().putInt("wifi_bitrate", kbps).apply(); _wifiBitrate.value = kbps }

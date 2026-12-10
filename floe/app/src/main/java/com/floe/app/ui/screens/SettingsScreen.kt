@@ -111,6 +111,15 @@ fun SettingsScreen() {
                 .onFailure { app.say(it.message ?: "Couldn't back up your listening history.") }
         }
     }
+    // A photo from the phone becomes the round picture at the top of the tabs.
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { com.floe.app.data.ProfilePicture.save(context, uri) } }
+                .onSuccess { settings.setProfileStamp(System.currentTimeMillis()) }
+                .onFailure { app.say(it.message ?: "Couldn't use that picture.") }
+        }
+    }
     val appTheme by app.themes.current.collectAsState()
     val importTheme = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -175,6 +184,24 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize()) {
         BackBar("Settings")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SettingsGroup("Profile") {
+                val stamp by settings.profileStamp.collectAsState()
+                val pick = { pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                ListItem(
+                    headlineContent = { Text("Profile picture") },
+                    supportingContent = { Text(if (stamp > 0L) "Tap to choose another photo" else "Choose a photo for the circle at the top of Home, Search and Your library") },
+                    leadingContent = { com.floe.app.ui.components.Avatar(size = 48.dp, onClick = pick) },
+                    trailingContent = {
+                        if (stamp > 0L) {
+                            TextButton(onClick = {
+                                com.floe.app.data.ProfilePicture.remove(context)
+                                settings.setProfileStamp(0L)
+                            }) { Text("Remove") }
+                        }
+                    },
+                    modifier = Modifier.clickable(onClick = pick),
+                )
+            }
             SettingsGroup("Server") {
                 ListItem(
                     headlineContent = { Text(server?.url.orEmpty()) },
