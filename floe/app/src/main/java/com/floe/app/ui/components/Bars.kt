@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import com.floe.app.ui.theme.LocalFloeStyle
@@ -88,7 +89,7 @@ fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Floa
     val nav = LocalNav.current
     val layout = LocalFloeStyle.current.layout
     val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
-    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back) }
+    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back, leading = true) }
     // Themes with find-style list tops have a slimmer bar with a smaller, bold title.
     val slim = layout.listHeader == "find"
     val height = if (slim) BarHeightSlim else TopAppBarDefaults.TopAppBarExpandedHeight
@@ -112,15 +113,28 @@ val BarHeightSlim = 56.dp
 /** Whether bar buttons sit in dark see-through circles, as over a cover on Spotify's pages. */
 val LocalBarScrim = androidx.compose.runtime.compositionLocalOf { false }
 
+/**
+ * How far a page's bar has filled in (0 to 1), where it does: the circles behind its buttons
+ * fade away and the back arrow eases toward the edge, as on Spotify.
+ */
+val LocalBarFilled = androidx.compose.runtime.compositionLocalOf<(() -> Float)?> { null }
+
 /** A bar's button: a plain icon, or in a filled circle when the theme asks for that. */
 @Composable
-fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit, leading: Boolean = false) {
     if (LocalBarScrim.current) {
-        // 40dp across, 16dp in from the edge, measured against Spotify.
-        FilledIconButton(
+        // 40dp across, 16dp in from the edge, measured against Spotify. As the bar fills in, the
+        // circle fades and the back arrow moves 7dp toward the edge.
+        val filled = LocalBarFilled.current
+        val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 7.dp.toPx() }
+        IconButton(
             onClick = onClick,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = Color.White),
-            modifier = Modifier.padding(horizontal = 12.dp).size(40.dp),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .size(40.dp)
+                .graphicsLayer { if (leading) translationX = -shift * (filled?.invoke() ?: 0f) }
+                .drawBehind { drawCircle(Color.Black.copy(alpha = 0.35f * (1f - (filled?.invoke() ?: 0f)))) },
         ) { Icon(icon, contentDescription = description) }
     } else if (LocalFloeStyle.current.layout.circleButtons) {
         FilledIconButton(

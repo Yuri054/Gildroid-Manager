@@ -238,8 +238,15 @@ private fun MovingPage(
                 .graphicsLayer { alpha = filled }
                 .background(barColour),
         )
-        CompositionLocalProvider(com.floe.app.ui.components.LocalBarScrim provides true) {
-            BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = barActions)
+        CompositionLocalProvider(
+            com.floe.app.ui.components.LocalBarScrim provides true,
+            com.floe.app.ui.components.LocalBarFilled provides { filled },
+        ) {
+            // The bar's menu fades out as it fills in, as on Spotify, leaving the corner to the
+            // docked play button.
+            BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = {
+                Row(Modifier.graphicsLayer { alpha = 1f - filled }, verticalAlignment = Alignment.CenterVertically) { barActions() }
+            })
         }
         val source = dockedPlay.source.takeIf { dock }
         if (source != null) {
@@ -253,8 +260,9 @@ private fun MovingPage(
                     .graphicsLayer {
                         val y = fabAt
                         alpha = if (y == null) 0f else 1f
-                        // Shrinks as it reaches the bar: from full size to six-sevenths.
-                        val docking = if (y == null) 0f else ((dockAt + shrinkOver - y) / shrinkOver).coerceIn(0f, 1f)
+                        // Shrinks as it reaches the bar, from full size to six-sevenths; Encore's,
+                        // as on Spotify, keeps its size.
+                        val docking = if (y == null || toggleShuffle) 0f else ((dockAt + shrinkOver - y) / shrinkOver).coerceIn(0f, 1f)
                         val scale = 1f - docking / 7f
                         scaleX = scale
                         scaleY = scale
