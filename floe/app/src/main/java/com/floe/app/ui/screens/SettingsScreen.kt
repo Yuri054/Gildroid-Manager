@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.DarkMode
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.LinearProgressIndicator
@@ -242,6 +244,34 @@ fun SettingsScreen() {
                     leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
                     trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
                     modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
+                )
+                // Lyrics gathered onto the phone, so Search can find songs by their words.
+                val indexed by app.lyricsIndex.count.collectAsState()
+                val collecting by app.lyricsIndex.progress.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Search by lyrics") },
+                    supportingContent = {
+                        Text(
+                            when {
+                                collecting.running && collecting.total == 0 -> "Listing your songs…"
+                                collecting.running -> "Collecting lyrics: ${collecting.done} of ${collecting.total} songs looked at. Tap to stop"
+                                indexed > 0 -> "${plural(indexed, "song")} searchable by their words. Tap to look for more"
+                                else -> "Collect your songs' lyrics onto this phone so Search finds songs by their words. Songs you open the lyrics of are added as you go"
+                            },
+                        )
+                    },
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null) },
+                    trailingContent = {
+                        if (collecting.running) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                progress = { if (collecting.total > 0) collecting.done / collecting.total.toFloat() else 0f },
+                                modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
+                            )
+                        } else if (indexed > 0) {
+                            TextButton(onClick = { scope.launch { app.lyricsIndex.clear() } }) { Text("Clear") }
+                        }
+                    },
+                    modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
                 )
             }
 

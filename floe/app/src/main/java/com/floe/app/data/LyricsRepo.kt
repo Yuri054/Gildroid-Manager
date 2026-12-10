@@ -23,6 +23,8 @@ class LyricsRepo(private val app: FloeApp) {
         val lyrics = (if (api != null) LyricsSources.fromServer(api, song) else null)
             ?: if (online) runCatching { LyricsSources.fromLrclib(song) }.getOrNull() else null
         lock.withLock { found[key] = lyrics }
+        // Whatever's found becomes searchable by its words.
+        if (lyrics != null) runCatching { app.lyricsIndex.put(song, lyrics) }
         return lyrics
     }
 

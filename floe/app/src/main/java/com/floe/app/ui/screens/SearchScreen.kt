@@ -93,7 +93,7 @@ import com.floe.app.ui.components.shelf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-private enum class Filter(val label: String) { ALL("All"), SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists") }
+private enum class Filter(val label: String) { ALL("All"), SONGS("Songs"), LYRICS("Lyrics"), ALBUMS("Albums"), ARTISTS("Artists") }
 
 /** Deep, saturated tiles that read with white text in both themes. */
 private val GENRE_COLOURS = listOf(
@@ -111,6 +111,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var results by remember { mutableStateOf<SearchResults?>(null) }
+    // Songs whose words match, from the lyrics kept on the phone.
+    var lyricHits by remember { mutableStateOf<List<com.floe.app.data.LyricHit>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -140,10 +142,11 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(query) {
         val q = query.trim()
-        if (q.isEmpty()) { results = null; problem = null; return@LaunchedEffect }
+        if (q.isEmpty()) { results = null; lyricHits = emptyList(); problem = null; return@LaunchedEffect }
         delay(300)
         searching = true
         try {
+            lyricHits = app.lyricsIndex.search(q)
             results = app.api?.search(q)
             problem = null
             // A search you stay on for a moment, that found something, is kept for next time.
@@ -224,7 +227,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
-            r.isEmpty -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
+            r.isEmpty && lyricHits.isEmpty() -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
             else -> {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -245,6 +248,10 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                     SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
                                 }
                             }
+                            if (lyricHits.isNotEmpty()) {
+                                item(key = "lyrics-h") { ResultsHeader("In the lyrics") }
+                                items(lyricHits.take(4), key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
+                            }
                             if (r.artists.isNotEmpty()) {
                                 shelf("artists", "Artists") { items(r.artists, key = { it.id }) { ArtistCard(it, width = 130.dp) } }
                             }
@@ -255,6 +262,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         Filter.SONGS -> items(r.songs, key = { "s-" + it.id }) { song ->
                             SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
                         }
+                        Filter.LYRICS -> items(lyricHits, key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
                         Filter.ALBUMS -> items(r.albums, key = { "al-" + it.id }) { a ->
                             com.floe.app.ui.components.LibraryRow(a.name, "Album · ${a.artist}", onClick = { nav.album(a.id) }) {
                                 Cover(a.coverArt, 56.dp, shape = MaterialTheme.shapes.small)
@@ -270,10 +278,48 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         Filter.SONGS -> r.songs.isEmpty()
                         Filter.ALBUMS -> r.albums.isEmpty()
                         Filter.ARTISTS -> r.artists.isEmpty()
+                        Filter.LYRICS -> lyricHits.isEmpty()
                         Filter.ALL -> false
                     }
-                    if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
+                    if (empty && filter == Filter.LYRICS) item {
+                        Empty("No lyrics match", "No song's words have “${query.trim()}” in them. To search more songs' lyrics, collect them in Settings under Search by lyrics.")
+                    } else if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
                 }
+            }
+        }
+    }
+}
+
+/** A song found by its words: its cover, title and artist, and the line with the words in it. */
+@Composable
+private fun LyricRow(hit: com.floe.app.data.LyricHit, query: String, all: List<com.floe.app.data.LyricHit>) {
+    val app = LocalFloe.current
+    val playing by app.player.state.collectAsState()
+    val current = playing.current?.id == hit.song.id
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { app.player.play(all.map { it.song }, all.indexOf(hit), source = PlaySource("Search", "lyrics “$query”")) }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(hit.song.coverArt, 48.dp, shape = MaterialTheme.shapes.small)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                hit.song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(hit.song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (hit.line.isNotEmpty()) {
+                Text(
+                    "“${hit.line}”",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
