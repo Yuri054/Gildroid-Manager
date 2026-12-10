@@ -305,7 +305,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     // "fade": the bar has no panel of its own, just a darkening toward the bottom.
                     Column(
                         if (fade) {
-                            Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f), MaterialTheme.colorScheme.background)))
+                            Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f), Color.Black)))
                         } else Modifier,
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()

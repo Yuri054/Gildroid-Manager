@@ -807,7 +807,7 @@ private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, on
             )
         }
         if (liked) com.floe.app.ui.components.PlusCheck(true, size = 18.dp, contentDescription = "Liked")
-        IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}") }
+        IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true) }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
 }

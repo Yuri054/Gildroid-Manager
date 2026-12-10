@@ -1,5 +1,6 @@
 package com.floe.app.ui.theme
 
+import com.floe.app.R
 import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,7 +88,17 @@ private fun ThemeSpec.Font.family(): FontFamily? = when (this) {
     ThemeSpec.Font.SANS -> FontFamily.SansSerif
     ThemeSpec.Font.SERIF -> FontFamily.Serif
     ThemeSpec.Font.MONO -> FontFamily.Monospace
+    ThemeSpec.Font.FIGTREE -> Figtree
 }
+
+/** Figtree (SIL Open Font License), bundled: a rounded geometric sans for Encore. */
+private val Figtree = FontFamily(
+    Font(R.font.figtree_400, FontWeight.Normal),
+    Font(R.font.figtree_500, FontWeight.Medium),
+    Font(R.font.figtree_600, FontWeight.SemiBold),
+    Font(R.font.figtree_700, FontWeight.Bold),
+    Font(R.font.figtree_800, FontWeight.ExtraBold),
+)
 
 /** A colour scheme from Material's defaults with the theme's colours on top. */
 private fun scheme(roles: Map<String, Long>, dark: Boolean): ColorScheme =

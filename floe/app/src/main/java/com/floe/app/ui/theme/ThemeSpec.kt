@@ -28,7 +28,7 @@ data class ThemeSpec(
     /** Two to four colours for play buttons, icon tiles, the greeting and progress; empty for the plain accent. */
     val gradient: List<Long> = emptyList(),
 ) {
-    enum class Font { DEFAULT, SANS, SERIF, MONO }
+    enum class Font { DEFAULT, SANS, SERIF, MONO, FIGTREE }
 
     /** Corner radii in dp, for Material's shape sizes and for setting groups. */
     data class Corners(
@@ -190,7 +190,7 @@ data class ThemeSpec(
             fun font(key: String, default: Font): Font {
                 val v = fonts.optString(key).ifEmpty { return default }
                 return Font.entries.firstOrNull { it.name.equals(v, ignoreCase = true) }
-                    ?: throw IllegalArgumentException("\"$v\" isn't a font Floe has (default, sans, serif or mono).")
+                    ?: throw IllegalArgumentException("\"$v\" isn't a font Floe has (default, sans, serif, mono or figtree).")
             }
             val g = o.optJSONArray("gradient")
             val gradient = if (g == null) emptyList() else (0 until g.length()).map { i ->

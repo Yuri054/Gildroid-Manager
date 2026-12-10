@@ -377,12 +377,13 @@ fun playFabSize(): Dp = if (LocalFloeStyle.current.layout.listHeader == "find") 
  * themes use the usual icon.
  */
 @Composable
-fun MoreDots(contentDescription: String?) {
+fun MoreDots(contentDescription: String?, muted: Boolean = false) {
     if (LocalFloeStyle.current.layout.listHeader != "find") {
         Icon(androidx.compose.material.icons.Icons.Rounded.MoreVert, contentDescription = contentDescription)
         return
     }
-    val colour = androidx.compose.material3.LocalContentColor.current
+    // On song rows the dots sit back in the secondary grey, as the title's subtitle does.
+    val colour = if (muted) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(
         Modifier.size(24.dp).then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier,

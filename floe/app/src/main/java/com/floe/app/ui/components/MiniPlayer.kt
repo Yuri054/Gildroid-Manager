@@ -236,7 +236,7 @@ private fun deepShade(c: Color?): Color? {
     c ?: return null
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[1] = (hsv[1] * 0.9f).coerceAtMost(0.75f)
-    hsv[2] = 0.26f + hsv[1] * 0.06f
+    hsv[1] = hsv[1].coerceAtMost(0.8f)
+    hsv[2] = 0.22f + hsv[1] * 0.05f
     return Color(android.graphics.Color.HSVToColor(hsv))
 }

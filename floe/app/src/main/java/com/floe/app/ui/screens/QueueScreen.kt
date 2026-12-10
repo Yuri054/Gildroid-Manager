@@ -141,7 +141,7 @@ internal fun QueueRow(
             )
         }
         Box {
-            IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}") }
+            IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (!current) DropdownMenuItem(text = { Text("Play next") }, onClick = { menu = false; onNext() })
                 if (canUp) DropdownMenuItem(

@@ -138,7 +138,9 @@ fun contentOn(background: Color): Color = if (background.luminance() < 0.42f) Co
 fun Modifier.coverGradient(coverArt: String?): Modifier {
     val surface = MaterialTheme.colorScheme.surface
     val tint = coverTint(coverArt, surface, strength = 1.2f)
-    return this.background(Brush.verticalGradient(listOf(tint, surface)))
+    // Encore's header colour is quieter: about 40% of the way back to the page.
+    val top = if (LocalFloeStyle.current.layout.listHeader == "find") androidx.compose.ui.graphics.lerp(tint, surface, 0.42f) else tint
+    return this.background(Brush.verticalGradient(listOf(top, surface)))
 }
 
 /**

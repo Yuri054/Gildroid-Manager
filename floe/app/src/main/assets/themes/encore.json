@@ -7,9 +7,9 @@
   "description": "The big streaming-app look: near-black with grey tiles, bold white type, a bright green accent, filter chips on Home, a white play button and a tab bar that fades into the screen.",
   "dynamicColor": false,
   "fonts": {
-    "title": "sans",
+    "title": "figtree",
     "titleWeight": 700,
-    "body": "default"
+    "body": "figtree"
   },
   "corners": {
     "extraSmall": 4,
@@ -45,7 +45,7 @@
   "gradient": [],
   "colors": {
     "dark": {
-      "primary": "#1FDF64",
+      "primary": "#1ED760",
       "onPrimary": "#000000",
       "primaryContainer": "#1E7A43",
       "onPrimaryContainer": "#FFFFFF",
