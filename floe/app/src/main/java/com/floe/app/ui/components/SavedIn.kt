@@ -1,6 +1,8 @@
 package com.floe.app.ui.components
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +38,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,10 +65,10 @@ import kotlinx.coroutines.sync.withPermit
 private enum class PlaylistSort(val label: String) { RECENT("Recents"), NAME("A–Z") }
 
 /**
- * Where [songs] are saved, as a sheet over the whole screen: Liked songs (for one song), then your
- * playlists with a tick on each one the song is already in and a plus on the rest. Ticks and
- * pluses only change here until Done; Cancel leaves everything as it was. "New playlist" names one
- * and puts the songs in it.
+ * Where [songs] are saved, as a sheet over the whole screen. For one song: what already holds it
+ * (Liked songs and your playlists) sits at the top under "Saved in", above Find; everything else
+ * follows with a plus. Ticks and pluses only change here until Done; Cancel leaves everything as
+ * it was. "New playlist" names one and puts the songs in it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,15 +77,29 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
     val single = songs.singleOrNull()
     val ids = songs.map { it.id }
     val loader = rememberLoader { app.api?.playlists().orEmpty() }
-    val playlists = loader.value
+    val user = app.settings.server.value?.user
+    // Only your own playlists take songs.
+    val playlists = loader.value?.filter { it.owner.isEmpty() || it.owner == user }
+    val where by app.inPlaylists.collectAsState()
+    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    // What Floe already knows holds the song, so it shows ticked at once.
+    val knownIn = single?.let { where?.get(it.id) }.orEmpty()
     // What each playlist holds, so a song already in one shows ticked and can be taken out.
     val contents = remember { mutableStateMapOf<String, List<Song>>() }
     val chosen = remember { mutableStateMapOf<String, Boolean>() }
     val likedNow = single?.let { starred(it.id, it.starred) } ?: false
+    val likedAtOpen = remember { likedNow }
     var liked by remember { mutableStateOf<Boolean?>(null) }
     var find by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(PlaylistSort.RECENT) }
     var naming by remember { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    // Slides down, then goes.
+    fun leave() {
+        scope.launch { sheet.hide() }.invokeOnCompletion { onDone() }
+    }
 
     LaunchedEffect(playlists, single?.id) {
         val api = app.api ?: return@LaunchedEffect
@@ -93,7 +112,7 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         }
     }
 
-    fun holds(p: Playlist) = single != null && contents[p.id]?.any { it.id == single.id } == true
+    fun holds(p: Playlist) = single != null && (contents[p.id]?.any { it.id == single.id } ?: (p.id in knownIn))
     fun ticked(p: Playlist) = chosen[p.id] ?: holds(p)
 
     fun save() {
@@ -103,13 +122,18 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         val removes = list.filter { !ticked(it) && holds(it) }
         val likeChange = liked?.takeIf { single != null && it != likedNow }
         if (likeChange != null && single != null) app.setStarred(single.id, StarKind.SONG, likeChange)
+        if (single != null && (adds.isNotEmpty() || removes.isNotEmpty())) {
+            // The song's tick in lists follows at once.
+            app.noteSavedIn(single.id, list.filter { ticked(it) }.map { it.id }.toSet())
+        }
         if (api != null && (adds.isNotEmpty() || removes.isNotEmpty())) {
             app.scope.launch {
                 var failed: String? = null
                 adds.forEach { p -> runCatching { api.addToPlaylist(p.id, ids) }.onFailure { failed = it.message ?: "Couldn't add to ${p.name}" } }
                 removes.forEach { p ->
-                    val at = contents[p.id].orEmpty().withIndex().filter { it.value.id == single?.id }.map { it.index }
-                    runCatching { api.removeFromPlaylist(p.id, at) }.onFailure { failed = it.message ?: "Couldn't take it out of ${p.name}" }
+                    val held = contents[p.id] ?: runCatching { api.playlist(p.id).songs }.getOrNull().orEmpty()
+                    val at = held.withIndex().filter { it.value.id == single?.id }.map { it.index }
+                    if (at.isNotEmpty()) runCatching { api.removeFromPlaylist(p.id, at) }.onFailure { failed = it.message ?: "Couldn't take it out of ${p.name}" }
                 }
                 app.say(
                     failed ?: when {
@@ -122,7 +146,7 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         } else if (likeChange != null) {
             app.say(if (likeChange) "Added to Liked songs" else "Removed from Liked songs")
         }
-        onDone()
+        leave()
     }
 
     if (naming) {
@@ -139,21 +163,25 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
     }
 
     val scheme = MaterialTheme.colorScheme
+    // What held the song when this opened stays at the top, ticked or not, as you change it.
+    val top = if (single == null) emptyList() else playlists.orEmpty().filter { holds(it) }
+    val savedAnywhere = likedAtOpen || top.isNotEmpty()
+    val likedOn = liked ?: likedNow
     ModalBottomSheet(
         onDismissRequest = onDone,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheet,
         containerColor = scheme.surfaceContainer,
     ) {
         SheetUnderNavBar()
         Box(Modifier.fillMaxHeight(0.95f)) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = onDone).padding(vertical = 8.dp))
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = ::leave).padding(vertical = 8.dp))
                     Spacer(Modifier.weight(1f))
                     Text("Done", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = ::save).padding(vertical = 8.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Saved in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (savedAnywhere) "Saved in" else "Save in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text(
                         "New playlist",
                         style = MaterialTheme.typography.labelLarge,
@@ -163,8 +191,13 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
                     )
                 }
                 LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                    if (single != null) item(key = "liked") {
-                        SavedRow("Liked songs", null, liked ?: likedNow, onToggle = { liked = !(liked ?: likedNow) }) { LikedCover(48.dp) }
+                    if (single != null && likedAtOpen) item(key = "liked") {
+                        SavedRow("Liked songs", null, likedOn, onToggle = { liked = !likedOn }) { LikedCover(48.dp) }
+                    }
+                    items(top, key = { "top-${it.id}" }) { p ->
+                        SavedRow(p.name, plural(p.songCount, "song"), ticked(p), onToggle = { chosen[p.id] = !ticked(p) }) {
+                            Cover(p.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
+                        }
                     }
                     item(key = "tools") {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,20 +230,24 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
                             }
                         }
                     }
+                    val q = find.trim()
+                    if (single != null && !likedAtOpen && (q.isEmpty() || "Liked songs".contains(q, ignoreCase = true))) item(key = "liked") {
+                        SavedRow("Liked songs", null, likedOn, onToggle = { liked = !likedOn }) { LikedCover(48.dp) }
+                    }
                     when {
                         playlists == null && loader.state is Load.Failed -> item { Text((loader.state as Load.Failed).message, Modifier.padding(16.dp)) }
                         playlists == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                         else -> {
-                            val q = find.trim()
+                            val topIds = top.map { it.id }.toSet()
                             val shown = playlists
-                                .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
+                                .filter { it.id !in topIds && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }
                                 .let { l -> if (sort == PlaylistSort.NAME) l.sortedBy { it.name.lowercase() } else l.sortedByDescending { it.changed } }
                             items(shown, key = { it.id }) { p ->
                                 SavedRow(p.name, plural(p.songCount, "song"), ticked(p), onToggle = { chosen[p.id] = !ticked(p) }) {
                                     Cover(p.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
                                 }
                             }
-                            if (shown.isEmpty()) item {
+                            if (shown.isEmpty() && top.isEmpty()) item {
                                 Text(
                                     if (q.isEmpty()) "No playlists yet" else "No playlists match “$q”",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -247,13 +284,38 @@ private fun SavedRow(title: String, subtitle: String?, on: Boolean, onToggle: ()
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
         }
-        Crossfade(on, label = "saved") { yes ->
-            Icon(
-                if (yes) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
-                contentDescription = if (yes) "Saved in $title" else "Add to $title",
-                tint = if (yes) scheme.primary else scheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
+        SaveToggle(on, title)
+    }
+}
+
+/**
+ * A plus in a ring, or a filled tick in the accent once chosen: the tick pops in, swelling past
+ * its size and settling, and the plus shrinks back in when taken away.
+ */
+@Composable
+private fun SaveToggle(on: Boolean, title: String) {
+    val scheme = MaterialTheme.colorScheme
+    val scale = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        if (on == shown) {
+            scale.animateTo(1f)
+            return@LaunchedEffect
+        }
+        scale.animateTo(0.6f, tween(70))
+        shown = on
+        scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 700f))
+    }
+    Box(
+        Modifier.size(28.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (shown) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, contentDescription = "Saved in $title", tint = scheme.onPrimary, modifier = Modifier.size(17.dp))
+            }
+        } else {
+            Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Add to $title", tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
         }
     }
 }

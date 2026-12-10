@@ -106,8 +106,14 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     // Every song in one of your own playlists, so a song shows as saved there too. Loaded once
     // when a song list first needs it, and again after any playlist changes.
-    private val _inPlaylists = MutableStateFlow<Set<String>?>(null)
-    val inPlaylists: StateFlow<Set<String>?> = _inPlaylists.asStateFlow()
+    // Song id to the ids of your playlists that hold it.
+    private val _inPlaylists = MutableStateFlow<Map<String, Set<String>>?>(null)
+    val inPlaylists: StateFlow<Map<String, Set<String>>?> = _inPlaylists.asStateFlow()
+
+    /** Notes at once which of your playlists now hold [songId], before the server is asked again. */
+    fun noteSavedIn(songId: String, playlistIds: Set<String>) {
+        _inPlaylists.update { it.orEmpty() + (songId to playlistIds) }
+    }
     private var inPlaylistsJob: kotlinx.coroutines.Job? = null
 
     fun loadInPlaylists(force: Boolean = false) {
@@ -123,10 +129,12 @@ class FloeApp : Application(), ImageLoaderFactory {
             val gate = kotlinx.coroutines.sync.Semaphore(4)
             val ids = kotlinx.coroutines.coroutineScope {
                 mine.map { p ->
-                    async { gate.withPermit { runCatching { api.playlist(p.id).songs.map { it.id } }.getOrDefault(emptyList()) } }
+                    async { gate.withPermit { p.id to runCatching { api.playlist(p.id).songs.map { it.id } }.getOrDefault(emptyList()) } }
                 }.awaitAll()
             }
-            _inPlaylists.value = ids.flatten().toSet()
+            val where = HashMap<String, MutableSet<String>>()
+            ids.forEach { (playlist, songs) -> songs.forEach { where.getOrPut(it) { HashSet() } += playlist } }
+            _inPlaylists.value = where
         }
     }
 

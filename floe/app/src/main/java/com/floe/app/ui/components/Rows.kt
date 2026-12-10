@@ -105,7 +105,7 @@ fun SongRow(
     val inPlaylists by app.inPlaylists.collectAsState()
     LaunchedEffect(Unit) { app.loadInPlaylists() }
     // Saved: liked, or in one of your own playlists.
-    val saved = isStarred || inPlaylists?.contains(song.id) == true
+    val saved = isStarred || inPlaylists?.get(song.id).isNullOrEmpty() == false
     Row(
         modifier
             .fillMaxWidth()
@@ -197,10 +197,11 @@ fun SongSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var addTo by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(true) }
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
-    ModalBottomSheet(
+    if (showSheet) ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -223,7 +224,10 @@ fun SongSheet(
             SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic) {
                 close { app.player.addToQueue(songs); app.say(if (songs.size == 1) "Added to the queue" else "${plural(songs.size, "song")} added to the queue") }
             }
-            SheetItem("Add to a playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { addTo = true }
+            // This menu slides away first, then where to save it rises in its place.
+            SheetItem("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) {
+                scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; addTo = true }
+            }
             if (single != null) {
                 val isStarred = starred(single.id, single.starred)
                 SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
@@ -236,7 +240,7 @@ fun SongSheet(
         }
     }
     if (addTo) {
-        AddToPlaylistDialog(songs, onDone = { addTo = false; close {} })
+        AddToPlaylistDialog(songs, onDone = { addTo = false; onDismiss() })
     }
 }
 
