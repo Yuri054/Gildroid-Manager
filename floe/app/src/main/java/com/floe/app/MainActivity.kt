@@ -344,7 +344,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Bottom,
                                     ) {
-                                        androidx.compose.animation.Crossfade(selected, androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
+                                        androidx.compose.animation.Crossfade(targetState = selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
                                             Icon(
                                                 if (on) tab.lineSelectedIcon else tab.lineIcon,
                                                 contentDescription = null,

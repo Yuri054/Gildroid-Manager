@@ -79,7 +79,7 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
         }
         Box(Modifier.weight(1f)) { AppTitle(title) }
         actions()
-        if (!initial) BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
+        if (!initial) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
     }
 }
 
@@ -89,7 +89,7 @@ fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Floa
     val nav = LocalNav.current
     val layout = LocalFloeStyle.current.layout
     val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
-    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", nav::back, leading = true) }
+    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", leading = true, onClick = nav::back) }
     // Themes with find-style list tops have a slimmer bar with a smaller, bold title.
     val slim = layout.listHeader == "find"
     val height = if (slim) BarHeightSlim else TopAppBarDefaults.TopAppBarExpandedHeight
@@ -121,7 +121,7 @@ val LocalBarFilled = androidx.compose.runtime.compositionLocalOf<(() -> Float)?>
 
 /** A bar's button: a plain icon, or in a filled circle when the theme asks for that. */
 @Composable
-fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit, leading: Boolean = false) {
+fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, onClick: () -> Unit) {
     if (LocalBarScrim.current) {
         // 40dp across, 16dp in from the edge, measured against Spotify. As the bar fills in, the
         // circle fades and the back arrow moves 7dp toward the edge.

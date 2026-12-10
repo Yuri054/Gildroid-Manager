@@ -177,7 +177,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 fontWeight = TitleWeight,
                 modifier = Modifier.weight(1f),
             )
-            if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
+            if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->
