@@ -36,7 +36,8 @@
     "avatar": "settings",
     "searchField": "filled",
     "playButton": "accent",
-    "playerButtons": "tonal"
+    "playerButtons": "tonal",
+    "listHeader": "cover"
   },
   "gradient": [
     "#FFFFFF",

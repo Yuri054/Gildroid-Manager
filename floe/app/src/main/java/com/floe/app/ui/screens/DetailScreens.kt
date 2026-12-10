@@ -1,5 +1,10 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -519,23 +524,117 @@ fun StarredSongsScreen() {
     val app = LocalFloe.current
     val loader = rememberLoader { (app.api ?: error("Not signed in.")).starred().songs }
     val stars by app.stars.collectAsState()
+    val find = LocalFloeStyle.current.layout.listHeader == "find"
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(LikedSort.ADDED) }
     PageLoaded(loader) { all ->
         // Songs unstarred here drop out straight away.
         val songs = all.filter { stars[it.id] != false }
+        val shown = remember(songs, query, sort) {
+            val q = query.trim()
+            songs
+                .filter { q.isEmpty() || listOf(it.title, it.artist, it.album).any { f -> f.contains(q, ignoreCase = true) } }
+                .let(sort.order)
+        }
         val source = PlaySource("Your library", "Liked songs")
         ScrollPage("Liked songs") {
             item(key = "header") {
-                CollectionHeader(
-                    null, "Liked songs", plural(songs.size, "song"),
-                    cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
-                )
+                if (find) {
+                    FindHeader("Liked songs", plural(songs.size, "song"), query, { query = it }, "Find in liked songs", sort.label, LikedSort.entries.map { it.label }) {
+                        sort = LikedSort.entries[it]
+                    }
+                } else {
+                    CollectionHeader(
+                        null, "Liked songs", plural(songs.size, "song"),
+                        cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
+                    )
+                }
             }
-            item(key = "actions") { Actions(app, songs, source) }
-            itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-                SongRow(song, onClick = { app.player.play(songs, i, source = source) })
+            item(key = "actions") { Actions(app, shown, source) }
+            itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
+                SongRow(song, onClick = { app.player.play(shown, i, source = source) })
             }
             if (songs.isEmpty()) item { Empty("No liked songs yet", "Tap the heart on a song you love and it'll be here.") }
+            else if (shown.isEmpty()) item { Empty("Nothing matches", "No liked song has \"${query.trim()}\" in its title, artist or album.") }
         }
+    }
+}
+
+private enum class LikedSort(val label: String, val order: (List<Song>) -> List<Song>) {
+    ADDED("Recently added", { it }),
+    TITLE("Title", { l -> l.sortedBy { it.title.lowercase() } }),
+    ARTIST("Artist", { l -> l.sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.track ?: 0 })) }),
+    ALBUM("Album", { l -> l.sortedWith(compareBy({ it.album.lowercase() }, { it.track ?: 0 })) }),
+}
+
+/**
+ * A list page's top without a cover ([ThemeSpec.Layout.listHeader] "find"): a wash of colour,
+ * a field to find within the list and a sort button, then the name.
+ */
+@Composable
+private fun FindHeader(
+    title: String,
+    details: String,
+    query: String,
+    onQuery: (String) -> Unit,
+    hint: String,
+    sortLabel: String,
+    sorts: List<String>,
+    onSort: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glass = Color.White.copy(alpha = 0.14f)
+    var sorting by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(scheme.tertiaryContainer, scheme.tertiaryContainer.copy(alpha = 0.55f), scheme.surface)))
+            .statusBarsPadding()
+            .padding(top = 64.dp, start = 16.dp, end = 16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).height(40.dp).clip(MaterialTheme.shapes.small).background(glass).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    androidx.compose.foundation.text.BasicTextField(
+                        query, onQuery,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface, fontWeight = FontWeight.SemiBold),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.onSurface),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp).clickable { onQuery("") })
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                Box(
+                    Modifier.height(40.dp).clip(MaterialTheme.shapes.small).background(glass).clickable { sorting = true }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Sort", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+                DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                    sorts.forEachIndexed { i, label ->
+                        DropdownMenuItem(
+                            text = { Text(label, color = if (label == sortLabel) scheme.primary else Color.Unspecified) },
+                            onClick = { onSort(i); sorting = false },
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(96.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(details, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(8.dp))
     }
 }
 

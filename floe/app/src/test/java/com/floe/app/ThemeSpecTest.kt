@@ -65,6 +65,7 @@ class ThemeSpecTest {
         assertTrue(t.layout.chipsHeader && t.layout.initialAvatar)
         assertEquals("fade", t.layout.navBar)
         assertEquals("deep", t.layout.miniPlayer)
+        assertEquals("find", t.layout.listHeader)
         assertEquals("light", t.layout.searchField)
         assertEquals("light", t.layout.playButton)
         assertEquals("plain", t.layout.playerButtons)

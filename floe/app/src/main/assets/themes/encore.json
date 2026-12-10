@@ -36,7 +36,8 @@
     "avatar": "initial",
     "searchField": "light",
     "playButton": "light",
-    "playerButtons": "plain"
+    "playerButtons": "plain",
+    "listHeader": "find"
   },
   "gradient": [],
   "colors": {
@@ -52,8 +53,8 @@
       "onSecondaryContainer": "#FFFFFF",
       "tertiary": "#B49BFF",
       "onTertiary": "#1D0D4A",
-      "tertiaryContainer": "#3D2C7A",
-      "onTertiaryContainer": "#ECE4FF",
+      "tertiaryContainer": "#3F37C4",
+      "onTertiaryContainer": "#FFFFFF",
       "background": "#121212",
       "onBackground": "#FFFFFF",
       "surface": "#121212",
