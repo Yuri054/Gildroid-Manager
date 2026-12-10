@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import com.floe.app.ui.theme.contentOnColours
@@ -84,6 +86,28 @@ fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.fillMaxSize(0.45f))
+    }
+}
+
+/**
+ * Liked songs' cover: the theme's accent with the heart, or for a theme with a wash
+ * ([ThemeSpec.Layout.likedCover] "wash"), tertiaryContainer fading corner to corner into
+ * tertiary, with a white heart.
+ */
+@Composable
+fun LikedCover(size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
+    if (LocalFloeStyle.current.layout.likedCover != "wash") {
+        IconCover(Icons.Rounded.Favorite, size, modifier, shape)
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        (if (size != null) modifier.size(size) else modifier)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(scheme.tertiaryContainer, lerp(scheme.tertiaryContainer, scheme.tertiary, 0.55f), scheme.tertiary))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.fillMaxSize(0.36f))
     }
 }
 

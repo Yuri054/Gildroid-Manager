@@ -41,7 +41,8 @@ The built-in themes are theme files too:
     "playButton": "accent",
     "playerButtons": "tonal",
     "listHeader": "cover",
-    "player": "standard"
+    "player": "standard",
+    "likedCover": "accent"
   },
   "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
@@ -113,6 +114,8 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `player`: `standard` (everything on one screen) or `scroll` (in the cover's colour, swipe the
     cover to change songs, and scroll on to a lyrics preview and the artist; the queue opens as a
     sheet with Shuffle, Repeat and Timer).
+  - `likedCover`: Liked songs' cover: `accent` (the accent colours with a heart) or `wash`
+    (`tertiaryContainer` fading corner to corner into `tertiary`, with a white heart).
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

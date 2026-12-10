@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -191,7 +192,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pair.forEach { t ->
                                         QuickTile(t.title, t.onClick, Modifier.weight(1f)) {
-                                            if (t.icon != null) IconCover(t.icon, 56.dp)
+                                            if (t.icon == Icons.Rounded.Favorite) LikedCover(56.dp) else if (t.icon != null) IconCover(t.icon, 56.dp)
                                             else Cover(t.coverArt, 56.dp, shape = MaterialTheme.shapes.extraSmall)
                                         }
                                     }

@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.graphics.lerp
+import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.BarHeightSlim
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -784,7 +786,7 @@ fun StarredSongsScreen() {
                 } else {
                     CollectionHeader(
                         null, "Liked songs", plural(songs.size, "song"),
-                        cover = { m -> IconCover(Icons.Rounded.Favorite, null, m, shape = MaterialTheme.shapes.small) },
+                        cover = { m -> LikedCover(null, m, shape = MaterialTheme.shapes.small) },
                     )
                 }
             }
@@ -826,7 +828,12 @@ private fun FindHeader(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(scheme.tertiaryContainer, scheme.tertiaryContainer.copy(alpha = 0.55f), scheme.surface)))
+            .background(
+                // A little deeper than the Liked songs cover's colour, so the words on it stand out.
+                lerp(scheme.tertiaryContainer, scheme.surface, 0.25f).let { top ->
+                    Brush.verticalGradient(listOf(top, top.copy(alpha = 0.55f), scheme.surface))
+                },
+            )
             .statusBarsPadding()
             .padding(top = 64.dp, start = 16.dp, end = 16.dp),
     ) {

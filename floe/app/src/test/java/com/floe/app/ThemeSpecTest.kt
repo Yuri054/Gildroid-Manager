@@ -67,6 +67,7 @@ class ThemeSpecTest {
         assertEquals("deep", t.layout.miniPlayer)
         assertEquals("find", t.layout.listHeader)
         assertEquals("scroll", t.layout.player)
+        assertEquals("wash", t.layout.likedCover)
         assertEquals("light", t.layout.searchField)
         assertEquals("light", t.layout.playButton)
         assertEquals("plain", t.layout.playerButtons)

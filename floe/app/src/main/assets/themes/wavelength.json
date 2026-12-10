@@ -38,7 +38,8 @@
     "playButton": "accent",
     "playerButtons": "tonal",
     "listHeader": "cover",
-    "player": "standard"
+    "player": "standard",
+    "likedCover": "accent"
   },
   "gradient": [
     "#FFFFFF",

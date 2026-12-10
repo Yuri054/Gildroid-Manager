@@ -38,7 +38,8 @@
     "playButton": "light",
     "playerButtons": "plain",
     "listHeader": "find",
-    "player": "scroll"
+    "player": "scroll",
+    "likedCover": "wash"
   },
   "gradient": [],
   "colors": {
@@ -52,9 +53,9 @@
       "onSecondary": "#121212",
       "secondaryContainer": "#2A2A2A",
       "onSecondaryContainer": "#FFFFFF",
-      "tertiary": "#B49BFF",
-      "onTertiary": "#1D0D4A",
-      "tertiaryContainer": "#3F37C4",
+      "tertiary": "#C4EFD9",
+      "onTertiary": "#0F3B2A",
+      "tertiaryContainer": "#450AF5",
       "onTertiaryContainer": "#FFFFFF",
       "background": "#121212",
       "onBackground": "#FFFFFF",

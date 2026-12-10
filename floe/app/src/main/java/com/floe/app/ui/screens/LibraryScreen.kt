@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.components.Avatar
 import androidx.compose.foundation.background
@@ -187,9 +188,9 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
                         if (grid) {
-                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, null, it, shape = MaterialTheme.shapes.medium) }
+                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs) { LikedCover(null, it, shape = MaterialTheme.shapes.medium) }
                         } else {
-                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs) { IconCover(Icons.Rounded.Favorite, 56.dp) }
+                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs) { LikedCover(56.dp) }
                         }
                     }
                 }
