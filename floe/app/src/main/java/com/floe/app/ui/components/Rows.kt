@@ -97,6 +97,7 @@ fun SongRow(
     showSaved: Boolean = false,
 ) {
     val app = LocalFloe.current
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     val playerState by app.player.state.collectAsState()
     val isCurrent = playerState.current?.id == song.id
     // The playing song stands out in the theme's accent, or the cover's where the theme uses it.
@@ -112,7 +113,8 @@ fun SongRow(
         modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = { menu = true })
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            // Encore, measured against Spotify: rows 64dp apart, the menu 33dp in from the edge.
+            .padding(start = 16.dp, end = if (encore) 8.dp else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (number != null) {
@@ -171,7 +173,7 @@ fun SongRow(
 @Composable
 fun SavedTick(title: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         PlusCheck(true, size = 18.dp, contentDescription = "Saved: change where $title is saved")

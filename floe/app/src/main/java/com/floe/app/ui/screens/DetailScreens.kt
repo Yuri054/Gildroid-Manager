@@ -244,7 +244,7 @@ private fun MovingPage(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 16.dp)
+                    .padding(end = if (toggleShuffle) 14.dp else 16.dp)
                     .offset { IntOffset(0, ((fabAt ?: -10_000f) - fabSize / 2).roundToInt()) }
                     .graphicsLayer {
                         val y = fabAt
@@ -428,7 +428,8 @@ private fun Actions(
     val toggle = shuffleToggle()
     val shuffleOn = app.player.state.collectAsState().value.shuffle
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        // Encore, measured against Spotify: Play 14dp from the edge, shuffle's centre 50dp from Play's.
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = if (toggle) 14.dp else 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
@@ -446,7 +447,7 @@ private fun Actions(
         } else IconButton(onClick = { play(true) }, enabled = enabled) {
             Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(if (toggle) 2.dp else 8.dp))
         val dock = LocalDockedPlay.current
         if (dock != null) {
             // The page draws the button, so it can stop under the bar.

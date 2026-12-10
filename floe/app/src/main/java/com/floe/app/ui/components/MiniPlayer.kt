@@ -178,7 +178,9 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+                    // Deep (Encore) buttons are 40dp, so the bar is Spotify's height: 53dp to Floe's 59.
+                    val buttonSize = if (deep) Modifier.size(40.dp) else Modifier
+                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }, modifier = buttonSize) {
                         // With the scrolling player, the plus that becomes a tick, as on its like button.
                         if (check) PlusCheck(
                             isStarred,
@@ -203,7 +205,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                             },
                         )
                     }
-                    IconButton(onClick = app.player::toggle) {
+                    IconButton(onClick = app.player::toggle, modifier = buttonSize) {
                         Icon(
                             if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (state.playing) "Pause" else "Play",
