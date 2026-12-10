@@ -31,7 +31,12 @@
     "glowStrength": 60,
     "glowMotion": "drift",
     "accent": "theme",
-    "edges": "gloss"
+    "edges": "gloss",
+    "homeHeader": "greeting",
+    "avatar": "settings",
+    "searchField": "filled",
+    "playButton": "accent",
+    "playerButtons": "tonal"
   },
   "gradient": [
     "#FFFFFF",

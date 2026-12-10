@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.IconButtonDefaults
 import com.floe.app.ui.components.CoverAccent
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.components.themeGlow
@@ -205,14 +207,14 @@ private fun PlayerScreen() {
             }
             Spacer(Modifier.width(8.dp))
             val isStarred = starred(song.id, song.starred)
-            FilledTonalIconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+            LikeOrMoreButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
                 Icon(
                     if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                     contentDescription = if (isStarred) "Unlike" else "Like",
                     tint = if (isStarred) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }
-            FilledTonalIconButton(onClick = { menu = true }) {
+            LikeOrMoreButton(onClick = { menu = true }) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = "More for this song")
             }
         }
@@ -241,9 +243,18 @@ private fun PlayerScreen() {
             IconButton(onClick = app.player::previous, modifier = Modifier.size(60.dp)) {
                 Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(40.dp))
             }
-            FilledIconButton(onClick = app.player::toggle, modifier = Modifier.size(72.dp)) {
+            val lightPlay = LocalFloeStyle.current.layout.playButton == "light"
+            FilledIconButton(
+                onClick = app.player::toggle,
+                modifier = Modifier.size(72.dp),
+                colors = if (lightPlay) {
+                    IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)
+                } else {
+                    IconButtonDefaults.filledIconButtonColors()
+                },
+            ) {
                 if (state.buffering && !state.playing) {
-                    CircularProgressIndicator(Modifier.size(30.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
+                    CircularProgressIndicator(Modifier.size(30.dp), color = if (lightPlay) Color.Black else MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
                 } else {
                     Icon(
                         if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -434,4 +445,14 @@ private fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** The player's like and more buttons: in tonal circles, or plain icons when the theme says so. */
+@Composable
+private fun LikeOrMoreButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    if (LocalFloeStyle.current.layout.playerButtons == "plain") {
+        IconButton(onClick = onClick, content = content)
+    } else {
+        FilledTonalIconButton(onClick = onClick, content = content)
+    }
 }

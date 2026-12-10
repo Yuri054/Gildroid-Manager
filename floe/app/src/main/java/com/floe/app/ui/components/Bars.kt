@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.IconButtonDefaults
@@ -63,9 +65,15 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
             .padding(start = 20.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Some themes put the account's initial first, standing in for the settings button.
+        val initial = LocalFloeStyle.current.layout.initialAvatar
+        if (initial) {
+            Avatar()
+            Spacer(Modifier.width(12.dp))
+        }
         Box(Modifier.weight(1f)) { AppTitle(title) }
         actions()
-        BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
+        if (!initial) BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
     }
 }
 

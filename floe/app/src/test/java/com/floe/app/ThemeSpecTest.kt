@@ -44,7 +44,7 @@ class ThemeSpecTest {
         assertEquals(100, t.layout.glowStrength)
         assertFalse(t.layout.filledCards)
         assertFalse(t.layout.coverAccent)
-        assertFalse(t.layout.bevelled)
+        assertFalse(t.layout.bevelled || t.layout.chipsHeader || t.layout.initialAvatar)
     }
 
     @Test fun wavelengthIsGlossyWithWaves() {
@@ -59,8 +59,19 @@ class ThemeSpecTest {
         assertEquals(3, t.gradient.size)
     }
 
+    @Test fun encoreMovesThingsAround() {
+        val t = builtIn("encore")
+        assertEquals("Encore", t.name)
+        assertTrue(t.layout.chipsHeader && t.layout.initialAvatar)
+        assertEquals("fade", t.layout.navBar)
+        assertEquals("light", t.layout.searchField)
+        assertEquals("light", t.layout.playButton)
+        assertEquals("plain", t.layout.playerButtons)
+        assertEquals(0xFF000000L, t.dark!!["onPrimary"])
+    }
+
     @Test fun exportedThemesReadBackTheSame() {
-        for (name in listOf("floe-classic", "nightglow", "wavelength")) {
+        for (name in listOf("floe-classic", "nightglow", "wavelength", "encore")) {
             val t = builtIn(name)
             assertEquals(t, ThemeSpec.parse(ThemeSpec.write(t)))
         }

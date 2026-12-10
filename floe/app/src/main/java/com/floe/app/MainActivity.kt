@@ -1,5 +1,8 @@
 package com.floe.app
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.NavigationBarItemDefaults
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -250,12 +253,18 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (!full) {
-                    Column {
+                    val fade = LocalFloeStyle.current.layout.navBar == "fade"
+                    // "fade": the bar has no panel of its own, just a darkening toward the bottom.
+                    Column(
+                        if (fade) {
+                            Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f), MaterialTheme.colorScheme.background)))
+                        } else Modifier,
+                    ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         run {
                             val style = LocalFloeStyle.current
                             NavigationBar(
-                                containerColor = if (style.layout.navBar == "background") Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                                containerColor = if (style.layout.navBar != "container") Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
                             ) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
@@ -267,6 +276,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         },
                                         icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                                         label = { Text(tab.label) },
+                                        colors = if (fade) {
+                                            NavigationBarItemDefaults.colors(
+                                                indicatorColor = Color.Transparent,
+                                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        } else NavigationBarItemDefaults.colors(),
                                     )
                                 }
                             }

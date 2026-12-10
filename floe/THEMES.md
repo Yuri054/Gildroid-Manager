@@ -34,7 +34,12 @@ The built-in themes are theme files too:
     "glowStrength": 55,
     "glowMotion": "still",
     "accent": "theme",
-    "edges": "flat"
+    "edges": "flat",
+    "homeHeader": "greeting",
+    "avatar": "settings",
+    "searchField": "filled",
+    "playButton": "accent",
+    "playerButtons": "tonal"
   },
   "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
@@ -74,7 +79,8 @@ everything else has a default (Floe Classic's layout and Material's own colours)
     down into `primaryContainer`, with ribbons of light across the middle).
   - `miniPlayer`: `cover` (tinted by the cover) or `plain` (a rounded pill in the theme's
     colours).
-  - `navBar`: `container` (a raised bar) or `background` (on the background).
+  - `navBar`: `container` (a raised bar), `background` (on the background) or `fade` (no bar
+    or selection pill, just a darkening toward the bottom).
   - `cards`: `plain` (covers with text under them) or `filled` (each in a rounded card),
     for the album, playlist and artist cards on Home and in Library, and the quick tiles.
   - `rows`: `plain` lists or `cards` (each row in a rounded card), for Library's list view
@@ -89,6 +95,13 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `edges`: how cards, rows, quick tiles, settings groups and the mini player are edged:
     `flat`; `bevel` (raised, light along the top and left and shadowed along the bottom and
     right; best with small corners); or `gloss` (a sheen over the top half and a fine light rim).
+  - `homeHeader`: `greeting` ("Good evening" and a settings button) or `chips` (the account's
+    initial and All, Albums and Playlists chips that filter Home).
+  - `avatar`: `settings` (a settings button on the right of Home and Search) or `initial` (the
+    account's initial on the left, which opens Settings).
+  - `searchField`: `filled` (in the theme's colours) or `light` (white with dark text).
+  - `playButton`: `accent` (the player's play button in `primary`) or `light` (white, dark icon).
+  - `playerButtons`: `tonal` (the player's like and more buttons in circles) or `plain` icons.
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons (their icon in black or white, whichever reads better), the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

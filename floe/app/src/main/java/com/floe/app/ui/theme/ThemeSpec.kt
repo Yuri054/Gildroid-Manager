@@ -65,6 +65,16 @@ data class ThemeSpec(
         val accent: String = "theme",
         /** Cards and panels with flat edges ("flat"), raised, bevelled ones ("bevel") or glossy ones ("gloss"). */
         val edges: String = "flat",
+        /** Home's header: a greeting ("greeting") or the avatar and filter chips ("chips"). */
+        val homeHeader: String = "greeting",
+        /** Tab headers with a settings button ("settings") or the account's initial on the left that opens settings ("initial"). */
+        val avatar: String = "settings",
+        /** Search's field in the theme's colours ("filled") or light, dark text on white ("light"). */
+        val searchField: String = "filled",
+        /** The player's play button in the theme's primary colour ("accent") or light, a dark icon on white ("light"). */
+        val playButton: String = "accent",
+        /** The player's like and more buttons in tonal circles ("tonal") or as plain icons ("plain"). */
+        val playerButtons: String = "tonal",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
@@ -73,6 +83,8 @@ data class ThemeSpec(
         val cardRows get() = rows == "cards"
         val coverAccent get() = accent == "cover"
         val bevelled get() = edges == "bevel"
+        val chipsHeader get() = homeHeader == "chips"
+        val initialAvatar get() = avatar == "initial"
     }
 
     /** The colours for dark or light; a theme with one look uses it whatever the system says. */
@@ -112,12 +124,17 @@ data class ThemeSpec(
             "settings" to setOf("flat", "groups"),
             "glow" to setOf("none", "cover", "accent", "wave"),
             "miniPlayer" to setOf("cover", "plain"),
-            "navBar" to setOf("container", "background"),
+            "navBar" to setOf("container", "background", "fade"),
             "cards" to setOf("plain", "filled"),
             "rows" to setOf("plain", "cards"),
             "glowMotion" to setOf("still", "drift"),
             "accent" to setOf("theme", "cover"),
             "edges" to setOf("flat", "bevel", "gloss"),
+            "homeHeader" to setOf("greeting", "chips"),
+            "avatar" to setOf("settings", "initial"),
+            "searchField" to setOf("filled", "light"),
+            "playButton" to setOf("accent", "light"),
+            "playerButtons" to setOf("tonal", "plain"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -198,6 +215,8 @@ data class ThemeSpec(
                     choice("cards", dl.cards), choice("rows", dl.rows),
                     l.optInt("glowStrength", dl.glowStrength).coerceIn(0, 100), choice("glowMotion", dl.glowMotion),
                     choice("accent", dl.accent), choice("edges", dl.edges),
+                    choice("homeHeader", dl.homeHeader), choice("avatar", dl.avatar), choice("searchField", dl.searchField),
+                    choice("playButton", dl.playButton), choice("playerButtons", dl.playerButtons),
                 ),
                 gradient = gradient,
             )
@@ -225,7 +244,9 @@ data class ThemeSpec(
                         .put("glow", t.layout.glow).put("miniPlayer", t.layout.miniPlayer).put("navBar", t.layout.navBar)
                         .put("cards", t.layout.cards).put("rows", t.layout.rows)
                         .put("glowStrength", t.layout.glowStrength).put("glowMotion", t.layout.glowMotion)
-                        .put("accent", t.layout.accent).put("edges", t.layout.edges),
+                        .put("accent", t.layout.accent).put("edges", t.layout.edges)
+                        .put("homeHeader", t.layout.homeHeader).put("avatar", t.layout.avatar).put("searchField", t.layout.searchField)
+                        .put("playButton", t.layout.playButton).put("playerButtons", t.layout.playerButtons),
                 )
                 .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)

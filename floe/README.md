@@ -87,7 +87,7 @@ installed and updated with [Gildroid Manager](../).
   the colours (dark and/or light), fonts, corners and a few layout choices (bar titles and
   buttons, grouped settings, a glow from the cover, the mini player, the tab bar). Built in:
   Floe Classic (Material You on Android 12+, a glacier blue otherwise; the default),
-  Nightglow and Wavelength. Import your own, or export the one in use. A crash report shows on the next
+  Nightglow, Wavelength and Encore. Import your own, or export the one in use. A crash report shows on the next
   launch after a crash; edge to edge.
 
 ## Building

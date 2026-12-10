@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,6 +115,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize()) {
         TabHeader("Search")
+        val light = LocalFloeStyle.current.layout.searchField == "light"
         TextField(
             query, { query = it },
             placeholder = { Text("Songs, albums or artists") },
@@ -125,13 +127,32 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
+            shape = if (light) MaterialTheme.shapes.small else RoundedCornerShape(12.dp),
+            // A light field is white with dark text, whatever the theme.
+            colors = if (light) {
+                TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedTextColor = Color(0xFF121212),
+                    unfocusedTextColor = Color(0xFF121212),
+                    focusedPlaceholderColor = Color(0xFF535353),
+                    unfocusedPlaceholderColor = Color(0xFF535353),
+                    focusedLeadingIconColor = Color(0xFF121212),
+                    unfocusedLeadingIconColor = Color(0xFF121212),
+                    focusedTrailingIconColor = Color(0xFF121212),
+                    unfocusedTrailingIconColor = Color(0xFF121212),
+                    cursorColor = Color(0xFF121212),
+                )
+            } else {
+                TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),

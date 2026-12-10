@@ -1,5 +1,6 @@
 package com.floe.app.ui.components
 
+import androidx.compose.foundation.clickable
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
@@ -292,5 +293,28 @@ fun Empty(title: String, body: String, modifier: Modifier = Modifier) {
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+/** The account's initial in a circle; tap it for Settings. */
+@Composable
+fun Avatar() {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val user = app.settings.server.value?.user.orEmpty()
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .size(34.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClick = nav::settings),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Text(
+            user.firstOrNull()?.uppercase() ?: "F",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
     }
 }

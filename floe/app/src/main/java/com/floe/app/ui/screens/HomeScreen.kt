@@ -2,6 +2,16 @@
 
 package com.floe.app.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.ui.components.Avatar
 import androidx.compose.ui.graphics.Brush
 import com.floe.app.ui.theme.hasGradient
 import com.floe.app.ui.theme.accentColors
@@ -129,8 +139,23 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             HomeData(recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await())
         }
     }
+    val layout = LocalFloeStyle.current.layout
+    // With a chips header, Home can show everything, just albums, or just playlists.
+    var filter by rememberSaveable { mutableStateOf(HomeFilter.ALL) }
+    val albums = filter != HomeFilter.PLAYLISTS
+    val lists = filter != HomeFilter.ALBUMS
     Column(modifier.fillMaxSize()) {
-        Row(
+        if (layout.chipsHeader) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Avatar()
+                Spacer(Modifier.width(4.dp))
+                HomeFilter.entries.forEach { f -> Pill(f.label, selected = filter == f) { filter = f } }
+            }
+        } else Row(
             Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -146,13 +171,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 fontWeight = TitleWeight,
                 modifier = Modifier.weight(1f),
             )
-            BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
+            if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", nav::settings)
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    item(key = "quick") {
+                    if (albums) item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
                             add(Tile("Liked songs", Icons.Rounded.Favorite, null) { playStarred(app) })
@@ -174,20 +199,25 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    if (filter == HomeFilter.ALL) item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     if (listOf(d.recent, d.newest, d.random).all { it.isEmpty() }) {
                         item { Empty("No music yet", "Your server has no albums yet, or it's still scanning. Pull down to check again.") }
                     }
-                    albumShelf("recent", "Jump back in", d.recent) { nav.albums(AlbumList.RECENT.type) }
-                    albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
-                    if (d.playlists.isNotEmpty()) {
+                    if (albums) albumShelf("recent", "Jump back in", d.recent) { nav.albums(AlbumList.RECENT.type) }
+                    if (albums) albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
+                    if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = 150.dp) }
                         }
                     }
-                    albumShelf("frequent", "Most played", d.frequent) { nav.albums(AlbumList.FREQUENT.type) }
-                    albumShelf("starred", "Starred albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
-                    albumShelf("random", "Discover", d.random) { nav.albums(AlbumList.RANDOM.type) }
+                    if (albums) {
+                        albumShelf("frequent", "Most played", d.frequent) { nav.albums(AlbumList.FREQUENT.type) }
+                        albumShelf("starred", "Starred albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
+                        albumShelf("random", "Discover", d.random) { nav.albums(AlbumList.RANDOM.type) }
+                    }
+                    if (!albums && d.playlists.isEmpty()) {
+                        item { Empty("No playlists yet", "Make one in Your Library.") }
+                    }
                     item { Spacer(Modifier.height(8.dp)) }
                 }
             }
@@ -199,5 +229,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: Strin
     if (albums.isEmpty()) return
     shelf(key, title, onShowAll) {
         items(albums, key = { it.id }) { AlbumCard(it, width = 150.dp) }
+    }
+}
+
+private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists") }
+
+/** A rounded filter chip: filled in the primary colour when chosen. */
+@Composable
+private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface)
     }
 }

@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.Avatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -95,28 +96,13 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     var grid by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
-    val user = app.settings.server.value?.user.orEmpty()
 
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .clickable(onClick = nav::settings),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    user.firstOrNull()?.uppercase() ?: "F",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            Avatar()
             Spacer(Modifier.width(12.dp))
             Text("Your Library", style = MaterialTheme.typography.headlineSmall, fontFamily = TitleFont, fontWeight = TitleWeight, modifier = Modifier.weight(1f))
             BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
