@@ -337,8 +337,8 @@ internal fun SelectionBar(count: Int, canRemove: Boolean, onRemove: () -> Unit, 
 internal fun NameDetailsSheet(
     playlist: com.floe.app.api.Playlist,
     onDismiss: () -> Unit,
-    onSave: (name: String, comment: String, public: Boolean) -> Unit,
     onDelete: () -> Unit,
+    onSave: (name: String, comment: String, public: Boolean) -> Unit,
 ) {
     val app = LocalFloe.current
     val context = androidx.compose.ui.platform.LocalContext.current

@@ -280,7 +280,7 @@ fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) = SavedInSheet(so
 @Composable
 fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null) {
     val nav = LocalNav.current
-    Column((if (width != null) modifier.width(width) else modifier).card { nav.album(album.id) }) {
+    Column((if (width != null) modifier.width(width) else modifier).card(onClick = { nav.album(album.id) })) {
         Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
         Text(

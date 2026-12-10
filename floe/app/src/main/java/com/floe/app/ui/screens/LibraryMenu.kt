@@ -178,7 +178,7 @@ internal fun rememberLibraryPress(
         }
 }
 
-private enum class Page { ADD_HERE, EDIT, DETAILS, DELETE, ADD_ELSEWHERE }
+private enum class MenuPage { ADD_HERE, EDIT, DETAILS, DELETE, ADD_ELSEWHERE }
 
 /**
  * What you can do with something in Your Library, from a long press: pin it, change a playlist of
@@ -194,7 +194,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var showSheet by remember { mutableStateOf(true) }
-    var page by remember { mutableStateOf<Page?>(null) }
+    var page by remember { mutableStateOf<MenuPage?>(null) }
     var songs by remember { mutableStateOf<List<Song>?>(null) }
     var loaded by remember { mutableStateOf(false) }
     val stars by app.stars.collectAsState()
@@ -226,7 +226,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
             if (page == null) onDismiss()
         }
     }
-    fun open(p: Page) = close { page = p }
+    fun open(p: MenuPage) = close { page = p }
     fun withSongs(action: (List<Song>) -> Unit) = close {
         app.scope.launch {
             val s = songs ?: load()
@@ -270,10 +270,10 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
                 if (mine) {
-                    SheetRow(Icons.Outlined.AddCircleOutline, "Add to this playlist") { open(Page.ADD_HERE) }
-                    SheetRow(Icons.Rounded.Reorder, "Edit playlist") { open(Page.EDIT) }
-                    SheetRow(Icons.Outlined.Edit, "Name & details") { open(Page.DETAILS) }
-                    SheetRow(Icons.Outlined.Delete, "Delete playlist") { open(Page.DELETE) }
+                    SheetRow(Icons.Outlined.AddCircleOutline, "Add to this playlist") { open(MenuPage.ADD_HERE) }
+                    SheetRow(Icons.Rounded.Reorder, "Edit playlist") { open(MenuPage.EDIT) }
+                    SheetRow(Icons.Outlined.Edit, "Name & details") { open(MenuPage.DETAILS) }
+                    SheetRow(Icons.Outlined.Delete, "Delete playlist") { open(MenuPage.DELETE) }
                 }
                 if (pinned != null) {
                     SheetRow(Icons.Outlined.PushPin, (if (pinned) "Unpin " else "Pin ") + item.type.noun) {
@@ -284,7 +284,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                     }
                 }
                 if (item.type != LibraryType.ARTIST) {
-                    SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(Page.ADD_ELSEWHERE) }
+                    SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(MenuPage.ADD_ELSEWHERE) }
                     SheetRow(Icons.AutoMirrored.Outlined.PlaylistPlay, "Play next") {
                         withSongs { s -> app.player.playNext(s); app.say("${plural(s.size, "song")} play next") }
                     }
@@ -329,15 +329,15 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
         }
     }
 
-    if ((page == Page.EDIT || page == Page.ADD_ELSEWHERE) && songs == null && loaded) {
+    if ((page == MenuPage.EDIT || page == MenuPage.ADD_ELSEWHERE) && songs == null && loaded) {
         LaunchedEffect(Unit) { app.say("Couldn't get its songs."); done() }
     }
     when (page) {
-        Page.ADD_HERE -> AddToThisPlaylistPage(item.id, songs.orEmpty().map { it.id }.toSet()) { added ->
+        MenuPage.ADD_HERE -> AddToThisPlaylistPage(item.id, songs.orEmpty().map { it.id }.toSet()) { added ->
             done()
             if (added) onChanged()
         }
-        Page.EDIT -> songs?.let { current ->
+        MenuPage.EDIT -> songs?.let { current ->
             EditPlaylistPage(current, onCancel = ::done) { newOrder ->
                 done()
                 val api = app.api ?: return@EditPlaylistPage
@@ -348,8 +348,8 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 }
             }
         }
-        Page.DETAILS -> if (playlist != null) {
-            NameDetailsSheet(playlist, onDismiss = ::done, onDelete = { page = Page.DELETE }) { name, comment, public ->
+        MenuPage.DETAILS -> if (playlist != null) {
+            NameDetailsSheet(playlist, onDismiss = ::done, onDelete = { page = MenuPage.DELETE }) { name, comment, public ->
                 done()
                 val api = app.api ?: return@NameDetailsSheet
                 app.scope.launch {
@@ -359,7 +359,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 }
             }
         }
-        Page.DELETE -> AlertDialog(
+        MenuPage.DELETE -> AlertDialog(
             onDismissRequest = ::done,
             title = { Text("Delete ${item.title}?") },
             text = { Text("The playlist goes from the server. The songs in it stay.") },
@@ -380,7 +380,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
             },
             dismissButton = { TextButton(onClick = ::done) { Text("Cancel") } },
         )
-        Page.ADD_ELSEWHERE -> songs?.let { AddToPlaylistDialog(it, onDone = ::done) }
+        MenuPage.ADD_ELSEWHERE -> songs?.let { AddToPlaylistDialog(it, onDone = ::done) }
         null -> {}
     }
 }
