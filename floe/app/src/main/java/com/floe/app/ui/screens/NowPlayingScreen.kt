@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.graphics.Color
@@ -346,7 +348,29 @@ internal fun SyncedLines(lyrics: Lyrics) {
     LaunchedEffect(current) {
         if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
-    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(vertical = 24.dp)) {
+    // The lines fade out toward the bottom edge (and a little at the top) rather than being cut off.
+    val fadeTop = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    val fadeBottom = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    LazyColumn(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val h = size.height
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        (fadeTop / h).coerceIn(0f, 0.5f) to Color.Black,
+                        (1f - fadeBottom / h).coerceIn(0.5f, 1f) to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
+        state = list,
+        contentPadding = PaddingValues(top = 24.dp, bottom = 72.dp),
+    ) {
         itemsIndexed(lyrics.lines) { i, line ->
             val on = !lyrics.synced || i == current
             val past = lyrics.synced && i < current
