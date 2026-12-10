@@ -148,15 +148,34 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                 ) {
                     Cover(song.coverArt, if (deep) 40.dp else 42.dp, shape = RoundedCornerShape(if (deep) 4.dp else 6.dp))
                     Spacer(Modifier.width(10.dp))
+                    val output = com.floe.app.player.rememberOutputDevice()
                     Column(Modifier.weight(1f)) {
-                        Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            state.error ?: song.artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (state.error != null) MaterialTheme.colorScheme.error else content.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (output.isPhone || state.error != null) {
+                            Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                state.error ?: song.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (state.error != null) MaterialTheme.colorScheme.error else content.copy(alpha = 0.75f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            // Playing on headphones, a car or a speaker: the song and artist on one line, and where under it.
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(song.title) }
+                                    withStyle(androidx.compose.ui.text.SpanStyle(color = content.copy(alpha = 0.75f))) { append(" • " + song.artist) }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(com.floe.app.ui.screens.outputIcon(output), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(output.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
                         Icon(

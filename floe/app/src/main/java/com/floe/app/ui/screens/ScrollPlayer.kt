@@ -100,6 +100,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -147,8 +150,9 @@ internal fun ScrollPlayer() {
     val song = state.current
     var menu by remember { mutableStateOf(false) }
     var sleepDialog by remember { mutableStateOf(false) }
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
-    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    // Each time the player opens it starts at the top, not where it was left.
+    var lyricsOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(song == null) { if (song == null) nav.back() }
     if (song == null) return
@@ -167,7 +171,7 @@ internal fun ScrollPlayer() {
     val scope = rememberCoroutineScope()
     var pulled by remember { mutableFloatStateOf(0f) }
     val closeAt = with(density) { 140.dp.toPx() }
-    val scroll = rememberScrollState()
+    val scroll = remember { androidx.compose.foundation.ScrollState(0) }
     val pull = remember(scroll) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -240,10 +244,22 @@ internal fun ScrollPlayer() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (!showOutputSwitcher(context)) app.say("This phone has no panel for choosing where it plays") }) {
-                        Icon(Icons.Rounded.SpeakerGroup, contentDescription = "Choose where it plays", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    val output = com.floe.app.player.rememberOutputDevice()
+                    Row(
+                        Modifier.weight(1f).clip(CircleShape).clickable { if (!showOutputSwitcher(context)) app.say("This phone has no panel for choosing where it plays") }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            outputIcon(output),
+                            contentDescription = "Playing on ${output.name}. Choose where it plays",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        if (!output.isPhone) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(output.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = { queueOpen = true }) {
                         Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue")
                     }
@@ -743,4 +759,12 @@ private fun RowScope.SheetToggle(label: String, icon: ImageVector, on: Boolean, 
         Icon(icon, contentDescription = null, tint = tint)
         Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
     }
+}
+
+/** The icon for where the music is coming out. */
+internal fun outputIcon(output: com.floe.app.player.OutputDevice): ImageVector = when (output.kind) {
+    com.floe.app.player.OutputDevice.Kind.PHONE -> Icons.Rounded.SpeakerGroup
+    com.floe.app.player.OutputDevice.Kind.HEADPHONES -> Icons.Rounded.Headphones
+    com.floe.app.player.OutputDevice.Kind.CAR -> Icons.Rounded.DirectionsCar
+    com.floe.app.player.OutputDevice.Kind.SPEAKER -> Icons.Rounded.Speaker
 }
