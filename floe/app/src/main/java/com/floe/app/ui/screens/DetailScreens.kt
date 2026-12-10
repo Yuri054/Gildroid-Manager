@@ -944,7 +944,9 @@ fun PlaylistScreen(id: String) {
         val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
         val source = PlaySource("Playlist", playlist.name)
-        ScrollPage(playlist.name, coverArt = playlist.coverArt) {
+        // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
+        // in, as on album pages.
+        ScrollPage(playlist.name, coverArt = playlist.coverArt, barActions = { if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the playlist") { menu = true } }) {
             item(key = "header") {
                 CollectionHeader(
                     playlist.coverArt, playlist.name,
@@ -960,12 +962,17 @@ fun PlaylistScreen(id: String) {
                             }
                         }
                     }) else null,
-                    owner = if (find) playlist.owner.ifEmpty { app.settings.server.value?.user } else null,
                 )
             }
             item(key = "actions") {
                 Actions(app, songs, source, leading = {
-                    IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
+                    if (find) {
+                        // As on Spotify: the cover as a small card where the menu was.
+                        Spacer(Modifier.width(8.dp))
+                        PreviewStack(playlist.coverArt)
+                    } else {
+                        IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
+                    }
                     if (!find) IconButton(onClick = { sortSheet = true }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.Sort,
