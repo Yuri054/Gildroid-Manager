@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -187,6 +188,13 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean) {
             val starredCount = starred?.songs?.size ?: 0
             EntryGrid(grid) {
                 if (kind == null) {
+                    item(key = "stats") {
+                        if (grid) {
+                            CoverCard("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, null, it, shape = MaterialTheme.shapes.medium) }
+                        } else {
+                            LibraryRow("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, 56.dp) }
+                        }
+                    }
                     item(key = "starred-songs") {
                         val subtitle = "Playlist · ${plural(starredCount, "song")}"
                         if (grid) {

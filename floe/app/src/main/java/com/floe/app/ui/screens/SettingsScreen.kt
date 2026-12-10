@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
@@ -94,6 +96,7 @@ fun SettingsScreen() {
     val coverProgress by app.covers.progress.collectAsState()
     val geminiModel by settings.geminiModel.collectAsState()
     val lyricsOnline by settings.lyricsOnline.collectAsState()
+    val keepStats by settings.keepStats.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
     var cacheChanged by remember { mutableStateOf(false) }
@@ -141,6 +144,21 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
                 trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
                 modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
+            )
+
+            SectionHeader("Listening stats")
+            ListItem(
+                headlineContent = { Text("Keep listening stats") },
+                supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                trailingContent = { Switch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
+                modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
+            )
+            ListItem(
+                headlineContent = { Text("Clear listening history") },
+                supportingContent = { Text("Empties Your stats and every Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "clear-stats" },
             )
 
             SectionHeader("Vibe mix")
@@ -257,6 +275,10 @@ fun SettingsScreen() {
             dialog = null
         }
         "theme" -> Choice("Theme", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
+        "clear-stats" -> Confirm("Clear listening history?", "Your stats and every Floe Rewind start again from nothing. Your server's play counts stay.", "Clear", onDismiss = { dialog = null }) {
+            scope.launch { withContext(Dispatchers.IO) { runCatching { app.plays.clear() } } }
+            dialog = null
+        }
         "clear" -> Confirm("Clear what's kept?", "Songs you've played, and saved covers, will come from the server again.", "Clear", onDismiss = { dialog = null }) {
             app.covers.forget()
             app.responses.clear()

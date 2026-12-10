@@ -62,6 +62,10 @@ interface Nav {
     /** Pick a cover for an album ([kind] "album") or a photo for an artist ("artist"). */
     fun artwork(kind: String, id: String)
     fun vibe()
+    /** What you've listened to. */
+    fun stats()
+    /** Floe Rewind for [period]: "2026" or "2026-11". */
+    fun rewind(period: String)
     fun nowPlaying()
     fun queue()
     fun settings()

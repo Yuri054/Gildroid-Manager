@@ -102,6 +102,10 @@ tap_text "Your Library"; sleep 3; shot library
 tap_text "Liked songs"; sleep 3
 expect "Shuffle" "The starred songs page didn't open"
 adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Your stats"; sleep 3
+expect "This month" "Your stats didn't open"
+shot stats
+adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Artists"; sleep 2
 expect "Test Artist" "The artist isn't in the library"
 tap_text "Test Artist"; sleep 3
@@ -151,7 +155,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library artist artwork browse genre search settings; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

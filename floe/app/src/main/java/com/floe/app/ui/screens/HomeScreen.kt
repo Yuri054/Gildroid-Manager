@@ -152,6 +152,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     if (listOf(d.recent, d.newest, d.random).all { it.isEmpty() }) {
                         item { Empty("No music yet", "Your server has no albums yet, or it's still scanning. Pull down to check again.") }
                     }

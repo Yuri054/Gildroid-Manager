@@ -39,6 +39,9 @@ class ScrobbleTracker(private val clock: () -> Long) {
 
     fun threshold(): Long = if (durationMs <= 0) 4 * 60_000L else minOf(durationMs / 2, 4 * 60_000L)
 
+    /** Whether what's played so far counts as a listen (for stats): the scrobble mark, or half of a very short song. */
+    fun counts(): Boolean = if (durationMs in 1..30_000) playedMs() >= durationMs / 2 else playedMs() >= threshold()
+
     /** The song to submit, the first time it passes the mark; otherwise null. */
     fun due(): String? {
         val id = songId ?: return null

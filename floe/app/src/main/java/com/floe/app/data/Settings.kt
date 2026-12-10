@@ -103,6 +103,11 @@ class Settings(context: Context) {
     val saveCovers: StateFlow<Boolean> = _saveCovers.asStateFlow()
     fun setSaveCovers(on: Boolean) { prefs.edit().putBoolean("save_covers", on).apply(); _saveCovers.value = on }
 
+    private val _keepStats = MutableStateFlow(prefs.getBoolean("keep_stats", true))
+    /** Keep a log of what's played, on the phone, for Stats and Floe Rewind. */
+    val keepStats: StateFlow<Boolean> = _keepStats.asStateFlow()
+    fun setKeepStats(on: Boolean) { prefs.edit().putBoolean("keep_stats", on).apply(); _keepStats.value = on }
+
     private val _lyricsOnline = MutableStateFlow(prefs.getBoolean("lyrics_online", true))
     /** When the server has no lyrics for a song, look on LRCLIB (sends the artist, title, album and length). */
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()

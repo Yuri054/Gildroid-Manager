@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 
 /**
@@ -40,12 +41,22 @@ import kotlinx.coroutines.launch
  * headphone controls that come with a media session. Streams from the server through
  * the cache, tells the server what's playing, and keeps the queue for next time.
  */
+/** Play log writes, one at a time and in order, off the main thread. */
+private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val app get() = application as FloeApp
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private val scrobbles = ScrobbleTracker { android.os.SystemClock.elapsedRealtime() }
+
+    // The listen going on, for the play log: written as it goes, so a crash loses little.
+    private var logSong: com.floe.app.api.Song? = null
+    private var logStarted = 0L
+    private var logSession = 0L
+    /** Rows of listens still being written to, by session; only touched on [logWriter]. */
+    private val logRows = HashMap<Long, Long>()
 
     override fun onCreate() {
         super.onCreate()
@@ -135,14 +146,18 @@ class PlaybackService : MediaSessionService() {
             val player = session?.player ?: return
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
-            scrobbles.start(song.id, song.duration, System.currentTimeMillis(), player.isPlaying)
+            logListen(finished = true)
+            logSong = song
+            logStarted = System.currentTimeMillis()
+            logSession++
+            scrobbles.start(song.id, song.duration, logStarted, player.isPlaying)
             if (player.playWhenReady) nowPlaying(song.id)
             saveQueue()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             scrobbles.setPlaying(isPlaying)
-            if (!isPlaying) saveQueue()
+            if (!isPlaying) { saveQueue(); logListen() }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -159,9 +174,24 @@ class PlaybackService : MediaSessionService() {
         private var n = 0
         override fun run() {
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
-            if (++n % 6 == 0 && session?.player?.isPlaying == true) saveQueue()
+            if (++n % 6 == 0 && session?.player?.isPlaying == true) { saveQueue(); logListen() }
             handler.postDelayed(this, 5_000)
         }
+    }
+
+    /** Writes the listen going on to the play log (over its row, if it has one); [finished] lets the row go. */
+    private fun logListen(finished: Boolean = false) {
+        val song = logSong ?: return
+        val session = logSession
+        val listened = scrobbles.playedMs()
+        if (app.settings.keepStats.value && listened >= 2_000) {
+            val play = com.floe.app.data.Play(
+                song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.genre,
+                song.duration, logStarted, listened, scrobbles.counts(),
+            )
+            app.scope.launch(logWriter) { runCatching { logRows[session] = app.plays.save(play, logRows[session]) } }
+        }
+        if (finished) app.scope.launch(logWriter) { logRows.remove(session) }
     }
 
     private fun nowPlaying(id: String) {
@@ -202,6 +232,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         saveQueue(now = true)
+        logListen(finished = true)
+        logSong = null
         session?.run {
             player.removeListener(listener)
             player.release()

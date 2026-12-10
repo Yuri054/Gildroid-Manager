@@ -74,6 +74,8 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.MiniPlayer
 import com.floe.app.ui.components.Nav
 import com.floe.app.ui.screens.AlbumScreen
+import com.floe.app.ui.screens.RewindScreen
+import com.floe.app.ui.screens.StatsScreen
 import com.floe.app.ui.screens.AlbumsScreen
 import com.floe.app.ui.screens.ArtistScreen
 import com.floe.app.ui.screens.HomeScreen
@@ -178,6 +180,8 @@ private const val ROUTE_GENRE = "genre/"
 private const val ROUTE_STARRED = "starred"
 private const val ROUTE_VIBE = "vibe"
 private const val ROUTE_ARTWORK = "artwork/"
+private const val ROUTE_STATS = "stats"
+private const val ROUTE_REWIND = "rewind/"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
@@ -211,6 +215,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun genre(name: String) = goTo(ROUTE_GENRE + name)
             override fun starredSongs() = goTo(ROUTE_STARRED)
             override fun vibe() = goTo(ROUTE_VIBE)
+            override fun stats() = goTo(ROUTE_STATS)
+            override fun rewind(period: String) = goTo(ROUTE_REWIND + period)
             override fun artwork(kind: String, id: String) = goTo("$ROUTE_ARTWORK$kind/$id")
             override fun nowPlaying() = goTo(ROUTE_NOW)
             override fun queue() = goTo(ROUTE_QUEUE)
@@ -228,7 +234,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     BackHandler(enabled = stack.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
 
     val route = stack.last()
-    val full = route == ROUTE_NOW
+    val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND)
     CompositionLocalProvider(LocalNav provides nav) {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
@@ -278,13 +284,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             ) { r ->
                 stateHolder.SaveableStateProvider(r) {
                     val pad = Modifier.padding(bottom = outer.calculateBottomPadding())
-                    Column(if (r == ROUTE_NOW) Modifier.fillMaxSize() else pad.fillMaxSize()) {
+                    Column(if (r == ROUTE_NOW || r.startsWith(ROUTE_REWIND)) Modifier.fillMaxSize() else pad.fillMaxSize()) {
                         when {
                             r == ROUTE_NOW -> NowPlayingScreen()
                             r == ROUTE_QUEUE -> QueueScreen()
                             r == ROUTE_SETTINGS -> SettingsScreen()
                             r == ROUTE_STARRED -> StarredSongsScreen()
                             r == ROUTE_VIBE -> VibeScreen()
+                            r == ROUTE_STATS -> StatsScreen()
+                            r.startsWith(ROUTE_REWIND) -> RewindScreen(r.removePrefix(ROUTE_REWIND))
                             r.startsWith(ROUTE_ARTWORK) -> r.removePrefix(ROUTE_ARTWORK).let { ArtworkScreen(it.substringBefore('/'), it.substringAfter('/')) }
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))

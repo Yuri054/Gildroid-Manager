@@ -70,6 +70,13 @@ installed and updated with [Gildroid Manager](../).
 - **Scrobbling** (`player/ScrobbleTracker.kt`): "now playing" when a song starts, and a
   listen once it has played half its length or four minutes, as Last.fm counts them, for
   the server's play counts, Recently played and Last.fm. Can be turned off.
+- **Your stats and Floe Rewind** (`data/PlayLog.kt`, `data/Stats.kt`, `ui/screens/StatsScreen.kt`,
+  `ui/screens/RewindScreen.kt`): every listen is logged on the phone (SQLite, kept on sign-out).
+  Your stats (Library) shows top artists, songs, albums and genres, hours, streaks and when you
+  listen, for 7 days, a month, a year or all time. Floe Rewind recaps each month and year with
+  10+ plays as swipeable pages you can share as pictures, play or save as a playlist; Home shows
+  the newest one early in the month (and in December and January for the year). Settings can
+  turn logging off or clear it.
 - **The queue is kept** (`data/QueueStore.kt`) and comes back paused where you were; play
   on headphones after Floe was closed picks it up too.
 - Material You colours on Android 12+ (a glacier blue otherwise), light and dark, a crash
