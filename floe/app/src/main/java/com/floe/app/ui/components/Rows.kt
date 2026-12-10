@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
@@ -34,7 +36,6 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
@@ -111,7 +112,7 @@ fun SongRow(
         if (number != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) {
-                    Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = playingColour, modifier = Modifier.size(20.dp))
+                    PlayingBars(playerState.playing, playingColour, Modifier.size(16.dp))
                 } else {
                     Text("$number", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -120,18 +121,25 @@ fun SongRow(
             Cover(song.coverArt, 48.dp, shape = MaterialTheme.shapes.small)
             Spacer(Modifier.width(14.dp))
         } else if (isCurrent) {
-            Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = playingColour, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            PlayingBars(playerState.playing, playingColour, Modifier.size(16.dp))
+            Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) playingColour else MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else null,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Beside a cover, the bouncing bars sit just before the title.
+                if (isCurrent && showCover && number == null) {
+                    PlayingBars(playerState.playing, playingColour, Modifier.size(12.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isCurrent) playingColour else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val sub = if (showAlbum && song.album.isNotEmpty()) "${song.artist} · ${song.album}" else song.artist
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isStarred) {
@@ -347,4 +355,43 @@ fun ActionRow(modifier: Modifier = Modifier, content: @Composable RowScope.() ->
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
+}
+
+/**
+ * Three bars bouncing like a level meter, for the song that's playing; they settle low and
+ * still while it's paused.
+ */
+@Composable
+fun PlayingBars(playing: Boolean, colour: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val bounce = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
+    // Each bar on its own beat, so they never move together.
+    val beats = listOf(
+        listOf(0.35f, 1f, 0.55f, 0.85f, 0.35f) to 900,
+        listOf(0.9f, 0.4f, 1f, 0.3f, 0.9f) to 760,
+        listOf(0.5f, 0.8f, 0.3f, 1f, 0.5f) to 1040,
+    )
+    val live = beats.map { (steps, ms) ->
+        bounce.animateFloat(
+            initialValue = steps.first(),
+            targetValue = steps.last(),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.keyframes {
+                    durationMillis = ms
+                    steps.forEachIndexed { i, v -> v at (ms * i / (steps.size - 1)) }
+                },
+            ),
+            label = "bar",
+        )
+    }
+    val rest = listOf(0.35f, 0.6f, 0.45f)
+    // Pausing and playing ease between the still heights and the bouncing ones.
+    val motion by androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, label = "barsOn")
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = if (playing) "Playing" else "Paused" }) {
+        val gap = size.width * 0.16f
+        val w = (size.width - gap * 2) / 3
+        for (i in 0 until 3) {
+            val h = size.height * (rest[i] + (live[i].value - rest[i]) * motion)
+            drawRect(colour, topLeft = androidx.compose.ui.geometry.Offset(i * (w + gap), size.height - h), size = androidx.compose.ui.geometry.Size(w, h))
+        }
+    }
 }
