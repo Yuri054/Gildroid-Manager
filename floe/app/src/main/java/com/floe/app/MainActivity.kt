@@ -16,6 +16,7 @@ import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.NavigationBarItemDefaults
+import com.floe.app.ui.components.FloeIcons
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -203,10 +204,14 @@ private const val ROUTE_ARTWORK = "artwork/"
 private const val ROUTE_STATS = "stats"
 private const val ROUTE_REWIND = "rewind/"
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    SEARCH(ROUTE_SEARCH, "Search", Icons.Outlined.Search, Icons.Filled.Search),
-    LIBRARY(ROUTE_LIBRARY, "Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
+/** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
+private enum class Tab(
+    val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector,
+    val lineIcon: ImageVector, val lineSelectedIcon: ImageVector,
+) {
+    HOME(ROUTE_HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home, FloeIcons.Home, FloeIcons.HomeFilled),
+    SEARCH(ROUTE_SEARCH, "Search", Icons.Outlined.Search, Icons.Filled.Search, FloeIcons.Search, FloeIcons.SearchBold),
+    LIBRARY(ROUTE_LIBRARY, "Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic, FloeIcons.Library, FloeIcons.LibraryFilled),
 }
 
 @Composable
@@ -288,7 +293,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
                                     ) {
-                                        Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(27.dp))
+                                        Icon(if (selected) tab.lineSelectedIcon else tab.lineIcon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
                                         Spacer(Modifier.height(3.dp))
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }

@@ -37,4 +37,60 @@ object FloeIcons {
             }
         }.build()
     }
+
+    /** A house with a doorway, as an outline; [filled] fills it in, leaving the doorway open. */
+    private fun house(name: String, filled: Boolean): ImageVector {
+        val ink = SolidColor(Color.Black)
+        return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                fill = if (filled) ink else null,
+                stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round,
+            ) {
+                moveTo(3.5f, 10f); lineTo(12f, 3f); lineTo(20.5f, 10f)
+                lineTo(20.5f, 21f); lineTo(14.5f, 21f); lineTo(14.5f, 15f)
+                lineTo(9.5f, 15f); lineTo(9.5f, 21f); lineTo(3.5f, 21f); close()
+            }
+        }.build()
+    }
+
+    /** A magnifier filling the square, centred; [bold] for the chosen tab. */
+    private fun lens(name: String, bold: Boolean): ImageVector {
+        val ink = SolidColor(Color.Black)
+        val w = if (bold) 3f else 2.2f
+        return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = w) {
+                moveTo(17.5f, 10.5f)
+                arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 3.5f, 10.5f)
+                arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 17.5f, 10.5f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = w, strokeLineCap = StrokeCap.Round) {
+                moveTo(15.6f, 15.6f); lineTo(20.8f, 20.8f)
+            }
+        }.build()
+    }
+
+    /** Books on a shelf: two upright spines and one leaning on them; [filled] fills the leaning one. */
+    private fun books(name: String, filled: Boolean): ImageVector {
+        val ink = SolidColor(Color.Black)
+        return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(4f, 3.5f); lineTo(4f, 20.5f)
+                moveTo(8.8f, 3.5f); lineTo(8.8f, 20.5f)
+            }
+            path(
+                fill = if (filled) ink else null,
+                stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(13f, 4.2f); lineTo(16.4f, 3.4f); lineTo(20.6f, 19.6f); lineTo(17.2f, 20.5f); close()
+            }
+        }.build()
+    }
+
+    val Home: ImageVector by lazy { house("Home", false) }
+    val HomeFilled: ImageVector by lazy { house("HomeFilled", true) }
+    val Search: ImageVector by lazy { lens("Search", false) }
+    val SearchBold: ImageVector by lazy { lens("SearchBold", true) }
+    val Library: ImageVector by lazy { books("Library", false) }
+    val LibraryFilled: ImageVector by lazy { books("LibraryFilled", true) }
 }
