@@ -335,7 +335,7 @@ private fun TopRow(kind: String?, name: String?, sleep: String?, onClose: () -> 
             }
             if (sleep != null) Text(sleep, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
         }
-        IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for this song") }
+        IconButton(onClick = onMore) { com.floe.app.ui.components.MoreDots("More for this song") }
     }
 }
 

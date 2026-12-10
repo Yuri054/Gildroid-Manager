@@ -40,6 +40,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -153,6 +156,7 @@ fun quickTileHeight(): androidx.compose.ui.unit.Dp = when {
 fun PlayFab(onClick: () -> Unit, playing: Boolean = false, enabled: Boolean = true) {
     val gradient = hasGradient
     val colors = accentColors(emptyList())
+    val size = playFabSize()
     FilledIconButton(
         onClick = onClick,
         enabled = enabled,
@@ -160,12 +164,12 @@ fun PlayFab(onClick: () -> Unit, playing: Boolean = false, enabled: Boolean = tr
         // With a gradient, the button is the gradient, glowing a little in its colours.
         modifier = if (gradient) {
             Modifier
-                .size(56.dp)
+                .size(size)
                 .shadow(14.dp, CircleShape, ambientColor = colors.first(), spotColor = colors.last())
                 .clip(CircleShape)
                 .background(Brush.linearGradient(colors))
         } else {
-            Modifier.size(56.dp)
+            Modifier.size(size)
         },
         colors = if (gradient) {
             IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = contentOnColours(colors))
@@ -362,4 +366,30 @@ private fun PinMark() {
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(end = 4.dp).size(14.dp).graphicsLayer { rotationZ = 45f },
     )
+}
+
+/** The play button's size: Encore's is a little smaller, as on Spotify. */
+@Composable
+fun playFabSize(): Dp = if (LocalFloeStyle.current.layout.listHeader == "find") 48.dp else 56.dp
+
+/**
+ * The "more" button's three dots. Encore draws them small and spaced out, as on Spotify; other
+ * themes use the usual icon.
+ */
+@Composable
+fun MoreDots(contentDescription: String?) {
+    if (LocalFloeStyle.current.layout.listHeader != "find") {
+        Icon(androidx.compose.material.icons.Icons.Rounded.MoreVert, contentDescription = contentDescription)
+        return
+    }
+    val colour = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.Canvas(
+        Modifier.size(24.dp).then(
+            if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier,
+        ),
+    ) {
+        val radius = 1.4.dp.toPx()
+        val gap = 7.6.dp.toPx()
+        for (i in -1..1) drawCircle(colour, radius, center.copy(y = center.y + i * gap))
+    }
 }

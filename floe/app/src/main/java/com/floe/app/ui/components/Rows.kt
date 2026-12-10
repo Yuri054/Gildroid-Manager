@@ -160,7 +160,7 @@ fun SongRow(
         // Saved songs carry a filled tick by the menu; it opens where the song is saved.
         if (showSaved && saved) SavedTick(song.title) { savedIn = true }
         IconButton(onClick = { menu = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}")
+            com.floe.app.ui.components.MoreDots("More for ${song.title}")
         }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, extraActions = extraActions, onDismiss = { menu = false })

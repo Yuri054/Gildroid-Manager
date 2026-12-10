@@ -197,7 +197,7 @@ private fun MovingPage(
     val barBottom = statusTop + with(density) { BarHeightSlim.toPx() }
     val fadeFrom = with(density) { 110.dp.toPx() }
     val fadeOver = with(density) { 50.dp.toPx() }
-    val fabSize = with(density) { 56.dp.toPx() }
+    val fabSize = with(density) { com.floe.app.ui.components.playFabSize().toPx() }
     // Docked, the button sits across the bar's lower edge, a little smaller.
     val dockAt = barBottom
     val shrinkOver = with(density) { 48.dp.toPx() }
@@ -455,7 +455,7 @@ private fun Actions(
                 dock.enabled = enabled
                 dock.play = play
             }
-            Spacer(Modifier.size(56.dp))
+            Spacer(Modifier.size(com.floe.app.ui.components.playFabSize()))
         } else {
             PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
         }
@@ -517,7 +517,7 @@ fun AlbumScreen(id: String) {
                     } else {
                         StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
                     }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the album") }
+                    IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
                 })
             }
             var lastDisc: Int? = null
@@ -600,7 +600,7 @@ fun ArtistScreen(id: String) {
         // The artist's menu: in the bar on a moving page, or beside the star.
         val artistMenu: @Composable () -> Unit = {
             Box {
-                IconButton(onClick = { photoMenu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the artist") }
+                IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
                     DropdownMenuItem(
                         text = { Text("Change the photo") },
@@ -780,7 +780,7 @@ private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, on
             )
         }
         if (liked) com.floe.app.ui.components.PlusCheck(true, size = 18.dp, contentDescription = "Liked")
-        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${song.title}") }
+        IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}") }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
 }
@@ -922,7 +922,7 @@ fun PlaylistScreen(id: String) {
             }
             item(key = "actions") {
                 Actions(app, songs, source, leading = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More for the playlist") }
+                    IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
                     if (!find) IconButton(onClick = { sortSheet = true }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.Sort,
