@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -108,10 +109,20 @@ fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Floa
 /** The slim bar's height. */
 val BarHeightSlim = 56.dp
 
+/** Whether bar buttons sit in dark see-through circles, as over a cover on Spotify's pages. */
+val LocalBarScrim = androidx.compose.runtime.compositionLocalOf { false }
+
 /** A bar's button: a plain icon, or in a filled circle when the theme asks for that. */
 @Composable
 fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    if (LocalFloeStyle.current.layout.circleButtons) {
+    if (LocalBarScrim.current) {
+        // 40dp across, 16dp in from the edge, measured against Spotify.
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = Color.White),
+            modifier = Modifier.padding(horizontal = 12.dp).size(40.dp),
+        ) { Icon(icon, contentDescription = description) }
+    } else if (LocalFloeStyle.current.layout.circleButtons) {
         FilledIconButton(
             onClick = onClick,
             colors = IconButtonDefaults.filledIconButtonColors(

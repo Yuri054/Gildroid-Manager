@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.floe.app.api.Album
 import com.floe.app.api.Artist
 import com.floe.app.api.Playlist
@@ -151,9 +152,10 @@ fun SongRow(
             // Encore, as on Spotify, names only the artist under a song.
             val withAlbum = showAlbum && song.album.isNotEmpty() && LocalFloeStyle.current.layout.listHeader != "find"
             val sub = if (withAlbum) "${song.artist} · ${song.album}" else song.artist
+            // Encore, as on Spotify: the artist alone, a little larger (13sp).
             Text(
-                listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
+                if (encore) sub else listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                style = if (encore) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

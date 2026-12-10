@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -236,7 +237,9 @@ private fun MovingPage(
                 .graphicsLayer { alpha = filled }
                 .background(barColour),
         )
-        BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = barActions)
+        CompositionLocalProvider(com.floe.app.ui.components.LocalBarScrim provides true) {
+            BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = barActions)
+        }
         val source = dockedPlay.source.takeIf { dock }
         if (source != null) {
             val playing = playingFrom(source)
@@ -283,7 +286,11 @@ private fun CollectionHeader(
         scroll.firstVisibleItemIndex == 0 -> scroll.firstVisibleItemScrollOffset.toFloat()
         else -> 100_000f
     }
-    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = 64.dp)) {
+    // Encore, measured against Spotify: with no find field, the cover starts just under the status
+    // bar, between the round back and menu buttons, and is 69% of the width.
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
+    val tight = encore && find == null
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
@@ -294,8 +301,8 @@ private fun CollectionHeader(
         }
         val coverModifier = Modifier
             .align(Alignment.CenterHorizontally)
-            .fillMaxWidth(0.62f)
-            .widthIn(max = 280.dp)
+            .fillMaxWidth(if (tight) 0.69f else 0.62f)
+            .widthIn(max = if (tight) 300.dp else 280.dp)
             .aspectRatio(1f)
             .then(
                 if (scroll == null) Modifier
@@ -311,7 +318,7 @@ private fun CollectionHeader(
                 },
             )
         if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (encore) 22.dp else 18.dp))
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
@@ -337,10 +344,16 @@ private fun CollectionHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (byCoverArt != null) {
-                    Cover(byCoverArt, 22.dp, shape = CircleShape)
+                    Cover(byCoverArt, if (encore) 20.dp else 22.dp, shape = CircleShape)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(by, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    by,
+                    style = if (encore) MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp) else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (encore) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         if (!owner.isNullOrEmpty()) {
@@ -355,9 +368,9 @@ private fun CollectionHeader(
         }
         Text(
             details,
-            style = MaterialTheme.typography.bodySmall,
+            style = if (encore) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(top = if (encore) 13.dp else 4.dp, start = 16.dp, end = 16.dp),
         )
     }
 }
@@ -429,7 +442,10 @@ private fun Actions(
     val shuffleOn = app.player.state.collectAsState().value.shuffle
     Row(
         // Encore, measured against Spotify: Play 14dp from the edge, shuffle's centre 50dp from Play's.
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = if (toggle) 14.dp else 16.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().then(
+            // Encore: a 40dp row, its buttons spilling over, so the songs start where Spotify's do.
+            if (toggle) Modifier.padding(start = 8.dp, end = 14.dp).height(40.dp) else Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
@@ -437,12 +453,16 @@ private fun Actions(
         if (toggle) {
             // Shuffle is a switch, as in the player: on, Play starts somewhere random and keeps shuffling.
             IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
-                    modifier = Modifier.size(28.dp),
-                    tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // Spotify's shuffle is a little bigger, with a dot under it while on.
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.Shuffle,
+                        contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
+                        modifier = Modifier.size(33.dp),
+                        tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (shuffleOn) Box(Modifier.align(Alignment.BottomCenter).offset(y = 9.dp).size(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                }
             }
         } else IconButton(onClick = { play(true) }, enabled = enabled) {
             Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
@@ -496,11 +516,13 @@ fun AlbumScreen(id: String) {
         val songs = page.songs
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
-        ScrollPage(album.name, coverArt = album.coverArt) {
+        val encore = shuffleToggle()
+        // Encore: the album's menu sits in the bar, in a round button, as on Spotify.
+        ScrollPage(album.name, coverArt = album.coverArt, barActions = { if (encore) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the album") { menu = true } }) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
-                    listOfNotNull("Album", album.year?.toString()).joinToString(" · "),
+                    listOfNotNull("Album", album.year?.toString()).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
                     byCoverArt = album.artistId?.let { "ar-$it" },
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
@@ -509,16 +531,20 @@ fun AlbumScreen(id: String) {
             item(key = "actions") {
                 val isStarred = starred(album.id, album.starred)
                 Actions(app, songs, source, leading = {
-                    if (shuffleToggle()) {
-                        // Encore: a plus in a ring saves it to Your Library, and turns to a filled tick.
+                    if (encore) {
+                        // Encore, as on Spotify: the cover as a small card, then a plus in a ring that
+                        // saves it to Your Library and turns to a filled tick.
+                        Spacer(Modifier.width(8.dp))
+                        PreviewStack(album.coverArt)
+                        Spacer(Modifier.width(16.dp))
                         IconButton(onClick = {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
                             app.say(if (isStarred) "Removed from Your Library" else "Added to Your Library")
-                        }) { com.floe.app.ui.components.SaveToggle(isStarred, "Your Library") }
+                        }) { com.floe.app.ui.components.PlusCheck(isStarred, size = 22.dp, contentDescription = if (isStarred) "Remove from Your Library" else "Add to Your Library") }
                     } else {
                         StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
+                        IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
                     }
-                    IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
                 })
             }
             var lastDisc: Int? = null
@@ -651,8 +677,8 @@ fun ArtistScreen(id: String) {
                     leading = {
                         if (find) {
                             Spacer(Modifier.width(8.dp))
-                            Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.size(width = 30.dp, height = 40.dp), shape = RoundedCornerShape(4.dp))
-                            Spacer(Modifier.width(12.dp))
+                            PreviewStack(artist.coverArt ?: albums.firstOrNull()?.coverArt)
+                            Spacer(Modifier.width(16.dp))
                             FollowButton(isStarred) { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
                         } else {
                             StarButton(isStarred, "artist") { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
@@ -1363,5 +1389,26 @@ private fun ReleaseRow(album: Album, latest: Boolean, current: Boolean, modifier
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * The cover as a small upright card with another peeking out behind it, as at the start of
+ * Spotify's play row: 28 by 40dp with a light edge, 34dp across with the one behind.
+ */
+@Composable
+private fun PreviewStack(coverArt: String?) {
+    Box(Modifier.size(width = 34.dp, height = 40.dp)) {
+        Box(
+            Modifier.align(Alignment.CenterEnd).size(width = 10.dp, height = 34.dp)
+                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
+        )
+        Cover(
+            coverArt, null,
+            Modifier.size(width = 28.dp, height = 40.dp)
+                .border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), RoundedCornerShape(5.dp)),
+            shape = RoundedCornerShape(5.dp),
+        )
     }
 }
