@@ -117,6 +117,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     var lyricHits by remember { mutableStateOf<List<com.floe.app.data.LyricHit>>(emptyList()) }
     // Songs MusicBrainz knows that the server doesn't have.
     var worldSongs by remember { mutableStateOf<List<com.floe.app.api.WorldSong>>(emptyList()) }
+    var worldArtists by remember { mutableStateOf<List<com.floe.app.api.WorldArtist>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -146,19 +147,20 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(query) {
         val q = query.trim()
-        if (q.isEmpty()) { results = null; lyricHits = emptyList(); worldSongs = emptyList(); problem = null; return@LaunchedEffect }
+        if (q.isEmpty()) { results = null; lyricHits = emptyList(); worldSongs = emptyList(); worldArtists = emptyList(); problem = null; return@LaunchedEffect }
         delay(300)
         searching = true
         try {
             lyricHits = app.lyricsIndex.search(q)
             worldSongs = emptyList()
+            worldArtists = emptyList()
             results = app.api?.search(q)
             if (app.settings.searchWorld.value) {
                 // After the server's own, so they never hold those up; quietly nothing if it can't be reached.
                 val mine = results?.songs.orEmpty() + lyricHits.map { it.song }
-                worldSongs = runCatching { com.floe.app.api.MusicBrainz.songs(q) }.getOrDefault(emptyList())
-                    .filterNot { com.floe.app.api.MusicBrainz.onServer(it, mine) }
-                    .take(12)
+                val world = runCatching { com.floe.app.api.WorldSearch.search(q) }.getOrDefault(com.floe.app.api.WorldResults.NONE)
+                worldSongs = world.songs.filterNot { com.floe.app.api.MusicBrainz.onServer(it, mine) }.take(15)
+                worldArtists = world.artists.filterNot { com.floe.app.api.WorldSearch.onServer(it, results?.artists.orEmpty()) }.take(5)
             }
             problem = null
             // A search you stay on for a moment, that found something, is kept for next time.
@@ -239,7 +241,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
-            r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
+            r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() && worldArtists.isEmpty() -> Empty("Nothing found", "Nothing on your server matches “${query.trim()}”.")
             else -> {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -264,8 +266,9 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 item(key = "lyrics-h") { ResultsHeader("In the lyrics") }
                                 items(lyricHits.take(4), key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
                             }
-                            if (worldSongs.isNotEmpty()) {
+                            if (worldSongs.isNotEmpty() || worldArtists.isNotEmpty()) {
                                 item(key = "world-h") { ResultsHeader("Not on your server") }
+                                items(worldArtists.take(2), key = { "wa-" + it.id }) { WorldArtistRow(it) }
                                 items(worldSongs.take(5), key = { "w-" + it.id }) { WorldRow(it) }
                             }
                             if (r.artists.isNotEmpty()) {
@@ -290,16 +293,22 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 Cover(a.coverArt, 56.dp, shape = MaterialTheme.shapes.small)
                             }
                         }
-                        Filter.ARTISTS -> items(r.artists, key = { "ar-" + it.id }) { a ->
-                            com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }) {
-                                Cover(a.coverArt, 56.dp, shape = CircleShape)
+                        Filter.ARTISTS -> {
+                            items(r.artists, key = { "ar-" + it.id }) { a ->
+                                com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }) {
+                                    Cover(a.coverArt, 56.dp, shape = CircleShape)
+                                }
+                            }
+                            if (worldArtists.isNotEmpty()) {
+                                item(key = "world-ah") { ResultsHeader("Not on your server") }
+                                items(worldArtists, key = { "wa-" + it.id }) { WorldArtistRow(it) }
                             }
                         }
                     }
                     val empty = when (filter) {
                         Filter.SONGS -> r.songs.isEmpty() && worldSongs.isEmpty()
                         Filter.ALBUMS -> r.albums.isEmpty()
-                        Filter.ARTISTS -> r.artists.isEmpty()
+                        Filter.ARTISTS -> r.artists.isEmpty() && worldArtists.isEmpty()
                         Filter.LYRICS -> lyricHits.isEmpty()
                         Filter.ALL -> false
                     }
@@ -319,12 +328,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun WorldRow(song: com.floe.app.api.WorldSong) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    fun open() {
-        val q = song.lookup
-        val app = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:" + android.net.Uri.encode(q)))
-        val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com/search/" + android.net.Uri.encode(q)))
-        runCatching { context.startActivity(app) }.onFailure { runCatching { context.startActivity(web) } }
-    }
+    fun open() = openInSpotify(context, song.lookup)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = ::open).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -355,6 +359,55 @@ private fun WorldRow(song: com.floe.app.api.WorldSong) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open in Spotify", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** Opens a search for [q] in the Spotify app, or on Spotify's website without it. */
+private fun openInSpotify(context: android.content.Context, q: String) {
+    val app = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:" + android.net.Uri.encode(q)))
+    val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com/search/" + android.net.Uri.encode(q)))
+    runCatching { context.startActivity(app) }.onFailure { runCatching { context.startActivity(web) } }
+}
+
+/** An artist your server doesn't have: their photo, name and following, opening in Spotify. */
+@Composable
+private fun WorldArtistRow(artist: com.floe.app.api.WorldArtist) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun open() = openInSpotify(context, artist.name)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = ::open).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (artist.pictureUrl != null) {
+                coil.compose.AsyncImage(
+                    model = artist.pictureUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(artist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "Artist · " + fans(artist.fans),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        IconButton(onClick = ::open) {
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open in Spotify", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun fans(n: Int): String = when {
+    n >= 1_000_000 -> "%.1fM fans".format(n / 1_000_000.0).replace(".0M", "M")
+    n >= 1_000 -> "${n / 1_000}K fans"
+    else -> "$n fans"
 }
 
 /** A song found by its words: its cover, title and artist, and the line with the words in it. */

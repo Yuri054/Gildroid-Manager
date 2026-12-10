@@ -315,8 +315,8 @@ fun SettingsScreen() {
             SettingsGroup("Search") {
                 val world by settings.searchWorld.collectAsState()
                 ListItem(
-                    headlineContent = { Text("Songs beyond your server") },
-                    supportingContent = { Text("Search also looks on MusicBrainz and shows songs your server doesn't have, to open in Spotify. Sends what you search for to MusicBrainz") },
+                    headlineContent = { Text("Music beyond your server") },
+                    supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
                     leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                     trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
                     modifier = Modifier.clickable { settings.setSearchWorld(!world) },
