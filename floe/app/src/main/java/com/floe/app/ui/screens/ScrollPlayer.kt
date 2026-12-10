@@ -116,6 +116,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.floe.app.api.Artist
+import com.floe.app.api.LyricLine
 import com.floe.app.api.Lyrics
 import com.floe.app.api.Song
 import com.floe.app.api.StarKind
@@ -126,6 +127,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.SongSheet
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.rememberCoverColor
+import com.floe.app.ui.components.rememberProgress
 import com.floe.app.ui.components.starred
 import kotlinx.coroutines.launch
 
@@ -516,7 +518,8 @@ private fun LyricsCard(load: LyricsLoad, colour: Color, onOpen: () -> Unit) {
                 fontWeight = FontWeight.Bold,
             )
             else -> {
-                lines.take(4).forEach {
+                if (load.lyrics?.synced == true) LiveLines(lines)
+                else lines.take(4).forEach {
                     Text(it.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -529,6 +532,41 @@ private fun LyricsCard(load: LyricsLoad, colour: Color, onOpen: () -> Unit) {
                 ) {
                     Text("Show lyrics", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Four lines that follow the song, like the lyrics page: the line before, the one being sung
+ * in full white, and the two after, sliding up as each new line starts.
+ */
+@Composable
+private fun LiveLines(lines: List<LyricLine>) {
+    val app = LocalFloe.current
+    val progress = rememberProgress(app.player, everyMs = 200)
+    val current = lines.indexOfLast { (it.startMs ?: Long.MAX_VALUE) <= progress.positionMs }
+    val first = (current - 1).coerceIn(0, (lines.size - 4).coerceAtLeast(0))
+    AnimatedContent(
+        first,
+        transitionSpec = {
+            val up = targetState > initialState
+            (slideInVertically(tween(350)) { h -> if (up) h / 4 else -h / 4 } + fadeIn(tween(350))) togetherWith
+                (slideOutVertically(tween(350)) { h -> if (up) -h / 4 else h / 4 } + fadeOut(tween(200)))
+        },
+        label = "live lyrics",
+    ) { start ->
+        Column {
+            lines.subList(start, (start + 4).coerceAtMost(lines.size)).forEachIndexed { k, line ->
+                val i = start + k
+                val alpha by animateFloatAsState(if (i == current) 1f else if (i < current) 0.55f else 0.4f, tween(300), label = "line")
+                Text(
+                    line.text,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = alpha),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
             }
         }
     }
