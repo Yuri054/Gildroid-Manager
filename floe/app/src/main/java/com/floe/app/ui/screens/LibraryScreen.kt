@@ -8,6 +8,8 @@ import com.floe.app.ui.components.tabTitleStyle
 import com.floe.app.ui.components.isSource
 import com.floe.app.ui.components.Pill
 import com.floe.app.ui.components.LikedCover
+import com.floe.app.ui.components.NamePlaylistPage
+import com.floe.app.ui.components.nextPlaylistName
 import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.components.Avatar
 import androidx.compose.foundation.background
@@ -350,6 +352,21 @@ private fun NewPlaylistDialog(onDone: () -> Unit) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     var name by remember { mutableStateOf("") }
+    if (LocalFloeStyle.current.layout.initialAvatar) {
+        // A whole page for the name, with a numbered one ready to keep or type over.
+        var suggested by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) { suggested = nextPlaylistName(runCatching { app.api?.playlists().orEmpty() }.getOrDefault(emptyList())) }
+        NamePlaylistPage(suggested, onCancel = onDone) { n ->
+            val api = app.api
+            if (api != null) app.scope.launch {
+                runCatching { api.createPlaylist(n, emptyList()) }
+                    .onSuccess { id -> if (id != null) nav.playlist(id) else app.say("Made the playlist $n") }
+                    .onFailure { app.say(it.message ?: "Couldn't make the playlist") }
+            }
+            onDone()
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("New playlist") },

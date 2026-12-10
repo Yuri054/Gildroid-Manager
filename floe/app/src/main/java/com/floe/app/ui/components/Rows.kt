@@ -256,6 +256,13 @@ fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) {
         }
         onDone()
     }
+    if (naming && LocalFloeStyle.current.layout.initialAvatar) {
+        NamePlaylistPage(loader.value?.let(::nextPlaylistName), onCancel = { naming = false }) { n ->
+            name = n
+            create()
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(if (naming) "New playlist" else "Add to a playlist") },
