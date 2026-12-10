@@ -172,12 +172,16 @@ fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drif
     // sweeping through the hues around the cover's while music plays, and resting where it
     // stopped when it doesn't. The clock is only read while drawing, so it never recomposes.
     var clock by remember { mutableFloatStateOf(0f) }
+    val context = LocalContext.current
     LaunchedEffect(playing) {
         if (!playing) return@LaunchedEffect
+        // Follows Android's animation speed, so it holds still when animations are turned off.
+        val speed = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (speed <= 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->
-                clock += (now - last) / 1_000_000_000f
+                clock += (now - last) / 1_000_000_000f / speed
                 last = now
             }
         }
