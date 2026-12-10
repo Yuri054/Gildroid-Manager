@@ -1,5 +1,7 @@
 package com.floe.app
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -315,16 +317,37 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
-                                    val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    val tint by androidx.compose.animation.animateColorAsState(
+                                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        androidx.compose.animation.core.tween(180),
+                                        label = "tab-tint",
+                                    )
+                                    // As on Spotify: no highlight block. The icon shrinks while pressed, then
+                                    // springs back as it turns to its filled form.
+                                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val pressed by press.collectIsPressedAsState()
+                                    val scale by androidx.compose.animation.core.animateFloatAsState(
+                                        if (pressed) 0.86f else 1f,
+                                        if (pressed) androidx.compose.animation.core.tween(90)
+                                        else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 700f),
+                                        label = "tab-press",
+                                    )
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .selectable(selected = selected, role = Role.Tab) { stack.clear(); stack.add(tab.route) },
+                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { stack.clear(); stack.add(tab.route) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Bottom,
                                     ) {
-                                        Icon(if (selected) tab.lineSelectedIcon else tab.lineIcon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+                                        androidx.compose.animation.Crossfade(selected, androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
+                                            Icon(
+                                                if (on) tab.lineSelectedIcon else tab.lineIcon,
+                                                contentDescription = null,
+                                                tint = tint,
+                                                modifier = Modifier.size(26.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                                            )
+                                        }
                                         Spacer(Modifier.height(1.dp))
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
