@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -188,9 +190,14 @@ fun LibraryRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     current: Boolean = false,
+    /** Its own gestures in place of tap and long press (Your Library's tap, menu and drag). */
+    press: Modifier? = null,
+    /** Kept at the top of Your Library: a pin before the line under the name. */
+    pinned: Boolean = false,
     cover: @Composable () -> Unit,
 ) {
     val card = LocalFloeStyle.current.layout.cardRows
+    val tap = press ?: Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     Row(
         if (card) {
             modifier
@@ -199,12 +206,12 @@ fun LibraryRow(
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .edges(MaterialTheme.shapes.large)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .then(tap)
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         } else {
             modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .then(tap)
                 .padding(horizontal = 16.dp, vertical = if (LocalFloeStyle.current.layout.initialAvatar) 8.dp else 7.dp)
         },
         verticalAlignment = Alignment.CenterVertically,
@@ -214,13 +221,16 @@ fun LibraryRow(
         Column(Modifier.weight(1f)) {
             // What's playing came from here: its name in the accent.
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pinned) PinMark()
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -235,17 +245,22 @@ fun CoverCard(
     width: Dp? = null,
     round: Boolean = false,
     current: Boolean = false,
+    press: Modifier? = null,
+    pinned: Boolean = false,
     cover: @Composable (Modifier) -> Unit,
 ) {
     Column(
-        (if (width != null) modifier.width(width) else modifier).card(onClick),
+        (if (width != null) modifier.width(width) else modifier).card(onClick, press),
         horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         cover(Modifier.fillMaxWidth().aspectRatio(1f))
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pinned) PinMark()
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -271,19 +286,19 @@ fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null)
  * rounded card in the theme's colours ("filled").
  */
 @Composable
-fun Modifier.card(onClick: () -> Unit): Modifier =
+fun Modifier.card(onClick: () -> Unit, press: Modifier? = null): Modifier =
     if (LocalFloeStyle.current.layout.filledCards) {
         this
             .padding(4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .edges(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
+            .then(press ?: Modifier.clickable(onClick = onClick))
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
     } else {
         this
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .then(press ?: Modifier.clickable(onClick = onClick))
             .padding(6.dp)
     }
 
@@ -336,4 +351,15 @@ fun Modifier.edges(shape: Shape): Modifier = when (LocalFloeStyle.current.layout
         }
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f))), shape)
     else -> this
+}
+
+/** The small pin before a pinned item's line in Your Library. */
+@Composable
+private fun PinMark() {
+    Icon(
+        androidx.compose.material.icons.Icons.Rounded.PushPin,
+        contentDescription = "Pinned",
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(end = 4.dp).size(14.dp).graphicsLayer { rotationZ = 45f },
+    )
 }

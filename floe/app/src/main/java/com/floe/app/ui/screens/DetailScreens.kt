@@ -1288,7 +1288,7 @@ private fun SortButton(onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(

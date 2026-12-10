@@ -65,6 +65,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import com.floe.app.data.LibraryOrder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,18 +109,7 @@ import kotlinx.coroutines.launch
 
 private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists") }
 
-/** One thing in Your Library, whatever it is. */
-private class Entry(
-    val key: String,
-    val title: String,
-    val subtitle: String,
-    val coverArt: String?,
-    val round: Boolean,
-    val sortDate: String,
-    /** What playing it from here is called, to show it in the accent while it plays. */
-    val source: PlaySource?,
-    val open: () -> Unit,
-)
+private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
 
 /** Your playlists and what you've starred, filtered by kind, in a list or a grid. */
 @Composable
@@ -115,7 +117,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     var kind by rememberSaveable { mutableStateOf<Kind?>(null) }
-    var alphabetical by rememberSaveable { mutableStateOf(false) }
+    val sortName by app.library.sort.collectAsState()
+    val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.RECENTS
+    val alphabetical = sort == LibrarySort.ALPHABETICAL
+    var sorting by remember { mutableStateOf(false) }
     var grid by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
@@ -188,12 +193,12 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(
-                onClick = { alphabetical = !alphabetical },
+                onClick = { sorting = true },
                 colors = if (dense) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.textButtonColors(),
             ) {
                 Icon(if (dense) Icons.Rounded.SwapVert else Icons.AutoMirrored.Rounded.Sort, contentDescription = null, modifier = Modifier.size(if (dense) 20.dp else 18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (alphabetical) "Alphabetical" else "Recents", fontWeight = if (dense) FontWeight.SemiBold else null)
+                Text(sort.label, fontWeight = if (dense) FontWeight.SemiBold else null)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { grid = !grid }) {
@@ -212,14 +217,22 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             // Finding among albums looks through the ones you've liked; the server's whole list is too long to narrow here.
             kind == Kind.ALBUMS && q.isEmpty() -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
             kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
-            else -> Everything(kind, alphabetical, grid, q)
+            else -> Everything(kind, sort, grid, q)
         }
     }
     if (creating) NewPlaylistDialog(onDone = { creating = false })
+    if (sorting) {
+        SortSheet(LibrarySort.entries.map { it.label }, sort.ordinal, onPick = { i ->
+            app.library.setSort(LibrarySort.entries[i].name)
+            if (LibrarySort.entries[i] == LibrarySort.CUSTOM && app.library.order.value.isEmpty()) {
+                app.say("Long-press and drag to put things where you want them")
+            }
+        }, onDismiss = { sorting = false })
+    }
 }
 
 @Composable
-private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query: String = "") {
+private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: String = "") {
     val sideMenu = LocalFloeStyle.current.layout.initialAvatar
     val app = LocalFloe.current
     val nav = LocalNav.current
@@ -231,29 +244,109 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query:
             playlists.await() to starred.await()
         }
     }
+    val order by app.library.order.collectAsState()
+    val pins by app.library.pins.collectAsState()
+    val stars by app.stars.collectAsState()
+    val state = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
+    // While something's picked up: what's shown, in the order it's being dragged into, and where
+    // the picked-up thing started and how far the finger has taken it.
+    val live = remember { mutableStateListOf<LibraryItem>() }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableStateOf(Offset.Zero) }
+    var dragBy by remember { mutableStateOf(Offset.Zero) }
+
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
         Loaded(loader) { (playlists, starred) ->
-            val entries = buildList {
-                if (kind == null || kind == Kind.PLAYLISTS) playlists.forEach { p ->
-                    add(Entry("p-${p.id}", p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, false, p.changed, PlaySource("Playlist", p.name)) { nav.playlist(p.id) })
-                }
-                if ((kind == null || kind == Kind.ALBUMS) && starred != null) {
-                    starred.albums.forEach { a ->
-                        add(Entry("al-${a.id}", a.name, "Album · ${a.artist}", a.coverArt, false, a.starredAt, PlaySource("Album", a.name)) { nav.album(a.id) })
-                    }
-                }
-                if (kind == null && starred != null) {
-                    starred.artists.forEach { a ->
-                        add(Entry("ar-${a.id}", a.name, "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
-                    }
-                }
-            }.filter { found(query, it.title, it.subtitle) }
-                .let { list -> if (alphabetical) list.sortedBy { it.title.lowercase() } else list.sortedByDescending { it.sortDate } }
             val starredCount = starred?.songs?.size ?: 0
+            val all = buildList {
+                // Liked songs sorts as the newest thing, so it stays near the top even unpinned.
+                add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist · ${plural(starredCount, "song")}", null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
+                playlists.forEach { p ->
+                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist · ${plural(p.songCount, "song")}", p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
+                }
+                // What you've just taken out of your library goes at once.
+                starred?.albums?.filter { stars[it.id] != false }?.forEach { a ->
+                    add(LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, "Album · ${a.artist}", a.coverArt, a.starredAt, PlaySource("Album", a.name), album = a) { nav.album(a.id) })
+                }
+                starred?.artists?.filter { stars[it.id] != false }?.forEach { a ->
+                    add(LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
+                }
+            }
+            val arranged = arrange(all, sort, order, pins)
+            val shown = arranged.filter { e -> fits(kind, e.type) && found(query, e.title, e.subtitle) }
+            val list: List<LibraryItem> = if (dragKey != null) live else shown
+            val pinSet = pins.toSet()
+            // Dragging needs everything in view: not while finding.
+            val canDrag = query.isEmpty()
+
+            // Moves the picked-up thing to wherever the finger has taken it, among its own kind
+            // of thing: pinned among pinned, the rest among the rest.
+            fun moveUnderFinger() {
+                val key = dragKey ?: return
+                val visible = state.layoutInfo.visibleItemsInfo
+                val me = visible.firstOrNull { it.key == key } ?: return
+                val centre = dragFrom + dragBy + Offset(me.size.width / 2f, me.size.height / 2f)
+                val target = visible.firstOrNull {
+                    it.key != key && centre.x >= it.offset.x && centre.x < it.offset.x + it.size.width &&
+                        centre.y >= it.offset.y && centre.y < it.offset.y + it.size.height
+                } ?: return
+                val from = live.indexOfFirst { it.key == key }
+                val to = live.indexOfFirst { it.key == target.key }
+                if (from < 0 || to < 0 || (key in pinSet) != (live[to].key in pinSet)) return
+                // A lazy grid keeps its first item in place, so moving that one would scroll the
+                // grid with it: hold the scroll where it is instead.
+                val first = state.firstVisibleItemIndex
+                val firstOffset = state.firstVisibleItemScrollOffset
+                live.add(to, live.removeAt(from))
+                if (me.index == first || target.index == first) scope.launch { state.scrollToItem(first, firstOffset) }
+            }
+
+            // Lets go: the new order becomes Custom order, kept on this phone.
+            fun drop() {
+                val moved = live.map { it.key }
+                if (moved != shown.map { it.key }) {
+                    val chosen = moved.toSet()
+                    val next = moved.iterator()
+                    // Only what's shown was moved; everything else keeps its place around it.
+                    val merged = arranged.map { if (it.key in chosen) next.next() else it.key }
+                    app.library.setOrder(merged)
+                    app.library.setPins(merged.filter { it in pinSet })
+                    if (sort != LibrarySort.CUSTOM) app.library.setSort(LibrarySort.CUSTOM.name)
+                }
+                dragKey = null
+            }
+
+            // Held near the top or bottom, the list scrolls to take it further.
+            LaunchedEffect(dragKey) {
+                if (dragKey == null) return@LaunchedEffect
+                val edge = with(density) { 72.dp.toPx() }
+                val fastest = with(density) { 10.dp.toPx() }
+                while (dragKey != null) {
+                    val info = state.layoutInfo
+                    val me = info.visibleItemsInfo.firstOrNull { it.key == dragKey }
+                    if (me != null) {
+                        val top = dragFrom.y + dragBy.y
+                        val bottom = top + me.size.height
+                        val speed = when {
+                            top < info.viewportStartOffset + edge -> -fastest * ((info.viewportStartOffset + edge - top) / edge).coerceIn(0f, 1f)
+                            bottom > info.viewportEndOffset - edge -> fastest * ((bottom - info.viewportEndOffset + edge) / edge).coerceIn(0f, 1f)
+                            else -> 0f
+                        }
+                        if (speed != 0f) {
+                            state.scrollBy(speed)
+                            moveUnderFinger()
+                        }
+                    }
+                    withFrameNanos { }
+                }
+            }
+
             // With a side menu, your stats live there instead.
             val showStats = kind == null && !sideMenu && found(query, "Your stats")
-            val showLiked = kind == null && found(query, "Liked songs")
-            EntryGrid(grid) {
+            EntryGrid(grid, state) {
                 if (showStats) {
                     item(key = "stats") {
                         if (grid) {
@@ -263,27 +356,59 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query:
                         }
                     }
                 }
-                if (showLiked) {
-                    item(key = "starred-songs") {
-                        val subtitle = "Playlist · ${plural(starredCount, "song")}"
-                        val likedPlaying = isSource("Your library", "Liked songs")
-                        if (grid) {
-                            CoverCard("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(null, it, shape = MaterialTheme.shapes.medium) }
-                        } else {
-                            LibraryRow("Liked songs", subtitle, onClick = nav::starredSongs, current = likedPlaying) { LikedCover(rowCoverSize()) }
-                        }
+                items(list, key = { it.key }) { e ->
+                    val dragging = e.key == dragKey
+                    val press = rememberLibraryPress(
+                        e.key,
+                        onTap = e.open,
+                        onMenu = { menuFor = e },
+                        onDragStart = if (!canDrag) null else {
+                            {
+                                val me = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == e.key }
+                                if (me != null) {
+                                    live.clear()
+                                    live.addAll(shown)
+                                    dragFrom = Offset(me.offset.x.toFloat(), me.offset.y.toFloat())
+                                    dragBy = Offset.Zero
+                                    dragKey = e.key
+                                }
+                            }
+                        },
+                        onDrag = { d ->
+                            dragBy += d
+                            moveUnderFinger()
+                        },
+                        onDragEnd = { drop() },
+                    )
+                    val held = if (dragging) {
+                        Modifier
+                            .zIndex(1f)
+                            .graphicsLayer {
+                                val me = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == e.key }
+                                if (me != null) {
+                                    translationX = dragFrom.x + dragBy.x - me.offset.x
+                                    translationY = dragFrom.y + dragBy.y - me.offset.y
+                                }
+                                shadowElevation = 12.dp.toPx()
+                                shape = RoundedCornerShape(8.dp)
+                                clip = true
+                            }
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    } else {
+                        Modifier.animateItem()
                     }
+                    EntryView(e, grid, pinned = e.key in pinSet, press = press, modifier = held)
                 }
-                items(entries, key = { it.key }) { e -> EntryView(e, grid) }
-                if (query.isNotEmpty() && entries.isEmpty() && !showStats && !showLiked) {
+                val nothingElse = shown.none { it.type != LibraryType.LIKED }
+                if (query.isNotEmpty() && shown.isEmpty() && !showStats) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Empty("Nothing matches \"$query\"", "Try another name, or search all your music from Search.")
                     }
-                } else if (entries.isEmpty() && kind == Kind.PLAYLISTS) {
+                } else if (nothingElse && kind == Kind.PLAYLISTS) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Empty("No playlists yet", "Tap + to make one, or add songs to one from their menu.")
                     }
-                } else if (entries.isEmpty() && starredCount == 0) {
+                } else if (nothingElse && starredCount == 0 && query.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Empty("Make it yours", "Like albums, artists and songs, or make playlists, and they'll gather here.")
                     }
@@ -291,6 +416,36 @@ private fun Everything(kind: Kind?, alphabetical: Boolean, grid: Boolean, query:
             }
         }
     }
+    menuFor?.let { item ->
+        key(item.key) {
+            LibraryMenu(item, pinned = item.key in pins, onDismiss = { menuFor = null }, onChanged = loader.reload)
+        }
+    }
+}
+
+/** Your Library in the order you chose, with what's pinned first in the order you pinned it. */
+private fun arrange(all: List<LibraryItem>, sort: LibrarySort, order: List<String>, pins: List<String>): List<LibraryItem> {
+    val sorted = when (sort) {
+        LibrarySort.RECENTS -> all.sortedByDescending { it.sortDate }
+        LibrarySort.ALPHABETICAL -> all.sortedBy { it.title.lowercase() }
+        LibrarySort.CUSTOM -> {
+            // Anything new since you arranged it goes on top, newest first.
+            val place = order.withIndex().associate { (i, k) -> k to i }
+            val (placed, fresh) = all.partition { it.key in place }
+            fresh.sortedByDescending { it.sortDate } + placed.sortedBy { place.getValue(it.key) }
+        }
+    }
+    val pinPlace = pins.withIndex().associate { (i, k) -> k to i }
+    val (pinned, rest) = sorted.partition { it.key in pinPlace }
+    return pinned.sortedBy { pinPlace.getValue(it.key) } + rest
+}
+
+/** Whether something of [type] belongs under the [kind] chip. */
+private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
+    null -> true
+    Kind.PLAYLISTS -> type == LibraryType.PLAYLIST
+    Kind.ALBUMS -> type == LibraryType.ALBUM
+    Kind.ARTISTS -> type == LibraryType.ARTIST
 }
 
 @Composable
@@ -308,18 +463,26 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
             val shown = artists.filter { found(query, it.name) }
             val sorted = if (alphabetical) shown.sortedBy { it.name.lowercase() }
             else shown.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
+            var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
             EntryGrid(grid) {
                 items(sorted, key = { it.id }) { a ->
-                    EntryView(Entry(a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, true, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }, grid)
+                    val item = LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, if (a.albumCount > 0) "Artist · ${plural(a.albumCount, "album")}" else "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }
+                    EntryView(item, grid, pinned = false, press = rememberLibraryPress(item.key, onTap = item.open, onMenu = { menuFor = item }, onDragStart = null))
                 }
             }
+            menuFor?.let { item -> key(item.key) { LibraryMenu(item, pinned = null, onDismiss = { menuFor = null }, onChanged = loader.reload) } }
         }
     }
 }
 
 @Composable
-private fun EntryGrid(grid: Boolean, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+private fun EntryGrid(
+    grid: Boolean,
+    state: androidx.compose.foundation.lazy.grid.LazyGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
+) {
     LazyVerticalGrid(
+        state = state,
         columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
@@ -328,15 +491,17 @@ private fun EntryGrid(grid: Boolean, content: androidx.compose.foundation.lazy.g
 }
 
 @Composable
-private fun EntryView(e: Entry, grid: Boolean) {
+private fun EntryView(e: LibraryItem, grid: Boolean, pinned: Boolean, press: Modifier, modifier: Modifier = Modifier) {
     val current = e.source?.let { isSource(it.kind, it.name) } == true
     if (grid) {
-        CoverCard(e.title, e.subtitle, onClick = e.open, round = e.round, current = current) {
-            Cover(e.coverArt, null, it, shape = if (e.round) CircleShape else MaterialTheme.shapes.medium)
+        CoverCard(e.title, e.subtitle, onClick = e.open, modifier = modifier, round = e.round, current = current, press = press, pinned = pinned) {
+            if (e.type == LibraryType.LIKED) LikedCover(null, it, shape = MaterialTheme.shapes.medium)
+            else Cover(e.coverArt, null, it, shape = if (e.round) CircleShape else MaterialTheme.shapes.medium)
         }
     } else {
-        LibraryRow(e.title, e.subtitle, onClick = e.open, current = current) {
-            Cover(e.coverArt, rowCoverSize(), shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
+        LibraryRow(e.title, e.subtitle, onClick = e.open, modifier = modifier, current = current, press = press, pinned = pinned) {
+            if (e.type == LibraryType.LIKED) LikedCover(rowCoverSize())
+            else Cover(e.coverArt, rowCoverSize(), shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
         }
     }
 }
