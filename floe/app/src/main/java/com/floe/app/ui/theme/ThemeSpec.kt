@@ -49,7 +49,7 @@ data class ThemeSpec(
         val settings: String = "flat",
         /** Behind the screens: "none", a soft glow from the bottom ("cover" in the song's colours, or "accent"), or "wave" (ribbons of light on a gradient). */
         val glow: String = "none",
-        /** The mini player tinted by the cover ("cover") or in the theme's colours ("plain"). */
+        /** The mini player tinted by the cover ("cover"), in the theme's colours ("plain"), or a deep shade of the cover with light text ("deep"). */
         val miniPlayer: String = "cover",
         /** The tab bar on a raised surface ("container") or on the background ("background"). */
         val navBar: String = "container",
@@ -123,7 +123,7 @@ data class ThemeSpec(
             "headerButtons" to setOf("plain", "circle"),
             "settings" to setOf("flat", "groups"),
             "glow" to setOf("none", "cover", "accent", "wave"),
-            "miniPlayer" to setOf("cover", "plain"),
+            "miniPlayer" to setOf("cover", "plain", "deep"),
             "navBar" to setOf("container", "background", "fade"),
             "cards" to setOf("plain", "filled"),
             "rows" to setOf("plain", "cards"),

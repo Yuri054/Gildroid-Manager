@@ -318,3 +318,10 @@ fun Avatar() {
         )
     }
 }
+
+/**
+ * How much of the bottom the mini player and tab bar cover when a screen runs underneath them
+ * ([ThemeSpec.Layout.navBar] "fade"); zero otherwise. Scrolling content adds it to its bottom
+ * padding so its last items can still be scrolled clear.
+ */
+val LocalBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }

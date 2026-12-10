@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +120,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

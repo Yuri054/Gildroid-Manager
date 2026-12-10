@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -119,7 +120,7 @@ fun StatsScreen() {
         }
         val stats = remember(plays, period) { Stats.of(plays, period) }
         val rewinds = remember(plays) { Stats.rewinds(plays) }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
             item {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),

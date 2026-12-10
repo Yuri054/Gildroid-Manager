@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.background
@@ -173,7 +174,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 val source = PlaySource("Search", "“${query.trim()}”")
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     when (filter) {
                         Filter.ALL -> {
                             item(key = "top") { TopResult(r, query.trim()) }
@@ -269,7 +270,7 @@ private fun Browse(showVibe: Boolean) {
         // Two tiles across on a phone.
         GridCells.Adaptive(140.dp),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp + LocalBottomInset.current),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

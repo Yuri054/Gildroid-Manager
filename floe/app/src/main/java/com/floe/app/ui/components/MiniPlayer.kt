@@ -1,5 +1,8 @@
 package com.floe.app.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Brush
 import com.floe.app.ui.theme.hasGradient
 import com.floe.app.ui.theme.accentColors
@@ -84,10 +87,19 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val state by app.player.state.collectAsState()
     val song = state.current ?: return
     val progress = rememberProgress(app.player, everyMs = 500)
-    val plain = LocalFloeStyle.current.layout.miniPlayer == "plain"
+    val kind = LocalFloeStyle.current.layout.miniPlayer
+    val plain = kind == "plain"
+    // "deep": a dark shade of the cover's colour, always with light text, like a lit panel.
+    val deep = kind == "deep"
     val tinted = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
-    val background = if (plain) MaterialTheme.colorScheme.surfaceContainerHigh else tinted
-    val content = contentOn(background)
+    val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, accent = true) ?: rememberCoverColor(song.coverArt)) else null
+    val deepBackground by androidx.compose.animation.animateColorAsState(shade ?: MaterialTheme.colorScheme.surfaceContainerHigh, label = "mini")
+    val background = when {
+        plain -> MaterialTheme.colorScheme.surfaceContainerHigh
+        deep -> deepBackground
+        else -> tinted
+    }
+    val content = if (deep) Color.White else contentOn(background)
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
     val isStarred = starred(song.id, song.starred)
@@ -98,7 +110,13 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(if (plain) MaterialTheme.shapes.extraLarge else RoundedCornerShape(10.dp))
+            .clip(
+                when {
+                    plain -> MaterialTheme.shapes.extraLarge
+                    deep -> RoundedCornerShape(6.dp)
+                    else -> RoundedCornerShape(10.dp)
+                },
+            )
             .background(background)
             .then(if (plain) Modifier.edges(MaterialTheme.shapes.extraLarge) else Modifier)
             .pointerInput(song.id) {
@@ -122,10 +140,10 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     Modifier
                         .fillMaxWidth()
                         .offset { IntOffset((drag * 0.5f).roundToInt(), 0) }
-                        .padding(start = 8.dp, end = 2.dp, top = 8.dp, bottom = 6.dp),
+                        .padding(start = if (deep) 6.dp else 8.dp, end = 2.dp, top = if (deep) 6.dp else 8.dp, bottom = if (deep) 4.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Cover(song.coverArt, 42.dp, shape = RoundedCornerShape(6.dp))
+                    Cover(song.coverArt, if (deep) 40.dp else 42.dp, shape = RoundedCornerShape(if (deep) 4.dp else 6.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -141,18 +159,23 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         Icon(
                             if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                             contentDescription = if (isStarred) "Unlike" else "Like",
-                            tint = if (isStarred && accent != null) accent else LocalContentColor.current,
+                            tint = when {
+                                isStarred && accent != null -> accent
+                                isStarred && deep -> MaterialTheme.colorScheme.primary
+                                else -> LocalContentColor.current
+                            },
                         )
                     }
                     IconButton(onClick = app.player::toggle) {
                         Icon(
                             if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (state.playing) "Pause" else "Play",
+                            modifier = if (deep) Modifier.size(30.dp) else Modifier,
                         )
                     }
                 }
                 // The song's progress, as a thin line along the bottom.
-                Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(content.copy(alpha = if (deep) 0.25f else 0.2f))) {
                     Box(
                         Modifier.fillMaxWidth(progress.fraction).height(2.dp).then(
                             when {
@@ -167,4 +190,14 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** A cover colour taken down to a deep shade that white text reads well on. */
+private fun deepShade(c: Color?): Color? {
+    c ?: return null
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    hsv[1] = (hsv[1] * 0.9f).coerceAtMost(0.75f)
+    hsv[2] = 0.26f + hsv[1] * 0.06f
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }

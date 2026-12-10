@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.components.Avatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -235,7 +236,7 @@ private fun EntryGrid(grid: Boolean, content: androidx.compose.foundation.lazy.g
     LazyVerticalGrid(
         columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = if (grid) PaddingValues(horizontal = 10.dp, vertical = 4.dp) else PaddingValues(vertical = 4.dp),
+        contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
         content = content,
     )
 }

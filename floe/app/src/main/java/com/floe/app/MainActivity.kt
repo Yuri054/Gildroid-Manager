@@ -1,5 +1,15 @@
 package com.floe.app
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -261,7 +271,27 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                         } else Modifier,
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
-                        run {
+                        if (fade) {
+                            // A compact bar of plain icons and small labels, on the fade.
+                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp)) {
+                                Tab.entries.forEach { tab ->
+                                    val selected = stack[0] == tab.route
+                                    val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    Column(
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .selectable(selected = selected, role = Role.Tab) { stack.clear(); stack.add(tab.route) },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(27.dp))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                    }
+                                }
+                            }
+                        } else run {
                             val style = LocalFloeStyle.current
                             NavigationBar(
                                 containerColor = if (style.layout.navBar != "container") Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
@@ -313,7 +343,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 label = "screens",
             ) { r ->
                 stateHolder.SaveableStateProvider(r) {
-                    val pad = Modifier.padding(bottom = outer.calculateBottomPadding())
+                    // With a fading tab bar, screens run underneath it and the mini player, and
+                    // their lists leave room at the end instead.
+                    val under = layout.navBar == "fade"
+                    val pad = if (under) Modifier else Modifier.padding(bottom = outer.calculateBottomPadding())
+                    CompositionLocalProvider(LocalBottomInset provides if (under) outer.calculateBottomPadding() else 0.dp) {
                     Column(if (r == ROUTE_NOW || r.startsWith(ROUTE_REWIND)) Modifier.fillMaxSize() else pad.fillMaxSize()) {
                         when {
                             r == ROUTE_NOW -> NowPlayingScreen()
@@ -333,6 +367,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_SEARCH -> SearchScreen()
                             else -> HomeScreen()
                         }
+                    }
                     }
                 }
             }

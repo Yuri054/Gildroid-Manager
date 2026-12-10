@@ -172,7 +172,7 @@ fun AlbumGrid(
         columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(150.dp),
         modifier = modifier,
         state = gridState,
-        contentPadding = if (asList) PaddingValues(vertical = 4.dp) else PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(start = if (asList) 0.dp else 10.dp, end = if (asList) 0.dp else 10.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
         items(albums, key = { it.id }) { album ->

@@ -77,10 +77,11 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `glow`: `none`, `cover` (a soft light rising from the bottom in the playing song's
     colours), `accent` (in the theme's primary colour) or `wave` (the background deepening
     down into `primaryContainer`, with ribbons of light across the middle).
-  - `miniPlayer`: `cover` (tinted by the cover) or `plain` (a rounded pill in the theme's
-    colours).
-  - `navBar`: `container` (a raised bar), `background` (on the background) or `fade` (no bar
-    or selection pill, just a darkening toward the bottom).
+  - `miniPlayer`: `cover` (tinted by the cover), `plain` (a rounded pill in the theme's
+    colours) or `deep` (a deep shade of the cover's colour with white text, compact).
+  - `navBar`: `container` (a raised bar), `background` (on the background) or `fade` (a compact
+    bar with no panel or selection pill, just a darkening toward the bottom; screens scroll
+    on underneath it and the mini player).
   - `cards`: `plain` (covers with text under them) or `filled` (each in a rounded card),
     for the album, playlist and artist cards on Home and in Library, and the quick tiles.
   - `rows`: `plain` lists or `cards` (each row in a rounded card), for Library's list view

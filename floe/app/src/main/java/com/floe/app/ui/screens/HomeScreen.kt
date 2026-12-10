@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -176,7 +177,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader) { d ->
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     if (albums) item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {

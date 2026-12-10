@@ -24,7 +24,7 @@
     "headerButtons": "plain",
     "settings": "flat",
     "glow": "none",
-    "miniPlayer": "cover",
+    "miniPlayer": "deep",
     "navBar": "fade",
     "cards": "plain",
     "rows": "plain",

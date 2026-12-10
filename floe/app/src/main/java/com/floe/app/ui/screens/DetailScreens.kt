@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -102,7 +103,7 @@ import kotlinx.coroutines.launch
 private fun ScrollPage(title: String, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp), content = content)
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
         BackBar(if (scrolled) title else "", transparent = !scrolled)
     }
 }

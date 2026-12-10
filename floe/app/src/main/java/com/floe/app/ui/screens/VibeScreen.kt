@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -150,7 +151,7 @@ private fun VibeBody(
     run {
         val m = mix
         val source = m?.let { PlaySource("Vibe mix", it.name) }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
             item(key = "ask") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     FilterChip(

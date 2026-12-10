@@ -3,6 +3,9 @@
 
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import com.floe.app.ui.components.LocalBottomInset
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.compose.foundation.clickable
@@ -383,6 +386,7 @@ fun SettingsScreen() {
                     leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
                 )
             }
+            Spacer(Modifier.height(LocalBottomInset.current))
         }
     }
 
