@@ -34,7 +34,8 @@ class ThemeSpecTest {
         assertFalse(t.dynamicColor)
         assertTrue(t.layout.filledCards && t.layout.cardRows)
         assertEquals("drift", t.layout.glowMotion)
-        assertEquals(85, t.layout.glowStrength)
+        assertEquals(72, t.layout.glowStrength)
+        assertTrue(t.layout.coverAccent)
         assertEquals(listOf(0xFF4C8DF6L, 0xFF9B72CBL, 0xFFD96570L), t.gradient)
     }
 
@@ -42,6 +43,7 @@ class ThemeSpecTest {
         val t = ThemeSpec.parse("""{"format":"floe-theme","name":"x","colors":{"dark":{}},"layout":{"glowStrength":400}}""")
         assertEquals(100, t.layout.glowStrength)
         assertFalse(t.layout.filledCards)
+        assertFalse(t.layout.coverAccent)
     }
 
     @Test fun exportedThemesReadBackTheSame() {

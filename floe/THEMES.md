@@ -32,7 +32,8 @@ The built-in themes are theme files too:
     "cards": "plain",
     "rows": "plain",
     "glowStrength": 55,
-    "glowMotion": "still"
+    "glowMotion": "still",
+    "accent": "theme"
   },
   "gradient": ["#4C8DF6", "#9B72CB", "#D96570"],
   "colors": {
@@ -79,6 +80,10 @@ everything else has a default (Floe Classic's layout and Material's own colours)
   - `glowStrength`: 0 to 100, how bright the glow is.
   - `glowMotion`: `still`, or `drift` (washes of light from the top and bottom that wander
     and slowly shift through the hues around the cover's while music plays).
+  - `accent`: `theme` (the player's buttons in the theme's primary colour) or `cover` (the
+    play button, heart, seek bar, shuffle and repeat, the mini player's heart and progress line,
+    and the playing song in lists take the playing song's cover colour; grey covers keep the
+    theme's).
 - **gradient**: two to four colours. With one, the Home greeting, the play buttons, the mini
   player's progress line, icon covers and the Vibe banner use it. Leave it out for none.
 

@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.CoverAccent
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.components.themeGlow
 import androidx.compose.foundation.background
@@ -95,6 +96,15 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingScreen() {
+    val app = LocalFloe.current
+    val song = app.player.state.collectAsState().value.current
+    // A theme with a cover accent colours the player's buttons in the song's colour.
+    CoverAccent(song?.coverArt) { PlayerScreen() }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlayerScreen() {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -371,7 +381,7 @@ private fun SeekBar() {
     LaunchedEffect(target) { if (target != null) { delay(5_000); target = null } }
     val shown = dragging ?: target?.let { if (duration > 0) (it.toFloat() / duration).coerceIn(0f, 1f) else null } ?: progress.fraction
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        val active = MaterialTheme.colorScheme.onSurface
+        val active = if (LocalFloeStyle.current.layout.coverAccent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
         Slider(
             value = shown,

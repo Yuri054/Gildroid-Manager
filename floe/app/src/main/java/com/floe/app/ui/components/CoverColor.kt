@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
 import com.floe.app.ui.theme.accentColors
+import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,16 +33,22 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val colors = LruCache<String, Int>(300)
+private val colors = LruCache<String, Int>(600)
 
-/** The main colour of a cover, once it's loaded (null until then, or if there's no cover). */
+/**
+ * The main colour of a cover, once it's loaded (null until then, or if there's no cover). With
+ * [accent], its liveliest real colour instead, for buttons and glows: null too for a cover with
+ * no colour to speak of (black, white and grey ones).
+ */
 @Composable
-fun rememberCoverColor(coverArt: String?): Color? {
+fun rememberCoverColor(coverArt: String?, accent: Boolean = false): Color? {
     val app = LocalFloe.current
     val context = LocalContext.current
-    var color by remember(coverArt) { mutableStateOf(coverArt?.let { colors.get(it) }?.let { Color(it) }) }
-    LaunchedEffect(coverArt) {
-        if (coverArt == null || color != null) return@LaunchedEffect
+    val key = coverArt?.let { if (accent) "accent:$it" else it }
+    // NO_COLOUR marks a cover already looked at that has none.
+    var color by remember(key) { mutableStateOf(key?.let { colors.get(it) }) }
+    LaunchedEffect(key) {
+        if (coverArt == null || key == null || color != null) return@LaunchedEffect
         val server = app.settings.server.value ?: return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(app.artwork.of(coverArt)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) ?: server.coverUrl(coverArt, COVER_SMALL))
@@ -51,12 +58,60 @@ fun rememberCoverColor(coverArt: String?): Color? {
         val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
         val rgb = withContext(Dispatchers.Default) {
             val p = Palette.from(bitmap).maximumColorCount(16).generate()
-            (p.dominantSwatch ?: p.vibrantSwatch ?: p.mutedSwatch)?.rgb
+            if (accent) {
+                listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.dominantSwatch, p.mutedSwatch)
+                    .firstOrNull { colourful(it.rgb) }?.rgb ?: NO_COLOUR
+            } else {
+                (p.dominantSwatch ?: p.vibrantSwatch ?: p.mutedSwatch)?.rgb
+            }
         } ?: return@LaunchedEffect
-        colors.put(coverArt, rgb)
-        color = Color(rgb)
+        colors.put(key, rgb)
+        color = rgb
     }
-    return color
+    return color?.takeIf { it != NO_COLOUR }?.let { Color(it) }
+}
+
+private const val NO_COLOUR = 0
+
+/** Whether a colour has a hue worth showing: not near grey, black or white. */
+private fun colourful(rgb: Int): Boolean {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(rgb, hsv)
+    return hsv[1] >= 0.3f && hsv[2] >= 0.25f
+}
+
+/**
+ * The colour a theme with a cover accent ([ThemeSpec.Layout.accent] "cover") gives the player's
+ * buttons: the cover's liveliest colour made bright, or the theme's own when the cover has none.
+ */
+@Composable
+fun coverAccent(coverArt: String?): Color {
+    val scheme = MaterialTheme.colorScheme
+    val cover = rememberCoverColor(coverArt, accent = true)
+    val c by animateColorAsState(cover?.let(::vivid) ?: scheme.primary, tween(700), label = "accent")
+    return c
+}
+
+/** [content] with the theme's primary colours swapped for the cover's, when the theme asks for it. */
+@Composable
+fun CoverAccent(coverArt: String?, content: @Composable () -> Unit) {
+    if (!LocalFloeStyle.current.layout.coverAccent) {
+        content()
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val a = coverAccent(coverArt)
+    val on = if (a.luminance() > 0.45f) Color.Black else Color.White
+    MaterialTheme(
+        colorScheme = scheme.copy(
+            primary = a,
+            onPrimary = on,
+            primaryContainer = lerp(scheme.surface, a, 0.35f),
+            onPrimaryContainer = Color.White,
+            secondaryContainer = lerp(scheme.surfaceContainerHigh, a, 0.3f),
+        ),
+        content = content,
+    )
 }
 
 /**
@@ -90,7 +145,8 @@ fun Modifier.coverGradient(coverArt: String?): Modifier {
 @Composable
 fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drift: Boolean = false, playing: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
-    val cover = if (kind == "cover") rememberCoverColor(coverArt) else null
+    // Grey covers have no hue to glow in, so they take the theme's accent.
+    val cover = if (kind == "cover") rememberCoverColor(coverArt, accent = true) else null
     val target = cover?.let(::vivid) ?: accentColors(emptyList()).firstOrNull() ?: scheme.primary
     val c by animateColorAsState(target, tween(900), label = "glow")
     val peak = 0.2f + strength.coerceIn(0, 100) / 100f * 0.55f
@@ -135,7 +191,7 @@ fun Modifier.themeGlow(kind: String, coverArt: String?, strength: Int = 55, drif
             val hue = hueOf(c)
             // Each wash sweeps up to 55° either side of the cover's hue, out of step with the others.
             fun wash(offset: Float, speed: Float, phase: Float, alpha: Float) =
-                Color.hsv(((hue + offset + 55f * sin(t * speed + phase)) % 360f + 360f) % 360f, 0.8f, 0.95f, alpha.coerceIn(0f, 1f))
+                Color.hsv(((hue + offset + 55f * sin(t * speed + phase)) % 360f + 360f) % 360f, 0.72f, 0.92f, alpha.coerceIn(0f, 1f))
             val breath = 0.88f + 0.12f * sin(t * 1.3f)
             val r = maxOf(w, h * 0.55f)
             // From the bottom, wandering side to side.

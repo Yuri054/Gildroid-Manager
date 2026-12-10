@@ -29,7 +29,8 @@
     "cards": "plain",
     "rows": "plain",
     "glowStrength": 55,
-    "glowMotion": "still"
+    "glowMotion": "still",
+    "accent": "theme"
   },
   "gradient": [],
   "colors": {

@@ -28,8 +28,9 @@
     "navBar": "background",
     "cards": "filled",
     "rows": "cards",
-    "glowStrength": 85,
-    "glowMotion": "drift"
+    "glowStrength": 72,
+    "glowMotion": "drift",
+    "accent": "cover"
   },
   "gradient": [
     "#4C8DF6",

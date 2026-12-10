@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.components
 
+import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -96,6 +97,8 @@ fun SongRow(
     val app = LocalFloe.current
     val playerState by app.player.state.collectAsState()
     val isCurrent = playerState.current?.id == song.id
+    // The playing song stands out in the theme's accent, or the cover's where the theme uses it.
+    val playingColour = if (isCurrent && LocalFloeStyle.current.layout.coverAccent) coverAccent(playerState.current?.coverArt) else MaterialTheme.colorScheme.primary
     var menu by remember { mutableStateOf(false) }
     val isStarred = starred(song.id, song.starred)
     Row(
@@ -108,7 +111,7 @@ fun SongRow(
         if (number != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) {
-                    Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = playingColour, modifier = Modifier.size(20.dp))
                 } else {
                     Text("$number", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -117,14 +120,14 @@ fun SongRow(
             Cover(song.coverArt, 48.dp, shape = MaterialTheme.shapes.small)
             Spacer(Modifier.width(14.dp))
         } else if (isCurrent) {
-            Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Equalizer, contentDescription = "Playing", tint = playingColour, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
                 song.title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (isCurrent) playingColour else MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else null,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

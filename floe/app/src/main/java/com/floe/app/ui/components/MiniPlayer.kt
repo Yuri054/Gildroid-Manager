@@ -91,6 +91,8 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
     val isStarred = starred(song.id, song.starred)
+    // With a cover accent, the heart and progress line take the song's colour.
+    val accent = if (LocalFloeStyle.current.layout.coverAccent) coverAccent(song.coverArt) else null
 
     Box(
         modifier
@@ -135,7 +137,11 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         )
                     }
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
-                        Icon(if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = if (isStarred) "Unlike" else "Like")
+                        Icon(
+                            if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (isStarred) "Unlike" else "Like",
+                            tint = if (isStarred && accent != null) accent else LocalContentColor.current,
+                        )
                     }
                     IconButton(onClick = app.player::toggle) {
                         Icon(
@@ -148,7 +154,11 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).background(content.copy(alpha = 0.2f))) {
                     Box(
                         Modifier.fillMaxWidth(progress.fraction).height(2.dp).then(
-                            if (hasGradient) Modifier.background(Brush.horizontalGradient(accentColors(emptyList()))) else Modifier.background(content),
+                            when {
+                                accent != null -> Modifier.background(accent)
+                                hasGradient -> Modifier.background(Brush.horizontalGradient(accentColors(emptyList())))
+                                else -> Modifier.background(content)
+                            },
                         ),
                     )
                 }

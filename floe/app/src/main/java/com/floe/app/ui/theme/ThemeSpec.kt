@@ -61,12 +61,15 @@ data class ThemeSpec(
         val glowStrength: Int = 55,
         /** The glow stays put ("still") or slowly drifts and breathes ("drift"). */
         val glowMotion: String = "still",
+        /** The player's buttons in the theme's accent ("theme") or in the playing song's cover colour ("cover"). */
+        val accent: String = "theme",
     ) {
         val centered get() = headerAlign == "center"
         val circleButtons get() = headerButtons == "circle"
         val groupedSettings get() = settings == "groups"
         val filledCards get() = cards == "filled"
         val cardRows get() = rows == "cards"
+        val coverAccent get() = accent == "cover"
     }
 
     /** The colours for dark or light; a theme with one look uses it whatever the system says. */
@@ -110,6 +113,7 @@ data class ThemeSpec(
             "cards" to setOf("plain", "filled"),
             "rows" to setOf("plain", "cards"),
             "glowMotion" to setOf("still", "drift"),
+            "accent" to setOf("theme", "cover"),
         )
 
         /** "#RRGGBB" or "#AARRGGBB" as ARGB. */
@@ -189,6 +193,7 @@ data class ThemeSpec(
                     choice("glow", dl.glow), choice("miniPlayer", dl.miniPlayer), choice("navBar", dl.navBar),
                     choice("cards", dl.cards), choice("rows", dl.rows),
                     l.optInt("glowStrength", dl.glowStrength).coerceIn(0, 100), choice("glowMotion", dl.glowMotion),
+                    choice("accent", dl.accent),
                 ),
                 gradient = gradient,
             )
@@ -215,7 +220,8 @@ data class ThemeSpec(
                     JSONObject().put("headerAlign", t.layout.headerAlign).put("headerButtons", t.layout.headerButtons).put("settings", t.layout.settings)
                         .put("glow", t.layout.glow).put("miniPlayer", t.layout.miniPlayer).put("navBar", t.layout.navBar)
                         .put("cards", t.layout.cards).put("rows", t.layout.rows)
-                        .put("glowStrength", t.layout.glowStrength).put("glowMotion", t.layout.glowMotion),
+                        .put("glowStrength", t.layout.glowStrength).put("glowMotion", t.layout.glowMotion)
+                        .put("accent", t.layout.accent),
                 )
                 .put("gradient", org.json.JSONArray().apply { t.gradient.forEach { put(hex(it)) } })
                 .put("colors", colours)
