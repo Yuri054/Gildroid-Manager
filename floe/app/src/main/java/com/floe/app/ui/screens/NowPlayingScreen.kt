@@ -1,5 +1,7 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.IconButtonDefaults
 import com.floe.app.ui.components.CoverAccent
@@ -348,15 +350,21 @@ internal fun SyncedLines(lyrics: Lyrics) {
         itemsIndexed(lyrics.lines) { i, line ->
             val on = !lyrics.synced || i == current
             val past = lyrics.synced && i < current
+            // As on Spotify, the line being sung grows a little and takes more room around it.
+            val lit = lyrics.synced && i == current
+            val grow by animateFloatAsState(if (lit) 1f else 0f, androidx.compose.animation.core.tween(320), label = "lyric-grow")
+            val alpha by animateFloatAsState(if (on) 1f else if (past) 0.55f else 0.35f, androidx.compose.animation.core.tween(320), label = "lyric-alpha")
+            val base = MaterialTheme.typography.headlineSmall
+            val scale = 1f + 0.16f * grow
             Text(
                 line.text.ifBlank { "♪" },
-                style = MaterialTheme.typography.headlineSmall,
+                style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (on) 1f else if (past) 0.55f else 0.35f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = line.startMs != null) { line.startMs?.let(app.player::seekTo) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = (6f + 12f * grow).dp),
             )
         }
         item {

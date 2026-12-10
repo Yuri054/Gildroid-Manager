@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.ui.unit.isSpecified
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -580,12 +581,16 @@ private fun LiveLines(lines: List<LyricLine>) {
             lines.subList(start, (start + 4).coerceAtMost(lines.size)).forEachIndexed { k, line ->
                 val i = start + k
                 val alpha by animateFloatAsState(if (i == current) 1f else if (i < current) 0.55f else 0.4f, tween(300), label = "line")
+                // The line being sung grows a little, with more room around it, as on Spotify.
+                val grow by animateFloatAsState(if (i == current) 1f else 0f, tween(320), label = "line-grow")
+                val base = MaterialTheme.typography.titleMedium
+                val scale = 1f + 0.16f * grow
                 Text(
                     line.text,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
                     fontWeight = FontWeight.Bold,
                     color = Color.White.copy(alpha = alpha),
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.padding(top = (8f * grow).dp, bottom = (6f + 8f * grow).dp),
                 )
             }
         }
