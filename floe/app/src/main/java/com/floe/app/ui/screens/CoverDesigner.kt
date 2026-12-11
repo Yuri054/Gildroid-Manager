@@ -121,18 +121,18 @@ import kotlin.random.Random
 
 // --- The design ---
 
-private enum class Kind { TEXT, STICKER, IMAGE }
+private enum class CoverKind { TEXT, STICKER, IMAGE }
 
-private enum class Effect(val label: String) { NONE("None"), SHADOW("Shadow"), OUTLINE("Outline"), GLOW("Glow"), BOX("Box"), PILL("Pill") }
+private enum class CoverEffect(val label: String) { NONE("None"), SHADOW("Shadow"), OUTLINE("Outline"), GLOW("Glow"), BOX("Box"), PILL("Pill") }
 
-private enum class Face(val label: String) { SANS("Sans"), TITLE("Theme"), SERIF("Serif"), MONO("Mono"), HAND("Hand") }
+private enum class CoverFace(val label: String) { SANS("Sans"), TITLE("Theme"), SERIF("Serif"), MONO("Mono"), HAND("Hand") }
 
-private enum class Fill(val label: String) { HORIZONTAL("Horizontal"), VERTICAL("Vertical"), RADIAL("Radial"), CORNERS("Corners"), SOLID("Solid") }
+private enum class CoverFill(val label: String) { HORIZONTAL("Horizontal"), VERTICAL("Vertical"), RADIAL("Radial"), CORNERS("Corners"), SOLID("Solid") }
 
 /** One thing on the cover. [x] and [y] place its middle, as fractions of the cover; [size] is text height as a fraction of its width. */
-private data class Layer(
+private data class CoverLayer(
     val id: Long,
-    val kind: Kind,
+    val kind: CoverKind,
     val text: String = "",
     val x: Float = 0.5f,
     val y: Float = 0.5f,
@@ -141,14 +141,14 @@ private data class Layer(
     val size: Float = 0.1f,
     val weight: Int = 800,
     val spacing: Float = 0f,
-    val face: Face = Face.SANS,
+    val face: CoverFace = CoverFace.SANS,
     val color: Color = Color.White,
-    val effect: Effect = Effect.NONE,
+    val effect: CoverEffect = CoverEffect.NONE,
     val image: ImageBitmap? = null,
 )
 
 /** A colour of the background: a [base] from the palette, darkened toward black or lightened toward white by [tone] (0.5 is the base). */
-private data class Stop(val base: Color, val tone: Float = 0.5f) {
+private data class CoverStop(val base: Color, val tone: Float = 0.5f) {
     val color: Color get() = if (tone < 0.5f) lerp(Color.Black, base, tone * 2f) else lerp(base, Color.White, (tone - 0.5f) * 2f)
 }
 
@@ -167,9 +167,9 @@ private val STICKERS = listOf(
     "Road" to listOf("🚗", "🏎️", "🚲", "✈️", "🚂", "🗺️", "🏙️", "🌃", "🌅", "🏔️", "⛺", "🎡"),
 )
 
-private fun randomStops(): List<Stop> {
+private fun randomStops(): List<CoverStop> {
     val count = if (Random.nextInt(4) == 0) 3 else 2
-    return PALETTE.take(10).shuffled().take(count).map { Stop(it, 0.5f) }
+    return PALETTE.take(10).shuffled().take(count).map { CoverStop(it, 0.5f) }
 }
 
 // --- The screen ---
@@ -189,7 +189,7 @@ fun CoverDesignerScreen(playlistId: String) {
     }
 }
 
-private enum class Panel(val label: String, val icon: ImageVector) {
+private enum class CoverPanel(val label: String, val icon: ImageVector) {
     LABELS("Labels", Icons.Outlined.Sell),
     TEXT("Text", Icons.Outlined.TextFields),
     IMAGE("Image", Icons.Outlined.Image),
@@ -206,20 +206,20 @@ private fun Designer(playlistId: String, name: String, coverArt: String?) {
     var nextId by remember { mutableStateOf(2L) }
     fun newId() = nextId++
     val layers = remember {
-        mutableStateListOf(Layer(1L, Kind.TEXT, text = name, y = 0.62f, size = 0.09f, weight = 800, effect = Effect.BOX, rotation = -2f))
+        mutableStateListOf(CoverLayer(1L, CoverKind.TEXT, text = name, y = 0.62f, size = 0.09f, weight = 800, effect = CoverEffect.BOX, rotation = -2f))
     }
     var stops by remember { mutableStateOf(randomStops()) }
-    var fill by remember { mutableStateOf(Fill.VERTICAL) }
+    var fill by remember { mutableStateOf(CoverFill.VERTICAL) }
     var selected by remember { mutableStateOf<Long?>(null) }
-    var panel by remember { mutableStateOf(Panel.LABELS) }
+    var panel by remember { mutableStateOf(CoverPanel.LABELS) }
     var saving by remember { mutableStateOf(false) }
     val shot = rememberGraphicsLayer()
 
-    fun update(id: Long, change: (Layer) -> Layer) {
+    fun update(id: Long, change: (CoverLayer) -> CoverLayer) {
         val i = layers.indexOfFirst { it.id == id }
         if (i >= 0) layers[i] = change(layers[i])
     }
-    fun add(layer: Layer) {
+    fun add(layer: CoverLayer) {
         layers.add(layer)
         selected = layer.id
     }
@@ -227,7 +227,7 @@ private fun Designer(playlistId: String, name: String, coverArt: String?) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val bitmap = withContext(Dispatchers.IO) { runCatching { decode(context, uri, 1600) }.getOrNull() }
-            if (bitmap == null) app.say("Couldn't open that picture.") else add(Layer(newId(), Kind.IMAGE, image = bitmap))
+            if (bitmap == null) app.say("Couldn't open that picture.") else add(CoverLayer(newId(), CoverKind.IMAGE, image = bitmap))
         }
     }
 
@@ -301,35 +301,35 @@ private fun Designer(playlistId: String, name: String, coverArt: String?) {
                     onDone = { selected = null },
                 )
             } else when (panel) {
-                Panel.LABELS -> LabelsPanel { style ->
+                CoverPanel.LABELS -> LabelsPanel { style ->
                     // The playlist's name: restyle the first text, or add it back if it's gone.
-                    val title = layers.firstOrNull { it.kind == Kind.TEXT }
-                    if (title == null) add(style(Layer(newId(), Kind.TEXT, text = name, y = 0.62f)))
+                    val title = layers.firstOrNull { it.kind == CoverKind.TEXT }
+                    if (title == null) add(style(CoverLayer(newId(), CoverKind.TEXT, text = name, y = 0.62f)))
                     else update(title.id, style)
                 }
-                Panel.TEXT -> PanelBody("Add text and make it yours with colours, styles and effects.") {
-                    OutlinedButton(onClick = { add(Layer(newId(), Kind.TEXT, text = "Text", y = 0.35f, size = 0.08f)) }) {
+                CoverPanel.TEXT -> PanelBody("Add text and make it yours with colours, styles and effects.") {
+                    OutlinedButton(onClick = { add(CoverLayer(newId(), CoverKind.TEXT, text = "Text", y = 0.35f, size = 0.08f)) }) {
                         Text("Add text", color = Color.White)
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
-                Panel.IMAGE -> PanelBody("Add pictures from your phone. Pinch to size them, turn with two fingers.") {
+                CoverPanel.IMAGE -> PanelBody("Add pictures from your phone. Pinch to size them, turn with two fingers.") {
                     OutlinedButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         Text("Add image", color = Color.White)
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
-                Panel.BACKGROUND -> BackgroundPanel(stops, fill, onStops = { stops = it }, onFill = { fill = it })
-                Panel.STICKERS -> StickersPanel { emoji ->
-                    add(Layer(newId(), Kind.STICKER, text = emoji, x = 0.3f + Random.nextFloat() * 0.4f, y = 0.25f + Random.nextFloat() * 0.3f, size = 0.16f))
+                CoverPanel.BACKGROUND -> BackgroundPanel(stops, fill, onStops = { stops = it }, onFill = { fill = it })
+                CoverPanel.STICKERS -> StickersPanel { emoji ->
+                    add(CoverLayer(newId(), CoverKind.STICKER, text = emoji, x = 0.3f + Random.nextFloat() * 0.4f, y = 0.25f + Random.nextFloat() * 0.3f, size = 0.16f))
                 }
             }
         }
         // The tabs.
         Row(Modifier.fillMaxWidth().background(Color(0xFF1F1F1F)).navigationBarsPadding().height(60.dp)) {
-            Panel.entries.forEach { p ->
+            CoverPanel.entries.forEach { p ->
                 val on = p == panel && selected == null
                 Column(
                     Modifier.weight(1f).fillMaxSize().clickable { selected = null; panel = p },
@@ -345,19 +345,19 @@ private fun Designer(playlistId: String, name: String, coverArt: String?) {
     }
 }
 
-private fun panelFor(layer: Layer?): Panel = when (layer?.kind) {
-    Kind.STICKER -> Panel.STICKERS
-    Kind.IMAGE -> Panel.IMAGE
-    else -> Panel.TEXT
+private fun panelFor(layer: CoverLayer?): CoverPanel = when (layer?.kind) {
+    CoverKind.STICKER -> CoverPanel.STICKERS
+    CoverKind.IMAGE -> CoverPanel.IMAGE
+    else -> CoverPanel.TEXT
 }
 
 // --- The cover itself ---
 
 @Composable
 private fun CoverCanvas(
-    layers: MutableList<Layer>,
-    stops: List<Stop>,
-    fill: Fill,
+    layers: MutableList<CoverLayer>,
+    stops: List<CoverStop>,
+    fill: CoverFill,
     selected: Long?,
     onSelect: (Long?) -> Unit,
 ) {
@@ -424,7 +424,7 @@ private fun CoverCanvas(
 }
 
 /** Whether [p] falls on [layer], laid out at [r] and then scaled and turned about its middle. */
-private fun touches(r: Rect, layer: Layer, p: Offset, slop: Float): Boolean {
+private fun touches(r: Rect, layer: CoverLayer, p: Offset, slop: Float): Boolean {
     val c = r.center
     val a = Math.toRadians(-layer.rotation.toDouble())
     val dx = p.x - c.x
@@ -442,37 +442,37 @@ private fun Modifier.centredAt(fx: Float, fy: Float) = layout { measurable, cons
     }
 }
 
-private fun background(stops: List<Stop>, fill: Fill, w: Float, h: Float): Brush {
+private fun background(stops: List<CoverStop>, fill: CoverFill, w: Float, h: Float): Brush {
     val colors = stops.map { it.color }
-    if (fill == Fill.SOLID || colors.size < 2) return androidx.compose.ui.graphics.SolidColor(colors.firstOrNull() ?: Color.DarkGray)
+    if (fill == CoverFill.SOLID || colors.size < 2) return androidx.compose.ui.graphics.SolidColor(colors.firstOrNull() ?: Color.DarkGray)
     return when (fill) {
-        Fill.HORIZONTAL -> Brush.horizontalGradient(colors)
-        Fill.VERTICAL -> Brush.verticalGradient(colors)
-        Fill.RADIAL -> Brush.radialGradient(colors, center = Offset(w / 2, h / 2), radius = maxOf(w, h) * 0.75f)
+        CoverFill.HORIZONTAL -> Brush.horizontalGradient(colors)
+        CoverFill.VERTICAL -> Brush.verticalGradient(colors)
+        CoverFill.RADIAL -> Brush.radialGradient(colors, center = Offset(w / 2, h / 2), radius = maxOf(w, h) * 0.75f)
         else -> Brush.linearGradient(colors, start = Offset.Zero, end = Offset(w, h))
     }
 }
 
 @Composable
-private fun fontOf(face: Face): FontFamily = when (face) {
-    Face.SANS -> FontFamily.SansSerif
-    Face.TITLE -> TitleFont
-    Face.SERIF -> FontFamily.Serif
-    Face.MONO -> FontFamily.Monospace
-    Face.HAND -> FontFamily.Cursive
+private fun fontOf(face: CoverFace): FontFamily = when (face) {
+    CoverFace.SANS -> FontFamily.SansSerif
+    CoverFace.TITLE -> TitleFont
+    CoverFace.SERIF -> FontFamily.Serif
+    CoverFace.MONO -> FontFamily.Monospace
+    CoverFace.HAND -> FontFamily.Cursive
 }
 
 /** A layer as it shows: [w] is the cover's width in pixels, which text sizes go by. */
 @Composable
-private fun LayerContent(layer: Layer, w: Float) {
+private fun LayerContent(layer: CoverLayer, w: Float) {
     val density = LocalDensity.current
     when (layer.kind) {
-        Kind.IMAGE -> layer.image?.let { img ->
+        CoverKind.IMAGE -> layer.image?.let { img ->
             val width = with(density) { (w * 0.6f).toDp() }
             Image(img, null, Modifier.width(width).aspectRatio(img.width.toFloat() / img.height.coerceAtLeast(1)), contentScale = ContentScale.Crop)
         }
-        Kind.STICKER -> Text(layer.text, fontSize = with(density) { (w * layer.size).toSp() }, lineHeight = with(density) { (w * layer.size * 1.15f).toSp() })
-        Kind.TEXT -> {
+        CoverKind.STICKER -> Text(layer.text, fontSize = with(density) { (w * layer.size).toSp() }, lineHeight = with(density) { (w * layer.size * 1.15f).toSp() })
+        CoverKind.TEXT -> {
             val px = w * layer.size
             val size = with(density) { px.toSp() }
             val base = TextStyle(
@@ -485,17 +485,17 @@ private fun LayerContent(layer: Layer, w: Float) {
                 color = layer.color,
             )
             val style = when (layer.effect) {
-                Effect.SHADOW -> base.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, px * 0.06f), px * 0.12f))
-                Effect.GLOW -> base.copy(shadow = Shadow(layer.color, Offset.Zero, px * 0.45f))
-                Effect.OUTLINE -> base.copy(drawStyle = Stroke(width = px * 0.05f))
+                CoverEffect.SHADOW -> base.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, px * 0.06f), px * 0.12f))
+                CoverEffect.GLOW -> base.copy(shadow = Shadow(layer.color, Offset.Zero, px * 0.45f))
+                CoverEffect.OUTLINE -> base.copy(drawStyle = Stroke(width = px * 0.05f))
                 else -> base
             }
             val pad = with(density) { (px * 0.28f).toDp() }
             when (layer.effect) {
-                Effect.BOX -> Box(Modifier.graphicsLayer { rotationZ = 1.5f }.background(Color.Black, RoundedCornerShape(3.dp)).padding(horizontal = pad, vertical = pad * 0.45f)) {
+                CoverEffect.BOX -> Box(Modifier.graphicsLayer { rotationZ = 1.5f }.background(Color.Black, RoundedCornerShape(3.dp)).padding(horizontal = pad, vertical = pad * 0.45f)) {
                     Text(layer.text, style = style.copy(color = if (layer.color == Color.Black) Color.White else layer.color), modifier = Modifier.graphicsLayer { rotationZ = -1.5f })
                 }
-                Effect.PILL -> Box(Modifier.background(Color.White, CircleShape).padding(horizontal = pad * 1.2f, vertical = pad * 0.4f)) {
+                CoverEffect.PILL -> Box(Modifier.background(Color.White, CircleShape).padding(horizontal = pad * 1.2f, vertical = pad * 0.4f)) {
                     Text(layer.text, style = style.copy(color = if (layer.color == Color.White) Color.Black else layer.color))
                 }
                 else -> Text(layer.text, style = style)
@@ -522,17 +522,17 @@ private fun PanelTitle(text: String) {
 
 /** Ready-made looks for the playlist's name. */
 @Composable
-private fun LabelsPanel(apply: ((Layer) -> Layer) -> Unit) {
-    val looks: List<Pair<String, (Layer) -> Layer>> = listOf(
-        "Box" to { l: Layer -> l.copy(effect = Effect.BOX, face = Face.SANS, weight = 800, color = Color.White, size = 0.09f, spacing = 0f, rotation = -2f) },
-        "Plain" to { l: Layer -> l.copy(effect = Effect.NONE, face = Face.SANS, weight = 900, color = Color.White, size = 0.11f, spacing = -0.02f, rotation = 0f) },
-        "Shadow" to { l: Layer -> l.copy(effect = Effect.SHADOW, face = Face.SANS, weight = 800, color = Color.White, size = 0.1f, spacing = 0f, rotation = 0f) },
-        "Pill" to { l: Layer -> l.copy(effect = Effect.PILL, face = Face.SANS, weight = 700, color = Color.Black, size = 0.07f, spacing = 0f, rotation = 0f) },
-        "Outline" to { l: Layer -> l.copy(effect = Effect.OUTLINE, face = Face.SANS, weight = 900, color = Color.White, size = 0.13f, spacing = 0.02f, rotation = 0f) },
-        "Glow" to { l: Layer -> l.copy(effect = Effect.GLOW, face = Face.SANS, weight = 700, color = Color.White, size = 0.1f, spacing = 0.04f, rotation = 0f) },
-        "Classic" to { l: Layer -> l.copy(effect = Effect.NONE, face = Face.SERIF, weight = 700, color = Color.White, size = 0.1f, spacing = 0f, rotation = 0f) },
-        "Hand" to { l: Layer -> l.copy(effect = Effect.SHADOW, face = Face.HAND, weight = 600, color = Color.White, size = 0.12f, spacing = 0f, rotation = -6f) },
-        "Type" to { l: Layer -> l.copy(effect = Effect.NONE, face = Face.MONO, weight = 700, color = Color.White, size = 0.08f, spacing = 0.08f, rotation = 0f) },
+private fun LabelsPanel(apply: ((CoverLayer) -> CoverLayer) -> Unit) {
+    val looks: List<Pair<String, (CoverLayer) -> CoverLayer>> = listOf(
+        "Box" to { l: CoverLayer -> l.copy(effect = CoverEffect.BOX, face = CoverFace.SANS, weight = 800, color = Color.White, size = 0.09f, spacing = 0f, rotation = -2f) },
+        "Plain" to { l: CoverLayer -> l.copy(effect = CoverEffect.NONE, face = CoverFace.SANS, weight = 900, color = Color.White, size = 0.11f, spacing = -0.02f, rotation = 0f) },
+        "Shadow" to { l: CoverLayer -> l.copy(effect = CoverEffect.SHADOW, face = CoverFace.SANS, weight = 800, color = Color.White, size = 0.1f, spacing = 0f, rotation = 0f) },
+        "Pill" to { l: CoverLayer -> l.copy(effect = CoverEffect.PILL, face = CoverFace.SANS, weight = 700, color = Color.Black, size = 0.07f, spacing = 0f, rotation = 0f) },
+        "Outline" to { l: CoverLayer -> l.copy(effect = CoverEffect.OUTLINE, face = CoverFace.SANS, weight = 900, color = Color.White, size = 0.13f, spacing = 0.02f, rotation = 0f) },
+        "Glow" to { l: CoverLayer -> l.copy(effect = CoverEffect.GLOW, face = CoverFace.SANS, weight = 700, color = Color.White, size = 0.1f, spacing = 0.04f, rotation = 0f) },
+        "Classic" to { l: CoverLayer -> l.copy(effect = CoverEffect.NONE, face = CoverFace.SERIF, weight = 700, color = Color.White, size = 0.1f, spacing = 0f, rotation = 0f) },
+        "Hand" to { l: CoverLayer -> l.copy(effect = CoverEffect.SHADOW, face = CoverFace.HAND, weight = 600, color = Color.White, size = 0.12f, spacing = 0f, rotation = -6f) },
+        "Type" to { l: CoverLayer -> l.copy(effect = CoverEffect.NONE, face = CoverFace.MONO, weight = 700, color = Color.White, size = 0.08f, spacing = 0.08f, rotation = 0f) },
     )
     Column(Modifier.fillMaxSize()) {
         PanelTitle("Labels")
@@ -547,7 +547,7 @@ private fun LabelsPanel(apply: ((Layer) -> Layer) -> Unit) {
                         .clickable { apply(look) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    LayerContent(look(Layer(0, Kind.TEXT, text = "Title")), with(LocalDensity.current) { 170.dp.toPx() })
+                    LayerContent(look(CoverLayer(0, CoverKind.TEXT, text = "Title")), with(LocalDensity.current) { 170.dp.toPx() })
                     Text(name, Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color.White.copy(alpha = 0.55f), fontSize = 9.sp)
                 }
             }
@@ -600,7 +600,7 @@ private fun LabelledSlider(label: String, value: Float, range: ClosedFloatingPoi
 }
 
 @Composable
-private fun BackgroundPanel(stops: List<Stop>, fill: Fill, onStops: (List<Stop>) -> Unit, onFill: (Fill) -> Unit) {
+private fun BackgroundPanel(stops: List<CoverStop>, fill: CoverFill, onStops: (List<CoverStop>) -> Unit, onFill: (CoverFill) -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var at by remember { mutableStateOf(0) }
     val index = at.coerceIn(0, stops.lastIndex)
@@ -608,7 +608,7 @@ private fun BackgroundPanel(stops: List<Stop>, fill: Fill, onStops: (List<Stop>)
         Tabs(listOf("Color", "Style"), tab) { tab = it }
         if (tab == 0) {
             Spacer(Modifier.height(8.dp))
-            Swatches(stops[index].base) { c -> onStops(stops.toMutableList().also { it[index] = Stop(c, 0.5f) }) }
+            Swatches(stops[index].base) { c -> onStops(stops.toMutableList().also { it[index] = CoverStop(c, 0.5f) }) }
             LabelledSlider("Shade", stops[index].tone, 0.1f..0.9f) { t -> onStops(stops.toMutableList().also { it[index] = it[index].copy(tone = t) }) }
             // The colours in the gradient: pick one to change, add or take one away, or let chance choose.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -627,7 +627,7 @@ private fun BackgroundPanel(stops: List<Stop>, fill: Fill, onStops: (List<Stop>)
                 if (stops.size > 1) IconButton(onClick = { onStops(stops.filterIndexed { i, _ -> i != index }); at = 0 }) {
                     Icon(Icons.Rounded.Remove, "Remove this colour", tint = Color.White)
                 }
-                if (stops.size < 4) IconButton(onClick = { onStops(stops + Stop(PALETTE.random(), 0.5f)); at = stops.size }) {
+                if (stops.size < 4) IconButton(onClick = { onStops(stops + CoverStop(PALETTE.random(), 0.5f)); at = stops.size }) {
                     Icon(Icons.Rounded.Add, "Add a colour", tint = Color.White)
                 }
                 Spacer(Modifier.weight(1f))
@@ -638,7 +638,7 @@ private fun BackgroundPanel(stops: List<Stop>, fill: Fill, onStops: (List<Stop>)
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Fill.entries.forEach { f ->
+                CoverFill.entries.forEach { f ->
                     val on = f == fill
                     Column(
                         Modifier
@@ -685,8 +685,8 @@ private fun StickersPanel(onPick: (String) -> Unit) {
 /** The tools for the picked layer: its text and style for words, and moving it up or down, copying or deleting for all. */
 @Composable
 private fun ColumnScope.LayerPanel(
-    layer: Layer,
-    onChange: ((Layer) -> Layer) -> Unit,
+    layer: CoverLayer,
+    onChange: ((CoverLayer) -> CoverLayer) -> Unit,
     onFront: () -> Unit,
     onBack: () -> Unit,
     onCopy: () -> Unit,
@@ -702,7 +702,7 @@ private fun ColumnScope.LayerPanel(
         TextButton(onClick = onDone) { Text("Done", color = Color.White, fontWeight = FontWeight.Bold) }
     }
     when (layer.kind) {
-        Kind.TEXT -> {
+        CoverKind.TEXT -> {
             var tab by remember { mutableStateOf(0) }
             OutlinedTextField(
                 layer.text, { t -> onChange { it.copy(text = t) } },
@@ -717,17 +717,17 @@ private fun ColumnScope.LayerPanel(
                         LabelledSlider("Size", layer.size, 0.04f..0.25f) { v -> onChange { it.copy(size = v) } }
                         LabelledSlider("Weight", layer.weight.toFloat(), 300f..900f) { v -> onChange { it.copy(weight = (v / 100).roundToInt() * 100) } }
                         LabelledSlider("Spacing", layer.spacing, -0.06f..0.3f) { v -> onChange { it.copy(spacing = v) } }
-                        Chips(Face.entries.map { it.label }, layer.face.ordinal) { i -> onChange { it.copy(face = Face.entries[i]) } }
+                        Chips(CoverFace.entries.map { it.label }, layer.face.ordinal) { i -> onChange { it.copy(face = CoverFace.entries[i]) } }
                     }
                     1 -> {
                         Spacer(Modifier.height(8.dp))
                         Swatches(layer.color) { c -> onChange { it.copy(color = c) } }
                     }
-                    else -> Chips(Effect.entries.map { it.label }, layer.effect.ordinal) { i -> onChange { it.copy(effect = Effect.entries[i]) } }
+                    else -> Chips(CoverEffect.entries.map { it.label }, layer.effect.ordinal) { i -> onChange { it.copy(effect = CoverEffect.entries[i]) } }
                 }
             }
         }
-        Kind.STICKER, Kind.IMAGE -> {
+        CoverKind.STICKER, CoverKind.IMAGE -> {
             Text(
                 "Drag to move it. Pinch to size it and turn it with two fingers.",
                 Modifier.fillMaxWidth().padding(16.dp),
