@@ -93,6 +93,9 @@ import kotlinx.coroutines.delay
 /** How long each song's preview plays before it starts over. */
 private const val CLIP_MS = 30_000L
 
+/** The most a preview streams at, in kbps. */
+private const val PREVIEW_KBPS = 96
+
 private class PreviewFeed(val artist: Artist, val songs: List<Song>, val total: Int)
 
 /**
@@ -138,7 +141,16 @@ private fun Feed(feed: PreviewFeed) {
     val songs = feed.songs
     val pager = rememberPagerState { songs.size }
 
-    val preview = remember { ExoPlayer.Builder(context).build() }
+    // A small buffer: a clip starts playing after half a second of it, rather than waiting for more.
+    val preview = remember {
+        ExoPlayer.Builder(context)
+            .setLoadControl(
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(5_000, 20_000, 500, 1_000)
+                    .build(),
+            )
+            .build()
+    }
     var playing by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
@@ -163,8 +175,11 @@ private fun Feed(feed: PreviewFeed) {
     LaunchedEffect(pager.settledPage, server) {
         val song = songs.getOrNull(pager.settledPage) ?: return@LaunchedEffect
         val srv = server ?: return@LaunchedEffect
+        // Clips stream small, so they start at once and swiping stays smooth: never more than
+        // PREVIEW_KBPS, and less where the quality setting asks for less.
         val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
-        val bitrate = if (metered) app.settings.mobileBitrate.value else app.settings.wifiBitrate.value
+        val chosen = if (metered) app.settings.mobileBitrate.value else app.settings.wifiBitrate.value
+        val bitrate = if (chosen in 1 until PREVIEW_KBPS) chosen else PREVIEW_KBPS
         val length = song.duration * 1000L
         val start = if (length > CLIP_MS * 2) length * 3 / 10 else 0L
         val clip = if (length > 0) minOf(CLIP_MS, length - start) else CLIP_MS
