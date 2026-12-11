@@ -161,11 +161,11 @@ private fun Feed(feed: PreviewFeed) {
     // The song on screen and its neighbours each load in a player of their own, so a swipe
     // starts the next clip at once instead of waiting for it.
     val clips = remember { mutableMapOf<Int, Clip>() }
-    var current by remember { mutableStateOf<Clip?>(null) }
+    var onScreen by remember { mutableStateOf<Clip?>(null) }
     val listener = remember {
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = current?.player?.isPlaying == true
+                playing = onScreen?.player?.isPlaying == true
             }
         }
     }
@@ -210,8 +210,8 @@ private fun Feed(feed: PreviewFeed) {
     // The previews take over from whatever was playing.
     LaunchedEffect(Unit) { if (app.player.state.value.playing) app.player.toggle() }
     LaunchedEffect(muted) { clips.values.forEach { it.player.volume = if (muted) 0f else 1f } }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { current?.player?.pause() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!paused) current?.player?.play() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { onScreen?.player?.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!paused) onScreen?.player?.play() }
 
     // Play the clip of the song on screen, load the ones either side, and let go of the rest.
     LaunchedEffect(pager.settledPage, server) {
@@ -220,7 +220,7 @@ private fun Feed(feed: PreviewFeed) {
         clips.keys.filter { it !in keep }.forEach { k -> clips.remove(k)?.player?.release() }
         val clip = clipFor(page) ?: return@LaunchedEffect
         clips.forEach { (k, c) -> if (k != page) { c.player.pause(); c.player.seekTo(0) } }
-        current = clip
+        onScreen = clip
         paused = false
         progress = 0f
         clip.player.seekTo(0)
@@ -253,7 +253,7 @@ private fun Feed(feed: PreviewFeed) {
                 paused = current && paused,
                 onTap = {
                     paused = !paused
-                    if (paused) current?.player?.pause() else current?.player?.play()
+                    if (paused) onScreen?.player?.pause() else onScreen?.player?.play()
                 },
             )
         }
