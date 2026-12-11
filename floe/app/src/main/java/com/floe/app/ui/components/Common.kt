@@ -61,6 +61,8 @@ val LocalFloe = staticCompositionLocalOf<FloeApp> { error("No FloeApp") }
 interface Nav {
     fun album(id: String)
     fun artist(id: String)
+    /** An artist's releases, sorted into albums, singles and EPs, and compilations. */
+    fun releases(artistId: String)
     fun playlist(id: String)
     fun albums(type: String)
     fun genre(name: String)

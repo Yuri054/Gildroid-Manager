@@ -82,6 +82,10 @@ data class Album(
     val starredAt: String = "",
     /** The release date as far as the server knows it ("2008", "2008-09" or "2008-09-12"; OpenSubsonic). */
     val releaseDate: String? = null,
+    /** What kind of release the server says it is ("album", "single", "ep", "compilation"...; OpenSubsonic), lower case. */
+    val releaseTypes: List<String> = emptyList(),
+    /** Whether the server marks it a compilation (OpenSubsonic). */
+    val compilation: Boolean = false,
 ) {
     companion object {
         fun from(o: JSONObject): Album = Album(
@@ -108,6 +112,8 @@ data class Album(
                     else -> "%d-%02d-%02d".format(y, m, day)
                 }
             },
+            releaseTypes = o.optJSONArray("releaseTypes")?.let { arr -> List(arr.length()) { arr.optString(it).trim().lowercase() }.filter { it.isNotEmpty() } }.orEmpty(),
+            compilation = o.optBoolean("isCompilation"),
         ).also { AlbumCovers.note(it.id, it.coverArt) }
     }
 }

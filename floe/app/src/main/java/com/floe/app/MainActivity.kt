@@ -203,6 +203,7 @@ private const val ROUTE_QUEUE = "queue"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ALBUM = "album/"
 private const val ROUTE_ARTIST = "artist/"
+private const val ROUTE_RELEASES = "releases/"
 private const val ROUTE_PLAYLIST = "playlist/"
 private const val ROUTE_ALBUMS = "albums/"
 private const val ROUTE_GENRE = "genre/"
@@ -247,6 +248,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         object : Nav {
             override fun album(id: String) = goTo(ROUTE_ALBUM + id)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
+            override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun playlist(id: String) = goTo(ROUTE_PLAYLIST + id)
             override fun albums(type: String) = goTo(ROUTE_ALBUMS + type)
             override fun genre(name: String) = goTo(ROUTE_GENRE + name)
@@ -434,6 +436,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
+                            r.startsWith(ROUTE_RELEASES) -> com.floe.app.ui.screens.ReleasesScreen(r.removePrefix(ROUTE_RELEASES))
                             r.startsWith(ROUTE_PLAYLIST) -> PlaylistScreen(r.removePrefix(ROUTE_PLAYLIST))
                             r == ROUTE_LIBRARY -> LibraryScreen()
                             r == ROUTE_SEARCH -> SearchScreen()

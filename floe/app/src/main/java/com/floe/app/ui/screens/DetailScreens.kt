@@ -647,7 +647,6 @@ fun ArtistScreen(id: String) {
         var morePopular by rememberSaveable(id) { mutableStateOf(false) }
         val popular = page.popular.take(if (find && morePopular) 10 else 5)
         var photoMenu by remember { mutableStateOf(false) }
-        var allReleases by rememberSaveable(id) { mutableStateOf(false) }
         var aboutOpen by rememberSaveable(id) { mutableStateOf(false) }
         val songTotal = albums.sumOf { it.songCount }
         // The artist's menu: in the bar on a moving page, or beside the star.
@@ -784,13 +783,13 @@ fun ArtistScreen(id: String) {
             }
             if (albums.isNotEmpty() && find) {
                 // The newest first, marked as the latest release; four until Show all.
-                val shown = if (allReleases) albums else albums.take(4)
-                item(key = "disco-h") { PageHeading("Popular releases", onShowAll = if (albums.size > 4 && !allReleases) ({ allReleases = true }) else null) }
+                val shown = albums.take(4)
+                item(key = "disco-h") { PageHeading("Popular releases", onShowAll = if (albums.size > 4) ({ nav.releases(artist.id) }) else null) }
                 itemsIndexed(shown, key = { _, a -> "al-" + a.id }) { i, a ->
                     ReleaseRow(a, latest = i == 0, current = isSource("Album", a.name), modifier = Modifier.animateItem()) { nav.album(a.id) }
                 }
                 if (albums.size > 4) item(key = "disco-more") {
-                    SeeButton(if (allReleases) "See less" else "See discography") { allReleases = !allReleases }
+                    SeeButton("See discography") { nav.releases(artist.id) }
                 }
             } else if (albums.isNotEmpty()) {
                 item(key = "disco-h") { PageHeading("Discography") }
