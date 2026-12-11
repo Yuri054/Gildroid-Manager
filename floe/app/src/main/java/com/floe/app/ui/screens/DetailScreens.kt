@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -645,7 +646,9 @@ fun ArtistScreen(id: String) {
         val source = PlaySource("Artist", artist.name)
         val find = LocalFloeStyle.current.layout.listHeader == "find"
         var morePopular by rememberSaveable(id) { mutableStateOf(false) }
-        val popular = page.popular.take(if (find && morePopular) 10 else 5)
+        // Encore, as on Spotify, shows a sixth song fading out under See more until it's tapped.
+        val peek = find && !morePopular && page.popular.size > 5
+        val popular = page.popular.take(if (find && morePopular) 10 else if (peek) 6 else 5)
         var photoMenu by remember { mutableStateOf(false) }
         var aboutOpen by rememberSaveable(id) { mutableStateOf(false) }
         val songTotal = albums.sumOf { it.songCount }
@@ -774,7 +777,21 @@ fun ArtistScreen(id: String) {
             if (popular.isNotEmpty()) {
                 item(key = "popular-h") { PageHeading("Popular") }
                 itemsIndexed(popular, key = { i, s -> "pop-$i-${s.id}" }) { i, song ->
-                    if (find) PopularRow(song, i + 1, Modifier.animateItem()) { app.player.play(page.popular, i, source = source) }
+                    if (find) PopularRow(
+                        song, i + 1,
+                        Modifier.animateItem().then(
+                            if (peek && i == 5) Modifier
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                    )
+                                }
+                            else Modifier,
+                        ),
+                    ) { app.player.play(page.popular, i, source = source) }
                     else SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
                 }
                 if (find && page.popular.size > 5) item(key = "popular-more") {
