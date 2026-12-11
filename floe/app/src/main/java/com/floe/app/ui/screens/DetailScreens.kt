@@ -782,11 +782,11 @@ fun ArtistScreen(id: String) {
                 }
             }
             if (albums.isNotEmpty() && find) {
-                // The newest first, marked as the latest release; four until Show all.
+                // The newest four; Show all and See discography open the rest.
                 val shown = albums.take(4)
                 item(key = "disco-h") { PageHeading("Popular releases", onShowAll = if (albums.size > 4) ({ nav.releases(artist.id) }) else null) }
                 itemsIndexed(shown, key = { _, a -> "al-" + a.id }) { i, a ->
-                    ReleaseRow(a, latest = i == 0, current = isSource("Album", a.name), modifier = Modifier.animateItem()) { nav.album(a.id) }
+                    ReleaseRow(a, current = isSource("Album", a.name), modifier = Modifier.animateItem()) { nav.album(a.id) }
                 }
                 if (albums.size > 4) item(key = "disco-more") {
                     SeeButton("See discography") { nav.releases(artist.id) }
@@ -1456,9 +1456,9 @@ internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit
     }
 }
 
-/** One of an artist's releases: a big cover, "Latest release" over the newest, then "Album • 2007". */
+/** One of an artist's releases: a big cover, then "Album • 2007". */
 @Composable
-private fun ReleaseRow(album: Album, latest: Boolean, current: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ReleaseRow(album: Album, current: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1466,7 +1466,6 @@ private fun ReleaseRow(album: Album, latest: Boolean, current: Boolean, modifier
         Cover(album.coverArt, 88.dp, shape = MaterialTheme.shapes.small)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            if (latest) Text("Latest release", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 album.name,
                 style = MaterialTheme.typography.titleMedium,
