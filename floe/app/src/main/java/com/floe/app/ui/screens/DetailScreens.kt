@@ -777,7 +777,10 @@ fun ArtistScreen(id: String) {
                     leading = {
                         if (find) {
                             Spacer(Modifier.width(8.dp))
-                            PreviewStack(artist.coverArt ?: albums.firstOrNull()?.coverArt)
+                            PreviewStack(
+                                artist.coverArt ?: albums.firstOrNull()?.coverArt,
+                                Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.preview(artist.id) },
+                            )
                             Spacer(Modifier.width(16.dp))
                             FollowButton(isStarred) { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) }
                         } else {
@@ -1517,8 +1520,8 @@ private fun ReleaseRow(album: Album, current: Boolean, modifier: Modifier = Modi
  * Spotify's play row: 28 by 40dp with a light edge, 34dp across with the one behind.
  */
 @Composable
-private fun PreviewStack(coverArt: String?) {
-    Box(Modifier.size(width = 34.dp, height = 40.dp)) {
+private fun PreviewStack(coverArt: String?, modifier: Modifier = Modifier) {
+    Box(modifier.size(width = 34.dp, height = 40.dp)) {
         Box(
             Modifier.align(Alignment.CenterEnd).size(width = 10.dp, height = 34.dp)
                 .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))

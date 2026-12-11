@@ -65,6 +65,8 @@ interface Nav {
     fun releases(artistId: String)
     /** An artist's About page: their biography, details and links. */
     fun aboutArtist(id: String)
+    /** A full-screen feed of an artist's songs, one per screen, each playing a short clip. */
+    fun preview(artistId: String)
     fun playlist(id: String)
     fun albums(type: String)
     fun genre(name: String)
