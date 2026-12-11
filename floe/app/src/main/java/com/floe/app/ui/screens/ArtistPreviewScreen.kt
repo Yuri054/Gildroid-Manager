@@ -169,10 +169,16 @@ private fun Feed(feed: PreviewFeed) {
             }
         }
     }
+    // Leaving the feed stops every clip at once and lets go of their players and connections.
     DisposableEffect(Unit) {
         onDispose {
-            clips.values.forEach { it.player.release() }
+            clips.values.forEach { c ->
+                c.player.removeListener(listener)
+                c.player.stop()
+                c.player.release()
+            }
             clips.clear()
+            onScreen = null
         }
     }
 
@@ -216,17 +222,25 @@ private fun Feed(feed: PreviewFeed) {
     // Play the clip of the song on screen, load the ones either side, and let go of the rest.
     LaunchedEffect(pager.settledPage, server) {
         val page = pager.settledPage
-        val keep = (page - 1)..(page + 2)
+        // Only the songs either side stay loaded: one each way, so the server isn't converting
+        // more than three at a time.
+        val keep = (page - 1)..(page + 1)
         clips.keys.filter { it !in keep }.forEach { k -> clips.remove(k)?.player?.release() }
         val clip = clipFor(page) ?: return@LaunchedEffect
-        clips.forEach { (k, c) -> if (k != page) { c.player.pause(); c.player.seekTo(0) } }
+        // The one swiped away goes back to its start for next time. One that's only loaded is
+        // already there: moving it would throw away what it has loaded and ask the server again.
+        clips.forEach { (k, c) ->
+            if (k != page) {
+                c.player.pause()
+                if (c.player.currentPosition > 0) c.player.seekTo(0)
+            }
+        }
         onScreen = clip
         paused = false
         progress = 0f
-        clip.player.seekTo(0)
         clip.player.play()
         playing = clip.player.isPlaying
-        (page + 1..page + 2).forEach { clipFor(it) }
+        clipFor(page + 1)
         clipFor(page - 1)
         while (true) {
             delay(100)

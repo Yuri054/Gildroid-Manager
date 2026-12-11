@@ -109,13 +109,16 @@ private class HomeData(
     val starred: List<Album>,
     val random: List<Album>,
     val playlists: List<Playlist>,
-    /** Every artist on the server by id, for their pictures, and the ones you follow. */
-    val artists: Map<String, Artist> = emptyMap(),
+    /** The artists you follow. */
     val followed: List<Artist> = emptyList(),
 ) {
-    /** The artists of [from], in order, once each, leaving out "Various Artists" and the like. */
+    /**
+     * The artists of [from], in order, once each, leaving out "Various Artists" and the like.
+     * Their pictures are the ones the artist list named when Your Library last loaded it, else
+     * the server's usual "ar-" id, so Home doesn't fetch every artist on the server for them.
+     */
     fun artistsOf(from: List<Album>): List<Artist> = from
-        .mapNotNull { a -> a.artistId?.let { id -> artists[id] ?: Artist(id, a.artist) } }
+        .mapNotNull { a -> a.artistId?.let { id -> Artist(id, a.artist, coverArt = com.floe.app.api.AlbumCovers.ofArtist(id) ?: "ar-$id") } }
         .filter { it.name.isNotBlank() && !it.name.startsWith("Various", ignoreCase = true) }
         .distinctBy { it.id }
 }
@@ -161,12 +164,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     ?: runCatching { api.albumList(AlbumList.RANDOM, 20) }.getOrDefault(emptyList())
             }
             val playlists = async { runCatching { api.playlists() }.getOrDefault(emptyList()) }
-            val artists = async { runCatching { api.artists().associateBy { it.id } }.getOrDefault(emptyMap()) }
             val followed = async { runCatching { api.starred().artists }.getOrDefault(emptyList()) }
-            HomeData(
-                recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await(),
-                artists.await(), followed.await().map { f -> f.copy(coverArt = f.coverArt ?: artists.await()[f.id]?.coverArt) },
-            )
+            HomeData(recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await(), followed.await())
         }
     }
     val layout = LocalFloeStyle.current.layout
