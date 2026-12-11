@@ -134,7 +134,8 @@ fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, 
                 .padding(horizontal = 12.dp)
                 .size(40.dp)
                 .graphicsLayer { if (leading) translationX = -shift * (filled?.invoke() ?: 0f) }
-                .drawBehind { drawCircle(Color.Black.copy(alpha = 0.35f * (1f - (filled?.invoke() ?: 0f)))) },
+                // 40dp across, whatever room the button takes for touch (48dp), as Spotify's are.
+                .drawBehind { drawCircle(Color.Black.copy(alpha = 0.35f * (1f - (filled?.invoke() ?: 0f))), radius = 20.dp.toPx()) },
         ) { Icon(icon, contentDescription = description) }
     } else if (LocalFloeStyle.current.layout.circleButtons) {
         FilledIconButton(

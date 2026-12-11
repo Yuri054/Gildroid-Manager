@@ -245,7 +245,9 @@ private fun MovingPage(
             // The bar's menu fades out as it fills in, as on Spotify, leaving the corner to the
             // docked play button.
             BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = {
-                Row(Modifier.graphicsLayer { alpha = 1f - filled }, verticalAlignment = Alignment.CenterVertically) { barActions() }
+                // It also eases 7dp toward the edge, as the back arrow does the other way.
+                val shift = with(density) { 7.dp.toPx() }
+                Row(Modifier.graphicsLayer { alpha = 1f - filled; translationX = shift * filled }, verticalAlignment = Alignment.CenterVertically) { barActions() }
             })
         }
         val source = dockedPlay.source.takeIf { dock }
