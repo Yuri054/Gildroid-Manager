@@ -61,7 +61,7 @@ import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.rememberLoader
 
 /** What a picked picture is for: its name, the search to start with, and the coverArt ids it replaces. */
-private class Target(val title: String, val query: String, val artist: String?, val album: String?, val coverArt: String?, val ids: List<String>)
+private class Target(val title: String, val query: String, val artist: String?, val album: String?, val coverArt: String?, val ids: List<String>, val musicBrainzId: String? = null)
 
 /** Choose an album's cover ([kind] "album") or an artist's photo ("artist") from artwork databases. */
 @Composable
@@ -72,7 +72,9 @@ fun ArtworkScreen(kind: String, id: String) {
         val api = app.api ?: error("Not signed in.")
         if (isArtist) {
             val a = api.artist(id).artist
-            Target(a.name, a.name, a.name, null, a.coverArt, listOfNotNull(a.coverArt))
+            // Its MusicBrainz id lets TheAudioDB and Wikidata find exactly this artist.
+            val mbid = runCatching { api.artistInfo(id, 0).musicBrainzId }.getOrNull()
+            Target(a.name, a.name, a.name, null, a.coverArt, listOfNotNull(a.coverArt), mbid)
         } else {
             val d = api.album(id)
             val a = d.album
@@ -103,7 +105,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
         val q = searchFor.trim()
         // The suggested search can ask MusicBrainz precisely; a typed one goes as it is.
         val exact = q == target.query.trim()
-        results = if (isArtist) ArtworkSources.artists(q)
+        results = if (isArtist) ArtworkSources.artists(q, if (exact) target.musicBrainzId else null)
         else ArtworkSources.albums(q, if (exact) target.artist else null, if (exact) target.album else null)
     }
 
@@ -155,7 +157,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
                 Text(
-                    if (isArtist) "From Deezer and Wikipedia. Only what you search for is sent."
+                    if (isArtist) "From Deezer, TheAudioDB, Wikidata and Wikipedia. Only what you search for is sent, and the artist's MusicBrainz id where your server knows it."
                     else "From Deezer, iTunes and MusicBrainz's Cover Art Archive. Only what you search for is sent.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

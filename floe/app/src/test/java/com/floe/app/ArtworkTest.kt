@@ -82,4 +82,38 @@ class ArtworkTest {
     @Test fun interleaveTakesTurns() {
         assertEquals(listOf(1, 10, 2, 20, 3), ArtworkSources.interleave(listOf(listOf(1, 2, 3), listOf(10, 20), emptyList())))
     }
+
+    @Test fun audioDbArtistsTakesPhotoAndBackgroundsNotLogos() {
+        val body = """{"artists":[{"strArtist":"Staind",
+            "strArtistThumb":"https://r2.theaudiodb.com/images/media/artist/thumb/a.jpg",
+            "strArtistFanart":"https://r2.theaudiodb.com/images/media/artist/fanart/b.jpg",
+            "strArtistFanart2":null,"strArtistFanart3":"",
+            "strArtistLogo":"https://r2.theaudiodb.com/images/media/artist/logo/c.png"}]}"""
+        val out = ArtworkSources.audioDbArtists(body)
+        assertEquals(listOf("Photo", "Background"), out.map { it.subtitle })
+        assertEquals("Staind", out[0].title)
+        assertEquals(ArtworkSources.AUDIODB, out[0].source)
+    }
+
+    @Test fun audioDbNothingFound() {
+        assertEquals(emptyList<Any>(), ArtworkSources.audioDbArtists("""{"artists":null}"""))
+    }
+
+    @Test fun wikidataKeepsMusiciansAndReadsImages() {
+        val search = """{"search":[
+            {"id":"Q1","label":"Staind","description":"American rock band"},
+            {"id":"Q2","label":"Staind","description":"Wikimedia disambiguation page"}
+        ]}"""
+        assertEquals(listOf("Q1"), ArtworkSources.wikidataMusicIds(search))
+        assertEquals(listOf("Q9"), ArtworkSources.wikidataSearchIds("""{"query":{"search":[{"title":"Q9"}]}}"""))
+        val entities = """{"entities":{
+            "Q1":{"labels":{"en":{"value":"Staind"}},"descriptions":{"en":{"value":"American rock band"}},
+                  "claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Staind live 2011.jpg"}}}]}},
+            "Q3":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Logo.svg"}}}]}}
+        }}"""
+        val out = ArtworkSources.wikidataImages(entities, listOf("Q1", "Q3"))
+        assertEquals(1, out.size)
+        assertEquals("https://commons.wikimedia.org/wiki/Special:FilePath/Staind_live_2011.jpg?width=960", out[0].url)
+        assertEquals("Staind", out[0].title)
+    }
 }

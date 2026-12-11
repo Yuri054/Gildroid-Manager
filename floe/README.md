@@ -62,9 +62,10 @@ installed and updated with [Gildroid Manager](../).
   only read (album lists, albums, artists, playlists, genres, liked songs) are kept on the phone.
   A screen shows them straight away, then asks the server again quietly; offline, they stay.
 - **Artwork** (`ui/screens/ArtworkScreen.kt`): Change the cover (album menu) or Change
-  the photo (artist page) searches Deezer, iTunes, MusicBrainz with the Cover Art Archive
-  and Wikipedia, none of which need a key (`api/Artwork.kt`; only the words searched for are
-  sent). The choice is kept on the phone (`data/ArtworkStore.kt`) and used wherever that
+  the photo (artist page) searches Deezer, iTunes, MusicBrainz with the Cover Art Archive,
+  Wikipedia, and for artists TheAudioDB and Wikidata, none of which need a key of yours
+  (`api/Artwork.kt`; only the words searched for are sent, plus an artist's MusicBrainz id
+  where the server knows it). The choice is kept on the phone (`data/ArtworkStore.kt`) and used wherever that
   cover shows, the notification included; Use the server's puts it back. Subsonic has no
   way to send pictures to the server, so other apps still show the server's.
 - **Quality**: separate settings for Wi-Fi and mobile data (metered connections), both

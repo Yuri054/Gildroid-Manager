@@ -22,15 +22,21 @@ data class ArtworkOption(
 )
 
 /**
- * Free artwork databases, none of which need a key: Deezer (album covers and artist
- * photos), iTunes (album covers), MusicBrainz with the Cover Art Archive (album covers)
- * and Wikipedia (artist photos). Only the words searched for are sent.
+ * Free artwork databases, none of which need a key of yours: Deezer (album covers and
+ * artist photos), iTunes (album covers), MusicBrainz with the Cover Art Archive (album
+ * covers), Wikipedia, TheAudioDB and Wikidata (artist photos). Only the words searched
+ * for are sent, and the artist's MusicBrainz id where the server knows it.
  */
 object ArtworkSources {
     const val DEEZER = "Deezer"
     const val ITUNES = "iTunes"
     const val COVER_ART_ARCHIVE = "Cover Art Archive"
     const val WIKIPEDIA = "Wikipedia"
+    const val AUDIODB = "TheAudioDB"
+    const val WIKIDATA = "Wikidata"
+
+    /** TheAudioDB's free key for apps (the older one as a fallback). */
+    private val AUDIODB_KEYS = listOf("123", "2")
 
     /** MusicBrainz and Wikipedia ask apps to name themselves. */
     var userAgent = "Floe (Android music player)"
@@ -101,6 +107,62 @@ object ArtworkSources {
         return ArtworkOption(WIKIPEDIA, url, thumb, o.optString("title"), o.optString("description"), width?.coerceAtMost(WIKIMEDIA_WIDTH))
     }
 
+    /**
+     * TheAudioDB's pictures of the artists in a search or lookup: the photo, then the wide
+     * backgrounds. Logos and cut-outs are left out, being see-through.
+     */
+    fun audioDbArtists(body: String): List<ArtworkOption> =
+        JSONObject(body).list("artists").flatMap { o ->
+            val name = o.optString("strArtist")
+            listOf(
+                "strArtistThumb" to "Photo",
+                "strArtistFanart" to "Background",
+                "strArtistFanart2" to "Background",
+                "strArtistFanart3" to "Background",
+                "strArtistFanart4" to "Background",
+                "strArtistWideThumb" to "Wide photo",
+            ).mapNotNull { (key, what) ->
+                val url = o.str(key)?.https() ?: return@mapNotNull null
+                ArtworkOption(AUDIODB, url, url, name, what)
+            }
+        }
+
+    /** Wikidata items found by a search on their statements: the ids ("Q…"). */
+    fun wikidataSearchIds(body: String): List<String> =
+        JSONObject(body).optJSONObject("query").list("search").mapNotNull { it.str("title") }
+
+    /** Wikidata items found by name, kept only where the description says they make music. */
+    fun wikidataMusicIds(body: String): List<String> =
+        JSONObject(body).list("search").filter { o ->
+            MUSICAL.containsMatchIn(o.optString("description"))
+        }.mapNotNull { it.str("id") }
+
+    private val MUSICAL = Regex(
+        "band|musician|singer|rapper|songwriter|composer|music|group|duo|trio|DJ|producer|vocalist|guitarist|pianist|drummer|orchestra|choir|ensemble",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Each item's main image (Wikidata's "image" statement), from Wikimedia Commons. */
+    fun wikidataImages(body: String, ids: List<String>): List<ArtworkOption> {
+        val entities = JSONObject(body).optJSONObject("entities") ?: return emptyList()
+        return ids.mapNotNull { id ->
+            val e = entities.optJSONObject(id) ?: return@mapNotNull null
+            val file = e.optJSONObject("claims").list("P18").firstNotNullOfOrNull { claim ->
+                claim.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.str("value")
+            } ?: return@mapNotNull null
+            if (file.endsWith(".svg", ignoreCase = true)) return@mapNotNull null
+            val label = e.optJSONObject("labels")?.optJSONObject("en")?.str("value").orEmpty()
+            val about = e.optJSONObject("descriptions")?.optJSONObject("en")?.str("value").orEmpty()
+            ArtworkOption(WIKIDATA, commonsFile(file, WIKIMEDIA_WIDTH), commonsFile(file, 400), label, about)
+        }
+    }
+
+    /** A Commons file at [width] pixels wide (or its own width, if it's narrower). */
+    fun commonsFile(name: String, width: Int): String {
+        val path = enc(name.replace(' ', '_')).replace("+", "%20")
+        return "https://commons.wikimedia.org/wiki/Special:FilePath/$path?width=$width"
+    }
+
     /** A width Wikimedia serves ready-made copies at. */
     const val WIKIMEDIA_WIDTH = 960
 
@@ -131,10 +193,12 @@ object ArtworkSources {
         interleave(sources.awaitAll()).distinctBy { it.url }
     }
 
-    /** Artist photos for [query]. */
-    suspend fun artists(query: String): List<ArtworkOption> = coroutineScope {
+    /** Artist photos for [query]; with the artist's [musicBrainzId], TheAudioDB and Wikidata can find them exactly. */
+    suspend fun artists(query: String, musicBrainzId: String? = null): List<ArtworkOption> = coroutineScope {
         val sources = listOf(
             async { quietly { deezerArtists(get("https://api.deezer.com/search/artist?q=${enc(query)}&limit=20")) } },
+            async { quietly { audioDb(query, musicBrainzId) } },
+            async { quietly { wikidata(query, musicBrainzId) } },
             async { quietly { wikipedia(query) } },
         )
         interleave(sources.awaitAll()).distinctBy { it.url }
@@ -150,6 +214,36 @@ object ArtworkSources {
         groups.map { (id, title, by) ->
             async { runCatching { coverArtArchiveFront(get("https://coverartarchive.org/release-group/$id"), title, by) }.getOrNull() }
         }.awaitAll().filterNotNull()
+    }
+
+    private suspend fun audioDb(query: String, musicBrainzId: String?): List<ArtworkOption> {
+        for (key in AUDIODB_KEYS) {
+            val found = runCatching {
+                val byId = musicBrainzId?.takeIf { it.isNotBlank() }?.let {
+                    audioDbArtists(get("https://www.theaudiodb.com/api/v1/json/$key/artist-mb.php?i=${enc(it)}"))
+                }.orEmpty()
+                byId.ifEmpty { audioDbArtists(get("https://www.theaudiodb.com/api/v1/json/$key/search.php?s=${enc(query)}")) }
+            }.getOrNull()
+            if (found != null) return found
+        }
+        return emptyList()
+    }
+
+    private suspend fun wikidata(query: String, musicBrainzId: String?): List<ArtworkOption> = coroutineScope {
+        val api = "https://www.wikidata.org/w/api.php?format=json"
+        val byId = async {
+            if (musicBrainzId.isNullOrBlank()) emptyList()
+            else quietly { wikidataSearchIds(get("$api&action=query&list=search&srlimit=2&srsearch=${enc("haswbstatement:P434=$musicBrainzId")}")) }
+        }
+        val byName = async {
+            quietly { wikidataMusicIds(get("$api&action=wbsearchentities&type=item&language=en&limit=8&search=${enc(query)}")) }
+        }
+        val ids = (byId.await() + byName.await()).distinct().take(8)
+        if (ids.isEmpty()) return@coroutineScope emptyList()
+        wikidataImages(
+            get("$api&action=wbgetentities&props=claims%7Clabels%7Cdescriptions&languages=en&ids=${ids.joinToString("%7C")}"),
+            ids,
+        )
     }
 
     private suspend fun wikipedia(query: String): List<ArtworkOption> = coroutineScope {
