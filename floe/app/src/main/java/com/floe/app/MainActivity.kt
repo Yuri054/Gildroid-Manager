@@ -211,6 +211,7 @@ private const val ROUTE_ARTIST = "artist/"
 private const val ROUTE_RELEASES = "releases/"
 private const val ROUTE_ABOUT = "about/"
 private const val ROUTE_PREVIEW = "preview/"
+private const val ROUTE_DESIGN = "design/"
 private const val ROUTE_PLAYLIST = "playlist/"
 private const val ROUTE_ALBUMS = "albums/"
 private const val ROUTE_GENRE = "genre/"
@@ -258,6 +259,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
             override fun preview(artistId: String) = goTo(ROUTE_PREVIEW + artistId)
+            override fun coverDesigner(playlistId: String) = goTo(ROUTE_DESIGN + playlistId)
             override fun playlist(id: String) = goTo(ROUTE_PLAYLIST + id)
             override fun albums(type: String) = goTo(ROUTE_ALBUMS + type)
             override fun genre(name: String) = goTo(ROUTE_GENRE + name)
@@ -282,7 +284,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     BackHandler(enabled = stack.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
 
     val route = stack.last()
-    val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND) || route.startsWith(ROUTE_PREVIEW)
+    val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND) || route.startsWith(ROUTE_PREVIEW) || route.startsWith(ROUTE_DESIGN)
     // A theme that leads with the avatar has a side menu: tap the avatar or swipe right on a tab.
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
@@ -437,7 +439,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     val under = layout.navBar == "fade"
                     val pad = if (under) Modifier else Modifier.padding(bottom = outer.calculateBottomPadding())
                     CompositionLocalProvider(LocalBottomInset provides if (under) outer.calculateBottomPadding() else 0.dp) {
-                    Column(if (r == ROUTE_NOW || r.startsWith(ROUTE_REWIND) || r.startsWith(ROUTE_PREVIEW)) Modifier.fillMaxSize() else pad.fillMaxSize()) {
+                    Column(if (r == ROUTE_NOW || r.startsWith(ROUTE_REWIND) || r.startsWith(ROUTE_PREVIEW) || r.startsWith(ROUTE_DESIGN)) Modifier.fillMaxSize() else pad.fillMaxSize()) {
                         when {
                             r == ROUTE_NOW -> NowPlayingScreen()
                             r == ROUTE_QUEUE -> QueueScreen()
@@ -452,6 +454,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
                             r.startsWith(ROUTE_RELEASES) -> com.floe.app.ui.screens.ReleasesScreen(r.removePrefix(ROUTE_RELEASES))
+                            r.startsWith(ROUTE_DESIGN) -> com.floe.app.ui.screens.CoverDesignerScreen(r.removePrefix(ROUTE_DESIGN))
                             r.startsWith(ROUTE_PREVIEW) -> com.floe.app.ui.screens.ArtistPreviewScreen(r.removePrefix(ROUTE_PREVIEW))
                             r.startsWith(ROUTE_ABOUT) -> com.floe.app.ui.screens.AboutArtistScreen(r.removePrefix(ROUTE_ABOUT))
                             r.startsWith(ROUTE_PLAYLIST) -> PlaylistScreen(r.removePrefix(ROUTE_PLAYLIST))

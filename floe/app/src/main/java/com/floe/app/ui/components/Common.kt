@@ -67,6 +67,8 @@ interface Nav {
     fun aboutArtist(id: String)
     /** A full-screen feed of an artist's songs, one per screen, each playing a short clip. */
     fun preview(artistId: String)
+    /** Design a cover for a playlist. */
+    fun coverDesigner(playlistId: String)
     fun playlist(id: String)
     fun albums(type: String)
     fun genre(name: String)

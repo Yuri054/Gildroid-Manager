@@ -78,6 +78,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
@@ -1130,7 +1131,15 @@ fun PlaylistScreen(id: String) {
             SongSheet(
                 songs, title = playlist.name, subtitle = plural(songs.size, "song"), coverArt = playlist.coverArt,
                 onDismiss = { menu = false },
-                extraActions = if (mine) listOf(SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true }) else emptyList(),
+                extraActions = if (mine) listOfNotNull(
+                    SheetAction("Create cover art", Icons.Outlined.Palette) { nav.coverDesigner(playlist.id) },
+                    if (app.artwork.has("playlist:${playlist.id}")) SheetAction("Use the server's cover", Icons.Outlined.Image) {
+                        app.artwork.reset("playlist:${playlist.id}")
+                        // And the designed picture with it.
+                        java.io.File(app.filesDir, "covers").listFiles { f -> f.name.startsWith("playlist-${playlist.id}-") }?.forEach { it.delete() }
+                    } else null,
+                    SheetAction("Delete the playlist", Icons.Outlined.Delete) { confirmDelete = true },
+                ) else emptyList(),
             )
         }
         if (selecting) {
