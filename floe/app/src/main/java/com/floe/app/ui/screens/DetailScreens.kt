@@ -26,6 +26,7 @@ import com.floe.app.ui.components.coverTint
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -243,11 +244,11 @@ private fun MovingPage(
             com.floe.app.ui.components.LocalBarFilled provides { filled },
         ) {
             // The bar's menu fades out as it fills in, as on Spotify, leaving the corner to the
-            // docked play button.
+            // docked play button; with no button docking there (an artist), it stays in the bar.
             BackBar(title, transparent = true, titleAlpha = { filled }, centred = true, actions = {
                 // It also eases 7dp toward the edge, as the back arrow does the other way.
                 val shift = with(density) { 7.dp.toPx() }
-                Row(Modifier.graphicsLayer { alpha = 1f - filled; translationX = shift * filled }, verticalAlignment = Alignment.CenterVertically) { barActions() }
+                Row(Modifier.graphicsLayer { alpha = if (dock) 1f - filled else 1f; translationX = shift * filled }, verticalAlignment = Alignment.CenterVertically) { barActions() }
             })
         }
         val source = dockedPlay.source.takeIf { dock }
@@ -645,7 +646,9 @@ fun ArtistScreen(id: String) {
         // The artist's menu: in the bar on a moving page, or beside the star.
         val artistMenu: @Composable () -> Unit = {
             Box {
-                IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
+                // In the bar of a moving page, in a circle that fades as the bar fills.
+                if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the artist") { photoMenu = true }
+                else IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
                     DropdownMenuItem(
                         text = { Text("Change the photo") },
@@ -657,17 +660,30 @@ fun ArtistScreen(id: String) {
         }
         ScrollPage(artist.name, coverArt = artist.coverArt, dock = !find, barActions = { if (find) artistMenu() }) {
             item(key = "header") {
-                Box(Modifier.fillMaxWidth().height(320.dp)) {
-                    Cover(artist.coverArt ?: albums.firstOrNull()?.coverArt, null, Modifier.fillMaxSize(), shape = RectangleShape)
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.35f),
-                                0.35f to Color.Transparent,
-                                1f to MaterialTheme.colorScheme.surface,
+                // On Encore, as on Spotify, the photo stays put as the page slides up over it,
+                // darkening into the bar's colour, while the name rides up with the page and fades.
+                val scroll = LocalPageScroll.current
+                val density = LocalDensity.current
+                val headerPx = with(density) { 320.dp.toPx() }
+                val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
+                val surface = MaterialTheme.colorScheme.surface
+                val wash = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.5f)
+                fun moved(): Float =
+                    if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
+                Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationY = moved() }) {
+                        Cover(photo, null, Modifier.fillMaxSize(), shape = RectangleShape)
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.35f),
+                                    0.35f to Color.Transparent,
+                                    1f to MaterialTheme.colorScheme.surface,
+                                ),
                             ),
-                        ),
-                    )
+                        )
+                        if (find) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
+                    }
                     Text(
                         artist.name,
                         style = if (find) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall,
@@ -675,7 +691,10 @@ fun ArtistScreen(id: String) {
                         lineHeight = if (find) 50.sp else TextUnit.Unspecified,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .graphicsLayer { alpha = 1f - ((moved() / headerPx - 0.4f) / 0.35f).coerceIn(0f, 1f) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
