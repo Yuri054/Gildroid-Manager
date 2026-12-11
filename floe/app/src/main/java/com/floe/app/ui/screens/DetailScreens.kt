@@ -82,6 +82,7 @@ import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
@@ -733,18 +734,31 @@ fun ArtistScreen(id: String) {
                             ),
                         )
                     }
-                    Text(
-                        artist.name,
-                        style = if (find) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall,
-                        fontWeight = if (find) FontWeight.ExtraBold else FontWeight.Bold,
-                        lineHeight = if (find) 50.sp else TextUnit.Unspecified,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .align(Alignment.BottomStart)
                             .graphicsLayer { alpha = 1f - ((moved() / headerPx - 0.55f) / 0.18f).coerceIn(0f, 1f) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                            .padding(horizontal = 16.dp, vertical = if (find) 12.dp else 8.dp),
+                    ) {
+                        Text(
+                            artist.name,
+                            style = if (find) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall,
+                            fontWeight = if (find) FontWeight.ExtraBold else FontWeight.Bold,
+                            lineHeight = if (find) 50.sp else TextUnit.Unspecified,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Encore, as on Spotify: a seal with a tick under the name.
+                        if (find) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                                // White behind the seal, so its tick (a cut-out) shows white.
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("Verified by Floe", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    }
                 }
             }
             if (find) item(key = "counts") {
