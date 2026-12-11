@@ -326,11 +326,15 @@ fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
     return Loader(state, refreshing) { attempt++ }
 }
 
-/** Shows [loader]'s data, or a spinner, or what went wrong with a way to try again. */
+/**
+ * Shows [loader]'s data, or what went wrong with a way to try again; while it loads, [loading]
+ * (grey stand-ins of what's coming) or else a spinner.
+ */
 @Composable
-fun <T> Loaded(loader: Loader<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+fun <T> Loaded(loader: Loader<T>, modifier: Modifier = Modifier, loading: (@Composable () -> Unit)? = null, content: @Composable (T) -> Unit) {
     when (val s = loader.state) {
-        is Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        is Load.Loading -> if (loading != null) Box(modifier.fillMaxSize()) { loading() }
+        else Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is Load.Failed -> Problem(s.message, modifier, onRetry = loader.reload)
         is Load.Ready -> content(s.value)
     }

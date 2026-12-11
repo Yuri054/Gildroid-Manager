@@ -3,6 +3,9 @@
 package com.floe.app.ui.components
 
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
@@ -73,11 +76,84 @@ fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = n
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f))
-            if (onShowAll != null) TextButton(onClick = onShowAll) { Text("Show all", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold) }
+            // Encore puts Show all at the end of the row instead, as a card of its own.
+            if (onShowAll != null && LocalFloeStyle.current.layout.listHeader != "find") {
+                TextButton(onClick = onShowAll) { Text("Show all", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold) }
+            }
         }
     }
     item(key = "shelf-r-$key") {
-        LazyRow(contentPadding = PaddingValues(horizontal = if (LocalFloeStyle.current.layout.listHeader == "find") 8.dp else 10.dp), content = content)
+        val encore = LocalFloeStyle.current.layout.listHeader == "find"
+        LazyRow(contentPadding = PaddingValues(horizontal = if (encore) 8.dp else 10.dp)) {
+            content()
+            if (onShowAll != null && encore) item(key = "show-all") { ShowAllCard(onShowAll) }
+        }
+    }
+}
+
+/** The last card of an Encore shelf: a grey square with an arrow, to see everything. */
+@Composable
+fun ShowAllCard(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.width(shelfCardWidth()).card(onClick = onClick)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(scheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(scheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(28.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Show all", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, maxLines = 1)
+    }
+}
+
+/** A grey stand-in that breathes while something loads, as Spotify's do. */
+@Composable
+fun Modifier.placeholder(shape: Shape = RoundedCornerShape(6.dp)): Modifier {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "placeholder")
+    val a = t.animateFloat(
+        0.55f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(850, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "breathe",
+    )
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    return this.clip(shape).drawBehind { drawRect(color, alpha = a.value) }
+}
+
+/** Home while it loads: quick tiles, then shelves of grey squares. */
+@Composable
+fun HomeSkeleton(tiles: Int = 8) {
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(tiles / 2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(2) { Box(Modifier.weight(1f).height(quickTileHeight()).placeholder()) }
+                }
+            }
+        }
+        repeat(3) {
+            Box(
+                Modifier.padding(start = 16.dp, top = 28.dp, bottom = 12.dp).width(if (it % 2 == 0) 150.dp else 110.dp).height(20.dp)
+                    .placeholder(RoundedCornerShape(4.dp)),
+            )
+            Row(
+                Modifier.padding(horizontal = if (encore) 8.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                repeat(3) {
+                    Box(Modifier.width(shelfCardWidth()).padding(if (encore) 8.dp else 6.dp).aspectRatio(1f).placeholder(MaterialTheme.shapes.medium))
+                }
+            }
+        }
     }
 }
 

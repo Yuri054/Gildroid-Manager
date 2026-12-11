@@ -65,6 +65,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.PlaylistCard
 import com.floe.app.ui.components.QuickTile
+import com.floe.app.ui.components.HomeSkeleton
 import com.floe.app.ui.components.shelfCardWidth
 import com.floe.app.ui.components.quickTileHeight
 import com.floe.app.ui.components.rememberLoader
@@ -180,7 +181,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
-            Loaded(loader) { d ->
+            Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { d ->
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
                 val sideMenu = LocalFloeStyle.current.layout.initialAvatar
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {

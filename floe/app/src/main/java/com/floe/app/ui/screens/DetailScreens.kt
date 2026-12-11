@@ -424,10 +424,10 @@ private fun <T> PageLoaded(loader: com.floe.app.ui.components.Loader<T>, content
     if (loader.value == null) {
         Column(Modifier.fillMaxSize()) {
             BackBar("")
-            Loaded(loader, Modifier.weight(1f), content)
+            Loaded(loader, Modifier.weight(1f), content = content)
         }
     } else {
-        Loaded(loader, Modifier, content)
+        Loaded(loader, Modifier, content = content)
     }
 }
 
