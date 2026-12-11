@@ -538,8 +538,9 @@ private fun EntryGrid(
             contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
             content = content,
         )
-        // A handle to drag through a long list, showing the date or letter you're at.
-        if (label != null) com.floe.app.ui.components.FastScroller(state, LocalBottomInset.current, label)
+        // A handle to drag through a long list, showing the date or letter you're at (just the
+        // handle in your own order, which has neither).
+        com.floe.app.ui.components.FastScroller(state, LocalBottomInset.current, label ?: { null })
     }
 }
 

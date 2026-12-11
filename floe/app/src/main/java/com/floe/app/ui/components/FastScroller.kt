@@ -58,7 +58,7 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
     val total by remember { derivedStateOf { state.layoutInfo.totalItemsCount } }
     val visibleCount by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.size } }
     // Only lists long enough to want it.
-    if (total < 20 || total <= visibleCount * 2) return
+    if (total < 15 || total * 2 <= visibleCount * 3) return
     val fraction by remember {
         derivedStateOf {
             val info = state.layoutInfo
