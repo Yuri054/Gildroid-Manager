@@ -80,6 +80,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -427,24 +433,48 @@ internal fun SeekBar() {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         val active = if (LocalFloeStyle.current.layout.coverAccent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
-        Slider(
-            value = shown,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { if (duration > 0) (it * duration).toLong().let { ms -> target = ms; app.player.seekTo(ms) } }
-                dragging = null
-            },
-            enabled = duration > 0,
-            modifier = Modifier.semantics { contentDescription = "Seek" },
-            thumb = {
-                Box(Modifier.size(if (dragging != null) 18.dp else 12.dp).background(active, CircleShape))
-            },
-            track = {
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(inactive)) {
-                    Box(Modifier.fillMaxWidth(shown.coerceIn(0f, 1f)).height(4.dp).background(active))
+        // Our own bar rather than Material's slider, whose line and thumb are measured
+        // differently, leaving the filled part short of the ball. The line runs the full width,
+        // lined up with the cover and the times, as on Spotify; the ball sits where the line ends.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val enabled = duration > 0
+        fun finish() {
+            dragging?.let { f -> if (duration > 0) (f * duration).toLong().let { ms -> target = ms; app.player.seekTo(ms) } }
+            dragging = null
+        }
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .semantics {
+                    contentDescription = "Seek"
+                    progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(shown, 0f..1f)
+                    if (enabled) setProgress { v -> dragging = v.coerceIn(0f, 1f); finish(); true }
                 }
-            },
-        )
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        dragging = (down.position.x / size.width).coerceIn(0f, 1f)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            dragging = (change.position.x / size.width).coerceIn(0f, 1f)
+                            change.consume()
+                        }
+                        finish()
+                    }
+                },
+        ) {
+            val line = with(density) { 3.dp.toPx() }
+            val y = size.height / 2
+            val x = size.width * shown.coerceIn(0f, 1f)
+            drawLine(inactive, Offset(line / 2, y), Offset(size.width - line / 2, y), strokeWidth = line, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            if (x > 0f) drawLine(active, Offset(line / 2, y), Offset(maxOf(x, line / 2), y), strokeWidth = line, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val r = with(density) { (if (dragging != null) 7.dp else 5.dp).toPx() }
+            if (enabled) drawCircle(active, r, Offset(x, y))
+        }
         Row(Modifier.fillMaxWidth()) {
             Text(formatTime((shown * duration).toLong()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
