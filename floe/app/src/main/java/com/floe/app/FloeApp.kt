@@ -31,6 +31,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -64,6 +68,22 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Every listen, for Stats and Floe Rewind. */
     val plays by lazy { com.floe.app.data.PlayLog(this) }
+
+    /**
+     * The play log as a list, shared by every screen that shows stats: read on a worker thread,
+     * once, and again when it changes. A listen still going on is brought up to date every half
+     * minute; those wait a few seconds and are taken together, rather than each screen reading
+     * the whole log again every time.
+     */
+    @kotlin.OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val allPlays: StateFlow<List<com.floe.app.data.Play>?> by lazy {
+        kotlinx.coroutines.flow.flow {
+            emit(Unit)
+            plays.changes.drop(1).debounce { if (plays.lastWasUpdate) 5_000L else 0L }.collect { emit(Unit) }
+        }
+            .mapLatest { kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { plays.all() }.getOrDefault(emptyList()) } }
+            .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(15_000), null)
+    }
     val library by lazy { com.floe.app.data.LibraryOrder(this) }
     val themes by lazy { com.floe.app.data.ThemeStore(this) }
 

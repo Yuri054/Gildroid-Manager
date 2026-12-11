@@ -89,7 +89,6 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val state by app.player.state.collectAsState()
     val song = state.current ?: return
-    val progress = rememberProgress(app.player, everyMs = 500)
     val kind = LocalFloeStyle.current.layout.miniPlayer
     val plain = kind == "plain"
     // "deep": a dark shade of the cover's colour, always with light text, like a lit panel.
@@ -215,14 +214,13 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                 }
                 // The song's progress, as a thin line along the bottom.
                 Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(content.copy(alpha = if (deep) 0.25f else 0.2f))) {
-                    Box(
-                        Modifier.fillMaxWidth(progress.fraction).height(2.dp).then(
-                            when {
-                                accent != null -> Modifier.background(accent)
-                                hasGradient -> Modifier.background(Brush.horizontalGradient(accentColors(emptyList())))
-                                else -> Modifier.background(content)
-                            },
-                        ),
+                    ProgressFill(
+                        app.player,
+                        when {
+                            accent != null -> Modifier.background(accent)
+                            hasGradient -> Modifier.background(Brush.horizontalGradient(accentColors(emptyList())))
+                            else -> Modifier.background(content)
+                        },
                     )
                 }
                 Spacer(Modifier.height(2.dp))
@@ -239,4 +237,11 @@ private fun deepShade(c: Color?): Color? {
     hsv[1] = hsv[1].coerceAtMost(0.8f)
     hsv[2] = 0.22f + hsv[1] * 0.05f
     return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/** The filled part of the mini player's progress line: it alone redraws as the song goes on, not the whole card. */
+@Composable
+private fun ProgressFill(player: PlayerConnection, fill: Modifier) {
+    val progress = rememberProgress(player, everyMs = 500)
+    Box(Modifier.fillMaxWidth(progress.fraction).height(2.dp).then(fill))
 }

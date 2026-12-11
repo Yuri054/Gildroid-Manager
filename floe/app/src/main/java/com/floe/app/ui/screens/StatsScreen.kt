@@ -75,14 +75,23 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Every listen in the play log, read again whenever it changes; null while it's read. */
+/** Every listen in the play log, kept up to date; null while it's first read. Shared by every screen. */
 @Composable
 fun rememberPlays(): List<Play>? {
-    val app = LocalFloe.current
-    val changes by app.plays.changes.collectAsState()
-    var plays by remember { mutableStateOf<List<Play>?>(null) }
-    LaunchedEffect(changes) { plays = withContext(Dispatchers.IO) { runCatching { app.plays.all() }.getOrDefault(emptyList()) } }
+    val plays by LocalFloe.current.allPlays.collectAsState()
     return plays
+}
+
+/**
+ * [work] done on a worker thread, so the screen keeps moving while it's worked out, and again
+ * when [keys] change; null until the first answer. Until a new one is ready, the last stays.
+ */
+@Composable
+fun <T> rememberWorked(vararg keys: Any?, work: () -> T): T? {
+    var value by remember { mutableStateOf<T?>(null) }
+    val latest by androidx.compose.runtime.rememberUpdatedState(work)
+    LaunchedEffect(*keys) { value = withContext(Dispatchers.Default) { latest() } }
+    return value
 }
 
 /** Songs to play from the play log's entries. */
@@ -118,8 +127,12 @@ fun StatsScreen() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
         }
-        val stats = remember(plays, period) { Stats.of(plays, period) }
-        val rewinds = remember(plays) { Stats.rewinds(plays) }
+        val worked = rememberWorked(plays, period) { Stats.of(plays, period) to Stats.rewinds(plays) }
+        if (worked == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Column
+        }
+        val (stats, rewinds) = worked
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
             item {
                 Row(

@@ -44,11 +44,16 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
     }
 
     /** Writes [play]: as a new row, or over row [row] (a listen still going on); returns its row. */
+    /** Whether the last change only brought a listen still going on up to date (every half minute while playing). */
+    @Volatile var lastWasUpdate = false
+        private set
+
     @Synchronized
     fun save(play: Play, row: Long? = null): Long {
         val db = writableDatabase
-        val id = if (row != null && db.update("plays", values(play), "id = ?", arrayOf(row.toString())) > 0) row
-        else db.insert("plays", null, values(play))
+        val updated = row != null && db.update("plays", values(play), "id = ?", arrayOf(row.toString())) > 0
+        val id = if (updated) row!! else db.insert("plays", null, values(play))
+        lastWasUpdate = updated
         _changes.value++
         return id
     }
@@ -84,6 +89,7 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
         } finally {
             db.endTransaction()
         }
+        lastWasUpdate = false
         _changes.value++
         return add.size
     }
@@ -91,6 +97,7 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
     @Synchronized
     fun clear() {
         writableDatabase.delete("plays", null, null)
+        lastWasUpdate = false
         _changes.value++
     }
 

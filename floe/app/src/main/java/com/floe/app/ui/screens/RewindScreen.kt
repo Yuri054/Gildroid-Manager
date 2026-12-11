@@ -156,12 +156,17 @@ fun RewindScreen(key: String) {
             period == null -> Empty("No such Rewind", "")
             plays == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> {
-                val stats = remember(plays, period) { Stats.of(plays, period) }
-                if (stats.isEmpty) {
-                    Empty("Nothing to look back on", "Nothing was played in ${period.label}.")
-                } else {
-                    val facts = remember(plays, period, stats) { Rewinds.facts(plays, period, stats) }
-                    Pages(period, stats, facts, plays)
+                // Worked out away from the screen's thread, so opening a Rewind never stutters.
+                val worked = rememberWorked(plays, period) {
+                    val stats = Stats.of(plays, period)
+                    stats to (if (stats.isEmpty) null else Rewinds.facts(plays, period, stats))
+                }
+                val stats = worked?.first
+                val facts = worked?.second
+                when {
+                    stats == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    stats.isEmpty || facts == null -> Empty("Nothing to look back on", "Nothing was played in ${period.label}.")
+                    else -> Pages(period, stats, facts, plays)
                 }
             }
         }
@@ -1149,7 +1154,7 @@ private fun ordinal(n: Int): String {
 fun rememberRewindPick(): Period? {
     val plays = rememberPlays() ?: return null
     val today = java.time.LocalDate.now()
-    return remember(plays, today) {
+    return rememberWorked(plays, today) {
         val all = Stats.rewinds(plays)
         val ready = all.associateBy { it.key }
         listOfNotNull(
@@ -1169,15 +1174,15 @@ fun RewindBanner(modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val plays = rememberPlays() ?: return
     val today = java.time.LocalDate.now()
-    val period = remember(plays, today) {
+    val worked = rememberWorked(plays, today) {
         val ready = Stats.rewinds(plays).associateBy { it.key }
         listOfNotNull(
             if (today.monthValue == 12) Period.year(today.year) else null,
             if (today.monthValue == 1) Period.year(today.year - 1) else null,
             if (today.dayOfMonth <= 10) Period.month(java.time.YearMonth.from(today).minusMonths(1)) else null,
-        ).firstOrNull { it.key in ready }
+        ).firstOrNull { it.key in ready }?.let { p -> p to Stats.of(plays, p, top = 1) }
     } ?: return
-    val stats = remember(plays, period) { Stats.of(plays, period, top = 1) }
+    val (period, stats) = worked
     val cover = stats.topArtists.firstOrNull()?.coverArt
     val tint = coverTint(cover, MaterialTheme.colorScheme.primaryContainer, strength = 1.8f)
     val ink = contentOn(tint)
