@@ -1,5 +1,8 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,18 +48,29 @@ fun SideMenu(close: () -> Unit) {
     val rewind = rememberRewindPick()
     fun go(action: () -> Unit) { close(); action() }
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable { go(nav::settings) }.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // You, in a lighter rounded panel with a line along its foot, as on Spotify.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            Avatar(size = 52.dp, onClick = { go(nav::settings) })
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(chosen.ifEmpty { server?.user.orEmpty() }.ifEmpty { "You" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Profile and settings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().clickable { go(nav::settings) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(size = 52.dp, onClick = { go(nav::settings) })
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(chosen.ifEmpty { server?.user.orEmpty() }.ifEmpty { "You" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Profile and settings", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Spacer(Modifier.height(12.dp))
         MenuItem(Icons.Outlined.Insights, "Listening stats", "Top artists, songs and albums") { go(nav::stats) }
         MenuItem(
             Icons.Outlined.AutoAwesome, "Floe Rewind",
