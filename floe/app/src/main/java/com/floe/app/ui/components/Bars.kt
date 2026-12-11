@@ -85,11 +85,25 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
 
 /** A detail screen's bar, with a way back. */
 @Composable
-fun BackBar(title: String, transparent: Boolean = false, titleAlpha: (() -> Float)? = null, centred: Boolean? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun BackBar(
+    title: String,
+    transparent: Boolean = false,
+    titleAlpha: (() -> Float)? = null,
+    centred: Boolean? = null,
+    container: Color? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val nav = LocalNav.current
     val layout = LocalFloeStyle.current.layout
-    val colors = if (transparent || layout.glow != "none") TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors()
-    val back: @Composable () -> Unit = { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", leading = true, onClick = nav::back) }
+    val colors = when {
+        container != null -> TopAppBarDefaults.topAppBarColors(containerColor = container, scrolledContainerColor = container)
+        transparent || layout.glow != "none" -> TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+        else -> TopAppBarDefaults.topAppBarColors()
+    }
+    val back: @Composable () -> Unit = {
+        BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", leading = true, onClick = { if (onBack != null) onBack() else nav.back() })
+    }
     // Themes with find-style list tops have a slimmer bar with a smaller, bold title.
     val slim = layout.listHeader == "find"
     val height = if (slim) BarHeightSlim else TopAppBarDefaults.TopAppBarExpandedHeight

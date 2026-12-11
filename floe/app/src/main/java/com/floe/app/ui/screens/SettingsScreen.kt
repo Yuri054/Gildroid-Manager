@@ -3,6 +3,22 @@
 
 package com.floe.app.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import com.floe.app.ui.components.LocalBottomInset
@@ -185,293 +201,300 @@ fun SettingsScreen() {
     var cacheChanged by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { runCatching { app.musicCache.cacheSpace }.getOrDefault(0L) } }
 
-    Column(Modifier.fillMaxSize()) {
-        BackBar("Settings")
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            SettingsGroup("Profile") {
-                val stamp by settings.profileStamp.collectAsState()
-                val pick = { pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                ListItem(
-                    headlineContent = { Text("Profile picture") },
-                    supportingContent = { Text(if (stamp > 0L) "Tap to choose another photo" else "Choose a photo for the circle at the top of Home, Search and Your library") },
-                    leadingContent = { com.floe.app.ui.components.Avatar(size = 48.dp, onClick = pick) },
-                    trailingContent = {
-                        if (stamp > 0L) {
-                            TextButton(onClick = {
-                                com.floe.app.data.ProfilePicture.remove(context)
-                                settings.setProfileStamp(0L)
-                            }) { Text("Remove") }
-                        }
-                    },
-                    modifier = Modifier.clickable(onClick = pick),
-                )
-                val chosen by settings.displayName.collectAsState()
-                ListItem(
-                    headlineContent = { Text("Name") },
-                    supportingContent = { Text(chosen.ifEmpty { server?.user.orEmpty() } + if (chosen.isEmpty()) " (your server username)" else "") },
-                    leadingContent = { Icon(Icons.Outlined.Badge, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "name" },
-                )
-            }
-            SettingsGroup("Server") {
-                ListItem(
-                    headlineContent = { Text(server?.url.orEmpty()) },
-                    supportingContent = { Text("Signed in as ${server?.user.orEmpty()}") },
-                    leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
-                )
-                ListItem(
-                    headlineContent = { Text("Sign out") },
-                    supportingContent = { Text("Stops the music and forgets the server, to sign in to another") },
-                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "signout" },
-                )
-            }
-
-            SettingsGroup("Streaming") {
-                ListItem(
-                    headlineContent = { Text("Quality on Wi-Fi") },
-                    supportingContent = { Text(bitrateLabel(wifi)) },
-                    leadingContent = { Icon(Icons.Outlined.Wifi, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "wifi" },
-                )
-                ListItem(
-                    headlineContent = { Text("Quality on mobile data") },
-                    supportingContent = { Text(bitrateLabel(mobile)) },
-                    leadingContent = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "mobile" },
-                )
-                ListItem(
-                    headlineContent = { Text("Report what you play") },
-                    supportingContent = { Text("For the server's play counts and Recently played, and Last.fm if it's set up there") },
-                    leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
-                    trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
-                    modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
-                )
-                ListItem(
-                    headlineContent = { Text("Find lyrics online") },
-                    supportingContent = { Text("When the server has none, look on LRCLIB. Sends the song's artist, title, album and length") },
-                    leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
-                    trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
-                    modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
-                )
-                // Lyrics gathered onto the phone, so Search can find songs by their words.
-                val indexed by app.lyricsIndex.count.collectAsState()
-                val collecting by app.lyricsIndex.progress.collectAsState()
-                ListItem(
-                    headlineContent = { Text("Search by lyrics") },
-                    supportingContent = {
-                        Text(
-                            when {
-                                collecting.running && collecting.total == 0 -> "Listing your songs…"
-                                collecting.running -> "Collecting lyrics: ${collecting.done} of ${collecting.total} songs looked at. Tap to stop"
-                                indexed > 0 -> "${plural(indexed, "song")} searchable by their words. Tap to look for more"
-                                else -> "Collect your songs' lyrics onto this phone so Search finds songs by their words. Songs you open the lyrics of are added as you go"
-                            },
-                        )
-                    },
-                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null) },
-                    trailingContent = {
-                        if (collecting.running) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                progress = { if (collecting.total > 0) collecting.done / collecting.total.toFloat() else 0f },
-                                modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
-                            )
-                        } else if (indexed > 0) {
-                            TextButton(onClick = { scope.launch { app.lyricsIndex.clear() } }) { Text("Clear") }
-                        }
-                    },
-                    modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
-                )
-            }
-
-            SettingsGroup("Listening stats") {
-                ListItem(
-                    headlineContent = { Text("Keep listening stats") },
-                    supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
-                    leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
-                    trailingContent = { Switch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
-                    modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
-                )
-                ListItem(
-                    headlineContent = { Text("Back up listening history") },
-                    supportingContent = { Text("Saves every listen to a file you choose, to keep or move to another phone") },
-                    leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
-                    modifier = Modifier.clickable { backup.launch("Floe listening history ${java.time.LocalDate.now()}.json") },
-                )
-                ListItem(
-                    headlineContent = { Text("Restore listening history") },
-                    supportingContent = { Text("Adds the listens from a backup that aren't here yet") },
-                    leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
-                    modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                )
-                ListItem(
-                    headlineContent = { Text("Clear listening history") },
-                    supportingContent = { Text("Empties Your stats and every Floe Rewind") },
-                    leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "clear-stats" },
-                )
-            }
-
-            SettingsGroup("Search") {
-                val world by settings.searchWorld.collectAsState()
-                ListItem(
-                    headlineContent = { Text("Music beyond your server") },
-                    supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
-                    leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                    trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
-                    modifier = Modifier.clickable { settings.setSearchWorld(!world) },
-                )
-            }
-
-            SettingsGroup("Vibe mix") {
-                ListItem(
-                    headlineContent = { Text("Gemini API key") },
-                    supportingContent = {
-                        Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe" else "Set (ends ${geminiKey.takeLast(4)})")
-                    },
-                    leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "gemini-key" },
-                )
-                if (geminiKey.isNotBlank()) {
-                    ListItem(
-                        headlineContent = { Text("Gemini model") },
-                        supportingContent = { Text(geminiModel) },
-                        modifier = Modifier.clickable { dialog = "gemini-model" },
+    val sections = listOf(
+        SettingsSection("Account", Icons.Outlined.AccountCircle, "Profile picture • Name • Sign out") {
+            val stamp by settings.profileStamp.collectAsState()
+            val pick = { pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            ListItem(
+                headlineContent = { Text("Profile picture") },
+                supportingContent = { Text(if (stamp > 0L) "Tap to choose another photo" else "Choose a photo for the circle at the top of Home, Search and Your library") },
+                leadingContent = { com.floe.app.ui.components.Avatar(size = 48.dp, onClick = pick) },
+                trailingContent = {
+                    if (stamp > 0L) {
+                        TextButton(onClick = {
+                            com.floe.app.data.ProfilePicture.remove(context)
+                            settings.setProfileStamp(0L)
+                        }) { Text("Remove") }
+                    }
+                },
+                modifier = Modifier.clickable(onClick = pick),
+            )
+            val chosen by settings.displayName.collectAsState()
+            ListItem(
+                headlineContent = { Text("Name") },
+                supportingContent = { Text(chosen.ifEmpty { server?.user.orEmpty() } + if (chosen.isEmpty()) " (your server username)" else "") },
+                leadingContent = { Icon(Icons.Outlined.Badge, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "name" },
+            )
+            ListItem(
+                headlineContent = { Text(server?.url.orEmpty()) },
+                supportingContent = { Text("Signed in as ${server?.user.orEmpty()}") },
+                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+            )
+            ListItem(
+                headlineContent = { Text("Sign out") },
+                supportingContent = { Text("Stops the music and forgets the server, to sign in to another") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "signout" },
+            )
+        },
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi and mobile quality • Report what you play") {
+            ListItem(
+                headlineContent = { Text("Quality on Wi-Fi") },
+                supportingContent = { Text(bitrateLabel(wifi)) },
+                leadingContent = { Icon(Icons.Outlined.Wifi, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "wifi" },
+            )
+            ListItem(
+                headlineContent = { Text("Quality on mobile data") },
+                supportingContent = { Text(bitrateLabel(mobile)) },
+                leadingContent = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "mobile" },
+            )
+            ListItem(
+                headlineContent = { Text("Report what you play") },
+                supportingContent = { Text("For the server's play counts and Recently played, and Last.fm if it's set up there") },
+                leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
+                modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
+            )
+        },
+        SettingsSection("Lyrics", Icons.Outlined.Lyrics, "Find lyrics online • Search by lyrics") {
+            ListItem(
+                headlineContent = { Text("Find lyrics online") },
+                supportingContent = { Text("When the server has none, look on LRCLIB. Sends the song's artist, title, album and length") },
+                leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
+                trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
+                modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
+            )
+            // Lyrics gathered onto the phone, so Search can find songs by their words.
+            val indexed by app.lyricsIndex.count.collectAsState()
+            val collecting by app.lyricsIndex.progress.collectAsState()
+            ListItem(
+                headlineContent = { Text("Search by lyrics") },
+                supportingContent = {
+                    Text(
+                        when {
+                            collecting.running && collecting.total == 0 -> "Listing your songs…"
+                            collecting.running -> "Collecting lyrics: ${collecting.done} of ${collecting.total} songs looked at. Tap to stop"
+                            indexed > 0 -> "${plural(indexed, "song")} searchable by their words. Tap to look for more"
+                            else -> "Collect your songs' lyrics onto this phone so Search finds songs by their words. Songs you open the lyrics of are added as you go"
+                        },
                     )
-                }
+                },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null) },
+                trailingContent = {
+                    if (collecting.running) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { if (collecting.total > 0) collecting.done / collecting.total.toFloat() else 0f },
+                            modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
+                        )
+                    } else if (indexed > 0) {
+                        TextButton(onClick = { scope.launch { app.lyricsIndex.clear() } }) { Text("Clear") }
+                    }
+                },
+                modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
+            )
+        },
+        SettingsSection("Listening stats", Icons.Outlined.Insights, "Keep stats • Back up and restore") {
+            ListItem(
+                headlineContent = { Text("Keep listening stats") },
+                supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                trailingContent = { Switch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
+                modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
+            )
+            ListItem(
+                headlineContent = { Text("Back up listening history") },
+                supportingContent = { Text("Saves every listen to a file you choose, to keep or move to another phone") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                modifier = Modifier.clickable { backup.launch("Floe listening history ${java.time.LocalDate.now()}.json") },
+            )
+            ListItem(
+                headlineContent = { Text("Restore listening history") },
+                supportingContent = { Text("Adds the listens from a backup that aren't here yet") },
+                leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
+                modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            )
+            ListItem(
+                headlineContent = { Text("Clear listening history") },
+                supportingContent = { Text("Empties Your stats and every Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "clear-stats" },
+            )
+        },
+        SettingsSection("Search", Icons.Outlined.Public, "Music beyond your server") {
+            val world by settings.searchWorld.collectAsState()
+            ListItem(
+                headlineContent = { Text("Music beyond your server") },
+                supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
+                modifier = Modifier.clickable { settings.setSearchWorld(!world) },
+            )
+        },
+        SettingsSection("Vibe mix", Icons.Outlined.AutoAwesome, "Gemini API key • Model") {
+            ListItem(
+                headlineContent = { Text("Gemini API key") },
+                supportingContent = {
+                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe" else "Set (ends ${geminiKey.takeLast(4)})")
+                },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "gemini-key" },
+            )
+            if (geminiKey.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text("Gemini model") },
+                    supportingContent = { Text(geminiModel) },
+                    modifier = Modifier.clickable { dialog = "gemini-model" },
+                )
+            }
+            Text(
+                "To make a mix, your song titles, artists, albums and genres, and the vibe you describe, are sent to Google's Gemini API under your key. The key stays on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        },
+        SettingsSection("Storage", Icons.Outlined.SdStorage, "Keep played music • Save all covers") {
+            ListItem(
+                headlineContent = { Text("Keep played music on the phone") },
+                supportingContent = {
+                    Text(
+                        (if (cacheMb == CACHE_ALL) "As much as fits, leaving 1 GB free" else "Up to ${cacheLabel(cacheMb)}") +
+                            ", so songs play again without the network" +
+                            (if (used >= 0) ". Using ${sizeLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
+                            (if (cacheChanged) ". The new size applies next time Floe starts" else ""),
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "cache" },
+            )
+            ListItem(
+                headlineContent = { Text("Save all covers") },
+                supportingContent = {
+                    val p = coverProgress
+                    Text(
+                        when {
+                            p?.problem != null -> p.problem
+                            p != null && p.running && p.total == 0 -> "Listing your albums…"
+                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
+                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
+                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
+                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
+                            else -> "Fetches every album and artist cover ahead, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
+                        },
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                trailingContent = {
+                    Switch(checked = saveCovers, onCheckedChange = { on ->
+                        settings.setSaveCovers(on)
+                        if (on) app.covers.start() else app.covers.stop()
+                    })
+                },
+                modifier = Modifier.clickable {
+                    settings.setSaveCovers(!saveCovers)
+                    if (!saveCovers) app.covers.start() else app.covers.stop()
+                },
+            )
+            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
+                val p = coverProgress!!
+                LinearProgressIndicator(
+                    progress = { p.done.toFloat() / p.total },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
+            if (shown.memory + shown.phone + shown.downloaded > 0) {
                 Text(
-                    "To make a mix, your song titles, artists, albums and genres, and the vibe you describe, are sent to Google's Gemini API under your key. The key stays on this phone.",
+                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
+                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
                 )
             }
-
-            SettingsGroup("Storage") {
-                ListItem(
-                    headlineContent = { Text("Keep played music on the phone") },
-                    supportingContent = {
-                        Text(
-                            (if (cacheMb == CACHE_ALL) "As much as fits, leaving 1 GB free" else "Up to ${cacheLabel(cacheMb)}") +
-                                ", so songs play again without the network" +
-                                (if (used >= 0) ". Using ${sizeLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
-                                (if (cacheChanged) ". The new size applies next time Floe starts" else ""),
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "cache" },
-                )
-                ListItem(
-                    headlineContent = { Text("Save all covers") },
-                    supportingContent = {
-                        val p = coverProgress
-                        Text(
-                            when {
-                                p?.problem != null -> p.problem
-                                p != null && p.running && p.total == 0 -> "Listing your albums…"
-                                p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
-                                p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
-                                    (if (p.fetched > 0) ", ${p.fetched} new" else "") +
-                                    (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
-                                else -> "Fetches every album and artist cover ahead, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
-                            },
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                    trailingContent = {
-                        Switch(checked = saveCovers, onCheckedChange = { on ->
-                            settings.setSaveCovers(on)
-                            if (on) app.covers.start() else app.covers.stop()
-                        })
-                    },
-                    modifier = Modifier.clickable {
-                        settings.setSaveCovers(!saveCovers)
-                        if (!saveCovers) app.covers.start() else app.covers.stop()
-                    },
-                )
-                if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
-                    val p = coverProgress!!
-                    LinearProgressIndicator(
-                        progress = { p.done.toFloat() / p.total },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                val shown by com.floe.app.data.CoverSources.counts.collectAsState()
-                if (shown.memory + shown.phone + shown.downloaded > 0) {
+            ListItem(
+                headlineContent = { Text("Clear what's kept") },
+                supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },
+                modifier = Modifier.clickable { dialog = "clear" },
+            )
+        },
+        SettingsSection("Look", Icons.Outlined.Style, "Theme • Light or dark • Extra details") {
+            ListItem(
+                headlineContent = { Text("Theme") },
+                supportingContent = { Text(appTheme.name) },
+                leadingContent = { Icon(Icons.Outlined.Style, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "app-theme" },
+            )
+            ListItem(
+                headlineContent = { Text("Light or dark") },
+                supportingContent = {
                     Text(
-                        "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
-                            (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                        when {
+                            appTheme.hasBothLooks -> theme.label
+                            appTheme.dark != null -> "${appTheme.name} is dark only"
+                            else -> "${appTheme.name} is light only"
+                        },
                     )
-                }
+                },
+                leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
+                modifier = if (appTheme.hasBothLooks) Modifier.clickable { dialog = "theme" } else Modifier,
+            )
+            if (appTheme.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ListItem(
-                    headlineContent = { Text("Clear what's kept") },
-                    supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },
-                    modifier = Modifier.clickable { dialog = "clear" },
+                    headlineContent = { Text("Colours from your wallpaper") },
+                    leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                    trailingContent = { Switch(checked = dynamic, onCheckedChange = settings::setDynamicColor) },
+                    modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
                 )
             }
-
-            SettingsGroup("Look") {
-                ListItem(
-                    headlineContent = { Text("Theme") },
-                    supportingContent = { Text(appTheme.name) },
-                    leadingContent = { Icon(Icons.Outlined.Style, contentDescription = null) },
-                    modifier = Modifier.clickable { dialog = "app-theme" },
-                )
-                ListItem(
-                    headlineContent = { Text("Light or dark") },
-                    supportingContent = {
-                        Text(
-                            when {
-                                appTheme.hasBothLooks -> theme.label
-                                appTheme.dark != null -> "${appTheme.name} is dark only"
-                                else -> "${appTheme.name} is light only"
-                            },
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
-                    modifier = if (appTheme.hasBothLooks) Modifier.clickable { dialog = "theme" } else Modifier,
-                )
-                if (appTheme.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    ListItem(
-                        headlineContent = { Text("Colours from your wallpaper") },
-                        leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
-                        trailingContent = { Switch(checked = dynamic, onCheckedChange = settings::setDynamicColor) },
-                        modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
-                    )
-                }
-                val extraDetails by settings.extraDetails.collectAsState()
-                ListItem(
-                    headlineContent = { Text("Extra details") },
-                    supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
-                    leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                    trailingContent = { Switch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
-                    modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
-                )
-                ListItem(
-                    headlineContent = { Text("Import a theme") },
-                    supportingContent = { Text("Use a Floe theme file") },
-                    leadingContent = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
-                    modifier = Modifier.clickable { importTheme.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                )
-                ListItem(
-                    headlineContent = { Text("Export this theme") },
-                    supportingContent = { Text("Save ${appTheme.name} as a file, to share or to make your own from") },
-                    leadingContent = { Icon(Icons.Outlined.IosShare, contentDescription = null) },
-                    modifier = Modifier.clickable { exportTheme.launch("${appTheme.id}.json") },
-                )
+            val extraDetails by settings.extraDetails.collectAsState()
+            ListItem(
+                headlineContent = { Text("Extra details") },
+                supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                trailingContent = { Switch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
+                modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
+            )
+            ListItem(
+                headlineContent = { Text("Import a theme") },
+                supportingContent = { Text("Use a Floe theme file") },
+                leadingContent = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
+                modifier = Modifier.clickable { importTheme.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            )
+            ListItem(
+                headlineContent = { Text("Export this theme") },
+                supportingContent = { Text("Save ${appTheme.name} as a file, to share or to make your own from") },
+                leadingContent = { Icon(Icons.Outlined.IosShare, contentDescription = null) },
+                modifier = Modifier.clickable { exportTheme.launch("${appTheme.id}.json") },
+            )
+        },
+        SettingsSection("About", Icons.Outlined.Info, "Floe ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.COMMIT}") {
+            ListItem(
+                headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
+                supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+            )
+        },
+    )
+    // Encore gathers the settings under a short index, as on Spotify; the others keep one long page.
+    if (LocalFloeStyle.current.layout.listHeader == "find") {
+        SettingsIndex(
+            sections,
+            tiles = listOf(
+                QualityTile(Icons.Outlined.SignalCellularAlt, "Mobile data quality", bitrateLabel(mobile)) { dialog = "mobile" },
+                QualityTile(Icons.Outlined.Wifi, "Wi-Fi quality", bitrateLabel(wifi)) { dialog = "wifi" },
+            ),
+        )
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            BackBar("Settings")
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                sections.forEach { SettingsGroup(it.title, it.content) }
+                Spacer(Modifier.height(LocalBottomInset.current))
             }
-
-            SettingsGroup("About") {
-                ListItem(
-                    headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
-                    supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
-                    leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                )
-            }
-            Spacer(Modifier.height(LocalBottomInset.current))
         }
     }
 
@@ -661,4 +684,96 @@ private fun GeminiModelDialog(key: String, current: String, onDone: () -> Unit, 
         },
         confirmButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
+}
+
+/** One group of settings: a row on Encore's index, a headed group elsewhere. */
+class SettingsSection(
+    val title: String,
+    val icon: ImageVector,
+    val summary: String,
+    val content: @Composable ColumnScope.() -> Unit,
+)
+
+/** A shortcut box at the top of Encore's settings. */
+class QualityTile(val icon: ImageVector, val title: String, val value: String, val onClick: () -> Unit)
+
+/**
+ * Encore's settings: a lighter bar, two shortcut boxes, then one row per group with a short
+ * line of what's inside. A row opens its group as a page of its own.
+ */
+@Composable
+private fun SettingsIndex(sections: List<SettingsSection>, tiles: List<QualityTile>) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val section = sections.firstOrNull { it.title == open }
+    BackHandler(enabled = section != null) { open = null }
+    val colors = MaterialTheme.colorScheme
+    val bar = colors.surfaceContainerHigh
+    val indexScroll = rememberScrollState()
+    val bottom = LocalBottomInset.current
+    Column(Modifier.fillMaxSize()) {
+        if (section == null) {
+            BackBar("Settings", centred = true, container = bar)
+            Column(Modifier.fillMaxSize().verticalScroll(indexScroll)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tiles.forEach { tile ->
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(bar)
+                                .clickable(onClick = tile.onClick)
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(tile.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onSurface)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                tile.title, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                tile.value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+                sections.forEach { s ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { open = s.title }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(s.icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = colors.onSurface)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                s.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = colors.onSurface,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                s.summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(bottom + 8.dp))
+            }
+        } else {
+            BackBar(section.title, centred = true, container = bar, onBack = { open = null })
+            key(section.title) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+                    section.content(this)
+                    Spacer(Modifier.height(bottom))
+                }
+            }
+        }
+    }
 }
