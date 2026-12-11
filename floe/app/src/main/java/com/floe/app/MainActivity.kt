@@ -125,7 +125,12 @@ class MainActivity : ComponentActivity() {
     private var openPlayer by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // See-through system bars, with no scrim behind the phone's buttons: the tab bar's fade
+        // carries on under them, as on Spotify.
+        enableEdgeToEdge(
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         requestHighestRefreshRate()
         val app = application as FloeApp
@@ -317,7 +322,13 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     // "fade": the bar has no panel of its own, just a darkening toward the bottom.
                     Column(
                         if (fade) {
-                            Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f), Color.Black)))
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.5f to Color.Black.copy(alpha = 0.86f),
+                                    1f to Color.Black.copy(alpha = 0.9f),
+                                ),
+                            )
                         } else Modifier,
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
