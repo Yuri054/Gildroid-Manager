@@ -299,6 +299,11 @@ private fun CollectionHeader(
     cover: (@Composable (Modifier) -> Unit)? = null,
     find: (@Composable () -> Unit)? = null,
     owner: String? = null,
+    /**
+     * Like an artist's photo: the cover stays put and darkens into the page's colour while the
+     * rest of the page slides up over it, instead of shrinking and fading.
+     */
+    slideOver: Boolean = false,
 ) {
     val scroll = LocalPageScroll.current
     var findHeight by remember { mutableIntStateOf(0) }
@@ -328,6 +333,10 @@ private fun CollectionHeader(
             .aspectRatio(1f)
             .then(
                 if (scroll == null) Modifier
+                else if (slideOver) Modifier.graphicsLayer {
+                    // Stays where it is on screen as the page moves up over it.
+                    translationY = (scrolled() - findHeight).coerceIn(0f, size.height * 4)
+                }
                 else Modifier.graphicsLayer {
                     // Once the find field has gone, the cover stays under the bar, shrinking and fading.
                     val pinned = (scrolled() - findHeight).coerceIn(0f, size.height * 2)
@@ -339,7 +348,40 @@ private fun CollectionHeader(
                     alpha = (1f - 1.15f * p).coerceIn(0f, 1f)
                 },
             )
-        if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
+        if (slideOver && scroll != null) {
+            val surface = MaterialTheme.colorScheme.surface
+            val wash = androidx.compose.ui.graphics.lerp(coverTint(coverArt, surface, strength = 1.2f), surface, 0.5f)
+            var coverHeight by remember { mutableIntStateOf(1) }
+            fun pinned() = (scrolled() - findHeight).coerceAtLeast(0f)
+            Box(coverModifier.onSizeChanged { coverHeight = it.height.coerceAtLeast(1) }) {
+                if (cover != null) cover(Modifier.fillMaxSize()) else Cover(coverArt, null, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small)
+                // Darkening into the bar's colour as the page covers it.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = (pinned() / (coverHeight * 0.7f)).coerceIn(0f, 1f) }
+                        .clip(MaterialTheme.shapes.small)
+                        .background(wash),
+                )
+            }
+            // The page from the cover's foot down: clear at rest, then a see-through dark that
+            // the cover shows faintly through as it slides over, solid further down.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.dp)
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .height(900.dp)
+                    .graphicsLayer { alpha = (pinned() / (coverHeight * 0.25f)).coerceIn(0f, 1f) }
+                    .background(
+                        Brush.verticalGradient(
+                            0f to surface.copy(alpha = 0.84f),
+                            0.12f to surface.copy(alpha = 0.97f),
+                            0.2f to surface,
+                        ),
+                    ),
+            )
+        } else if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
         Spacer(Modifier.height(if (encore) 22.dp else 18.dp))
         Text(
             title,
@@ -549,6 +591,7 @@ fun AlbumScreen(id: String) {
                     by = album.artist,
                     byCoverArt = album.artistId?.let { "ar-$it" },
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
+                    slideOver = encore,
                 )
             }
             item(key = "actions") {
