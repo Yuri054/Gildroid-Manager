@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -245,12 +246,12 @@ fun PlayFab(onClick: () -> Unit, playing: Boolean = false, enabled: Boolean = tr
         // With a gradient, the button is the gradient, glowing a little in its colours.
         modifier = if (gradient) {
             Modifier
-                .size(size)
+                .requiredSize(size)
                 .shadow(14.dp, CircleShape, ambientColor = colors.first(), spotColor = colors.last())
                 .clip(CircleShape)
                 .background(Brush.linearGradient(colors))
         } else {
-            Modifier.size(size)
+            Modifier.requiredSize(size)
         },
         colors = if (gradient) {
             IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = contentOnColours(colors))
