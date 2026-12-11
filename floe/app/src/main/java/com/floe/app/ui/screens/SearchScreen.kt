@@ -256,6 +256,11 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     when (filter) {
                         Filter.ALL -> {
                             item(key = "top") { TopResult(r, query.trim()) }
+                            // Artists straight after, so a name you're typing shows up at once.
+                            if (r.artists.isNotEmpty()) {
+                                val ranked = rankArtists(r.artists, query.trim())
+                                shelf("artists", "Artists") { items(ranked, key = { it.id }) { ArtistCard(it, width = 130.dp) } }
+                            }
                             if (r.songs.isNotEmpty()) {
                                 item(key = "songs-h") { ResultsHeader("Songs") }
                                 items(r.songs.take(4), key = { "s-" + it.id }) { song ->
@@ -270,9 +275,6 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 item(key = "world-h") { ResultsHeader("Not on your server") }
                                 items(worldArtists.take(2), key = { "wa-" + it.id }) { WorldArtistRow(it) }
                                 items(worldSongs.take(5), key = { "w-" + it.id }) { WorldRow(it) }
-                            }
-                            if (r.artists.isNotEmpty()) {
-                                shelf("artists", "Artists") { items(r.artists, key = { it.id }) { ArtistCard(it, width = 130.dp) } }
                             }
                             if (r.albums.isNotEmpty()) {
                                 shelf("albums", "Albums") { items(r.albums, key = { it.id }) { AlbumCard(it, width = 150.dp) } }
@@ -294,7 +296,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Filter.ARTISTS -> {
-                            items(r.artists, key = { "ar-" + it.id }) { a ->
+                            items(rankArtists(r.artists, query.trim()), key = { "ar-" + it.id }) { a ->
                                 com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }) {
                                     Cover(a.coverArt, 56.dp, shape = CircleShape)
                                 }
@@ -450,14 +452,31 @@ private fun ResultsHeader(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
 }
 
+/** How well an artist's name matches: 3 exactly, 2 starts with it, 1 has it, 0 not at all. */
+private fun artistScore(name: String, query: String): Int = when {
+    name.equals(query, ignoreCase = true) -> 3
+    name.startsWith(query, ignoreCase = true) || name.removePrefix("The ").startsWith(query, ignoreCase = true) -> 2
+    name.contains(query, ignoreCase = true) -> 1
+    else -> 0
+}
+
+/** The server's artists with the best name matches first, otherwise in its order. */
+private fun rankArtists(artists: List<com.floe.app.api.Artist>, query: String) =
+    artists.sortedByDescending { artistScore(it.name, query) }
+
 /** The best match, big: an artist whose name matches, else the first album, else the first song. */
 @Composable
 private fun TopResult(r: SearchResults, query: String) {
     val app = LocalFloe.current
     val nav = LocalNav.current
-    val artist = r.artists.firstOrNull { it.name.equals(query, ignoreCase = true) }
     val album = r.albums.firstOrNull()
     val song = r.songs.firstOrNull()
+    // Artists come first: one whose name is the query or starts with it, or one whose name has
+    // it and who made the best song or album match.
+    val artist = rankArtists(r.artists, query).firstOrNull { a ->
+        artistScore(a.name, query) >= 2 ||
+            (artistScore(a.name, query) == 1 && (song?.artistId == a.id || album?.artistId == a.id || song?.artist.equals(a.name, ignoreCase = true)))
+    }
     val (title, kind, cover, round, onClick) = when {
         artist != null -> Top(artist.name, "Artist", artist.coverArt, true) { nav.artist(artist.id) }
         album != null && (song == null || album.name.contains(query, ignoreCase = true)) ->

@@ -123,7 +123,7 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         return PlaylistDetail(Playlist.from(o), o.list("entry").map(Song::from))
     }
 
-    suspend fun search(query: String, artists: Int = 5, albums: Int = 12, songs: Int = 40): SearchResults {
+    suspend fun search(query: String, artists: Int = 10, albums: Int = 12, songs: Int = 40): SearchResults {
         val o = call(
             "search3", "query" to query,
             "artistCount" to artists, "albumCount" to albums, "songCount" to songs,
