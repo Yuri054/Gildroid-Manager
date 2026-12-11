@@ -389,7 +389,10 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
 
             // With a side menu, your stats live there instead.
             val showStats = kind == null && !sideMenu && found(query, "Your stats")
-            EntryGrid(grid, state) {
+            val skip = if (showStats) 1 else 0
+            EntryGrid(grid, state, label = if (sort == LibrarySort.CUSTOM) null else { i ->
+                list.getOrNull(i - skip)?.let { scrollLabel(it.title, it.sortDate, sort == LibrarySort.ALPHABETICAL) }
+            }) {
                 if (showStats) {
                     item(key = "stats") {
                         if (grid) {
@@ -508,7 +511,7 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
             val sorted = if (alphabetical) shown.sortedBy { it.name.lowercase() }
             else shown.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
             var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
-            EntryGrid(grid) {
+            EntryGrid(grid, label = { i -> sorted.getOrNull(i)?.let { scrollLabel(it.name, it.starredAt, alphabetical) } }) {
                 items(sorted, key = { it.id }) { a ->
                     val item = LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, if (a.albumCount > 0) "Artist$dot${plural(a.albumCount, "album")}" else "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) }
                     EntryView(item, grid, pinned = false, press = rememberLibraryPress(item.key, onTap = item.open, onMenu = { menuFor = item }, onDragStart = null))
@@ -523,15 +526,33 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
 private fun EntryGrid(
     grid: Boolean,
     state: androidx.compose.foundation.lazy.grid.LazyGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    /** Where in the list an item's index is, for the scroll handle's label (null for none). */
+    label: ((Int) -> String?)? = null,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
-    LazyVerticalGrid(
-        state = state,
-        columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
-        content = content,
-    )
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = state,
+            columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
+            content = content,
+        )
+        // A handle to drag through a long list, showing the date or letter you're at.
+        if (label != null) com.floe.app.ui.components.FastScroller(state, LocalBottomInset.current, label)
+    }
+}
+
+/** The scroll handle's label for an item: its month in Recents, its first letter A to Z. */
+private fun scrollLabel(title: String, date: String, alphabetical: Boolean): String? {
+    if (alphabetical) {
+        val c = title.trim().firstOrNull()?.uppercaseChar() ?: return null
+        return if (c.isLetter()) c.toString() else "#"
+    }
+    val y = date.take(4).toIntOrNull() ?: return null
+    val m = date.drop(5).take(2).toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+    if (date.length < 7 || y < 1900) return null
+    return java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + y
 }
 
 @Composable
