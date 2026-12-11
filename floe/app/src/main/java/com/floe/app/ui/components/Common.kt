@@ -63,6 +63,8 @@ interface Nav {
     fun artist(id: String)
     /** An artist's releases, sorted into albums, singles and EPs, and compilations. */
     fun releases(artistId: String)
+    /** An artist's About page: their biography, details and links. */
+    fun aboutArtist(id: String)
     fun playlist(id: String)
     fun albums(type: String)
     fun genre(name: String)

@@ -650,7 +650,6 @@ fun ArtistScreen(id: String) {
         val peek = find && !morePopular && page.popular.size > 5
         val popular = page.popular.take(if (find && morePopular) 10 else if (peek) 6 else 5)
         var photoMenu by remember { mutableStateOf(false) }
-        var aboutOpen by rememberSaveable(id) { mutableStateOf(false) }
         val songTotal = albums.sumOf { it.songCount }
         // The artist's menu: in the bar on a moving page, or beside the star.
         val artistMenu: @Composable () -> Unit = {
@@ -827,8 +826,8 @@ fun ArtistScreen(id: String) {
                 AboutCard(
                     artist, albums.firstOrNull()?.coverArt, page.info, isStarred,
                     summary = listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
-                    open = aboutOpen,
-                    onToggle = { aboutOpen = !aboutOpen },
+                    open = false,
+                    onToggle = { nav.aboutArtist(artist.id) },
                     onFollow = { app.setStarred(artist.id, StarKind.ARTIST, !isStarred) },
                 )
             }
