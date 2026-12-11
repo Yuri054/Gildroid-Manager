@@ -96,29 +96,42 @@ private const val CLIP_MS = 30_000L
 /** The most a preview streams at, in kbps. */
 private const val PREVIEW_KBPS = 96
 
-private class PreviewFeed(val artist: Artist, val songs: List<Song>, val total: Int)
+private class PreviewFeed(val title: String, val artist: Artist, val songs: List<Song>, val total: Int)
+
+/** One song's clip, loading or ready in a player of its own; [length] is how long it plays before starting over. */
+private class Clip(val player: ExoPlayer, val length: Long)
 
 /**
- * A full-screen feed of an artist's songs, one per screen: swipe up for the next. Each plays a
- * 30-second clip from about a third of the way in, over its cover. Subsonic servers have no
- * music videos or looping clips, so the cover itself moves instead.
+ * A full-screen feed of songs, one per screen: swipe up for the next. Each plays a 30-second
+ * clip from about a third of the way in, over its cover. [id] is an artist's id (their best-known
+ * songs, then the rest of their library), or "album:" and an album's id (its songs in order).
+ * Subsonic servers have no music videos or looping clips, so the cover itself moves instead.
  */
 @Composable
 fun ArtistPreviewScreen(id: String) {
     val app = LocalFloe.current
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
-        val detail = api.artist(id)
-        coroutineScope {
-            val top = async { runCatching { api.topSongs(detail.artist.name, 10) }.getOrDefault(emptyList()) }
-            val tracks = detail.albums.take(15).map { album ->
-                async { runCatching { api.album(album.id).songs }.getOrDefault(emptyList()) }
-            }.awaitAll().flatten()
-            // Their best-known songs first, then the rest of their library in a shuffle.
-            val seen = HashSet<String>()
-            val songs = (top.await() + tracks.shuffled()).filter { seen.add(it.id) }.take(80)
-            if (songs.isEmpty()) error("${detail.artist.name} has no songs on your server.")
-            PreviewFeed(detail.artist, songs, detail.albums.sumOf { it.songCount })
+        if (id.startsWith("album:")) {
+            val detail = api.album(id.removePrefix("album:"))
+            val album = detail.album
+            val artist = album.artistId?.let { a -> runCatching { api.artist(a).artist }.getOrNull() }
+                ?: Artist(album.artistId.orEmpty(), album.artist)
+            if (detail.songs.isEmpty()) error("${album.name} has no songs on your server.")
+            PreviewFeed(album.name, artist, detail.songs, detail.songs.size)
+        } else {
+            val detail = api.artist(id)
+            coroutineScope {
+                val top = async { runCatching { api.topSongs(detail.artist.name, 10) }.getOrDefault(emptyList()) }
+                val tracks = detail.albums.take(15).map { album ->
+                    async { runCatching { api.album(album.id).songs }.getOrDefault(emptyList()) }
+                }.awaitAll().flatten()
+                // Their best-known songs first, then the rest of their library in a shuffle.
+                val seen = HashSet<String>()
+                val songs = (top.await() + tracks.shuffled()).filter { seen.add(it.id) }.take(80)
+                if (songs.isEmpty()) error("${detail.artist.name} has no songs on your server.")
+                PreviewFeed(detail.artist.name, detail.artist, songs, detail.albums.sumOf { it.songCount })
+            }
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -141,40 +154,32 @@ private fun Feed(feed: PreviewFeed) {
     val songs = feed.songs
     val pager = rememberPagerState { songs.size }
 
-    // A small buffer: a clip starts playing after half a second of it, rather than waiting for more.
-    val preview = remember {
-        ExoPlayer.Builder(context)
-            .setLoadControl(
-                androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(5_000, 20_000, 500, 1_000)
-                    .build(),
-            )
-            .build()
-    }
     var playing by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
-    DisposableEffect(preview) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-        }
-        preview.addListener(listener)
-        onDispose {
-            preview.removeListener(listener)
-            preview.release()
+    // The song on screen and its neighbours each load in a player of their own, so a swipe
+    // starts the next clip at once instead of waiting for it.
+    val clips = remember { mutableMapOf<Int, Clip>() }
+    var current by remember { mutableStateOf<Clip?>(null) }
+    val listener = remember {
+        object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = current?.player?.isPlaying == true
+            }
         }
     }
-    // The previews take over from whatever was playing.
-    LaunchedEffect(Unit) { if (app.player.state.value.playing) app.player.toggle() }
-    LaunchedEffect(muted) { preview.volume = if (muted) 0f else 1f }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { preview.pause() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!paused) preview.play() }
+    DisposableEffect(Unit) {
+        onDispose {
+            clips.values.forEach { it.player.release() }
+            clips.clear()
+        }
+    }
 
-    // Play the clip of the song on screen, and start it over when it's done.
-    LaunchedEffect(pager.settledPage, server) {
-        val song = songs.getOrNull(pager.settledPage) ?: return@LaunchedEffect
-        val srv = server ?: return@LaunchedEffect
+    fun clipFor(page: Int): Clip? {
+        clips[page]?.let { return it }
+        val song = songs.getOrNull(page) ?: return null
+        val srv = server ?: return null
         // Clips stream small, so they start at once and swiping stays smooth: never more than
         // PREVIEW_KBPS, and less where the quality setting asks for less.
         val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
@@ -182,19 +187,54 @@ private fun Feed(feed: PreviewFeed) {
         val bitrate = if (chosen in 1 until PREVIEW_KBPS) chosen else PREVIEW_KBPS
         val length = song.duration * 1000L
         val start = if (length > CLIP_MS * 2) length * 3 / 10 else 0L
-        val clip = if (length > 0) minOf(CLIP_MS, length - start) else CLIP_MS
+        // The server starts the stream there itself (Navidrome does), rather than the player
+        // reading its way through the song to it. A server that can't simply plays from the top.
+        val url = srv.streamUrl(song.id, bitrate) + if (start > 0) "&timeOffset=${start / 1000}" else ""
+        val player = ExoPlayer.Builder(context)
+            .setLoadControl(
+                // A small buffer: a clip plays after half a second of it, and one waiting its
+                // turn only loads a few seconds.
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(4_000, 15_000, 500, 1_000)
+                    .build(),
+            )
+            .build()
+        player.addListener(listener)
+        player.volume = if (muted) 0f else 1f
+        player.setMediaItem(MediaItem.fromUri(url))
+        player.playWhenReady = false
+        player.prepare()
+        return Clip(player, if (length > 0) minOf(CLIP_MS, length - start) else CLIP_MS).also { clips[page] = it }
+    }
+
+    // The previews take over from whatever was playing.
+    LaunchedEffect(Unit) { if (app.player.state.value.playing) app.player.toggle() }
+    LaunchedEffect(muted) { clips.values.forEach { it.player.volume = if (muted) 0f else 1f } }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { current?.player?.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!paused) current?.player?.play() }
+
+    // Play the clip of the song on screen, load the ones either side, and let go of the rest.
+    LaunchedEffect(pager.settledPage, server) {
+        val page = pager.settledPage
+        val keep = (page - 1)..(page + 2)
+        clips.keys.filter { it !in keep }.forEach { k -> clips.remove(k)?.player?.release() }
+        val clip = clipFor(page) ?: return@LaunchedEffect
+        clips.forEach { (k, c) -> if (k != page) { c.player.pause(); c.player.seekTo(0) } }
+        current = clip
         paused = false
         progress = 0f
-        preview.setMediaItem(MediaItem.fromUri(srv.streamUrl(song.id, bitrate)), start)
-        preview.prepare()
-        preview.play()
+        clip.player.seekTo(0)
+        clip.player.play()
+        playing = clip.player.isPlaying
+        (page + 1..page + 2).forEach { clipFor(it) }
+        clipFor(page - 1)
         while (true) {
             delay(100)
-            val at = preview.currentPosition
-            progress = ((at - start).toFloat() / clip).coerceIn(0f, 1f)
-            if (at >= start + clip || preview.playbackState == Player.STATE_ENDED) {
-                preview.seekTo(start)
-                if (!paused) preview.play()
+            val at = clip.player.currentPosition
+            progress = (at.toFloat() / clip.length).coerceIn(0f, 1f)
+            if (at >= clip.length || clip.player.playbackState == Player.STATE_ENDED) {
+                clip.player.seekTo(0)
+                if (!paused) clip.player.play()
             }
         }
     }
@@ -213,7 +253,7 @@ private fun Feed(feed: PreviewFeed) {
                 paused = current && paused,
                 onTap = {
                     paused = !paused
-                    if (paused) preview.pause() else preview.play()
+                    if (paused) current?.player?.pause() else current?.player?.play()
                 },
             )
         }
@@ -224,7 +264,7 @@ private fun Feed(feed: PreviewFeed) {
         ) {
             IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text(
-                feed.artist.name,
+                feed.title,
                 Modifier.weight(1f),
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
@@ -293,7 +333,7 @@ private fun Page(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Cover(
                     artist.coverArt ?: song.coverArt, 36.dp,
-                    Modifier.clickable { nav.artist(artist.id) },
+                    if (artist.id.isNotBlank()) Modifier.clickable { nav.artist(artist.id) } else Modifier,
                     shape = CircleShape,
                 )
                 Spacer(Modifier.width(10.dp))
@@ -303,7 +343,8 @@ private fun Page(
                 }
                 Spacer(Modifier.width(12.dp))
                 val following = starred(artist.id, artist.starred)
-                Box(
+                // Only an artist the server knows by id can be followed.
+                if (artist.id.isNotBlank()) Box(
                     Modifier
                         .clip(CircleShape)
                         .border(1.dp, Color.White.copy(alpha = if (following) 0.5f else 0.9f), CircleShape)

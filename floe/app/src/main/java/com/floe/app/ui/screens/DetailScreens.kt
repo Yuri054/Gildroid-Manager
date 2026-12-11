@@ -558,7 +558,7 @@ fun AlbumScreen(id: String) {
                         // Encore, as on Spotify: the cover as a small card, then a plus in a ring that
                         // saves it to Your Library and turns to a filled tick.
                         Spacer(Modifier.width(8.dp))
-                        PreviewStack(album.coverArt)
+                        PreviewStack(album.coverArt, Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
                         Spacer(Modifier.width(16.dp))
                         IconButton(onClick = {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
