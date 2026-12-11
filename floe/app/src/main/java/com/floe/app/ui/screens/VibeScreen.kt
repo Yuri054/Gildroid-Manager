@@ -252,7 +252,7 @@ private fun VibeBody(
                             // A switch, as on playlists: on, Play starts somewhere random and keeps shuffling.
                             IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
                                 Icon(
-                                    Icons.Rounded.Shuffle,
+                                    com.floe.app.ui.components.FloeIcons.Shuffle,
                                     contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
                                     tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(28.dp),

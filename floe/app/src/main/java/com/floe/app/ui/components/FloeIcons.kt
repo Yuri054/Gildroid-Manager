@@ -91,6 +91,29 @@ object FloeIcons {
         }.build()
     }
 
+    /**
+     * Shuffle in thin lines: two paths that cross in an S, the one underneath broken where they
+     * meet, each ending in an open arrowhead.
+     */
+    val Shuffle: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("Shuffle", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                // Top left to bottom right, over the other.
+                moveTo(2.5f, 7f); lineTo(6f, 7f)
+                curveTo(10f, 7f, 12f, 17f, 17f, 17f); lineTo(21f, 17f)
+                // Bottom left to top right, broken where it passes under.
+                moveTo(2.5f, 17f); lineTo(6f, 17f)
+                curveTo(7.52f, 17f, 8.75f, 15.56f, 9.97f, 13.77f)
+                moveTo(12.33f, 10.23f)
+                curveTo(13.63f, 8.44f, 15.1f, 7f, 17f, 7f); lineTo(21f, 7f)
+                // Arrowheads.
+                moveTo(18.3f, 4.3f); lineTo(21f, 7f); lineTo(18.3f, 9.7f)
+                moveTo(18.3f, 14.3f); lineTo(21f, 17f); lineTo(18.3f, 19.7f)
+            }
+        }.build()
+    }
+
     val Home: ImageVector by lazy { house("Home", false) }
     val HomeFilled: ImageVector by lazy { house("HomeFilled", true) }
     val Search: ImageVector by lazy { lens("Search", false) }

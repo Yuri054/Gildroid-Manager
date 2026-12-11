@@ -454,7 +454,7 @@ private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "shuffle")
-            Icon(Icons.Rounded.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint)
+            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint)
             // The little dot under it when it's on.
             val dot by animateFloatAsState(if (on) 1f else 0f, label = "dot")
             Spacer(Modifier.height(2.dp))

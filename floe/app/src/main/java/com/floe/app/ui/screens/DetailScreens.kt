@@ -477,7 +477,7 @@ private fun Actions(
                 // Spotify's shuffle is a little bigger, with a dot under it while on.
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Rounded.Shuffle,
+                        com.floe.app.ui.components.FloeIcons.Shuffle,
                         contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
                         modifier = Modifier.size(33.dp),
                         tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
