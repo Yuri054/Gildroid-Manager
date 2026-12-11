@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clipToBounds
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalDensity
@@ -156,10 +158,13 @@ private fun ScrollPage(
     coverArt: String? = null,
     dock: Boolean = true,
     barActions: @Composable RowScope.() -> Unit = {},
+    /** How far above the bar the header's foot is when the bar starts filling in, and over how far it fills. */
+    barFadeFrom: Dp = 110.dp,
+    barFadeOver: Dp = 50.dp,
     content: LazyListScope.() -> Unit,
 ) {
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        MovingPage(title, state, coverArt, dock, barActions, content)
+        MovingPage(title, state, coverArt, dock, barActions, barFadeFrom, barFadeOver, content)
         return
     }
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
@@ -191,6 +196,8 @@ private fun MovingPage(
     coverArt: String?,
     dock: Boolean,
     barActions: @Composable RowScope.() -> Unit,
+    barFadeFrom: Dp,
+    barFadeOver: Dp,
     content: LazyListScope.() -> Unit,
 ) {
     val app = LocalFloe.current
@@ -198,8 +205,8 @@ private fun MovingPage(
     val dockedPlay = remember { DockedPlay() }
     val statusTop = WindowInsets.statusBars.getTop(density)
     val barBottom = statusTop + with(density) { BarHeightSlim.toPx() }
-    val fadeFrom = with(density) { 110.dp.toPx() }
-    val fadeOver = with(density) { 50.dp.toPx() }
+    val fadeFrom = with(density) { barFadeFrom.toPx() }
+    val fadeOver = with(density) { barFadeOver.toPx() }
     val fabSize = with(density) { com.floe.app.ui.components.playFabSize().toPx() }
     // Docked, the button sits across the bar's lower edge, a little smaller.
     val dockAt = barBottom
@@ -658,7 +665,11 @@ fun ArtistScreen(id: String) {
                 }
             }
         }
-        ScrollPage(artist.name, coverArt = artist.coverArt, dock = !find, barActions = { if (find) artistMenu() }) {
+        ScrollPage(
+            artist.name, coverArt = artist.coverArt, dock = !find, barActions = { if (find) artistMenu() },
+            // The bar only fills in as the last of the photo goes under it, as on Spotify.
+            barFadeFrom = 36.dp, barFadeOver = 36.dp,
+        ) {
             item(key = "header") {
                 // On Encore, as on Spotify, the photo stays put as the page slides up over it,
                 // darkening into the bar's colour, while the name rides up with the page and fades.
@@ -670,8 +681,46 @@ fun ArtistScreen(id: String) {
                 val wash = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.5f)
                 fun moved(): Float =
                     if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
-                Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds()) {
-                    Box(Modifier.fillMaxSize().graphicsLayer { translationY = moved() }) {
+                Box(Modifier.fillMaxWidth().height(320.dp).then(if (find) Modifier else Modifier.clipToBounds())) {
+                    if (find) {
+                        // The photo runs on below the header, faintly, under the page's
+                        // see-through dark, as Spotify's does.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .wrapContentHeight(Alignment.Top, unbounded = true)
+                                .height(440.dp)
+                                .graphicsLayer { translationY = moved() },
+                        ) {
+                            Cover(photo, null, Modifier.fillMaxSize(), shape = RectangleShape)
+                            Box(
+                                Modifier.fillMaxWidth().height(320.dp).background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.35f),
+                                        0.35f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.15f),
+                                    ),
+                                ),
+                            )
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
+                        }
+                        // The page itself, from the header's foot down: dark but see-through at
+                        // first, then solid.
+                        Box(
+                            Modifier
+                                .offset(y = 320.dp)
+                                .fillMaxWidth()
+                                .wrapContentHeight(Alignment.Top, unbounded = true)
+                                .height(720.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to surface.copy(alpha = 0.84f),
+                                        0.2f to surface.copy(alpha = 0.97f),
+                                        0.3f to surface,
+                                    ),
+                                ),
+                        )
+                    } else {
                         Cover(photo, null, Modifier.fillMaxSize(), shape = RectangleShape)
                         Box(
                             Modifier.fillMaxSize().background(
@@ -682,7 +731,6 @@ fun ArtistScreen(id: String) {
                                 ),
                             ),
                         )
-                        if (find) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
                     }
                     Text(
                         artist.name,
@@ -693,7 +741,7 @@ fun ArtistScreen(id: String) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .graphicsLayer { alpha = 1f - ((moved() / headerPx - 0.4f) / 0.35f).coerceIn(0f, 1f) }
+                            .graphicsLayer { alpha = 1f - ((moved() / headerPx - 0.55f) / 0.18f).coerceIn(0f, 1f) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
@@ -703,7 +751,7 @@ fun ArtistScreen(id: String) {
                     listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · ") + " on your server",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
                 )
             }
             item(key = "actions") {
