@@ -54,9 +54,11 @@ import com.floe.app.FloeApp
 import com.floe.app.api.Album
 import com.floe.app.api.AlbumList
 import com.floe.app.api.Playlist
+import com.floe.app.api.Artist
+import com.floe.app.ui.components.AlbumCard
+import com.floe.app.ui.components.ArtistCard
 import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.BarButton
-import com.floe.app.ui.components.AlbumCard
 import com.floe.app.ui.components.Cover
 import com.floe.app.ui.components.Empty
 import com.floe.app.ui.components.IconCover
@@ -107,7 +109,23 @@ private class HomeData(
     val starred: List<Album>,
     val random: List<Album>,
     val playlists: List<Playlist>,
-)
+    /** Every artist on the server by id, for their pictures, and the ones you follow. */
+    val artists: Map<String, Artist> = emptyMap(),
+    val followed: List<Artist> = emptyList(),
+) {
+    /** The artists of [from], in order, once each, leaving out "Various Artists" and the like. */
+    fun artistsOf(from: List<Album>): List<Artist> = from
+        .mapNotNull { a -> a.artistId?.let { id -> artists[id] ?: Artist(id, a.artist) } }
+        .filter { it.name.isNotBlank() && !it.name.startsWith("Various", ignoreCase = true) }
+        .distinctBy { it.id }
+}
+
+/** What a mixed shelf holds: an album, or an artist in a circle. */
+private sealed interface Pick {
+    val key: String
+    class OfAlbum(val album: Album) : Pick { override val key: String get() = "al-" + album.id }
+    class OfArtist(val artist: Artist) : Pick { override val key: String get() = "ar-" + artist.id }
+}
 
 private class Tile(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val coverArt: String?, val source: PlaySource? = null, val onClick: () -> Unit)
 
@@ -143,7 +161,12 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     ?: runCatching { api.albumList(AlbumList.RANDOM, 20) }.getOrDefault(emptyList())
             }
             val playlists = async { runCatching { api.playlists() }.getOrDefault(emptyList()) }
-            HomeData(recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await())
+            val artists = async { runCatching { api.artists().associateBy { it.id } }.getOrDefault(emptyMap()) }
+            val followed = async { runCatching { api.starred().artists }.getOrDefault(emptyList()) }
+            HomeData(
+                recent.await(), newest.await(), frequent.await(), starred.await(), random.await(), playlists.await(),
+                artists.await(), followed.await().map { f -> f.copy(coverArt = f.coverArt ?: artists.await()[f.id]?.coverArt) },
+            )
         }
     }
     val layout = LocalFloeStyle.current.layout
@@ -213,7 +236,24 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     if (listOf(d.recent, d.newest, d.random).all { it.isEmpty() }) {
                         item { Empty("No music yet", "Your server has no albums yet, or it's still scanning. Pull down to check again.") }
                     }
-                    if (albums) albumShelf("recent", "Jump back in", d.recent) { nav.albums(AlbumList.RECENT.type) }
+                    // Jump back in mixes in the artists of what you've played, in circles, as on Spotify.
+                    if (albums && d.recent.isNotEmpty()) {
+                        val people = ArrayDeque(d.artistsOf(d.recent).take(6))
+                        val mixed = buildList {
+                            d.recent.forEachIndexed { i, a ->
+                                add(Pick.OfAlbum(a))
+                                if (i % 2 == 1) people.removeFirstOrNull()?.let { add(Pick.OfArtist(it)) }
+                            }
+                        }
+                        shelf("recent", "Jump back in", { nav.albums(AlbumList.RECENT.type) }) {
+                            items(mixed, key = { it.key }) { p ->
+                                when (p) {
+                                    is Pick.OfAlbum -> AlbumCard(p.album, width = shelfCardWidth())
+                                    is Pick.OfArtist -> ArtistCard(p.artist, width = shelfCardWidth())
+                                }
+                            }
+                        }
+                    }
                     if (albums) albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
@@ -222,8 +262,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     }
                     if (albums) {
                         albumShelf("frequent", "Most played", d.frequent) { nav.albums(AlbumList.FREQUENT.type) }
+                        // The artists you play most, then the ones you follow that aren't among them.
+                        val top = d.artistsOf(d.frequent).take(10)
+                        artistShelf("top-artists", "Your top artists", top)
+                        artistShelf("followed", "Artists you follow", d.followed.filter { f -> top.none { it.id == f.id } }.take(12))
                         albumShelf("starred", "Liked albums", d.starred) { nav.albums(AlbumList.STARRED.type) }
                         albumShelf("random", "Discover", d.random) { nav.albums(AlbumList.RANDOM.type) }
+                        artistShelf("explore", "Artists to explore", d.artistsOf(d.random).filter { a -> top.none { it.id == a.id } }.take(10))
                     }
                     if (!albums && d.playlists.isEmpty()) {
                         item { Empty("No playlists yet", "Make one in Your Library.") }
@@ -239,6 +284,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: Strin
     if (albums.isEmpty()) return
     shelf(key, title, onShowAll) {
         items(albums, key = { it.id }) { AlbumCard(it, width = shelfCardWidth()) }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.artistShelf(key: String, title: String, artists: List<Artist>) {
+    if (artists.size < 2) return
+    shelf(key, title) {
+        items(artists, key = { it.id }) { ArtistCard(it, width = shelfCardWidth()) }
     }
 }
 
