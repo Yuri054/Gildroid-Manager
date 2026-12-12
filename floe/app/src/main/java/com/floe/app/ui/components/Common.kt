@@ -80,6 +80,8 @@ interface Nav {
     fun vibe()
     /** What you've listened to. */
     fun stats()
+    /** What's on the server: how big it is, how it grew, what it's made of. */
+    fun collection()
     /** Floe Rewind for [period]: "2026" or "2026-11". */
     fun rewind(period: String)
     fun nowPlaying()

@@ -24,6 +24,8 @@ data class Song(
     val created: String = "",
     /** How many times you've played it, where the server counts. */
     val playCount: Int = 0,
+    /** The file's size in bytes, where the server says. */
+    val size: Long = 0,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -62,6 +64,7 @@ data class Song(
             genre = o.str("genre"),
             created = o.optString("created"),
             playCount = o.optInt("playCount"),
+            size = o.optLong("size"),
         )
     }
 }

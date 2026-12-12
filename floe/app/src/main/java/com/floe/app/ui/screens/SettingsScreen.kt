@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.IosShare
@@ -112,6 +113,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen() {
     val app = LocalFloe.current
+    val nav = com.floe.app.ui.components.LocalNav.current
     val settings = app.settings
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -294,6 +296,14 @@ fun SettingsScreen() {
                     }
                 },
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
+            )
+        },
+        SettingsSection("Your collection", Icons.Outlined.BarChart, "How much music • How it grew • Formats") {
+            ListItem(
+                headlineContent = { Text("Your collection") },
+                supportingContent = { Text("What's on your server: how much, how it grew over time, when it's from, genres, formats and record holders") },
+                leadingContent = { Icon(Icons.Outlined.BarChart, contentDescription = null) },
+                modifier = Modifier.clickable { nav.collection() },
             )
         },
         SettingsSection("Listening stats", Icons.Outlined.Insights, "Keep stats • Back up and restore") {
