@@ -667,12 +667,25 @@ fun ArtistScreen(id: String) {
             val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
             val about = info.await()
             val likedIds = liked.await()
-            val songs = popular.await().map { s -> if (likedIds != null && s.id in likedIds && !s.starred) s.copy(starred = true) else s }
+            fun liked(s: Song) = if (likedIds != null && s.id in likedIds && !s.starred) s.copy(starred = true) else s
+            val songs = popular.await().map(::liked)
+            // With online play counts on, every song of theirs you have is weighed, not just the
+            // server's top songs (which may come from your own plays).
+            val everything = if (!app.settings.globalCounts.value) emptyList()
+                else runCatching { api.searchSongs(name, 500) }.getOrDefault(emptyList())
+                    .filter { it.artistId == id || it.artist.equals(name, ignoreCase = true) }.map(::liked)
+            // One of each song, the server's top songs first (so they're asked about first).
+            val pool = (songs + everything).distinctBy { com.floe.app.api.PlayCounts.key(it.title).ifEmpty { it.id } }
             // How often they're played around the world, from Last.fm or ListenBrainz; the most
             // played go first, as on Spotify.
-            val counts = runCatching { app.globalCounts.of(id, name, songs, about?.musicBrainzId) }.getOrNull()
+            val counts = runCatching { app.globalCounts.of(id, name, pool, about?.musicBrainzId) }.getOrNull()
             val ranked = if (counts == null || counts.songs.isEmpty()) songs
-                else songs.withIndex().sortedWith(compareByDescending<IndexedValue<Song>> { counts.songs[it.value.id] ?: -1L }.thenBy { it.index }).map { it.value }
+                else {
+                    val counted = pool.filter { counts.songs[it.id] != null }.sortedByDescending { counts.songs[it.id] }
+                    // Fewer than ten known: the server's top songs fill the rest.
+                    val have = counted.map { com.floe.app.api.PlayCounts.key(it.title) }.toSet()
+                    (counted + songs.filter { com.floe.app.api.PlayCounts.key(it.title) !in have }).take(10)
+                }
             ArtistExtras(ranked, about?.similar.orEmpty(), about, counts)
         }
     }
