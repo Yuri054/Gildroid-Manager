@@ -758,8 +758,9 @@ fun ArtistScreen(id: String) {
                 val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
                 val surface = MaterialTheme.colorScheme.surface
                 val wash = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.5f)
-                // The band under the photo: its colour, deep enough for the words on it.
-                val band = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.42f)
+                // The band under the photo: a fifth of the way from the page's colour to the
+                // photo's, as dark and muted as Spotify's.
+                val band = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.67f)
                 fun moved(): Float =
                     if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
                 Box(Modifier.fillMaxWidth().height(headerH).then(if (find) Modifier else Modifier.clipToBounds())) {
@@ -800,14 +801,16 @@ fun ArtistScreen(id: String) {
                                         0f to Color.Black.copy(alpha = 0.35f),
                                         0.3f to Color.Transparent,
                                         0.6f to Color.Transparent,
-                                        1f to band,
+                                        // Darker at the foot for the name, then a clean edge
+                                        // where the band starts, as on Spotify.
+                                        1f to Color.Black.copy(alpha = 0.3f),
                                     ),
                                 ),
                             )
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
                         }
                         // The page itself, from the header's foot down: the photo's colour, fading
-                        // into the page's, as an album's page does.
+                        // into the page's over about 80dp, as on Spotify.
                         Box(
                             Modifier
                                 .offset(y = headerH)
@@ -817,7 +820,7 @@ fun ArtistScreen(id: String) {
                                 .background(
                                     Brush.verticalGradient(
                                         0f to band,
-                                        0.32f to surface,
+                                        0.11f to surface,
                                     ),
                                 ),
                         )
@@ -849,13 +852,13 @@ fun ArtistScreen(id: String) {
                         )
                         // Encore, as on Spotify: a seal with a tick under the name.
                         if (find) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                                 // White behind the seal, so its tick (a cut-out) shows white.
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
-                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Text("Verified by Floe", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Verified by Floe", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                 }
@@ -868,7 +871,8 @@ fun ArtistScreen(id: String) {
                         ?: listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 13.dp),
+                    // Spaced as Spotify's: 13dp under the photo, 15dp above the play button.
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
                 )
             }
             item(key = "actions") {
