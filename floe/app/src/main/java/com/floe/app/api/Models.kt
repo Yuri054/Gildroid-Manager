@@ -45,10 +45,10 @@ data class Song(
     companion object {
         fun from(o: JSONObject) = Song(
             id = o.getString("id"),
-            title = o.optString("title").ifEmpty { o.optString("name") }.ifEmpty { "Untitled" },
+            title = Renames.song(o.getString("id"), o.optString("title").ifEmpty { o.optString("name") }.ifEmpty { "Untitled" }),
             artist = o.optString("artist"),
             artistId = o.str("artistId"),
-            album = o.optString("album"),
+            album = Renames.album(o.str("albumId"), o.optString("album")),
             albumId = o.str("albumId") ?: o.str("parent"),
             // The album's cover when it's known: the same picture, fetched and kept once.
             coverArt = AlbumCovers.of(o.str("albumId")) ?: o.str("coverArt"),
@@ -90,7 +90,7 @@ data class Album(
     companion object {
         fun from(o: JSONObject): Album = Album(
             id = o.getString("id"),
-            name = o.optString("name").ifEmpty { o.optString("title") }.ifEmpty { o.optString("album") }.ifEmpty { "Untitled" },
+            name = Renames.album(o.getString("id"), o.optString("name").ifEmpty { o.optString("title") }.ifEmpty { o.optString("album") }.ifEmpty { "Untitled" }),
             artist = o.optString("artist"),
             artistId = o.str("artistId"),
             coverArt = o.str("coverArt"),

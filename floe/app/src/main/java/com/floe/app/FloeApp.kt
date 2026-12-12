@@ -179,6 +179,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Which cover each album has, before anything reads songs (the saved queue, say).
         val albumCovers = filesDir.resolve("album-covers.txt")
         runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }
+        com.floe.app.api.Renames.load(filesDir.resolve("renames.json"))
         scope.launch(Dispatchers.IO) {
             // Open the cover cache now, so the first screen doesn't wait while it reads its index.
             runCatching { imageLoader.diskCache?.openSnapshot("floe-warm-up")?.close() }

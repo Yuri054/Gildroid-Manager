@@ -109,6 +109,7 @@ import com.floe.app.ui.components.rememberLoader
 import com.floe.app.ui.theme.TitleFont
 import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -283,7 +284,8 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
         coroutineScope {
             val playlists = async { api.playlists() }
             val starred = async { runCatching { api.starred() }.getOrNull() }
-            playlists.await() to starred.await()
+            val lists = playlists.await()
+            LibraryLists(lists, importedAlbums(app, api, lists)) to starred.await()
         }
     }
     val order by app.library.order.collectAsState()
@@ -301,7 +303,8 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
     var dragBy by remember { mutableStateOf(Offset.Zero) }
 
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
-        Loaded(loader) { (playlists, starred) ->
+        Loaded(loader) { (lists, starred) ->
+            val playlists = lists.playlists.filter { it.id !in lists.albums }
             val starredCount = starred?.songs?.size ?: 0
             val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
             val all = buildList {
@@ -313,6 +316,13 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
                 // What you've just taken out of your library goes at once.
                 starred?.albums?.filter { stars[it.id] != false }?.forEach { a ->
                     add(LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, "Album$dot${a.artist}", a.coverArt, a.starredAt, PlaySource("Album", a.name), album = a) { nav.album(a.id) })
+                }
+                // A playlist the server made from an album's own playlist file shows as that album.
+                val starredAlbums = starred?.albums?.map { it.id }.orEmpty().toSet()
+                lists.playlists.forEach { p ->
+                    val a = lists.albums[p.id] ?: return@forEach
+                    if (a.id in starredAlbums) return@forEach
+                    add(LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, "Album$dot${a.artist}", a.coverArt, p.changed, PlaySource("Album", a.name), album = a) { nav.album(a.id) })
                 }
                 starred?.artists?.filter { stars[it.id] != false }?.forEach { a ->
                     add(LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
@@ -622,4 +632,33 @@ private fun NewPlaylistDialog(onDone: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
+}
+
+/** Your playlists, and the albums some of them are copies of (by playlist id). */
+private class LibraryLists(val playlists: List<com.floe.app.api.Playlist>, val albums: Map<String, com.floe.app.api.Album>)
+
+/**
+ * Playlists that are an album over again: Navidrome makes a playlist of any playlist file in your
+ * music folders, and albums often come with one. Same name, same number of songs: it's the album.
+ * What each playlist turned out to be is kept, so each is only looked up once (and again if it changes).
+ */
+private suspend fun importedAlbums(app: com.floe.app.FloeApp, api: com.floe.app.api.Subsonic, playlists: List<com.floe.app.api.Playlist>): Map<String, com.floe.app.api.Album> = coroutineScope {
+    val prefs = app.getSharedPreferences("playlist_albums", android.content.Context.MODE_PRIVATE)
+    val found = playlists.map { p ->
+        async {
+            val saved = prefs.getString(p.id, null)?.split('\t')
+            val a = if (saved != null && saved[0] == p.changed) {
+                if (saved.size >= 5) com.floe.app.api.Album(saved[1], com.floe.app.api.Renames.album(saved[1], saved[2]), artist = saved[3], coverArt = saved[4].ifEmpty { null }, songCount = p.songCount) else null
+            } else {
+                val match = runCatching { api.search(p.name, artists = 0, albums = 10, songs = 0).albums }.getOrNull()
+                    ?.firstOrNull { it.name.trim().equals(p.name.trim(), ignoreCase = true) && it.songCount == p.songCount && p.songCount > 0 }
+                // Kept even when the search fails, so a broken search isn't tried on every visit.
+                val line = if (match == null) p.changed else listOf(p.changed, match.id, match.name, match.artist, match.coverArt.orEmpty()).joinToString("\t")
+                prefs.edit().putString(p.id, line).apply()
+                match
+            }
+            a?.let { p.id to it }
+        }
+    }.awaitAll().filterNotNull().toMap()
+    found
 }

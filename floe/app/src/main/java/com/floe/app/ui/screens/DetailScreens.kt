@@ -542,8 +542,10 @@ fun AlbumScreen(id: String) {
         AlbumPage(detail.album, detail.songs, more)
     }
     var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
     PageLoaded(loader) { page ->
-        val album = page.album
+        com.floe.app.api.Renames.version.collectAsState().value
+        val album = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
         val songs = page.songs
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
@@ -613,8 +615,18 @@ fun AlbumScreen(id: String) {
         if (menu) {
             SongSheet(
                 songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
-                extraActions = listOf(SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) }),
+                extraActions = listOf(
+                    SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },
+                    SheetAction("Rename", Icons.Outlined.Edit) { renaming = true },
+                ),
             )
+        }
+        if (renaming) {
+            com.floe.app.ui.components.RenameDialog("Rename album", album.name, com.floe.app.api.Renames.albumRenamed(album.id), onDismiss = { renaming = false }) { name ->
+                com.floe.app.api.Renames.renameAlbum(album.id, album.name, name)
+                renaming = false
+                loader.reload()
+            }
         }
     }
 }

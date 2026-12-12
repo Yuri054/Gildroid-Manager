@@ -60,6 +60,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +105,8 @@ fun SongRow(
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
     val playerState by app.player.state.collectAsState()
     val isCurrent = playerState.current?.id == song.id
+    // Looks again when you rename something.
+    com.floe.app.api.Renames.version.collectAsState().value
     // The playing song stands out in the theme's accent, or the cover's where the theme uses it.
     val playingColour = if (isCurrent && LocalFloeStyle.current.layout.coverAccent) coverAccent(playerState.current?.coverArt) else MaterialTheme.colorScheme.primary
     var menu by remember { mutableStateOf(false) }
@@ -145,7 +149,7 @@ fun SongRow(
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    song.title,
+                    com.floe.app.api.Renames.song(song.id, song.title),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isCurrent) playingColour else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (isCurrent) FontWeight.SemiBold else null,
@@ -237,6 +241,7 @@ fun SongSheet(
     val scope = rememberCoroutineScope()
     var addTo by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(true) }
+    var renaming by remember { mutableStateOf(false) }
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
@@ -290,6 +295,11 @@ fun SongSheet(
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; addTo = true }
                 Unit
             }
+            // Renaming, likewise, takes the menu's place.
+            val rename = {
+                scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; renaming = true }
+                Unit
+            }
             if (encore) {
                 // Spotify's order: save first (Liked songs is in Save in, so there's no Like here),
                 // then removing it from this playlist, the queue, and where it's from.
@@ -304,6 +314,7 @@ fun SongSheet(
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+                if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
             } else {
                 SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
                 SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic, addToQueue)
@@ -317,12 +328,58 @@ fun SongSheet(
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                 }
                 extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+                if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
             }
         }
     }
     if (addTo) {
         AddToPlaylistDialog(songs, onDone = { addTo = false; onDismiss() })
     }
+    if (renaming && single != null) {
+        val shown = com.floe.app.api.Renames.song(single.id, single.title)
+        RenameDialog("Rename song", shown, com.floe.app.api.Renames.songRenamed(single.id), onDismiss = { renaming = false; onDismiss() }) { name ->
+            com.floe.app.api.Renames.renameSong(single.id, shown, name)
+            app.player.updateSong(single.copy(title = com.floe.app.api.Renames.song(single.id, single.title)))
+            renaming = false; onDismiss()
+        }
+    }
+}
+
+/**
+ * Names an album or song in Floe. [renamed] offers the server's own name back; an empty name
+ * does the same.
+ */
+@Composable
+fun RenameDialog(title: String, current: String, renamed: Boolean, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+    var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(current, androidx.compose.ui.text.TextRange(0, current.length))) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(
+                    name, { name = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                Text(
+                    "Only in Floe: the files on your server keep their names.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onRename(name.text) }, enabled = name.text.isNotBlank()) { Text("Save") } },
+        dismissButton = {
+            Row {
+                if (renamed) androidx.compose.material3.TextButton(onClick = { onRename("") }) { Text("Use the original") }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
 }
 
 @Composable
