@@ -9,22 +9,9 @@ data class Stats(val currentStreak: Int, val longestStreak: Int, val todaySecond
 
         fun of(log: Map<LocalDate, Long>, today: LocalDate): Stats {
             val days = log.filterValues { it >= MIN_SECONDS }.keys
-            // Today not done yet doesn't break the streak until the day is over.
-            var day = if (today in days) today else today.minusDays(1)
-            var current = 0
-            while (day in days) {
-                current++
-                day = day.minusDays(1)
-            }
-            var longest = 0
-            var run = 0
-            var previous: LocalDate? = null
-            for (d in days.sorted()) {
-                run = if (previous != null && d == previous.plusDays(1)) run + 1 else 1
-                longest = maxOf(longest, run)
-                previous = d
-            }
-            return Stats(current, longest, log[today] ?: 0L)
+            // Forgiving (see Streaks): a missed day or two in a week doesn't end it, and today
+            // not done yet isn't missed until the day is over.
+            return Stats(Streaks.current(days, today), Streaks.longest(days), log[today] ?: 0L)
         }
 
         /** "1 h 5 min", "12 min", "40 s". */

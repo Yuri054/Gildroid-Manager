@@ -36,5 +36,7 @@ class MuleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // The daily reminder's alarm, in case it was lost (after a force stop, say).
+        runCatching { com.mule.app.reminder.StreakReminder.sync(this) }
     }
 }

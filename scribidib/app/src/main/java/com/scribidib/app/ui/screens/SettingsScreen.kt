@@ -217,7 +217,7 @@ fun SettingsScreen(settings: Settings, journal: Journal, onBack: () -> Unit) {
                 modifier = Modifier.clickable { setReminder(!reminder) },
                 leadingContent = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
                 headlineContent = { Text("Remind me to write") },
-                supportingContent = { Text("Once a day, with the day's prompt, unless you've already written") },
+                supportingContent = { Text("Once a day, with the day's prompt, unless you've already written. Missing a day or two in a week won't end your streak") },
                 trailingContent = { Switch(checked = reminder, onCheckedChange = ::setReminder) },
             )
             if (reminder) {

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The optional daily streak reminder -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- The tuner, the pitch finder and recording riffs. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -81,5 +85,19 @@
             android:authorities="${applicationId}.progress"
             android:exported="true"
             android:readPermission="io.github.yuri054.gildroid.READ_PROGRESS" />
+        <!-- The optional daily streak reminder -->
+        <receiver
+            android:name=".reminder.StreakReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".reminder.StreakReminderRescheduler"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

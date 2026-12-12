@@ -60,19 +60,10 @@ class ProgressProvider : ContentProvider() {
         /** The Gildroid progress columns: see Gildroid Home's Progress.kt. */
         private val COLUMNS = arrayOf("name", "streak", "best", "done_today", "summary", "progress")
 
-        /** Days in a row with food logged, up to today (or yesterday, if today has nothing yet). */
-        fun streak(days: Set<Long>, today: Long): Int {
-            var d = if (today in days) today else today - 1
-            var n = 0
-            while (d in days) { n++; d-- }
-            return n
-        }
+        /** Days with food logged in the streak running up to today: forgiving, see [Streaks]. */
+        fun streak(days: Set<Long>, today: Long): Int = Streaks.current(days, today)
 
-        /** The most days in a row ever logged. */
-        fun longest(days: Set<Long>): Int = days.filter { it - 1 !in days }.maxOfOrNull { start ->
-            var n = 0
-            while (start + n in days) n++
-            n
-        } ?: 0
+        /** The longest logging streak ever. */
+        fun longest(days: Set<Long>): Int = Streaks.longest(days)
     }
 }

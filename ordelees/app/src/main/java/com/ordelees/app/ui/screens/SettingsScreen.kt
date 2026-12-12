@@ -188,6 +188,9 @@ fun SettingsScreen(app: OrdeleesApp, snackbar: SnackbarHostState, onMyFoods: () 
                 )
             }
 
+            SectionHeader("Reminder")
+            com.ordelees.app.reminder.StreakReminderSettings()
+
             SectionHeader("Units")
             ListItem(
                 modifier = Modifier.clickable { dialog = "weight" },

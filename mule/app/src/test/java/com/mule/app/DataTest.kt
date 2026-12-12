@@ -53,10 +53,12 @@ class DataTest {
             today.minusDays(6) to 900L,
         )
         val s = Stats.of(log, today)
-        assertEquals(2, s.currentStreak)
-        assertEquals(3, s.longestStreak)
+        // The day missed in between is forgiven.
+        assertEquals(5, s.currentStreak)
+        assertEquals(5, s.longestStreak)
         assertEquals(30L, s.todaySeconds)
-        assertEquals(0, Stats.of(mapOf(today.minusDays(2) to 600L), today).currentStreak)
+        assertEquals(1, Stats.of(mapOf(today.minusDays(2) to 600L), today).currentStreak)
+        assertEquals(0, Stats.of(mapOf(today.minusDays(4) to 600L), today).currentStreak)
         assertEquals("1 h 5 min", Stats.duration(3900))
         assertEquals("12 min", Stats.duration(720))
         assertEquals("40 s", Stats.duration(40))

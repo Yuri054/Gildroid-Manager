@@ -138,15 +138,17 @@ fun SettingsScreen(settings: Settings, riffs: Riffs, onBack: () -> Unit) {
             ListItem(
                 leadingContent = { Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null) },
                 headlineContent = {
-                    Text(if (stats.currentStreak == 1) "1 day in a row" else "${stats.currentStreak} days in a row")
+                    Text(if (stats.currentStreak == 1) "1-day streak" else "${stats.currentStreak}-day streak")
                 },
                 supportingContent = {
                     Text(
                         (if (stats.todaySeconds > 0) "${Stats.duration(stats.todaySeconds)} today" else "Nothing yet today") +
-                            " · best ${stats.longestStreak} days. A day counts after a minute of tuning, playing to the pitch finder, recording, playing riffs back or the metronome.",
+                            " · best ${stats.longestStreak} days. Missing a day or two in a week won't end it. A day counts after a minute of tuning, playing to the pitch finder, recording, playing riffs back or the metronome.",
                     )
                 },
             )
+
+            com.mule.app.reminder.StreakReminderSettings()
 
             SectionHeader("Tuner")
             ListItem(

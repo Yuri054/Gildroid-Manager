@@ -248,7 +248,10 @@ class OrdeleesTest {
         assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 21))
         // Today not logged yet: the streak up to yesterday still counts.
         assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 22))
-        assertEquals(0, com.ordelees.app.data.ProgressProvider.streak(days, 23))
+        // Two missed days are forgiven; a third ends it.
+        assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 23))
+        assertEquals(2, com.ordelees.app.data.ProgressProvider.streak(days, 24))
+        assertEquals(0, com.ordelees.app.data.ProgressProvider.streak(days, 25))
         assertEquals(3, com.ordelees.app.data.ProgressProvider.longest(days))
         assertEquals(0, com.ordelees.app.data.ProgressProvider.longest(emptySet()))
     }

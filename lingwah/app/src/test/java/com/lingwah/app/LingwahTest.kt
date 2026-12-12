@@ -175,7 +175,9 @@ class LingwahTest {
     @Test
     fun streaks() {
         val today = LocalDate.of(2026, 3, 10)
-        assertEquals(3, CourseStats.streak(setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(4)), today))
+        // A missed day is forgiven.
+        assertEquals(4, CourseStats.streak(setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(4)), today))
+        assertEquals(0, CourseStats.streak(setOf(today.minusDays(4)), today))
         assertEquals(2, CourseStats.streak(setOf(today.minusDays(1), today.minusDays(2)), today))
         assertEquals(0, CourseStats.streak(emptySet(), today))
     }
@@ -194,7 +196,8 @@ class LingwahTest {
     fun longestStudyStreak() {
         val d = java.time.LocalDate.of(2026, 12, 1)
         val days = setOf(d, d.plusDays(1), d.plusDays(2), d.plusDays(5), d.plusDays(6))
-        assertEquals(3, com.lingwah.app.data.CourseStats.longestStreak(days))
+        // Two missed days between are forgiven.
+        assertEquals(5, com.lingwah.app.data.CourseStats.longestStreak(days))
         assertEquals(0, com.lingwah.app.data.CourseStats.longestStreak(emptySet()))
     }
 }

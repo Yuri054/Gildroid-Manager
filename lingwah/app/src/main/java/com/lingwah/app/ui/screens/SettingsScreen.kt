@@ -172,7 +172,7 @@ fun SettingsScreen(settings: Settings, lingwah: Lingwah, onBack: () -> Unit) {
                 modifier = Modifier.clickable { setReminder(!reminder) },
                 leadingContent = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
                 headlineContent = { Text("Remind me to study") },
-                supportingContent = { Text("Once a day, unless you've already studied") },
+                supportingContent = { Text("Once a day, unless you've already studied. Missing a day or two in a week won't end your streak") },
                 trailingContent = { Switch(checked = reminder, onCheckedChange = ::setReminder) },
             )
             if (reminder) {

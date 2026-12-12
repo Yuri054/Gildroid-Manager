@@ -31,8 +31,9 @@ class JournalTest {
         val today = LocalDate.of(2026, 3, 10)
         val days = listOf(0L, 1, 2, 5, 6, 7, 8).map { today.minusDays(it) }
         val stats = Stats.of(days.map { summary(it) }, today)
-        assertEquals(3, stats.currentStreak)
-        assertEquals(4, stats.longestStreak)
+        // The two days missed between are forgiven.
+        assertEquals(7, stats.currentStreak)
+        assertEquals(7, stats.longestStreak)
         assertEquals(7, stats.entries)
         assertEquals(70, stats.words)
     }
@@ -42,7 +43,8 @@ class JournalTest {
         val today = LocalDate.of(2026, 3, 10)
         val stats = Stats.of(listOf(1L, 2).map { summary(today.minusDays(it)) }, today)
         assertEquals(2, stats.currentStreak)
-        assertEquals(0, Stats.of(listOf(summary(today.minusDays(2))), today).currentStreak)
+        assertEquals(1, Stats.of(listOf(summary(today.minusDays(2))), today).currentStreak)
+        assertEquals(0, Stats.of(listOf(summary(today.minusDays(4))), today).currentStreak)
         assertEquals(0, Stats.of(emptyList(), today).longestStreak)
     }
 
