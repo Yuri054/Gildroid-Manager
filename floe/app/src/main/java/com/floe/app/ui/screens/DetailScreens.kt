@@ -182,6 +182,7 @@ private class DockedPlay {
     var source by mutableStateOf<PlaySource?>(null)
     var enabled by mutableStateOf(false)
     var play by mutableStateOf<(Boolean) -> Unit>({})
+    var end by mutableStateOf(14.dp)
 }
 
 private val LocalDockedPlay = compositionLocalOf<DockedPlay?> { null }
@@ -268,7 +269,7 @@ private fun MovingPage(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = if (toggleShuffle) 14.dp else 16.dp)
+                    .padding(end = if (toggleShuffle) dockedPlay.end else 16.dp)
                     .offset { IntOffset(0, ((fabAt ?: -10_000f) - fabSize / 2).roundToInt()) }
                     .graphicsLayer {
                         val y = fabAt
@@ -312,18 +313,29 @@ private fun CollectionHeader(
     // bar, between the round back and menu buttons, and is 69% of the width.
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
     val tight = encore && find == null
-    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
+    // Encore's playlists, measured against Spotify: the page opens with the find field tucked away
+    // above, so the cover starts 21dp under the status bar, 64.5% of the width; pulling down
+    // brings the field back under the bar's buttons.
+    val tucked = encore && find != null
+    var tuckedAway by rememberSaveable { mutableStateOf(false) }
+    if (tucked && scroll != null) LaunchedEffect(findHeight) {
+        if (!tuckedAway && findHeight > 0) {
+            tuckedAway = true
+            if (scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0, findHeight)
+        }
+    }
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
                     .onSizeChanged { findHeight = it.height }
                     .graphicsLayer { alpha = if (findHeight == 0) 1f else (1f - scrolled() / (findHeight * 0.7f)).coerceIn(0f, 1f) }
-                    .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = if (tucked) 43.dp else 0.dp, bottom = 20.dp),
             ) { find() }
         }
         val coverModifier = Modifier
             .align(Alignment.CenterHorizontally)
-            .fillMaxWidth(if (tight) 0.69f else 0.62f)
+            .fillMaxWidth(if (tight) 0.69f else if (tucked) 0.645f else 0.62f)
             .widthIn(max = if (tight) 300.dp else 280.dp)
             .aspectRatio(1f)
             .then(
@@ -340,7 +352,8 @@ private fun CollectionHeader(
                 },
             )
         if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
-        Spacer(Modifier.height(if (encore) 22.dp else 18.dp))
+        // Spotify's playlists bring the name 8dp closer to the cover than its albums do.
+        Spacer(Modifier.height(if (tucked) 14.dp else if (encore) 22.dp else 18.dp))
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
@@ -458,6 +471,8 @@ private fun Actions(
     leading: @Composable () -> Unit = {},
     play: (shuffle: Boolean) -> Unit = { app.player.play(songs, shuffle = it, source = source) },
     enabled: Boolean = songs.isNotEmpty(),
+    /** How far Play sits from the edge on Encore: 14dp on albums, 20dp on playlists, as on Spotify. */
+    end: Dp = 14.dp,
 ) {
     val playing = playingFrom(source)
     val toggle = shuffleToggle()
@@ -466,7 +481,7 @@ private fun Actions(
         // Encore, measured against Spotify: Play 14dp from the edge, shuffle's centre 50dp from Play's.
         Modifier.fillMaxWidth().then(
             // Encore: a 40dp row, its buttons spilling over, so the songs start where Spotify's do.
-            if (toggle) Modifier.padding(start = 8.dp, end = 14.dp).height(40.dp) else Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            if (toggle) Modifier.padding(start = 8.dp, end = end).height(40.dp) else Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -497,6 +512,7 @@ private fun Actions(
                 dock.source = source
                 dock.enabled = enabled
                 dock.play = play
+                dock.end = end
             }
             Spacer(Modifier.size(com.floe.app.ui.components.playFabSize()))
         } else {
@@ -1082,7 +1098,7 @@ fun PlaylistScreen(id: String) {
                             tint = if (sort != PlaylistSort.CUSTOM) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
                     }
-                })
+                }, end = 20.dp)
             }
             if (find && mine) {
                 item(key = "owner-actions") {
@@ -1111,6 +1127,7 @@ fun PlaylistScreen(id: String) {
                     song,
                     onClick = { app.player.play(songs, i, source = source) },
                     modifier = Modifier.animateItem(),
+                    menuInset = 16.dp,
                     extraActions = if (mine) listOf(
                         SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
@@ -1275,7 +1292,7 @@ fun StarredSongsScreen() {
                     )
                 }
             }
-            item(key = "actions") { Actions(app, shown, source) }
+            item(key = "actions") { Actions(app, shown, source, end = 20.dp) }
             itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
                 SongRow(song, onClick = { app.player.play(shown, i, source = source) }, modifier = Modifier.animateItem())
             }

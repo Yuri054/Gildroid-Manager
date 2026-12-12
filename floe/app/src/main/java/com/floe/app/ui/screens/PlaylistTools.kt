@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -89,15 +90,15 @@ private fun ToolPill(label: String, icon: ImageVector, on: Boolean = false, onCl
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
-            .height(36.dp)
+            .height(32.dp)
             .clip(CircleShape)
             .background(if (on) scheme.primary else scheme.surfaceContainerHighest)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(start = 9.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = if (on) scheme.onPrimary else scheme.onSurface, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
+        Icon(icon, contentDescription = null, tint = if (on) scheme.onPrimary else scheme.onSurface, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(7.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (on) scheme.onPrimary else scheme.onSurface)
     }
 }
@@ -113,11 +114,12 @@ internal fun PlaylistTools(
     onSelect: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+        // Measured against Spotify: 32dp pills, their middles 57dp under Play's, the songs 37dp below.
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 21.dp, bottom = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ToolPill("Add", Icons.Rounded.Add, onClick = onAdd)
-        ToolPill("Edit", Icons.Rounded.SwapVert, onClick = onEdit)
+        ToolPill("Edit", Icons.Rounded.Menu, onClick = onEdit)
         ToolPill("Name & details", Icons.Outlined.Edit, onClick = onDetails)
         ToolPill("Sort", Icons.AutoMirrored.Rounded.Sort, onClick = onSort)
         ToolPill("Select", Icons.Outlined.Checklist, on = selecting, onClick = onSelect)

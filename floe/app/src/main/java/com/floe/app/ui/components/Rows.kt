@@ -96,6 +96,8 @@ fun SongRow(
     extraActions: List<SheetAction> = emptyList(),
     /** The tick on saved songs: on an album's page only, where it tells you which of its songs you have. */
     showSaved: Boolean = false,
+    /** On Encore, how far in from the edge the row ends; a playlist's menu sits further in, as on Spotify. */
+    menuInset: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
     val app = LocalFloe.current
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
@@ -117,7 +119,7 @@ fun SongRow(
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = { menu = true })
             // Encore, measured against Spotify: rows 64dp apart, the menu 33dp in from the edge.
-            .padding(start = 16.dp, end = if (encore) 8.dp else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp),
+            .padding(start = 16.dp, end = if (encore) menuInset else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (number != null) {
