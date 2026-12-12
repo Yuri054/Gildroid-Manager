@@ -343,6 +343,22 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { settings.setSearchWorld(!world) },
             )
         },
+        SettingsSection("Play counts", Icons.Outlined.Public, "Last.fm • ListenBrainz") {
+            val globalCounts by settings.globalCounts.collectAsState()
+            val lastfmKey by settings.lastfmKey.collectAsState()
+            ListItem(
+                headlineContent = { Text("Play counts from around the world") },
+                supportingContent = { Text("Artist pages show how often songs are played, and list the most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { Switch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
+                modifier = Modifier.clickable { settings.setGlobalCounts(!globalCounts) },
+            )
+            if (globalCounts) ListItem(
+                headlineContent = { Text("Last.fm API key") },
+                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A free key gives Last.fm's bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
+                modifier = Modifier.clickable { dialog = "lastfm-key" },
+            )
+        },
         SettingsSection("Vibe mix", Icons.Outlined.AutoAwesome, "Gemini API key • Model") {
             ListItem(
                 headlineContent = { Text("Gemini API key") },
@@ -545,6 +561,7 @@ fun SettingsScreen() {
                 app.say("Cleared")
             }
         }
+        "lastfm-key" -> LastfmKeyDialog(settings.lastfmKey.value, onDone = { dialog = null }) { settings.setLastfmKey(it); app.globalCounts.forget() }
         "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
         "gemini-model" -> GeminiModelDialog(geminiKey, geminiModel, onDone = { dialog = null }) { settings.setGeminiModel(it) }
         "name" -> {
@@ -650,6 +667,39 @@ private fun GeminiKeyDialog(current: String, onDone: () -> Unit, onSave: (String
                 )
                 TextButton(onClick = { uri.openUri("https://aistudio.google.com/apikey") }, modifier = Modifier.padding(top = 4.dp)) {
                     Text("Get a key from Google AI Studio")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(key); onDone() }) { Text("Save") } },
+        dismissButton = {
+            if (current.isNotBlank()) TextButton(onClick = { onSave(""); onDone() }) { Text("Remove") }
+            else TextButton(onClick = onDone) { Text("Cancel") }
+        },
+    )
+}
+
+/** Your own Last.fm API key, for play counts. */
+@Composable
+private fun LastfmKeyDialog(current: String, onDone: () -> Unit, onSave: (String) -> Unit) {
+    var key by remember { mutableStateOf(current) }
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Last.fm API key") },
+        text = {
+            Column {
+                Text(
+                    "Make a free API account on Last.fm (any name and description will do) and paste its API key here. Only the key is needed, not the shared secret.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    key, { key = it },
+                    label = { Text("API key") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                TextButton(onClick = { uri.openUri("https://www.last.fm/api/account/create") }, modifier = Modifier.padding(top = 4.dp)) {
+                    Text("Get a key from Last.fm")
                 }
             }
         },

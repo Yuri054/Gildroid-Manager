@@ -100,14 +100,19 @@ object LyricsSources {
      * "- Live", "(feat. Someone)") and with only the first of several artists.
      */
     fun lookups(artist: String, title: String): List<Pair<String, String>> {
-        val bare = title
+        val bare = bareTitle(title)
+        val first = artist.split(Regex("""\s*(,|;|/|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b|\band\b)\s*""", RegexOption.IGNORE_CASE))
+            .firstOrNull { it.isNotBlank() }?.trim() ?: artist
+        return listOf(artist to title, artist to bare, first to title, first to bare).distinct()
+    }
+
+    /** [title] without what tagging adds: "(2004 Remaster)", "- Live", "(feat. Someone)". */
+    fun bareTitle(title: String): String {
+        return title
             .replace(Regex("""\s*[\[(][^\])]*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|deluxe|feat\.?|ft\.?|featuring|explicit|clean|acoustic|instrumental|radio)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+-\s+.*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|single)\b.*$""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE), "")
             .trim().ifEmpty { title }
-        val first = artist.split(Regex("""\s*(,|;|/|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b|\band\b)\s*""", RegexOption.IGNORE_CASE))
-            .firstOrNull { it.isNotBlank() }?.trim() ?: artist
-        return listOf(artist to title, artist to bare, first to title, first to bare).distinct()
     }
 
     /**

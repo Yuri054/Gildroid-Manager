@@ -631,7 +631,12 @@ fun AlbumScreen(id: String) {
     }
 }
 
-private class ArtistExtras(val popular: List<Song>, val similar: List<com.floe.app.api.Artist>, val info: com.floe.app.api.ArtistInfo?)
+private class ArtistExtras(
+    val popular: List<Song>,
+    val similar: List<com.floe.app.api.Artist>,
+    val info: com.floe.app.api.ArtistInfo?,
+    val counts: com.floe.app.api.GlobalCounts? = null,
+)
 
 private class ArtistPage(
     val detail: com.floe.app.api.ArtistDetail,
@@ -658,11 +663,18 @@ fun ArtistScreen(id: String) {
             val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
             val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
             val about = info.await()
-            ArtistExtras(popular.await(), about?.similar.orEmpty(), about)
+            val songs = popular.await()
+            // How often they're played around the world, from Last.fm or ListenBrainz; the most
+            // played go first, as on Spotify.
+            val counts = runCatching { app.globalCounts.of(id, name, songs, about?.musicBrainzId) }.getOrNull()
+            val ranked = if (counts == null || counts.songs.isEmpty()) songs
+                else songs.withIndex().sortedWith(compareByDescending<IndexedValue<Song>> { counts.songs[it.value.id] ?: -1L }.thenBy { it.index }).map { it.value }
+            ArtistExtras(ranked, about?.similar.orEmpty(), about, counts)
         }
     }
     PageLoaded(loader) { detail ->
         val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
+        val counts = extras.value?.counts
         val artist = page.detail.artist
         val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
         val isStarred = starred(artist.id, artist.starred)
@@ -785,7 +797,11 @@ fun ArtistScreen(id: String) {
             }
             if (find) item(key = "counts") {
                 Text(
-                    listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
+                    listOfNotNull(
+                        counts?.listeners?.takeIf { it > 0 }?.let { "${shortCount(it)} listeners" },
+                        plural(albums.size, "album"),
+                        songTotal.takeIf { it > 0 }?.let { plural(it, "song") },
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 13.dp),
@@ -816,7 +832,7 @@ fun ArtistScreen(id: String) {
                 item(key = "popular-h") { PageHeading("Popular") }
                 itemsIndexed(popular, key = { i, s -> "pop-$i-${s.id}" }) { i, song ->
                     if (find) PopularRow(
-                        song, i + 1,
+                        song, i + 1, counts?.songs?.get(song.id),
                         Modifier.animateItem().then(
                             if (peek && i == 5) Modifier
                                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -912,7 +928,7 @@ private fun SeeButton(label: String, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PopularRow(song: Song, place: Int, plays: Long?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val app = LocalFloe.current
     val playerState by app.player.state.collectAsState()
     val isCurrent = playerState.current?.id == song.id
@@ -938,7 +954,9 @@ private fun PopularRow(song: Song, place: Int, modifier: Modifier = Modifier, on
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (song.playCount > 0) "%,d".format(song.playCount) + (if (song.playCount == 1) " play" else " plays") else song.album,
+                // Plays around the world, as on Spotify, else yours, else the album.
+                if (plays != null && plays > 0) "%,d".format(plays)
+                else if (song.playCount > 0) "%,d".format(song.playCount) + (if (song.playCount == 1) " play" else " plays") else song.album,
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1565,4 +1583,13 @@ private fun PreviewStack(coverArt: String?, modifier: Modifier = Modifier) {
             shape = RoundedCornerShape(5.dp),
         )
     }
+}
+
+/** "2.8M", "41K", "950". */
+internal fun shortCount(n: Long): String = when {
+    n >= 1_000_000_000 -> "%.1fB".format(n / 1e9).replace(".0B", "B")
+    n >= 1_000_000 -> "%.1fM".format(n / 1e6).replace(".0M", "M")
+    n >= 10_000 -> "${n / 1000}K"
+    n >= 1_000 -> "%.1fK".format(n / 1e3).replace(".0K", "K")
+    else -> "$n"
 }

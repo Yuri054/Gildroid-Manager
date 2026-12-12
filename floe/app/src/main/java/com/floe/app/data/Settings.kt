@@ -104,6 +104,16 @@ class Settings(context: Context) {
     val geminiKey: StateFlow<String> = _geminiKey.asStateFlow()
     fun setGeminiKey(key: String) { prefs.edit().putString("gemini_key", key.trim()).apply(); _geminiKey.value = key.trim() }
 
+    private val _lastfmKey = MutableStateFlow(prefs.getString("lastfm_key", "").orEmpty())
+    /** The user's own Last.fm API key, for play counts; without one, ListenBrainz is asked. Kept only on this phone. */
+    val lastfmKey: StateFlow<String> = _lastfmKey.asStateFlow()
+    fun setLastfmKey(key: String) { prefs.edit().putString("lastfm_key", key.trim()).apply(); _lastfmKey.value = key.trim() }
+
+    private val _globalCounts = MutableStateFlow(prefs.getBoolean("global_counts", true))
+    /** Whether artist pages show how often songs are played around the world (Last.fm or ListenBrainz). */
+    val globalCounts: StateFlow<Boolean> = _globalCounts.asStateFlow()
+    fun setGlobalCounts(on: Boolean) { prefs.edit().putBoolean("global_counts", on).apply(); _globalCounts.value = on }
+
     private val _geminiModel = MutableStateFlow(prefs.getString("gemini_model", null) ?: com.floe.app.api.Gemini.DEFAULT_MODEL)
     val geminiModel: StateFlow<String> = _geminiModel.asStateFlow()
     fun setGeminiModel(model: String) { prefs.edit().putString("gemini_model", model).apply(); _geminiModel.value = model }

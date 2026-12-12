@@ -98,6 +98,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val covers by lazy { com.floe.app.data.CoverSaver(this) }
 
     /** Album covers and artist photos you've picked in place of the server's. */
+    val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
     val artwork by lazy { com.floe.app.data.ArtworkStore(File(filesDir, "artwork.json")) }
 
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
@@ -197,6 +198,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         com.floe.app.player.Items.artwork = { artwork.of(it)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) }
         com.floe.app.api.ArtworkSources.userAgent = "Floe/${BuildConfig.VERSION_NAME} (Android music player)"
         com.floe.app.api.LyricsSources.userAgent = com.floe.app.api.ArtworkSources.userAgent
+        com.floe.app.api.PlayCounts.userAgent = com.floe.app.api.ArtworkSources.userAgent
         covers.runIfWanted()
     }
 
