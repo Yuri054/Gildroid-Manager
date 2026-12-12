@@ -184,10 +184,8 @@ private fun Buttons(entry: AppEntry, actions: AppActions) {
                 } else {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                if (task !is Task.Installing) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { actions.cancel(id) }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { actions.cancel(id) }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
             }
             is Task.AwaitingConfirmation -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { actions.cancel(id) }, modifier = Modifier.weight(1f)) { Text("Cancel") }

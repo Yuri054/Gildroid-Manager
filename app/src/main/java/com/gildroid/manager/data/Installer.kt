@@ -108,6 +108,20 @@ class Installer(private val context: Context, private val userAgent: String) {
         runCatching { packageInstaller.abandonSession(sessionId) }
     }
 
+    /** Calls [finished] whenever one of this app's install sessions ends, on the main thread. */
+    fun watchSessions(finished: (sessionId: Int, success: Boolean) -> Unit) {
+        packageInstaller.registerSessionCallback(
+            object : PackageInstaller.SessionCallback() {
+                override fun onCreated(sessionId: Int) = Unit
+                override fun onBadgingChanged(sessionId: Int) = Unit
+                override fun onActiveChanged(sessionId: Int, active: Boolean) = Unit
+                override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
+                override fun onFinished(sessionId: Int, success: Boolean) = finished(sessionId, success)
+            },
+            android.os.Handler(android.os.Looper.getMainLooper()),
+        )
+    }
+
     /** Drops sessions left over from an earlier run of the app. */
     fun abandonStaleSessions() {
         runCatching { packageInstaller.mySessions.forEach { abandon(it.sessionId) } }

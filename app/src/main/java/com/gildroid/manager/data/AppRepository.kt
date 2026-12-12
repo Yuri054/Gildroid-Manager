@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,8 @@ sealed interface Task {
     data object Queued : Task
     /** [progress] is 0..1, or null while the size is unknown. */
     data class Downloading(val progress: Float?) : Task
-    data object Installing : Task
+    /** Handed to Android as session [sessionId]; waiting for it to say how it went. */
+    data class Installing(val sessionId: Int) : Task
     /** Android needs the user to confirm. [launched] once the prompt was shown. */
     data class AwaitingConfirmation(val sessionId: Int, val intent: Intent, val launched: Boolean) : Task
     data class Failed(val message: String) : Task
@@ -136,12 +138,17 @@ class AppRepository(private val context: Context, val settings: Settings) {
             object : BroadcastReceiver() {
                 override fun onReceive(c: Context, intent: Intent) {
                     val pkg = intent.data?.schemeSpecificPart ?: return
-                    if (catalog.value.any { it.packageName == pkg }) refreshInstalled()
+                    if (intent.action == Intent.ACTION_PACKAGE_REMOVED) {
+                        if (catalog.value.any { it.packageName == pkg }) refreshInstalled()
+                    } else {
+                        onPackageChanged(pkg)
+                    }
                 }
             },
             filter,
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        installer.watchSessions { id, success -> onSessionFinished(id, success) }
     }
 
     private fun buildEntries(
@@ -249,14 +256,14 @@ class AppRepository(private val context: Context, val settings: Settings) {
         setTask(appId, Task.Queued)
         jobs[appId] = scope.launch {
             try {
-                downloads.withPermit {
+                val sessionId = downloads.withPermit {
                     setTask(appId, Task.Downloading(null))
                     installer.downloadAndCommit(entry.app, release) { progress ->
                         tasks.update { m -> if (m[appId] is Task.Downloading) m + (appId to Task.Downloading(progress)) else m }
                     }
                 }
                 // The result may already have arrived; only move on from "downloading".
-                tasks.update { m -> if (m[appId] is Task.Downloading) m + (appId to Task.Installing) else m }
+                tasks.update { m -> if (m[appId] is Task.Downloading) m + (appId to Task.Installing(sessionId)) else m }
             } catch (e: CancellationException) {
                 tasks.update { it - appId }
                 throw e
@@ -281,11 +288,40 @@ class AppRepository(private val context: Context, val settings: Settings) {
         }
     }
 
-    /** Stops a download, or gives up on an install waiting for confirmation. */
+    /** Stops a download, or gives up on an install that's waiting for confirmation or stuck. */
     fun cancel(appId: String) {
         jobs[appId]?.cancel()
-        (tasks.value[appId] as? Task.AwaitingConfirmation)?.let { installer.abandon(it.sessionId) }
+        when (val t = tasks.value[appId]) {
+            is Task.AwaitingConfirmation -> installer.abandon(t.sessionId)
+            is Task.Installing -> installer.abandon(t.sessionId)
+            else -> Unit
+        }
         tasks.update { it - appId }
+        refreshInstalled()
+    }
+
+    /**
+     * Android says session [sessionId] is over. Its result normally arrives at
+     * [InstallResultReceiver] first; if it never does (a Play Protect check can get in the
+     * way), this moves the app on, so it isn't left on "Installing…" for ever.
+     */
+    private fun onSessionFinished(sessionId: Int, success: Boolean) {
+        scope.launch {
+            delay(SESSION_RESULT_GRACE_MS)
+            val appId = tasks.value.entries.firstOrNull { (_, t) ->
+                (t as? Task.Installing)?.sessionId == sessionId || (t as? Task.AwaitingConfirmation)?.sessionId == sessionId
+            }?.key ?: return@launch
+            if (success) tasks.update { it - appId }
+            else setTask(appId, Task.Failed("The install didn't finish. Try again."))
+            refreshInstalled()
+        }
+    }
+
+    /** An app was installed or updated: whatever was waiting on it is done. */
+    private fun onPackageChanged(pkg: String) {
+        val appId = catalog.value.firstOrNull { it.packageName == pkg }?.id ?: return
+        tasks.update { m -> if (m[appId] is Task.Installing) m - appId else m }
+        refreshInstalled()
     }
 
     fun dismissFailure(appId: String) {
@@ -338,6 +374,8 @@ class AppRepository(private val context: Context, val settings: Settings) {
 
     private companion object {
         const val MIN_REFRESH_INTERVAL_MS = 10 * 60 * 1000L
+        /** How long to wait for a finished session's own result before going without it. */
+        const val SESSION_RESULT_GRACE_MS = 3_000L
         const val MAX_PARALLEL_DOWNLOADS = 2
     }
 }
