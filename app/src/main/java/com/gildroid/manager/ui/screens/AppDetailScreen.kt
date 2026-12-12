@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -107,7 +108,19 @@ fun AppDetailScreen(entry: AppEntry?, actions: AppActions, onBack: () -> Unit) {
             }
 
             val release = entry.release
-            if (release != null && release.notes.isNotBlank()) {
+            val newer = entry.newer
+            if (newer.size > 1) {
+                // Several versions behind: everything the update brings, newest first.
+                SectionHeader("What's new since ${entry.installed?.versionName}")
+                newer.forEach { r ->
+                    Text(
+                        listOfNotNull(r.version, formatDate(r.publishedAt)).joinToString(" · "),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                    if (r.notes.isNotBlank()) MarkdownText(r.notes, Modifier.padding(horizontal = 16.dp))
+                }
+            } else if (release != null && release.notes.isNotBlank()) {
                 SectionHeader("What's new in ${release.version}")
                 MarkdownText(release.notes, Modifier.padding(horizontal = 16.dp))
             }
@@ -126,6 +139,17 @@ fun AppDetailScreen(entry: AppEntry?, actions: AppActions, onBack: () -> Unit) {
             Detail("Source", entry.app.repo, itemColors)
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            if (entry.history.isNotEmpty()) {
+                ListItem(
+                    modifier = Modifier.clickable { actions.history(entry.app.id) },
+                    colors = itemColors,
+                    leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                    headlineContent = { Text("Version history") },
+                    supportingContent = {
+                        Text(if (entry.history.size == 1) "1 version" else "${entry.history.size} versions, with what changed in each")
+                    },
+                )
+            }
             ListItem(
                 modifier = Modifier.clickable { Launch.url(context, entry.app.releasesUrl) },
                 colors = itemColors,

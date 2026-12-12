@@ -24,7 +24,7 @@ data class CatalogApp(
     val repoUrl: String get() = "https://github.com/$repo"
     val releasesUrl: String
         get() = if (tagPrefix.isEmpty()) "$repoUrl/releases" else "$repoUrl/releases?q=$tagPrefix&expanded=true"
-    val releasesApi: String get() = "https://api.github.com/repos/$repo/releases?per_page=30"
+    val releasesApi: String get() = "https://api.github.com/repos/$repo/releases?per_page=100"
 }
 
 object Catalog {

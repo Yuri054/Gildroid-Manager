@@ -63,7 +63,13 @@ data class AppEntry(
     val installed: InstalledApp?,
     val release: Release?,
     val task: Task?,
+    /** Every release found, newest first ([release] is the first). */
+    val history: List<Release> = listOfNotNull(release),
 ) {
+    /** The releases after the installed version, newest first: what an update brings. */
+    val newer: List<Release>
+        get() = if (installed == null) emptyList() else history.filter { Releases.isNewer(it.version, installed.versionName) }
+
     val isSelf: Boolean get() = app.id == Catalog.SELF_ID
     val installable: Boolean = release?.apkUrl != null
     val hasUpdate: Boolean = installed != null && release != null && installable &&
@@ -82,7 +88,7 @@ class AppRepository(private val context: Context, val settings: Settings) {
     val installer = Installer(context, userAgent)
 
     private val catalog = MutableStateFlow(Catalog.builtIn)
-    private val releases = MutableStateFlow<Map<String, Release>>(emptyMap()) // by app id
+    private val releases = MutableStateFlow<Map<String, List<Release>>>(emptyMap()) // by app id, newest first
     private val installed = MutableStateFlow<Map<String, InstalledApp>>(emptyMap()) // by package
     private val tasks = MutableStateFlow<Map<String, Task>>(emptyMap()) // by app id
     private val jobs = HashMap<String, Job>()
@@ -120,7 +126,8 @@ class AppRepository(private val context: Context, val settings: Settings) {
                 val apps = catalog.value
                 releases.value = apps.mapNotNull { app ->
                     http.cached(app.releasesApi)
-                        ?.let { json -> runCatching { Releases.pickLatest(json, app.tagPrefix) }.getOrNull() }
+                        ?.let { json -> runCatching { Releases.pickAll(json, app.tagPrefix) }.getOrNull() }
+                        ?.takeIf { it.isNotEmpty() }
                         ?.let { app.id to it }
                 }.toMap()
                 installed.value = readInstalled(apps)
@@ -153,15 +160,16 @@ class AppRepository(private val context: Context, val settings: Settings) {
 
     private fun buildEntries(
         apps: List<CatalogApp>,
-        rel: Map<String, Release>,
+        rel: Map<String, List<Release>>,
         inst: Map<String, InstalledApp>,
         running: Map<String, Task>,
     ): List<AppEntry> = apps.mapNotNull { app ->
         val installedApp = inst[app.packageName]
-        val release = rel[app.id]
+        val history = rel[app.id].orEmpty()
+        val release = history.firstOrNull()
         // Apps that haven't been released yet stay hidden until they are.
         if (release == null && installedApp == null && app.id != Catalog.SELF_ID) return@mapNotNull null
-        AppEntry(app, installedApp, release, running[app.id])
+        AppEntry(app, installedApp, release, running[app.id], history)
     }
 
     // ---- Installed apps ----
@@ -215,15 +223,15 @@ class AppRepository(private val context: Context, val settings: Settings) {
             val results = coroutineScope {
                 apps.map { app ->
                     async(Dispatchers.IO) {
-                        app.id to runCatching { http.get(app.releasesApi)?.let { Releases.pickLatest(it, app.tagPrefix) } }
+                        app.id to runCatching { http.get(app.releasesApi)?.let { Releases.pickAll(it, app.tagPrefix) } }
                     }
                 }.awaitAll()
             }
-            val updated = HashMap<String, Release>(apps.size)
+            val updated = HashMap<String, List<Release>>(apps.size)
             var failure: Throwable? = null
             for ((id, result) in results) {
                 result.fold(
-                    onSuccess = { if (it != null) updated[id] = it },
+                    onSuccess = { if (!it.isNullOrEmpty()) updated[id] = it },
                     onFailure = {
                         releases.value[id]?.let { old -> updated[id] = old }
                         if (failure == null || it is RateLimitedException) failure = it

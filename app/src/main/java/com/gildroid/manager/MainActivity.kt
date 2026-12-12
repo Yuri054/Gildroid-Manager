@@ -62,6 +62,7 @@ import com.gildroid.manager.data.UpdateCheckJob
 import com.gildroid.manager.ui.components.Launch
 import com.gildroid.manager.ui.screens.AppActions
 import com.gildroid.manager.ui.screens.AppDetailScreen
+import com.gildroid.manager.ui.screens.VersionHistoryScreen
 import com.gildroid.manager.ui.screens.AppsScreen
 import com.gildroid.manager.ui.screens.SettingsScreen
 import com.gildroid.manager.ui.theme.GildroidTheme
@@ -140,6 +141,7 @@ class MainActivity : ComponentActivity() {
 private const val ROUTE_APPS = "apps"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_APP = "app/"
+private const val ROUTE_HISTORY = "history/"
 private const val UPDATE_ALL = "*"
 
 @Composable
@@ -189,6 +191,7 @@ private fun GildroidUi(repository: AppRepository) {
             confirm = repository::retryConfirmation,
             dismissFailure = repository::dismissFailure,
             uninstall = { Launch.uninstall(context, it.app.packageName) },
+            history = { navigate(ROUTE_HISTORY + it) },
         )
     }
 
@@ -207,6 +210,11 @@ private fun GildroidUi(repository: AppRepository) {
         stateHolder.SaveableStateProvider(route) {
             when {
                 route == ROUTE_SETTINGS -> SettingsScreen(repository, onBack = ::back)
+                route.startsWith(ROUTE_HISTORY) -> {
+                    val id = route.removePrefix(ROUTE_HISTORY)
+                    val entries by repository.entries.collectAsStateWithLifecycle()
+                    VersionHistoryScreen(entries.firstOrNull { it.app.id == id }, onBack = ::back)
+                }
                 route.startsWith(ROUTE_APP) -> {
                     val id = route.removePrefix(ROUTE_APP)
                     val entries by repository.entries.collectAsStateWithLifecycle()
@@ -283,5 +291,6 @@ private fun CrashScreen(report: String, onContinue: () -> Unit) {
 
 private fun depth(route: String): Int = when {
     route == ROUTE_APPS -> 0
+    route.startsWith(ROUTE_HISTORY) -> 2
     else -> 1
 }

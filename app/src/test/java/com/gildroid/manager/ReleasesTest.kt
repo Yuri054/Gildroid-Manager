@@ -78,6 +78,12 @@ class ReleasesTest {
         assertEquals("https://e/s10.apk", r.apkUrl)
     }
 
+    @Test fun historyIsNewestFirstAndSkipsDraftsAndOtherApps() {
+        assertEquals(listOf("1.10", "1.2"), Releases.pickAll(list, "").map { it.version })
+        assertEquals(listOf("1.0"), Releases.pickAll(list, "scribidib-").map { it.version })
+        assertEquals(emptyList<String>(), Releases.pickAll(list, "other-").map { it.version })
+    }
+
     @Test fun noMatchingRelease() {
         assertNull(Releases.pickLatest(list, "other-"))
         assertNull(Releases.pickLatest("[]", ""))

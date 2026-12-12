@@ -32,9 +32,15 @@ object Releases {
      * With an empty prefix, only plain tags such as "v1.2" count, so apps sharing a
      * repository never pick up each other's releases. Null if there is none.
      */
-    fun pickLatest(json: String, prefix: String): Release? {
+    fun pickLatest(json: String, prefix: String): Release? = pickAll(json, prefix).firstOrNull()
+
+    /**
+     * Every published release of the app in GitHub's `releases` list (tags as for
+     * [pickLatest]), newest version first: the app's version history.
+     */
+    fun pickAll(json: String, prefix: String): List<Release> {
         val array = JSONArray(json)
-        var best: Release? = null
+        val all = ArrayList<Release>()
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
             if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
@@ -42,10 +48,10 @@ object Releases {
             if (!tag.startsWith(prefix)) continue
             val rest = tag.substring(prefix.length)
             if (!versionTag.matches(rest)) continue
-            val release = parse(o, rest.removePrefix("v").removePrefix("V"))
-            if (best == null || isNewer(release.version, best.version)) best = release
+            all += parse(o, rest.removePrefix("v").removePrefix("V"))
         }
-        return best
+        return all.sortedWith { a, b -> if (isNewer(a.version, b.version)) -1 else if (isNewer(b.version, a.version)) 1 else 0 }
+            .distinctBy { it.version }
     }
 
     private val versionTag = Regex("""[vV]?\d+(\.\d+)*(-[\w.]+)?""")

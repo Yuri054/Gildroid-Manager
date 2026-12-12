@@ -59,6 +59,8 @@ class AppActions(
     val confirm: (String) -> Unit,
     val dismissFailure: (String) -> Unit,
     val uninstall: (AppEntry) -> Unit,
+    /** Opens an app's version history, by app id. */
+    val history: (String) -> Unit = {},
 )
 
 private class Sections(val updates: List<AppEntry>, val installed: List<AppEntry>, val available: List<AppEntry>)
