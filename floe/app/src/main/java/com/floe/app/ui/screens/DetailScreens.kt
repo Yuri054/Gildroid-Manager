@@ -101,6 +101,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -702,6 +704,7 @@ fun ArtistScreen(id: String) {
         val peek = find && !morePopular && page.popular.size > 5
         val popular = page.popular.take(if (find && morePopular) 10 else if (peek) 6 else 5)
         var photoMenu by remember { mutableStateOf(false) }
+        var movingPhoto by remember { mutableStateOf(false) }
         val songTotal = albums.sumOf { it.songCount }
         // The artist's menu: in the bar on a moving page, or beside the star.
         val artistMenu: @Composable () -> Unit = {
@@ -714,6 +717,24 @@ fun ArtistScreen(id: String) {
                         text = { Text("Change the photo") },
                         leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
                         onClick = { photoMenu = false; nav.artwork("artist", artist.id) },
+                    )
+                    // Encore cuts the photo off: drag it to show the part you want.
+                    if (find) DropdownMenuItem(
+                        text = { Text("Move the photo") },
+                        leadingIcon = { Icon(Icons.Rounded.OpenWith, contentDescription = null) },
+                        onClick = { photoMenu = false; movingPhoto = true },
+                    )
+                }
+                // Here, beside the menu, so it opens however far down the page is.
+                if (movingPhoto) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    remember { com.floe.app.ui.components.PhotoMoves.load(context) }
+                    val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
+                    val focus = com.floe.app.ui.components.rememberPhotoFocus(photo)
+                    MovePhotoDialog(
+                        photo, focus?.aspect, ARTIST_HEADER_ENCORE, com.floe.app.ui.components.PhotoMoves.of(artist.id) ?: focus?.y,
+                        onDismiss = { movingPhoto = false },
+                        onSave = { y -> com.floe.app.ui.components.PhotoMoves.set(artist.id, y); movingPhoto = false },
                     )
                 }
             }
@@ -730,7 +751,7 @@ fun ArtistScreen(id: String) {
                 val density = LocalDensity.current
                 // Encore's is shorter, as on Spotify, so the photo is cut off below the face and
                 // runs on under the page.
-                val headerH = if (find) 270.dp else 320.dp
+                val headerH = if (find) ARTIST_HEADER_ENCORE else 320.dp
                 val headerPx = with(density) { headerH.toPx() }
                 val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
                 val surface = MaterialTheme.colorScheme.surface
@@ -742,10 +763,15 @@ fun ArtistScreen(id: String) {
                         // The photo runs on below the header, faintly, under the page's
                         // see-through dark, as Spotify's does. It's shown whole across (as tall
                         // as its shape makes it), and moved up so its face sits in the header.
+                        // Moved by hand (Move the photo), it stays where you put it.
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        remember { com.floe.app.ui.components.PhotoMoves.load(context) }
                         val focus = com.floe.app.ui.components.rememberPhotoFocus(photo)
+                        val placed = com.floe.app.ui.components.PhotoMoves.of(artist.id)
                         val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
-                        val photoH = maxOf(width * (focus?.aspect ?: 1f).coerceIn(0.5f, 1.6f), headerH + 120.dp)
-                        val target = with(density) { com.floe.app.ui.components.photoOffset(focus?.y, photoH.toPx(), headerPx, below = 60.dp.toPx()) }
+                        val photoH = artistPhotoHeight(width, focus?.aspect, headerH)
+                        val target = with(density) { com.floe.app.ui.components.photoOffset(placed ?: focus?.y, photoH.toPx(), headerPx, below = 60.dp.toPx()) }
+
                         val shift by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(350), label = "photo")
                         Box(
                             Modifier
@@ -1624,4 +1650,83 @@ internal fun shortCount(n: Long): String = when {
     n >= 10_000 -> "${n / 1000}K"
     n >= 1_000 -> "%.1fK".format(n / 1e3).replace(".0K", "K")
     else -> "$n"
+}
+
+
+private val ARTIST_HEADER_ENCORE = 270.dp
+
+/** How tall an artist's photo is drawn on Encore: whole across, and running on under the page. */
+private fun artistPhotoHeight(width: Dp, aspect: Float?, headerH: Dp): Dp =
+    maxOf(width * (aspect ?: 1f).coerceIn(0.5f, 1.6f), headerH + 120.dp)
+
+/**
+ * Move the photo: the header's window over the artist's photo, drawn smaller, with the photo
+ * dragged up or down behind it. Save keeps the spot; Reset gives the placing back to Floe.
+ */
+@Composable
+private fun MovePhotoDialog(
+    photo: String?,
+    aspect: Float?,
+    headerH: Dp,
+    startY: Float?,
+    onDismiss: () -> Unit,
+    onSave: (Float?) -> Unit,
+) {
+    val density = LocalDensity.current
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    // Where the photo sits now, for Save.
+    var pendingMove by remember { mutableStateOf(startY) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Move the photo") },
+        text = {
+            Column {
+                Text("Drag the photo up or down.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // All of it scaled down by the same share, so the spot carries over.
+                    val scale = maxWidth / screen
+                    val frameH = headerH * scale
+                    val photoH = artistPhotoHeight(screen, aspect, headerH) * scale
+                    val framePx = with(density) { frameH.toPx() }
+                    val photoPx = with(density) { photoH.toPx() }
+                    val belowPx = with(density) { (60.dp * scale).toPx() }
+                    val lowest = minOf(0f, framePx + belowPx - photoPx)
+                    var offset by remember(photoPx, framePx) {
+                        mutableStateOf(com.floe.app.ui.components.photoOffset(startY, photoPx, framePx, below = belowPx))
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(frameH)
+                            .clip(RoundedCornerShape(8.dp))
+                            .pointerInput(lowest) {
+                                androidx.compose.foundation.gestures.detectVerticalDragGestures { change, dy ->
+                                    change.consume()
+                                    offset = (offset + dy).coerceIn(lowest, 0f)
+                                }
+                            },
+                    ) {
+                        Cover(
+                            photo, null,
+                            Modifier
+                                .fillMaxWidth()
+                                .wrapContentHeight(Alignment.Top, unbounded = true)
+                                .height(photoH)
+                                .graphicsLayer { translationY = offset },
+                            shape = RectangleShape,
+                        )
+                    }
+                    SideEffect { pendingMove = com.floe.app.ui.components.focusFor(offset, photoPx, framePx) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(pendingMove) }) { Text("Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onSave(null) }) { Text("Reset") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
 }

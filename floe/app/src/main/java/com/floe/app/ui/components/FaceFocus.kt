@@ -82,3 +82,36 @@ fun photoOffset(focusY: Float?, photoHeight: Float, headerHeight: Float, below: 
     val y = focusY ?: 0.3f
     return (headerHeight * at - y * photoHeight).coerceIn(minOf(0f, headerHeight + below - photoHeight), 0f)
 }
+
+/**
+ * Where you've moved an artist's photo to by hand (Move the photo), as a [PhotoFocus.y]: the
+ * share of the way down the photo that sits in the header. Kept on the phone, by artist.
+ */
+object PhotoMoves {
+    private var prefs: android.content.SharedPreferences? = null
+    private val moves = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+
+    fun load(context: android.content.Context) {
+        if (prefs != null) return
+        val p = context.getSharedPreferences("photo_moves", android.content.Context.MODE_PRIVATE)
+        p.all.forEach { (k, v) -> (v as? Float)?.let { moves[k] = it } }
+        prefs = p
+    }
+
+    fun of(artistId: String): Float? = moves[artistId]
+
+    /** Null puts the photo back where Floe places it. */
+    fun set(artistId: String, y: Float?) {
+        if (y == null) {
+            moves.remove(artistId)
+            prefs?.edit()?.remove(artistId)?.apply()
+        } else {
+            moves[artistId] = y.coerceIn(0f, 1f)
+            prefs?.edit()?.putFloat(artistId, y.coerceIn(0f, 1f))?.apply()
+        }
+    }
+}
+
+/** The [PhotoFocus.y] that puts a photo at [offset] (from [photoOffset]); its reverse. */
+fun focusFor(offset: Float, photoHeight: Float, headerHeight: Float, at: Float = 0.42f): Float =
+    ((headerHeight * at - offset) / photoHeight).coerceIn(0f, 1f)
