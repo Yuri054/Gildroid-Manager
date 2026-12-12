@@ -262,7 +262,7 @@ fun SettingsScreen() {
         SettingsSection("Lyrics", Icons.Outlined.Lyrics, "Find lyrics online • Search by lyrics") {
             ListItem(
                 headlineContent = { Text("Find lyrics online") },
-                supportingContent = { Text("When the server has none, look on LRCLIB. Sends the song's artist, title, album and length") },
+                supportingContent = { Text("When the server has no timed lyrics, look on LRCLIB (and lyrics.ovh for words without times). Sends the song's artist, title, album and length") },
                 leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
                 trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
                 modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },

@@ -45,3 +45,13 @@ class LyricsTest {
         assertNull(LyricsSources.lrclib("""{"syncedLyrics":null,"plainLyrics":null}"""))
     }
 }
+
+class LyricsLookupsTest {
+    @org.junit.Test fun namesWithoutWhatTaggingAdds() {
+        val l = com.floe.app.api.LyricsSources.lookups("Megadeth", "Hangar 18 - 2004 Remix")
+        org.junit.Assert.assertTrue(l.contains("Megadeth" to "Hangar 18"))
+        val f = com.floe.app.api.LyricsSources.lookups("Avenged Sevenfold, Someone", "Nobody (feat. Someone)")
+        org.junit.Assert.assertTrue(f.contains("Avenged Sevenfold" to "Nobody"))
+        org.junit.Assert.assertEquals("Song" to "Plain", com.floe.app.api.LyricsSources.lookups("Song", "Plain").first())
+    }
+}

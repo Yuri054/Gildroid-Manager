@@ -27,6 +27,7 @@ data class Lyrics(val lines: List<LyricLine>, val source: String, val instrument
 object LyricsSources {
     const val SERVER = "your server"
     const val LRCLIB = "LRCLIB"
+    const val LYRICS_OVH = "lyrics.ovh"
 
     /** Sent to LRCLIB, which asks apps to name themselves. */
     var userAgent = "Floe (Android music player)"
@@ -94,21 +95,65 @@ object LyricsSources {
         return runCatching { classic(api.call("getLyrics", "artist" to song.artist, "title" to song.title)) }.getOrNull()
     }
 
-    /** LRCLIB, a free lyrics database: only the artist, title, album and length are sent. */
+    /**
+     * The names to look a song up by: as tagged, then without what tagging adds ("(2004 Remaster)",
+     * "- Live", "(feat. Someone)") and with only the first of several artists.
+     */
+    fun lookups(artist: String, title: String): List<Pair<String, String>> {
+        val bare = title
+            .replace(Regex("""\s*[\[(][^\])]*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|deluxe|feat\.?|ft\.?|featuring|explicit|clean|acoustic|instrumental|radio)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+-\s+.*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|single)\b.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE), "")
+            .trim().ifEmpty { title }
+        val first = artist.split(Regex("""\s*(,|;|/|&|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b|\band\b)\s*""", RegexOption.IGNORE_CASE))
+            .firstOrNull { it.isNotBlank() }?.trim() ?: artist
+        return listOf(artist to title, artist to bare, first to title, first to bare).distinct()
+    }
+
+    /**
+     * LRCLIB, a free lyrics database with timed lyrics for most songs: only the artist, title,
+     * album and length are sent. Timed lyrics win over plain ones, and a song whose length is far
+     * from ours is taken to be a different one.
+     */
     suspend fun fromLrclib(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        val near = { o: JSONObject -> song.duration <= 0 || kotlin.math.abs(o.optDouble("duration", 0.0) - song.duration) <= 8 }
+        var plainFound: Lyrics? = null
+        fun consider(o: JSONObject): Lyrics? {
+            val l = lrclib(o.toString()) ?: return null
+            if (l.synced || l.instrumental) return l
+            if (plainFound == null) plainFound = l
+            return null
+        }
+        // The exact match first: one call, and it's how LRCLIB is meant to be asked.
         val exact = buildString {
             append("https://lrclib.net/api/get?artist_name=${enc(song.artist)}&track_name=${enc(song.title)}")
             if (song.album.isNotBlank()) append("&album_name=${enc(song.album)}")
             if (song.duration > 0) append("&duration=${song.duration}")
         }
-        get(exact)?.let { lrclib(it) }?.let { return@withContext it }
-        // No exact match (the album or length differ): search, and take the closest in length.
-        val found = get("https://lrclib.net/api/search?artist_name=${enc(song.artist)}&track_name=${enc(song.title)}") ?: return@withContext null
-        val arr = org.json.JSONArray(found)
-        val best = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-            .minByOrNull { if (song.duration > 0) kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) else 0.0 }
-        best?.let { lrclib(it.toString()) }
+        get(exact)?.let { runCatching { consider(JSONObject(it)) }.getOrNull() }?.let { return@withContext it }
+        // Then searches, by each way of naming it, and lastly by its words in any field.
+        val searches = lookups(song.artist, song.title).map { (a, t) -> "https://lrclib.net/api/search?artist_name=${enc(a)}&track_name=${enc(t)}" } +
+            lookups(song.artist, song.title).last().let { (a, t) -> "https://lrclib.net/api/search?q=${enc("$a $t")}" }
+        for (address in searches) {
+            val found = runCatching { get(address) }.getOrNull() ?: continue
+            val arr = runCatching { org.json.JSONArray(found) }.getOrNull() ?: continue
+            val candidates = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter(near)
+                .sortedWith(compareBy({ if (it.str("syncedLyrics") != null) 0 else 1 }, { if (song.duration > 0) kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) else 0.0 }))
+            for (c in candidates) consider(c)?.let { return@withContext it }
+        }
+        plainFound
+    }
+
+    /** lyrics.ovh, plain words only: a last try when LRCLIB has nothing. */
+    suspend fun fromLyricsOvh(song: Song): Lyrics? = withContext(Dispatchers.IO) {
+        fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+        for ((a, t) in lookups(song.artist, song.title)) {
+            val body = runCatching { get("https://api.lyrics.ovh/v1/${enc(a)}/${enc(t)}") }.getOrNull() ?: continue
+            val text = runCatching { JSONObject(body).optString("lyrics") }.getOrNull().orEmpty()
+            if (text.isNotBlank()) return@withContext Lyrics(plain(text), LYRICS_OVH)
+        }
+        null
     }
 
     /** The body, or null for "not found". */
@@ -121,7 +166,7 @@ object LyricsSources {
         try {
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) return null
-            if (code !in 200..299) throw IOException("LRCLIB answered $code")
+            if (code !in 200..299) throw IOException("${URL(address).host} answered $code")
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()

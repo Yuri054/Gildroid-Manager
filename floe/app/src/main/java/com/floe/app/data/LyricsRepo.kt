@@ -20,8 +20,7 @@ class LyricsRepo(private val app: FloeApp) {
         val key = "${song.id}|$online"
         lock.withLock { if (found.containsKey(key)) return found[key] }
         val api = app.api
-        val lyrics = (if (api != null) LyricsSources.fromServer(api, song) else null)
-            ?: if (online) runCatching { LyricsSources.fromLrclib(song) }.getOrNull() else null
+        val lyrics = find(api, song, online)
         lock.withLock { found[key] = lyrics }
         // Whatever's found becomes searchable by its words.
         if (lyrics != null) runCatching { app.lyricsIndex.put(song, lyrics) }
@@ -29,4 +28,19 @@ class LyricsRepo(private val app: FloeApp) {
     }
 
     fun forget() { found.clear() }
+
+    companion object {
+        /**
+         * The server's lyrics if they're timed; else LRCLIB's, which are timed for most songs;
+         * else whatever words there are, the server's first.
+         */
+        suspend fun find(api: com.floe.app.api.Subsonic?, song: Song, online: Boolean): Lyrics? {
+            val server = if (api != null) runCatching { LyricsSources.fromServer(api, song) }.getOrNull() else null
+            if (server != null && (server.synced || !online)) return server
+            if (!online) return null
+            val lrclib = runCatching { LyricsSources.fromLrclib(song) }.getOrNull()
+            if (lrclib != null && (lrclib.synced || lrclib.instrumental)) return lrclib
+            return server ?: lrclib ?: runCatching { LyricsSources.fromLyricsOvh(song) }.getOrNull()
+        }
+    }
 }

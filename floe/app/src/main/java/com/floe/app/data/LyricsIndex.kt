@@ -138,8 +138,7 @@ class LyricsIndex(private val app: FloeApp) {
                     coroutineScope {
                         batch.map { song ->
                             async {
-                                val lyrics = runCatching { LyricsSources.fromServer(api, song) }.getOrNull()
-                                    ?: if (online) runCatching { LyricsSources.fromLrclib(song) }.getOrNull() else null
+                                val lyrics = LyricsRepo.find(api, song, online)
                                 put(song, lyrics)
                             }
                         }.awaitAll()
