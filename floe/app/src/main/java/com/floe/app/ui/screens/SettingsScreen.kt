@@ -347,8 +347,13 @@ fun SettingsScreen() {
             val globalCounts by settings.globalCounts.collectAsState()
             val lastfmKey by settings.lastfmKey.collectAsState()
             ListItem(
-                headlineContent = { Text("Play counts from around the world") },
-                supportingContent = { Text("Artist pages show how often songs are played, and list the most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key") },
+                headlineContent = { Text("Use online play counts") },
+                supportingContent = {
+                    Text(
+                        if (globalCounts) "On: artist pages show how often songs are played around the world, most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key"
+                        else "Off: only your own plays are shown, and nothing is sent"
+                    )
+                },
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { Switch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
                 modifier = Modifier.clickable { settings.setGlobalCounts(!globalCounts) },
