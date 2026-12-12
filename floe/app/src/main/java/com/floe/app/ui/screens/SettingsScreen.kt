@@ -416,6 +416,15 @@ fun SettingsScreen() {
                 )
             }
             ListItem(
+                headlineContent = { Text("Look at the server again") },
+                supportingContent = { Text("Checks again which playlists are really albums. Your renames, covers, likes, stats and saved songs stay") },
+                modifier = Modifier.clickable {
+                    // Only what Floe worked out from the server; nothing you made or chose.
+                    app.getSharedPreferences("playlist_albums", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    app.say("Your library will look again next time it opens")
+                },
+            )
+            ListItem(
                 headlineContent = { Text("Clear what's kept") },
                 supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },
                 modifier = Modifier.clickable { dialog = "clear" },
