@@ -11,7 +11,6 @@ import androidx.annotation.OptIn
 import androidx.core.content.getSystemService
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -94,7 +93,7 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NOW_PLAYING, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, LoopingPlayer(player))
+        session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(callback)
             .build()
@@ -167,7 +166,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(state: Int) {
             // An album or playlist that's played to its end goes back to its first song, paused.
-            if (state == Player.STATE_ENDED) handler.post { (session?.player as? LoopingPlayer)?.takeIf { it.loops() }?.toFirst() }
+            if (state == Player.STATE_ENDED) handler.post { session?.player?.takeIf { it.playbackState == Player.STATE_ENDED }?.let(::backToFirst) }
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -241,7 +240,7 @@ class PlaybackService : MediaSessionService() {
         logListen(finished = true)
         logSong = null
         session?.run {
-            ((player as? ForwardingPlayer)?.wrappedPlayer ?: player).removeListener(listener)
+            player.removeListener(listener)
             player.release()
             release()
         }
@@ -255,44 +254,10 @@ class PlaybackService : MediaSessionService() {
         getSharedPreferences("player", MODE_PRIVATE).getString("sourceKind", null) in setOf("Album", "Playlist") ||
             getSharedPreferences("player", MODE_PRIVATE).getString("sourceName", null) == "Liked songs"
 
-    /**
-     * The player as everything outside sees it (the app, the notification, headphones): on the last
-     * song of an album or playlist, with repeat off, skipping goes back to the first song, paused,
-     * as it does at the end. Next stays available there so the buttons can do that.
-     */
-    private inner class LoopingPlayer(player: Player) : ForwardingPlayer(player) {
-        private val wrapped = mutableMapOf<Player.Listener, Player.Listener>()
-
-        fun loops(): Boolean = repeatMode == Player.REPEAT_MODE_OFF && mediaItemCount > 0 && fromAlbumOrPlaylist()
-        private fun atEnd(): Boolean = loops() && !hasNextMediaItem()
-
-        fun toFirst() {
-            playWhenReady = false
-            seekToDefaultPosition(currentTimeline.getFirstWindowIndex(shuffleModeEnabled).coerceAtLeast(0))
-        }
-
-        override fun getAvailableCommands(): Player.Commands {
-            val commands = super.getAvailableCommands()
-            return if (atEnd()) commands.buildUpon().addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).build() else commands
-        }
-
-        override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
-
-        override fun seekToNext() { if (atEnd()) toFirst() else super.seekToNext() }
-        override fun seekToNextMediaItem() { if (atEnd()) toFirst() else super.seekToNextMediaItem() }
-
-        // Pass on our commands, not the inner player's, whenever they change.
-        override fun addListener(listener: Player.Listener) {
-            val ours = object : Player.Listener by listener {
-                override fun onAvailableCommandsChanged(availableCommands: Player.Commands) =
-                    listener.onAvailableCommandsChanged(this@LoopingPlayer.availableCommands)
-            }
-            wrapped[listener] = ours
-            super.addListener(ours)
-        }
-
-        override fun removeListener(listener: Player.Listener) {
-            super.removeListener(wrapped.remove(listener) ?: listener)
-        }
+    /** Back to the first song of an album or playlist that has played to its end, paused. */
+    private fun backToFirst(player: Player) {
+        if (player.repeatMode != Player.REPEAT_MODE_OFF || player.mediaItemCount == 0 || !fromAlbumOrPlaylist()) return
+        player.playWhenReady = false
+        player.seekToDefaultPosition(player.currentTimeline.getFirstWindowIndex(player.shuffleModeEnabled).coerceAtLeast(0))
     }
 }

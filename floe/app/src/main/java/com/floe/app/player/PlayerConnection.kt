@@ -139,7 +139,14 @@ class PlayerConnection(
         }
     }
 
-    fun next() = withPlayer { it.seekToNext() }
+    fun next() = withPlayer { c ->
+        // On the last song of an album or playlist, with repeat off, back to its first song, paused.
+        val loops = _state.value.source?.let { it.kind == "Album" || it.kind == "Playlist" || it.name == "Liked songs" } == true
+        if (loops && !c.hasNextMediaItem() && c.repeatMode == Player.REPEAT_MODE_OFF && c.mediaItemCount > 0) {
+            c.pause()
+            c.seekToDefaultPosition(c.currentTimeline.getFirstWindowIndex(c.shuffleModeEnabled).coerceAtLeast(0))
+        } else c.seekToNext()
+    }
     fun previous() = withPlayer { it.seekToPrevious() }
     fun seekTo(ms: Long) = withPlayer { c ->
         if (c.isCurrentMediaItemSeekable) c.seekTo(ms)
