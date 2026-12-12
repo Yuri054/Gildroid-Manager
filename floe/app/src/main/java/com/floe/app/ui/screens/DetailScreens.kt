@@ -797,11 +797,10 @@ fun ArtistScreen(id: String) {
             }
             if (find) item(key = "counts") {
                 Text(
-                    listOfNotNull(
-                        counts?.listeners?.takeIf { it > 0 }?.let { "${shortCount(it)} listeners" },
-                        plural(albums.size, "album"),
-                        songTotal.takeIf { it > 0 }?.let { plural(it, "song") },
-                    ).joinToString(" · "),
+                    // As on Spotify, listeners alone when they're known (online play counts on);
+                    // else what's on your server.
+                    counts?.listeners?.takeIf { it > 0 }?.let { "%,d listeners".format(it).let { full -> if (it >= 100_000) "${shortCount(it)} listeners" else full } }
+                        ?: listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 13.dp),
