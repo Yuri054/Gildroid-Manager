@@ -102,6 +102,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -661,9 +662,12 @@ fun ArtistScreen(id: String) {
         if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList(), null)
         coroutineScope {
             val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
+            // The server's top songs may come without your likes on them: ask which songs you've liked.
+            val liked = async { runCatching { api.starred().songs.map { it.id }.toSet() }.getOrNull() }
             val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
             val about = info.await()
-            val songs = popular.await()
+            val likedIds = liked.await()
+            val songs = popular.await().map { s -> if (likedIds != null && s.id in likedIds && !s.starred) s.copy(starred = true) else s }
             // How often they're played around the world, from Last.fm or ListenBrainz; the most
             // played go first, as on Spotify.
             val counts = runCatching { app.globalCounts.of(id, name, songs, about?.musicBrainzId) }.getOrNull()
@@ -931,7 +935,10 @@ private fun PopularRow(song: Song, place: Int, plays: Long?, modifier: Modifier 
     val app = LocalFloe.current
     val playerState by app.player.state.collectAsState()
     val isCurrent = playerState.current?.id == song.id
-    val liked = starred(song.id, song.starred)
+    // Saved, as on Spotify: liked, or in one of your own playlists.
+    val inPlaylists by app.inPlaylists.collectAsState()
+    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    val liked = starred(song.id, song.starred) || inPlaylists?.get(song.id).isNullOrEmpty() == false
     var menu by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Row(
