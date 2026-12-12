@@ -107,12 +107,23 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
 
     suspend fun artist(id: String): ArtistDetail {
         val o = call("getArtist", "id" to id).getJSONObject("artist")
-        return ArtistDetail(Artist.from(o), o.list("album").map(Album::from))
+        return ArtistDetail(Artist.from(o), SplitAlbums.merge(o.list("album").map(Album::from)))
     }
 
     suspend fun album(id: String): AlbumDetail {
         val o = call("getAlbum", "id" to id).getJSONObject("album")
-        return AlbumDetail(Album.from(o), o.list("song").map(Song::from))
+        val album = Album.from(o)
+        val songs = o.list("song").map(Song::from)
+        // An album the server split in two (or more): all of its songs, on one page.
+        val others = album.artistId?.let { a ->
+            runCatching { SplitAlbums.others(album, call("getArtist", "id" to a).getJSONObject("artist").list("album").map(Album::from)) }.getOrNull()
+        }.orEmpty()
+        if (others.isEmpty()) return AlbumDetail(album, songs)
+        val parts = listOf(songs) + others.map { other ->
+            runCatching { call("getAlbum", "id" to other.id).getJSONObject("album").list("song").map(Song::from) }.getOrDefault(emptyList())
+        }
+        val all = SplitAlbums.songs(parts)
+        return AlbumDetail(album.copy(songCount = all.size, duration = all.sumOf { it.duration }), all)
     }
 
     suspend fun playlists(): List<Playlist> =
@@ -128,7 +139,7 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
             "search3", "query" to query,
             "artistCount" to artists, "albumCount" to albums, "songCount" to songs,
         ).optJSONObject("searchResult3")
-        return SearchResults(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
+        return SearchResults(o.list("artist").map(Artist::from), SplitAlbums.merge(o.list("album").map(Album::from)), o.list("song").map(Song::from))
     }
 
     suspend fun starred(): Starred {

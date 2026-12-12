@@ -538,7 +538,7 @@ fun AlbumScreen(id: String) {
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
         val detail = api.album(id)
-        val more = detail.album.artistId?.let { a -> runCatching { api.artist(a).albums.filter { it.id != id } }.getOrNull() }.orEmpty()
+        val more = detail.album.artistId?.let { a -> runCatching { api.artist(a).albums.filter { it.id != id && !it.name.trim().equals(detail.album.name.trim(), ignoreCase = true) } }.getOrNull() }.orEmpty()
         AlbumPage(detail.album, detail.songs, more)
     }
     var menu by remember { mutableStateOf(false) }
