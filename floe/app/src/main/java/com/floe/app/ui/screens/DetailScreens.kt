@@ -102,6 +102,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1701,7 +1702,7 @@ private fun MovePhotoDialog(
                             .height(frameH)
                             .clip(RoundedCornerShape(8.dp))
                             .pointerInput(lowest) {
-                                androidx.compose.foundation.gestures.detectVerticalDragGestures { change, dy ->
+                                detectVerticalDragGestures { change, dy ->
                                     change.consume()
                                     offset = (offset + dy).coerceIn(lowest, 0f)
                                 }
