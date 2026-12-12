@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
@@ -39,12 +34,10 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,12 +71,45 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scribidib.app.data.Journal
 import com.scribidib.app.data.Note
-import com.scribidib.app.ui.components.AppTitle
-import com.scribidib.app.ui.components.SectionHeader
 import com.scribidib.app.ui.theme.WritingFont
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.scribidib.app.data.NoteGroups
+import java.time.LocalDate
 
-/** Your notes, pinned first, in two columns like cards on a board, with search. */
+/**
+ * Your notes: a big "All notes" heading with how many there are, then the notes as cards in
+ * two columns, grouped by when they were last edited (pinned ones first). The heading
+ * gives way to a slim bar as you scroll.
+ */
 @Composable
 fun NotesScreen(
     journal: Journal,
@@ -94,116 +120,191 @@ fun NotesScreen(
 ) {
     val notes by journal.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
     val all = notes
     val shown = remember(all, query) { all.orEmpty().filter { it.matches(query) } }
-    val pinned = shown.filter { it.pinned }
-    val others = shown.filterNot { it.pinned }
+    val today = remember { LocalDate.now() }
+    // Pinned first, then each heading in the order its newest note comes.
+    val groups = remember(shown, today) {
+        val pinned = shown.filter { it.pinned }
+        val rest = shown.filterNot { it.pinned }.groupBy { NoteGroups.label(it.updatedAt, today) }
+        (if (pinned.isEmpty()) emptyList() else listOf("Pinned" to pinned)) + rest.toList()
+    }
+    val grid = rememberLazyGridState()
+    val density = LocalDensity.current
+    val headerPx = with(density) { NotesHeaderHeight.toPx() }
+    // The slim bar shows once the big heading has scrolled away.
+    val collapsed by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > headerPx * 0.7f } }
 
-    Scaffold(
-        modifier = modifier,
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { AppTitle() },
-                actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNew,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text("New note") },
-            )
-        },
-    ) { padding ->
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(160.dp),
-            contentPadding = PaddingValues(
-                start = 12.dp, end = 12.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 96.dp,
-            ),
-            verticalItemSpacing = 8.dp,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Box(modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp),
+            state = grid,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "search", span = StaggeredGridItemSpan.FullLine) {
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(NotesHeaderHeight)
+                        .graphicsLayer {
+                            val moved = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else headerPx
+                            alpha = (1f - moved / (headerPx * 0.6f)).coerceIn(0f, 1f)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        "All notes",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (all != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (all.size == 1) "1 note" else "${all.size} notes",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            item(key = "tools", span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+                        Icon(Icons.Outlined.Search, contentDescription = "Search")
+                    }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                }
+            }
+            if (searching || query.isNotEmpty()) item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search your notes") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear") }
-                        }
+                        IconButton(onClick = { query = ""; searching = false }) { Icon(Icons.Filled.Close, contentDescription = "Close search") }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).focusRequester(focus),
                 )
             }
             when {
-                all == null -> item(key = "loading", span = StaggeredGridItemSpan.FullLine) {
+                all == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
-                all.isEmpty() -> item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
-                    EmptyMessage("No notes yet", "Lists, ideas, anything that isn't a day's entry. Tap New note to start one.")
+                all.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyMessage("No notes yet", "Lists, ideas, anything that isn't a day's entry. Tap the pen to start one.")
                 }
-                shown.isEmpty() -> item(key = "nomatch", span = StaggeredGridItemSpan.FullLine) {
+                shown.isEmpty() -> item(key = "nomatch", span = { GridItemSpan(maxLineSpan) }) {
                     EmptyMessage("No matches", "No note matches “${query.trim()}”.")
                 }
-                else -> {
-                    if (pinned.isNotEmpty()) {
-                        item(key = "pinned", span = StaggeredGridItemSpan.FullLine) { SectionHeader("Pinned") }
-                        items(pinned, key = { it.id }) { NoteCard(it, onClick = { onOpen(it.id) }) }
-                        if (others.isNotEmpty()) {
-                            item(key = "others", span = StaggeredGridItemSpan.FullLine) { SectionHeader("Others") }
-                        }
+                else -> groups.forEach { (label, inGroup) ->
+                    item(key = "h-$label", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
+                        )
                     }
-                    items(others, key = { it.id }) { NoteCard(it, onClick = { onOpen(it.id) }) }
+                    items(inGroup, key = { it.id }) { NoteCard(it, today, onClick = { onOpen(it.id) }) }
                 }
             }
+        }
+
+        // The slim bar, once the heading has gone.
+        AnimatedVisibility(collapsed, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.statusBarsPadding().height(56.dp).padding(start = 20.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("All notes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                }
+            }
+        }
+
+        FloatingActionButton(
+            onClick = onNew,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(64.dp),
+        ) {
+            Icon(Icons.Outlined.EditNote, contentDescription = "New note", modifier = Modifier.size(30.dp))
         }
     }
 }
 
+private val NotesHeaderHeight = 220.dp
+
+/** A note on the page: its words on a card, with its title and date under it. */
 @Composable
-private fun NoteCard(note: Note, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (note.title.isNotBlank()) {
+private fun NoteCard(note: Note, today: LocalDate, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Card(
+            onClick = onClick,
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainer),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                // The text fades out at the foot of the card where it doesn't fit.
                 Text(
-                    note.title.trim(),
-                    style = MaterialTheme.typography.titleMedium,
+                    note.body.trim().ifEmpty { note.title.trim() },
+                    style = MaterialTheme.typography.bodyLarge,
                     fontFamily = WritingFont,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 18.dp, end = 18.dp, top = 18.dp)
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(0.7f to Color.Black, 1f to Color.Transparent),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
                 )
+                if (note.pinned) {
+                    Icon(
+                        Icons.Filled.PushPin, contentDescription = "Pinned",
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(16.dp),
+                    )
+                }
             }
-            if (note.body.isNotBlank()) {
-                Text(
-                    note.body.trim(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = WritingFont,
-                    maxLines = 10,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                edited(note.updatedAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            note.title.trim().ifEmpty { "Untitled" },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (note.title.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        Text(
+            NoteGroups.date(note.updatedAt, today),
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+        )
     }
 }
 
@@ -265,7 +366,30 @@ fun NoteEditor(journal: Journal, id: Long, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {},
+                // The title, written straight into the bar, beside the back arrow.
+                title = {
+                    val style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = WritingFont,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it.replace('\n', ' ') },
+                        textStyle = style,
+                        singleLine = true,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { bodyFocus.requestFocus() }),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (title.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                                inner()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).semantics { contentDescription = "Title" },
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -323,23 +447,13 @@ fun NoteEditor(journal: Journal, id: Long, onBack: () -> Unit) {
                 unfocusedIndicatorColor = Color.Transparent,
             )
             TextField(
-                value = title,
-                onValueChange = { title = it.replace('\n', ' ') },
-                placeholder = { Text("Title", fontFamily = WritingFont) },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = WritingFont, fontWeight = FontWeight.Bold),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { bodyFocus.requestFocus() }),
-                colors = plain,
-                modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
-            )
-            TextField(
                 value = body,
                 onValueChange = { body = it },
-                placeholder = { Text("Note", fontFamily = WritingFont) },
+                placeholder = { Text("Start writing", fontFamily = WritingFont) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = WritingFont),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = plain,
-                modifier = Modifier.fillMaxWidth().focusRequester(bodyFocus),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 480.dp).focusRequester(bodyFocus),
             )
             if (!start.isEmpty || !current().isEmpty) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {

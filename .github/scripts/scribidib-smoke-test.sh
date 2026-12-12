@@ -50,14 +50,27 @@ shot written
 tap_text "Journal"; sleep 1; shot journal
 tap_text "Calendar"; sleep 1; shot calendar
 tap_text "Notes"; sleep 1; shot notes
-# Write a note, pin it, and come back to the list.
-# The New note button's label isn't in the accessibility dump, so tap where it sits.
-bounds_of "New note" >/dev/null && tap_text "New note" || tap 74 77
-sleep 1
-adb shell input text "Groceries"; sleep 1
-adb shell input keyevent KEYCODE_ENTER; sleep 1   # on to the note itself
-adb shell input text "Eggs%sand%sbread"; sleep 2
-adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
+# Write a few notes, the last one pinned, and come back to the list each time.
+# new_note TITLE LINE...: the pen button, a title, then each line of the note.
+new_note() {
+  bounds_of "New note" >/dev/null && tap_text "New note" || tap 85 85
+  sleep 1
+  adb shell input text "$1"; sleep 1
+  adb shell input keyevent KEYCODE_ENTER; sleep 1   # on to the note itself
+  shift
+  local first=1
+  for line in "$@"; do
+    [ $first = 1 ] || adb shell input keyevent KEYCODE_ENTER
+    first=0
+    adb shell input text "$line"; sleep 1
+  done
+  adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
+}
+new_note "Weekend" "Fix%sthe%sbike" "Bake%sbread" "Call%sthe%sgarage%sabout%sthe%styres"
+tap_text "Back"
+new_note "Books%sto%sread" "A%snovel%sabout%sthe%ssea" "Something%sshort%sfor%sthe%strain" "The%sone%sfrom%sthe%sbook%sclub"
+tap_text "Back"
+new_note "Groceries" "Eggs%sand%sbread" "Apples" "Coffee"
 tap_text "Pin"
 shot note
 tap_text "Back"
