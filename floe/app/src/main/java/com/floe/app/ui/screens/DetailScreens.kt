@@ -733,7 +733,8 @@ fun ArtistScreen(id: String) {
                     val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
                     val focus = com.floe.app.ui.components.rememberPhotoFocus(photo)
                     MovePhotoDialog(
-                        photo, focus?.aspect, ARTIST_HEADER_ENCORE, com.floe.app.ui.components.PhotoMoves.of(artist.id) ?: focus?.y,
+                        photo, focus?.aspect, artistHeaderHeight(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp),
+                        com.floe.app.ui.components.PhotoMoves.of(artist.id) ?: focus?.y,
                         onDismiss = { movingPhoto = false },
                         onSave = { y -> com.floe.app.ui.components.PhotoMoves.set(artist.id, y); movingPhoto = false },
                     )
@@ -752,53 +753,61 @@ fun ArtistScreen(id: String) {
                 val density = LocalDensity.current
                 // Encore's is shorter, as on Spotify, so the photo is cut off below the face and
                 // runs on under the page.
-                val headerH = if (find) ARTIST_HEADER_ENCORE else 320.dp
+                val headerH = if (find) artistHeaderHeight(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp) else 320.dp
                 val headerPx = with(density) { headerH.toPx() }
                 val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
                 val surface = MaterialTheme.colorScheme.surface
                 val wash = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.5f)
+                // The band under the photo: its colour, deep enough for the words on it.
+                val band = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.42f)
                 fun moved(): Float =
                     if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
                 Box(Modifier.fillMaxWidth().height(headerH).then(if (find) Modifier else Modifier.clipToBounds())) {
                     if (find) {
-                        // The photo runs on below the header, faintly, under the page's
-                        // see-through dark, as Spotify's does. It's shown whole across (as tall
-                        // as its shape makes it), and moved up so its face sits in the header.
-                        // Moved by hand (Move the photo), it stays where you put it.
+                        // The photo is cut off at the header's foot, as Spotify's is, and fades
+                        // there into a band of its own colour that runs down into the page. It's
+                        // shown whole across (as tall as its shape makes it), and moved up so its
+                        // face sits in the header. Moved by hand (Move the photo), it stays where
+                        // you put it.
                         val context = androidx.compose.ui.platform.LocalContext.current
                         remember { com.floe.app.ui.components.PhotoMoves.load(context) }
                         val focus = com.floe.app.ui.components.rememberPhotoFocus(photo)
                         val placed = com.floe.app.ui.components.PhotoMoves.of(artist.id)
                         val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
                         val photoH = artistPhotoHeight(width, focus?.aspect, headerH)
-                        val target = with(density) { com.floe.app.ui.components.photoOffset(placed ?: focus?.y, photoH.toPx(), headerPx, below = 60.dp.toPx()) }
+                        val target = with(density) { com.floe.app.ui.components.photoOffset(placed ?: focus?.y, photoH.toPx(), headerPx) }
 
                         val shift by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(350), label = "photo")
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .height(photoH + 120.dp)
-                                .graphicsLayer { translationY = moved() },
+                                .height(headerH)
+                                .graphicsLayer { translationY = moved() }
+                                .clipToBounds(),
                         ) {
                             Cover(
                                 photo, null,
-                                Modifier.fillMaxWidth().height(photoH).graphicsLayer { translationY = shift },
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                                    .height(photoH)
+                                    .graphicsLayer { translationY = shift },
                                 shape = RectangleShape,
                             )
                             Box(
-                                Modifier.fillMaxWidth().height(headerH).background(
+                                Modifier.fillMaxSize().background(
                                     Brush.verticalGradient(
                                         0f to Color.Black.copy(alpha = 0.35f),
-                                        0.35f to Color.Transparent,
-                                        1f to Color.Black.copy(alpha = 0.15f),
+                                        0.3f to Color.Transparent,
+                                        0.6f to Color.Transparent,
+                                        1f to band,
                                     ),
                                 ),
                             )
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
                         }
-                        // The page itself, from the header's foot down: dark but see-through at
-                        // first, then solid.
+                        // The page itself, from the header's foot down: the photo's colour, fading
+                        // into the page's, as an album's page does.
                         Box(
                             Modifier
                                 .offset(y = headerH)
@@ -807,9 +816,8 @@ fun ArtistScreen(id: String) {
                                 .height(720.dp)
                                 .background(
                                     Brush.verticalGradient(
-                                        0f to surface.copy(alpha = 0.8f),
-                                        0.24f to surface.copy(alpha = 0.95f),
-                                        0.34f to surface,
+                                        0f to band,
+                                        0.32f to surface,
                                     ),
                                 ),
                         )
@@ -1654,11 +1662,15 @@ internal fun shortCount(n: Long): String = when {
 }
 
 
-private val ARTIST_HEADER_ENCORE = 270.dp
+/**
+ * How tall an artist's header is on Encore, from the top of the screen: three quarters of its
+ * width, the shape Spotify cuts every artist's photo to.
+ */
+private fun artistHeaderHeight(width: Dp): Dp = width * 0.75f
 
-/** How tall an artist's photo is drawn on Encore: whole across, and running on under the page. */
+/** How tall an artist's photo is drawn on Encore: whole across, and at least the header's height. */
 private fun artistPhotoHeight(width: Dp, aspect: Float?, headerH: Dp): Dp =
-    maxOf(width * (aspect ?: 1f).coerceIn(0.5f, 1.6f), headerH + 120.dp)
+    maxOf(width * (aspect ?: 1f).coerceIn(0.5f, 1.6f), headerH)
 
 /**
  * Move the photo: the header's window over the artist's photo, drawn smaller, with the photo
@@ -1691,10 +1703,9 @@ private fun MovePhotoDialog(
                     val photoH = artistPhotoHeight(screen, aspect, headerH) * scale
                     val framePx = with(density) { frameH.toPx() }
                     val photoPx = with(density) { photoH.toPx() }
-                    val belowPx = with(density) { (60.dp * scale).toPx() }
-                    val lowest = minOf(0f, framePx + belowPx - photoPx)
+                    val lowest = minOf(0f, framePx - photoPx)
                     var offset by remember(photoPx, framePx) {
-                        mutableStateOf(com.floe.app.ui.components.photoOffset(startY, photoPx, framePx, below = belowPx))
+                        mutableStateOf(com.floe.app.ui.components.photoOffset(startY, photoPx, framePx))
                     }
                     Box(
                         Modifier
