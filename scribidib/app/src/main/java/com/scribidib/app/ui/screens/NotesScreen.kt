@@ -103,6 +103,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.scribidib.app.data.NoteGroups
+import com.scribidib.app.data.NoteText
 import java.time.LocalDate
 
 /**
@@ -264,7 +265,7 @@ private fun NoteCard(note: Note, today: LocalDate, onClick: () -> Unit) {
             Box(Modifier.fillMaxSize()) {
                 // The text fades out at the foot of the card where it doesn't fit.
                 Text(
-                    note.body.trim().ifEmpty { note.title.trim() },
+                    NoteText.plain(note.body).trim().ifEmpty { note.title.trim() },
                     style = MaterialTheme.typography.bodyLarge,
                     fontFamily = WritingFont,
                     overflow = TextOverflow.Clip,
@@ -304,179 +305,6 @@ private fun NoteCard(note: Note, today: LocalDate, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-        )
-    }
-}
-
-/**
- * A note, open to read and write. It saves as you type (and when you leave); a note
- * left empty is thrown away. [id] is a new note's id when there's no note with it yet.
- */
-@Composable
-fun NoteEditor(journal: Journal, id: Long, onBack: () -> Unit) {
-    val notes by journal.notes.collectAsStateWithLifecycle()
-    val loaded = notes ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
-    }
-    val start = remember(id) { loaded.firstOrNull { it.id == id } ?: Note(id) }
-    var title by rememberSaveable(id) { mutableStateOf(start.title) }
-    var body by rememberSaveable(id) { mutableStateOf(start.body) }
-    var pinned by rememberSaveable(id) { mutableStateOf(start.pinned) }
-    var updatedAt by rememberSaveable(id) { mutableStateOf(start.updatedAt) }
-    var deleting by remember { mutableStateOf(false) }
-    var deleted by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val titleFocus = remember { FocusRequester() }
-    val bodyFocus = remember { FocusRequester() }
-    // A new note opens ready to type its title.
-    LaunchedEffect(id) { if (start.isEmpty) runCatching { titleFocus.requestFocus() } }
-
-    fun current() = start.copy(title = title, body = body, pinned = pinned, updatedAt = updatedAt)
-    // What's in the database, to tell whether there's anything new to save.
-    val saved = remember(id) { arrayOf(start) }
-    fun sameAsSaved(n: Note) = saved[0].let { it.title == n.title && it.body == n.body && it.pinned == n.pinned }
-    fun save() {
-        if (sameAsSaved(current())) return
-        updatedAt = System.currentTimeMillis()
-        val n = current()
-        saved[0] = n
-        journal.saveNote(n)
-    }
-    // Saves a moment after typing stops, and once more on the way out.
-    LaunchedEffect(title, body, pinned) {
-        delay(400)
-        save()
-    }
-    val latest by rememberUpdatedState(current())
-    val wasDeleted by rememberUpdatedState(deleted)
-    DisposableEffect(id) {
-        onDispose {
-            val n = latest
-            when {
-                wasDeleted -> Unit
-                n.isEmpty -> journal.deleteNote(n.id)
-                !sameAsSaved(n) -> journal.saveNote(n.copy(updatedAt = System.currentTimeMillis()))
-            }
-        }
-    }
-    BackHandler(onBack = onBack)
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                // The title, written straight into the bar, beside the back arrow.
-                title = {
-                    val style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = WritingFont,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    BasicTextField(
-                        value = title,
-                        onValueChange = { title = it.replace('\n', ' ') },
-                        textStyle = style,
-                        singleLine = true,
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { bodyFocus.requestFocus() }),
-                        decorationBox = { inner ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (title.isEmpty()) Text("Title", style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
-                                inner()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).semantics { contentDescription = "Title" },
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    IconButton(onClick = { pinned = !pinned }) {
-                        Icon(
-                            if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (pinned) "Unpin" else "Pin",
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Share") },
-                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                                enabled = !current().isEmpty,
-                                onClick = {
-                                    menu = false
-                                    val text = listOf(title.trim(), body.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent.createChooser(
-                                                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
-                                                null,
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete") },
-                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                                onClick = { menu = false; deleting = true },
-                            )
-                        }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
-        ) {
-            val plain = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            )
-            TextField(
-                value = body,
-                onValueChange = { body = it },
-                placeholder = { Text("Start writing", fontFamily = WritingFont) },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = WritingFont),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                colors = plain,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 480.dp).focusRequester(bodyFocus),
-            )
-            if (!start.isEmpty || !current().isEmpty) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                    Text(edited(updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-
-    if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete this note?") },
-            text = { Text("It can't be brought back, unless it's in a backup.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    deleted = true
-                    journal.deleteNote(id)
-                    onBack()
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
         )
     }
 }

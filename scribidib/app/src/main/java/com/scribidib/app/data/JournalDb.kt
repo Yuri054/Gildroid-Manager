@@ -13,7 +13,7 @@ import java.time.LocalDate
  * (FTS4) over the text, prompt and tags makes search instant however long the
  * journal gets. Notes sit beside the entries, in their own table.
  */
-class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 3) {
+class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null, 4) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -49,6 +49,8 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
             db.execSQL("ALTER TABLE entries ADD COLUMN word TEXT")
         }
         if (oldVersion < 3) createNotes(db)
+        // Handwriting on notes. A notes table made by createNotes at version 4 already has it.
+        if (oldVersion in 3..3) db.execSQL("ALTER TABLE notes ADD COLUMN ink TEXT NOT NULL DEFAULT ''")
     }
 
     private fun createNotes(db: SQLiteDatabase) {
@@ -59,16 +61,17 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                 body TEXT NOT NULL,
                 pinned INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL,
-                updated INTEGER NOT NULL
+                updated INTEGER NOT NULL,
+                ink TEXT NOT NULL DEFAULT ''
             )""",
         )
     }
 
     fun notes(): List<Note> =
-        readableDatabase.rawQuery("SELECT id, title, body, pinned, created, updated FROM notes", null).use { c ->
+        readableDatabase.rawQuery("SELECT id, title, body, pinned, created, updated, ink FROM notes", null).use { c ->
             buildList(c.count) {
                 while (c.moveToNext()) {
-                    add(Note(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) != 0, c.getLong(4), c.getLong(5)))
+                    add(Note(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) != 0, c.getLong(4), c.getLong(5), c.getString(6).orEmpty()))
                 }
             }.sortedWith(Note.order)
         }
@@ -88,6 +91,7 @@ class JournalDb(context: Context) : SQLiteOpenHelper(context, "journal.db", null
                 put("pinned", if (note.pinned) 1 else 0)
                 put("created", note.createdAt)
                 put("updated", note.updatedAt)
+                put("ink", note.ink)
             },
             SQLiteDatabase.CONFLICT_REPLACE,
         )

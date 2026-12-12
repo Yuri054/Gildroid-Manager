@@ -70,7 +70,26 @@ new_note "Weekend" "Fix%sthe%sbike" "Bake%sbread" "Call%sthe%sgarage%sabout%sthe
 tap_text "Back"
 new_note "Books%sto%sread" "A%snovel%sabout%sthe%ssea" "Something%sshort%sfor%sthe%strain" "The%sone%sfrom%sthe%sbook%sclub"
 tap_text "Back"
-new_note "Groceries" "Eggs%sand%sbread" "Apples" "Coffee"
+# Groceries as a checklist: the toolbar's Checklist button, then Enter carries the box on.
+bounds_of "New note" >/dev/null && tap_text "New note" || tap 85 85
+sleep 1
+adb shell input text "Groceries"; sleep 1
+adb shell input keyevent KEYCODE_ENTER; sleep 1
+tap_text "Checklist"
+for item in "Eggs%sand%sbread" "Apples" "Coffee"; do
+  adb shell input text "$item"; sleep 1
+  adb shell input keyevent KEYCODE_ENTER; sleep 1
+done
+adb shell input text "Oat%smilk"; sleep 2
+shot note-keyboard   # the toolbar sits above the keyboard, the line being typed above both
+adb shell input keyevent KEYCODE_BACK; sleep 2   # hide the keyboard
+# A little handwriting under the list.
+tap_text "Handwriting"
+adb shell input swipe $((W * 20 / 100)) $((H * 60 / 100)) $((W * 70 / 100)) $((H * 66 / 100)) 400; sleep 1
+adb shell input swipe $((W * 20 / 100)) $((H * 66 / 100)) $((W * 70 / 100)) $((H * 60 / 100)) 400; sleep 1
+shot note-ink
+tap_text "Stop handwriting"
+tap_text "More"
 tap_text "Pin"
 shot note
 tap_text "Back"
@@ -87,7 +106,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in today journal notes note notes-list; do
+for name in notes note-keyboard note-ink note notes-list; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

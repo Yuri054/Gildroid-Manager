@@ -138,6 +138,7 @@ object Backup {
                                 .put("title", n.title)
                                 .put("text", n.body)
                                 .put("pinned", n.pinned)
+                                .apply { if (n.ink.isNotEmpty()) put("ink", n.ink) }
                                 .put("created", n.createdAt)
                                 .put("updated", n.updatedAt),
                         )
@@ -164,6 +165,7 @@ object Backup {
                         pinned = o.optBoolean("pinned"),
                         createdAt = o.optLong("created", id),
                         updatedAt = o.optLong("updated", id),
+                        ink = o.optString("ink"),
                     ),
                 )
             }

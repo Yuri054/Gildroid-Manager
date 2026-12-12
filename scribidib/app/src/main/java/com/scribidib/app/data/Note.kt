@@ -9,8 +9,10 @@ data class Note(
     val pinned: Boolean = false,
     val createdAt: Long = id,
     val updatedAt: Long = id,
+    /** Handwriting on the note, as [Ink] strokes; empty if there's none. */
+    val ink: String = "",
 ) {
-    val isEmpty: Boolean get() = title.isBlank() && body.isBlank()
+    val isEmpty: Boolean get() = title.isBlank() && body.isBlank() && ink.isBlank()
 
     /** Whether every word of [query] is in the title or text, ignoring case. */
     fun matches(query: String): Boolean {
