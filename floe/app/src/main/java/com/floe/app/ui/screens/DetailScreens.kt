@@ -740,15 +740,25 @@ fun ArtistScreen(id: String) {
                 Box(Modifier.fillMaxWidth().height(headerH).then(if (find) Modifier else Modifier.clipToBounds())) {
                     if (find) {
                         // The photo runs on below the header, faintly, under the page's
-                        // see-through dark, as Spotify's does.
+                        // see-through dark, as Spotify's does. It's shown whole across (as tall
+                        // as its shape makes it), and moved up so its face sits in the header.
+                        val focus = com.floe.app.ui.components.rememberPhotoFocus(photo)
+                        val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+                        val photoH = maxOf(width * (focus?.aspect ?: 1f).coerceIn(0.5f, 1.6f), headerH + 120.dp)
+                        val target = with(density) { com.floe.app.ui.components.photoOffset(focus?.y, photoH.toPx(), headerPx, below = 60.dp.toPx()) }
+                        val shift by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(350), label = "photo")
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .height(440.dp)
+                                .height(photoH + 120.dp)
                                 .graphicsLayer { translationY = moved() },
                         ) {
-                            Cover(photo, null, Modifier.fillMaxSize(), shape = RectangleShape)
+                            Cover(
+                                photo, null,
+                                Modifier.fillMaxWidth().height(photoH).graphicsLayer { translationY = shift },
+                                shape = RectangleShape,
+                            )
                             Box(
                                 Modifier.fillMaxWidth().height(headerH).background(
                                     Brush.verticalGradient(
