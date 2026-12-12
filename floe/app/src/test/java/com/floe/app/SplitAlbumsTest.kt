@@ -29,3 +29,13 @@ class SplitAlbumsTest {
         assertEquals(listOf("a", "b", "c"), SplitAlbums.songs(listOf(p1, p2)).map { it.id })
     }
 }
+
+class NameTagsTest {
+    @Test fun takesOutExplicitTags() {
+        assertEquals("Nobody", com.floe.app.api.NameTags.clean("Nobody [Explicit]"))
+        assertEquals("Hail the Apocalypse", com.floe.app.api.NameTags.clean("Hail the Apocalypse (Explicit Version)"))
+        assertEquals("Song (Live)", com.floe.app.api.NameTags.clean("Song (Live) [Clean]"))
+        assertEquals("Explicit", com.floe.app.api.NameTags.clean("Explicit"))
+        assertEquals("[Explicit]", com.floe.app.api.NameTags.clean("[Explicit]"))
+    }
+}
