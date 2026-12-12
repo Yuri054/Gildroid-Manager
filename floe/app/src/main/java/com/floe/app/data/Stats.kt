@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * One time a song was on. [listenedMs] is how long it actually played; [counted] is whether
- * that was enough to count as a listen (half the song or four minutes, as scrobbles count);
+ * that was enough to count as a listen (40% of the song or four minutes, as scrobbles count);
  * the rest are skips.
  */
 data class Play(
