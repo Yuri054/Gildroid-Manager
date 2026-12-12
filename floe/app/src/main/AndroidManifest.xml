@@ -48,9 +48,22 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Covers as content:// addresses, for Android Auto and other apps showing what's playing. -->
+        <provider
+            android:name=".player.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+
+        <!-- Floe in Android Auto: browse your music and see what's playing, with covers. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
 
         <!-- "Play" on headphones after Floe was closed picks up where you left off. -->
         <receiver

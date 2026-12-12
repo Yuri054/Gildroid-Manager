@@ -20,6 +20,12 @@ object Items {
     /** A picture you've picked for a coverArt id, in place of the server's (set by the app). */
     @Volatile var artwork: (String) -> String? = { null }
 
+    /**
+     * Where covers are handed out as content:// addresses ([ArtworkProvider]), set by the app.
+     * Android Auto only shows covers from such addresses.
+     */
+    @Volatile var artworkAuthority: String? = null
+
     /** What the app hands the player: the song, without where to stream it from (the service adds that). */
     fun of(song: Song, server: Server?): MediaItem {
         val extras = Bundle().apply {
@@ -39,16 +45,19 @@ object Items {
             .setTrackNumber(song.track)
             .setReleaseYear(song.year)
             .setDurationMs(song.duration * 1000L)
-            .setArtworkUri(
-                song.coverArt?.let(artwork)?.let(Uri::parse)
-                    ?: if (server != null && song.coverArt != null) Uri.parse(server.coverUrl(song.coverArt, 600)) else null,
-            )
+            .setArtworkUri(song.coverArt?.let { artworkUri(it, server) })
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setExtras(extras)
             .build()
         return MediaItem.Builder().setMediaId(song.id).setMediaMetadata(meta).build()
+    }
+
+    /** A cover's address for the player: from [ArtworkProvider] when it's there, else the web. */
+    fun artworkUri(coverArt: String, server: Server?): Uri? {
+        artworkAuthority?.let { return Uri.Builder().scheme("content").authority(it).appendPath("cover").appendPath(coverArt).build() }
+        return artwork(coverArt)?.let(Uri::parse) ?: server?.let { Uri.parse(it.coverUrl(coverArt, 600)) }
     }
 
     fun song(item: MediaItem): Song {

@@ -20,8 +20,13 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.SettableFuture
 import com.floe.app.BuildConfig
 import com.floe.app.FloeApp
 import com.floe.app.MainActivity
@@ -44,8 +49,9 @@ import kotlinx.coroutines.launch
 /** Play log writes, one at a time and in order, off the main thread. */
 private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val library by lazy { AutoLibrary(app) }
     private val app get() = application as FloeApp
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
@@ -55,6 +61,8 @@ class PlaybackService : MediaSessionService() {
     private var logSong: com.floe.app.api.Song? = null
     private var logStarted = 0L
     private var logSession = 0L
+    /** The last search from Android Auto and what it found, for its pages. */
+    private var searched: Pair<String, List<MediaItem>>? = null
     /** Rows of listens still being written to, by session; only touched on [logWriter]. */
     private val logRows = HashMap<Long, Long>()
 
@@ -93,9 +101,8 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NOW_PLAYING, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        session = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(open)
-            .setCallback(callback)
             .build()
 
         // Bring back what was playing last time, paused where it was.
@@ -117,7 +124,95 @@ class PlaybackService : MediaSessionService() {
         return items.map { Items.playable(it, server, bitrate) }
     }
 
-    private val callback = object : MediaSession.Callback {
+    /** Runs [block] on the service's scope, as the future Media3 asks for. */
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val result = SettableFuture.create<T>()
+        scope.launch {
+            try { result.set(block()) } catch (e: Throwable) { result.setException(e) }
+        }
+        return result
+    }
+
+    /** The page Android Auto asked for, out of all of [items]. */
+    private fun pageOf(items: List<MediaItem>, page: Int, pageSize: Int): ImmutableList<MediaItem> =
+        ImmutableList.copyOf(if (pageSize in 1 until Int.MAX_VALUE) items.drop(page * pageSize).take(pageSize) else items)
+
+    /** Keeps where the queue came from, as the app does, so an album played to its end goes back to its start. */
+    private fun saveSource(source: Pair<String, String>?) {
+        getSharedPreferences("player", MODE_PRIVATE).edit().apply {
+            if (source == null) remove("sourceKind").remove("sourceName")
+            else putString("sourceKind", source.first).putString("sourceName", source.second)
+        }.apply()
+    }
+
+    private val callback = object : MediaLibrarySession.Callback {
+        // Android Auto and other apps browsing your music: see AutoLibrary.
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(library.root(), LibraryParams.Builder().setExtras(library.rootExtras()).build()))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val items = runCatching { library.children(parentId) }.getOrDefault(emptyList())
+            LibraryResult.ofItemList(pageOf(items, page, pageSize), params)
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = future {
+            val items = runCatching { library.searchItems(query) }.getOrDefault(emptyList())
+            searched = query to items
+            session.notifySearchResultChanged(browser, query, items.size, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+            val items = searched?.takeIf { it.first == query }?.second
+                ?: runCatching { library.searchItems(query) }.getOrDefault(emptyList())
+            LibraryResult.ofItemList(pageOf(items, page, pageSize), params)
+        }
+
+        // A song picked in Android Auto plays its whole album or playlist from there; a spoken
+        // "Play ... on Floe" plays what's found. Anything else (the app's own queue) as usual.
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val first = mediaItems.singleOrNull()
+            val pick = first?.let { library.parsePick(it.mediaId) }
+            val query = first?.requestMetadata?.searchQuery
+            if (pick == null && query == null) return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            return future {
+                val songs = runCatching { if (pick != null) library.songsOf(pick.list) else library.search(query.orEmpty()) }.getOrDefault(emptyList())
+                val index = if (pick != null) songs.indexOfFirst { it.id == pick.songId }.coerceAtLeast(0) else 0
+                saveSource(if (pick != null) library.sourceOf(pick.list) else null)
+                val items = playableItems(songs.map { Items.of(it, app.settings.server.value) }) ?: emptyList()
+                MediaSession.MediaItemsWithStartPosition(items, if (items.isEmpty()) 0 else index, C.TIME_UNSET)
+            }
+        }
+
         // Items from the app (and from other controllers) come without an address: add it here.
         override fun onAddMediaItems(
             mediaSession: MediaSession,
@@ -223,7 +318,7 @@ class PlaybackService : MediaSessionService() {
         if (now) app.queueStore.save(queue) else scope.launch(Dispatchers.IO) { app.queueStore.save(queue) }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     // Swiping Floe away from recents: keep playing if music is on, otherwise stop.
     override fun onTaskRemoved(rootIntent: Intent?) {

@@ -196,6 +196,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Covers lived in the cache folder before 1.0.1, where Android may clear them; they're kept now.
         scope.launch(Dispatchers.IO) { runCatching { cacheDir.resolve("covers").deleteRecursively() } }
         com.floe.app.player.Items.artwork = { artwork.of(it)?.let(com.floe.app.api.ArtworkSources::wikimediaSized) }
+        com.floe.app.player.Items.artworkAuthority = "$packageName.artwork"
         com.floe.app.api.ArtworkSources.userAgent = "Floe/${BuildConfig.VERSION_NAME} (Android music player)"
         com.floe.app.api.LyricsSources.userAgent = com.floe.app.api.ArtworkSources.userAgent
         com.floe.app.api.PlayCounts.userAgent = com.floe.app.api.ArtworkSources.userAgent
