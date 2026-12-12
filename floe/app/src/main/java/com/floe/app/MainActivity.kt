@@ -102,6 +102,7 @@ import com.floe.app.ui.components.Nav
 import com.floe.app.ui.screens.AlbumScreen
 import com.floe.app.ui.screens.RewindScreen
 import com.floe.app.ui.screens.StatsScreen
+import com.floe.app.ui.screens.CollectionScreen
 import com.floe.app.ui.screens.AlbumsScreen
 import com.floe.app.ui.screens.ArtistScreen
 import com.floe.app.ui.screens.HomeScreen
