@@ -728,13 +728,16 @@ fun ArtistScreen(id: String) {
                 // darkening into the bar's colour, while the name rides up with the page and fades.
                 val scroll = LocalPageScroll.current
                 val density = LocalDensity.current
-                val headerPx = with(density) { 320.dp.toPx() }
+                // Encore's is shorter, as on Spotify, so the photo is cut off below the face and
+                // runs on under the page.
+                val headerH = if (find) 270.dp else 320.dp
+                val headerPx = with(density) { headerH.toPx() }
                 val photo = artist.coverArt ?: albums.firstOrNull()?.coverArt
                 val surface = MaterialTheme.colorScheme.surface
                 val wash = androidx.compose.ui.graphics.lerp(coverTint(photo, surface, strength = 1.2f), surface, 0.5f)
                 fun moved(): Float =
                     if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
-                Box(Modifier.fillMaxWidth().height(320.dp).then(if (find) Modifier else Modifier.clipToBounds())) {
+                Box(Modifier.fillMaxWidth().height(headerH).then(if (find) Modifier else Modifier.clipToBounds())) {
                     if (find) {
                         // The photo runs on below the header, faintly, under the page's
                         // see-through dark, as Spotify's does.
@@ -747,7 +750,7 @@ fun ArtistScreen(id: String) {
                         ) {
                             Cover(photo, null, Modifier.fillMaxSize(), shape = RectangleShape)
                             Box(
-                                Modifier.fillMaxWidth().height(320.dp).background(
+                                Modifier.fillMaxWidth().height(headerH).background(
                                     Brush.verticalGradient(
                                         0f to Color.Black.copy(alpha = 0.35f),
                                         0.35f to Color.Transparent,
@@ -761,15 +764,15 @@ fun ArtistScreen(id: String) {
                         // first, then solid.
                         Box(
                             Modifier
-                                .offset(y = 320.dp)
+                                .offset(y = headerH)
                                 .fillMaxWidth()
                                 .wrapContentHeight(Alignment.Top, unbounded = true)
                                 .height(720.dp)
                                 .background(
                                     Brush.verticalGradient(
-                                        0f to surface.copy(alpha = 0.84f),
-                                        0.2f to surface.copy(alpha = 0.97f),
-                                        0.3f to surface,
+                                        0f to surface.copy(alpha = 0.8f),
+                                        0.24f to surface.copy(alpha = 0.95f),
+                                        0.34f to surface,
                                     ),
                                 ),
                         )
