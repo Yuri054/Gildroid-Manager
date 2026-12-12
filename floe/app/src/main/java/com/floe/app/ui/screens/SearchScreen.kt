@@ -72,6 +72,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.floe.app.api.Song
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -128,16 +130,23 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     // A light-field theme swaps the header for a back arrow and a round field while you search.
     val typing = light && (focused || query.isNotEmpty())
     val recentPrefs = remember { app.getSharedPreferences("search", android.content.Context.MODE_PRIVATE) }
-    var recents by remember { mutableStateOf(recentPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
+    var recents by remember { mutableStateOf(recentPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }.map(Recent::read)) }
+    fun saveRecents() = recentPrefs.edit().putString("recent", recents.joinToString("\n") { it.line() }).apply()
     fun keepSearch(q: String) {
         val t = q.trim()
         if (t.isEmpty()) return
-        recents = (listOf(t) + recents.filter { !it.equals(t, ignoreCase = true) }).take(12)
-        recentPrefs.edit().putString("recent", recents.joinToString("\n")).apply()
+        recents = (listOf(Recent.text(t)) + recents.filter { it.key != Recent.text(t).key }).take(20)
+        saveRecents()
     }
-    fun forgetSearch(q: String) {
-        recents = recents - q
-        recentPrefs.edit().putString("recent", recents.joinToString("\n")).apply()
+    // As on Spotify: what you open from the results takes the place of what you typed to find it.
+    fun keepPick(picked: Recent) {
+        val typed = Recent.text(query.trim()).key
+        recents = (listOf(picked) + recents.filter { it.key != picked.key && it.key != typed }).take(20)
+        saveRecents()
+    }
+    fun forgetSearch(r: Recent) {
+        recents = recents.filter { it.key != r.key }
+        saveRecents()
     }
     fun leave() {
         query = ""
@@ -237,7 +246,14 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         }
         val r = results
         when {
-            query.isBlank() && typing -> RecentSearches(recents, onPick = { query = it }, onForget = ::forgetSearch)
+            query.isBlank() && typing -> RecentSearches(recents, onPick = { p ->
+                when (p.kind) {
+                    Recent.ALBUM -> nav.album(p.id)
+                    Recent.ARTIST -> nav.artist(p.id)
+                    Recent.SONG -> p.song?.let { app.player.play(listOf(it), source = PlaySource("Search", it.title)) }
+                    else -> query = p.title
+                }
+            }, onForget = ::forgetSearch)
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
@@ -252,6 +268,24 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 val source = PlaySource("Search", "“${query.trim()}”")
+                // Opening an album or artist from here, or playing a song, goes in your recent searches.
+                val recording = remember(nav, r) {
+                    object : com.floe.app.ui.components.Nav by nav {
+                        override fun album(id: String) {
+                            r.albums.firstOrNull { it.id == id }?.let { keepPick(Recent.of(it)) }
+                            nav.album(id)
+                        }
+                        override fun artist(id: String) {
+                            r.artists.firstOrNull { it.id == id }?.let { keepPick(Recent.of(it)) }
+                            nav.artist(id)
+                        }
+                    }
+                }
+                fun playSong(song: Song) {
+                    keepPick(Recent.of(song))
+                    app.player.play(r.songs, r.songs.indexOf(song).coerceAtLeast(0), source = source)
+                }
+                CompositionLocalProvider(LocalNav provides recording, LocalPlaySearchSong provides ::playSong) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     when (filter) {
                         Filter.ALL -> {
@@ -264,7 +298,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             if (r.songs.isNotEmpty()) {
                                 item(key = "songs-h") { ResultsHeader("Songs") }
                                 items(r.songs.take(4), key = { "s-" + it.id }) { song ->
-                                    SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                                    SongRow(song, onClick = { playSong(song) })
                                 }
                             }
                             if (lyricHits.isNotEmpty()) {
@@ -282,7 +316,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         }
                         Filter.SONGS -> {
                             items(r.songs, key = { "s-" + it.id }) { song ->
-                                SongRow(song, onClick = { app.player.play(r.songs, r.songs.indexOf(song), source = source) })
+                                SongRow(song, onClick = { playSong(song) })
                             }
                             if (worldSongs.isNotEmpty()) {
                                 item(key = "world-h") { ResultsHeader("Not on your server") }
@@ -317,6 +351,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     if (empty && filter == Filter.LYRICS) item {
                         Empty("No lyrics match", "No song's words have “${query.trim()}” in them. To search more songs' lyrics, collect them in Settings under Search by lyrics.")
                     } else if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
+                }
                 }
             }
         }
@@ -469,6 +504,7 @@ private fun rankArtists(artists: List<com.floe.app.api.Artist>, query: String) =
 private fun TopResult(r: SearchResults, query: String) {
     val app = LocalFloe.current
     val nav = LocalNav.current
+    val pickSong = LocalPlaySearchSong.current
     val album = r.albums.firstOrNull()
     val song = r.songs.firstOrNull()
     // Artists come first: one whose name is the query or starts with it, or one whose name has
@@ -482,7 +518,7 @@ private fun TopResult(r: SearchResults, query: String) {
         album != null && (song == null || album.name.contains(query, ignoreCase = true)) ->
             Top(album.name, "Album · ${album.artist}", album.coverArt, false) { nav.album(album.id) }
         song != null -> Top(song.title, "Song · ${song.artist}", song.coverArt, false) {
-            app.player.play(r.songs, 0, source = PlaySource("Search", "“$query”"))
+            pickSong?.invoke(song) ?: app.player.play(r.songs, 0, source = PlaySource("Search", "“$query”"))
         }
         r.artists.isNotEmpty() -> r.artists.first().let { a -> Top(a.name, "Artist", a.coverArt, true) { nav.artist(a.id) } }
         else -> return
@@ -620,26 +656,64 @@ private fun GenreTile(name: String, covers: MutableMap<String, String?>, onClick
 
 /** What you searched for before, newest first, each with a way to forget it. */
 @Composable
-private fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onForget: (String) -> Unit) {
+private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onForget: (Recent) -> Unit) {
     if (recents.isEmpty()) {
         Empty("Find your music", "Search for songs, albums or artists.")
         return
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
-        item(key = "h") { Text("Recent searches", style = shelfTitleStyle(), modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
-        items(recents, key = { it }) { q ->
+        item(key = "h") { Text(if (LocalFloeStyle.current.layout.listHeader == "find") "Recents" else "Recent searches", style = shelfTitleStyle(), modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+        items(recents, key = { it.key }) { q ->
             Row(
                 Modifier.fillMaxWidth().clickable { onPick(q) }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).animateItem(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (q.kind == Recent.TEXT) {
+                    Box(
+                        Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else {
+                    // Artists round, albums and songs square, as on Spotify.
+                    Cover(q.cover, 48.dp, shape = if (q.kind == Recent.ARTIST) CircleShape else MaterialTheme.shapes.small)
+                }
                 Spacer(Modifier.width(14.dp))
-                Text(q, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                IconButton(onClick = { onForget(q) }) { Icon(Icons.Rounded.Close, contentDescription = "Forget \"$q\"") }
+                Column(Modifier.weight(1f)) {
+                    Text(q.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (q.subtitle.isNotEmpty()) Text(q.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onForget(q) }) { Icon(Icons.Rounded.Close, contentDescription = "Forget \"${q.title}\"") }
             }
+        }
+    }
+}
+
+/** Plays a song from the search results, keeping it in your recent searches. */
+private val LocalPlaySearchSong = androidx.compose.runtime.compositionLocalOf<((Song) -> Unit)?> { null }
+
+/** One of your recent searches: what you typed, or an album, artist or song you opened from the results. */
+private class Recent(val kind: String, val id: String, val title: String, val subtitle: String = "", val cover: String? = null, val song: Song? = null) {
+    val key get() = if (kind == TEXT) "q:" + title.lowercase() else "$kind:$id"
+
+    /** A line to keep: plain text for what you typed, fields split by tabs for the rest. */
+    fun line(): String = if (kind == TEXT) clean(title)
+    else listOf(kind, id, title, subtitle, cover.orEmpty(), song?.toJson()?.toString().orEmpty()).joinToString("\t") { clean(it) }
+
+    companion object {
+        const val TEXT = "q"
+        const val ALBUM = "al"
+        const val ARTIST = "ar"
+        const val SONG = "so"
+        private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')
+        fun text(q: String) = Recent(TEXT, "", q)
+        fun of(a: com.floe.app.api.Album) = Recent(ALBUM, a.id, a.name, "Album • ${a.artist}", a.coverArt)
+        fun of(a: com.floe.app.api.Artist) = Recent(ARTIST, a.id, a.name, "Artist", a.coverArt)
+        fun of(s: Song) = Recent(SONG, s.id, s.title, "Song • ${s.artist}", s.coverArt, s)
+        fun read(line: String): Recent {
+            val f = line.split('\t')
+            if (f.size < 5) return text(line)
+            val song = f.getOrNull(5)?.takeIf { it.isNotEmpty() }?.let { runCatching { Song.from(org.json.JSONObject(it)) }.getOrNull() }
+            return Recent(f[0], f[1], f[2], f[3], f[4].ifEmpty { null }, song)
         }
     }
 }
