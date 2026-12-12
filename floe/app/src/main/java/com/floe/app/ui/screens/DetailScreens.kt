@@ -313,24 +313,17 @@ private fun CollectionHeader(
     // bar, between the round back and menu buttons, and is 69% of the width.
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
     val tight = encore && find == null
-    // Encore's playlists, measured against Spotify: the page opens with the find field tucked away
-    // above, so the cover starts 21dp under the status bar, 64.5% of the width; pulling down
-    // brings the field back under the bar's buttons.
+    // Encore's playlists, measured against Spotify: a 35dp find field 62dp under the status bar,
+    // then 41dp to the cover, 64.5% of the width. Scrolled past, the field and the room around it
+    // go together, leaving the cover 21dp under the status bar.
     val tucked = encore && find != null
-    var tuckedAway by rememberSaveable { mutableStateOf(false) }
-    if (tucked && scroll != null) LaunchedEffect(findHeight) {
-        if (!tuckedAway && findHeight > 0) {
-            tuckedAway = true
-            if (scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0, findHeight)
-        }
-    }
     Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
                     .onSizeChanged { findHeight = it.height }
                     .graphicsLayer { alpha = if (findHeight == 0) 1f else (1f - scrolled() / (findHeight * 0.7f)).coerceIn(0f, 1f) }
-                    .padding(start = 16.dp, end = 16.dp, top = if (tucked) 43.dp else 0.dp, bottom = 20.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = if (tucked) 41.dp else 0.dp, bottom = if (tucked) 41.dp else 20.dp),
             ) { find() }
         }
         val coverModifier = Modifier
@@ -415,7 +408,7 @@ private fun CollectionHeader(
 private fun FindField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp),
+        modifier.fillMaxWidth().height(if (LocalFloeStyle.current.layout.listHeader == "find") 35.dp else 40.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
