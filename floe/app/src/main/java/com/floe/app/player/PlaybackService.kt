@@ -241,6 +241,8 @@ class PlaybackService : MediaLibraryService() {
             val player = session?.player ?: return
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
+            // A song skipped just after passing the mark is still sent, before the next starts.
+            scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
             logListen(finished = true)
             logSong = song
             logStarted = System.currentTimeMillis()

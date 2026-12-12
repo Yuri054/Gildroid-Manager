@@ -105,13 +105,15 @@ class ApiTest {
     }
 
     @Test
-    fun aListenCountsAfterHalfOrFourMinutes() {
+    fun aListenCountsAfterFortyPercentOrFourMinutes() {
         var now = 0L
         val t = ScrobbleTracker { now }
         t.start("a", durationSec = 200, wallClockMs = 1_000, playing = true)
-        now = 99_000
+        now = 79_000
         assertNull(t.due())
-        now = 100_000
+        assertFalse(t.counts())
+        now = 80_000
+        assertTrue(t.counts()) // skipped now, it still counts
         assertEquals("a", t.due())
         assertNull(t.due()) // only once
         assertEquals(1_000, t.startedAt)
