@@ -1154,7 +1154,7 @@ fun PlaylistScreen(id: String) {
         // Each song with its place in the playlist itself, which removing needs whatever the sort.
         val ordered = remember(detail.songs, sort, query) { sort.apply(detail.songs.withIndex().toList()).filter { matches(it.value, query) } }
         val songs = ordered.map { it.value }
-        val mine = playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user
+        val mine = playlist.owner.isEmpty() || playlist.owner == app.userOn(playlist.id)
         val source = PlaySource("Playlist", playlist.name)
         // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
         // in, as on album pages.

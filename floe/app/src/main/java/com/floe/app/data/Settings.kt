@@ -28,6 +28,9 @@ fun sizeLabel(mb: Int) = when {
     else -> "%.1f GB".format(mb / 1024f)
 }
 
+/** The key of the server you signed in to, in [Settings.serverRanks]. */
+const val HOME = "home"
+
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("floe", Context.MODE_PRIVATE)
 
@@ -51,6 +54,8 @@ class Settings(context: Context) {
         prefs.edit().apply {
             if (server == null) {
                 remove("server_url"); remove("server_user"); remove("server_salt"); remove("server_token"); remove("server_hex")
+                // Signing out forgets your other servers too.
+                remove("other_servers"); remove("server_ranks")
             } else {
                 putString("server_url", server.url)
                 putString("server_user", server.user)
@@ -60,7 +65,82 @@ class Settings(context: Context) {
             }
         }.apply()
         _server.value = server
+        if (server == null) {
+            com.floe.app.api.ServerLinks.others = emptyMap()
+            _others.value = emptyList()
+            _ranks.value = listOf(HOME)
+        }
     }
+
+    /** Another server to play music from, beside the one you signed in to. [key] marks its ids. */
+    data class LinkedServer(val key: String, val name: String, val server: Server)
+
+    private val _others = MutableStateFlow(readOthers())
+    /** Your other servers (see [com.floe.app.api.ServerLinks]). */
+    val otherServers: StateFlow<List<LinkedServer>> = _others.asStateFlow()
+
+    private val _ranks = MutableStateFlow(fixRanks(prefs.getString("server_ranks", "").orEmpty().split(',').filter { it.isNotBlank() }))
+    /**
+     * Every server's key, highest priority first ("home" is the one you signed in to): music on
+     * more than one server is shown from the highest.
+     */
+    val serverRanks: StateFlow<List<String>> = _ranks.asStateFlow()
+
+    init { com.floe.app.api.ServerLinks.others = _others.value.associate { it.key to it.server } }
+
+    private fun readOthers(): List<LinkedServer> = runCatching {
+        val array = org.json.JSONArray(prefs.getString("other_servers", "[]"))
+        (0 until array.length()).map { i ->
+            val o = array.getJSONObject(i)
+            LinkedServer(
+                o.getString("key"), o.optString("name"),
+                Server(o.getString("url"), o.getString("user"), o.optString("salt"), o.optString("token"), o.optString("hex").ifEmpty { null }),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun saveOthers(list: List<LinkedServer>) {
+        val array = org.json.JSONArray()
+        list.forEach { l ->
+            array.put(
+                org.json.JSONObject()
+                    .put("key", l.key).put("name", l.name).put("url", l.server.url).put("user", l.server.user)
+                    .put("salt", l.server.salt).put("token", l.server.token).put("hex", l.server.hexPassword.orEmpty()),
+            )
+        }
+        prefs.edit().putString("other_servers", array.toString()).apply()
+        com.floe.app.api.ServerLinks.others = list.associate { it.key to it.server }
+        _others.value = list
+        setServerRanks(_ranks.value)
+    }
+
+    /** [ranks] with every server in it once, and nothing that's gone; new servers go last. */
+    private fun fixRanks(ranks: List<String>): List<String> {
+        val all = listOf(HOME) + _othersOrRead().map { it.key }
+        return (ranks.filter { it in all } + all).distinct()
+    }
+
+    private fun _othersOrRead(): List<LinkedServer> = runCatching { _others.value }.getOrNull() ?: readOthers()
+
+    fun setServerRanks(ranks: List<String>) {
+        val fixed = fixRanks(ranks)
+        prefs.edit().putString("server_ranks", fixed.joinToString(",")).apply()
+        _ranks.value = fixed
+    }
+
+    /** Adds another server, ranked last; returns its key. */
+    fun addServer(name: String, server: Server): String {
+        val taken = _others.value.map { it.key }.toSet()
+        val letters = "abcdefghijkmnpqrstuvwxyz23456789"
+        var key: String
+        do { key = "s" + (1..4).map { letters.random() }.joinToString("") } while (key in taken)
+        saveOthers(_others.value + LinkedServer(key, name, server))
+        return key
+    }
+
+    fun removeServer(key: String) = saveOthers(_others.value.filter { it.key != key })
+
+    fun renameServer(key: String, name: String) = saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
 
     private val _displayName = MutableStateFlow(prefs.getString("display_name", "").orEmpty())
     /** The name shown for you in Floe, set on this phone only; empty to use the server username. */

@@ -16,16 +16,16 @@ import javax.net.ssl.SSLException
 class SubsonicException(val code: Int, message: String) : IOException(message)
 
 /** Talks to a Subsonic-compatible server (Navidrome, Gonic, Airsonic, Subsonic…). */
-class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
+open class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
     /** Told after any change to a playlist's songs, or a playlist made or deleted. */
     var onPlaylistsChanged: (() -> Unit)? = null
 
 
     /** Calls [method] and returns the "subsonic-response" object, or throws with a message fit to show. */
-    suspend fun call(method: String, vararg params: Pair<String, Any?>): JSONObject =
+    open suspend fun call(method: String, vararg params: Pair<String, Any?>): JSONObject =
         call(method, params.toList())
 
-    suspend fun call(method: String, params: List<Pair<String, Any?>>): JSONObject = withContext(Dispatchers.IO) {
+    open suspend fun call(method: String, params: List<Pair<String, Any?>>): JSONObject = withContext(Dispatchers.IO) {
         val keep = kept != null && method in ResponseCache.KEPT
         if (coroutineContext[FromPhoneOnly.Key] != null) {
             return@withContext parse((if (keep) kept?.read(method, params) else null) ?: throw NotKept())
@@ -64,24 +64,24 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         }
     }
 
-    suspend fun ping() { call("ping") }
+    open suspend fun ping() { call("ping") }
 
-    suspend fun albumList(type: AlbumList, size: Int = 30, offset: Int = 0, genre: String? = null): List<Album> =
+    open suspend fun albumList(type: AlbumList, size: Int = 30, offset: Int = 0, genre: String? = null): List<Album> =
         call("getAlbumList2", "type" to type.type, "size" to size, "offset" to offset, "genre" to genre)
             .optJSONObject("albumList2").list("album").map(Album::from)
 
-    suspend fun genres(): List<Genre> =
+    open suspend fun genres(): List<Genre> =
         call("getGenres").optJSONObject("genres").list("genre").map(Genre::from).filter { it.name.isNotBlank() }
 
-    suspend fun songsByGenre(genre: String, count: Int = 200): List<Song> =
+    open suspend fun songsByGenre(genre: String, count: Int = 200): List<Song> =
         call("getSongsByGenre", "genre" to genre, "count" to count).optJSONObject("songsByGenre").list("song").map(Song::from)
 
     /** An artist's best-known songs, where the server knows them (Navidrome does, through Last.fm). */
-    suspend fun topSongs(artistName: String, count: Int = 10): List<Song> =
+    open suspend fun topSongs(artistName: String, count: Int = 10): List<Song> =
         call("getTopSongs", "artist" to artistName, "count" to count).optJSONObject("topSongs").list("song").map(Song::from)
 
     /** What the server knows about an artist from the internet: a biography, links and similar artists. */
-    suspend fun artistInfo(id: String, count: Int = 12): ArtistInfo {
+    open suspend fun artistInfo(id: String, count: Int = 12): ArtistInfo {
         val o = call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2")
         val similar = o.list("similarArtist").map(Artist::from).map { a -> AlbumCovers.ofArtist(a.id)?.let { a.copy(coverArt = it) } ?: a }
         return ArtistInfo(
@@ -93,24 +93,24 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
     }
 
     /** Artists like this one, where the server knows them. */
-    suspend fun similarArtists(id: String, count: Int = 12): List<Artist> =
+    open suspend fun similarArtists(id: String, count: Int = 12): List<Artist> =
         call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2").list("similarArtist").map(Artist::from)
             // With the picture the artist list names (and Save all covers saved), when it's known.
             .map { a -> AlbumCovers.ofArtist(a.id)?.let { a.copy(coverArt = it) } ?: a }
 
-    suspend fun artists(): List<Artist> =
+    open suspend fun artists(): List<Artist> =
         call("getArtists").optJSONObject("artists").list("index").flatMap { it.list("artist") }.map { o ->
             // The artist list says which picture each artist has; elsewhere the server may name it differently.
             AlbumCovers.noteArtist(o.getString("id"), o.str("coverArt"))
             Artist.from(o)
         }
 
-    suspend fun artist(id: String): ArtistDetail {
+    open suspend fun artist(id: String): ArtistDetail {
         val o = call("getArtist", "id" to id).getJSONObject("artist")
         return ArtistDetail(Artist.from(o), SplitAlbums.merge(o.list("album").map(Album::from)))
     }
 
-    suspend fun album(id: String): AlbumDetail {
+    open suspend fun album(id: String): AlbumDetail {
         val o = call("getAlbum", "id" to id).getJSONObject("album")
         val album = Album.from(o)
         val songs = o.list("song").map(Song::from)
@@ -126,15 +126,15 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         return AlbumDetail(album.copy(songCount = all.size, duration = all.sumOf { it.duration }), all)
     }
 
-    suspend fun playlists(): List<Playlist> =
+    open suspend fun playlists(): List<Playlist> =
         call("getPlaylists").optJSONObject("playlists").list("playlist").map(Playlist::from)
 
-    suspend fun playlist(id: String): PlaylistDetail {
+    open suspend fun playlist(id: String): PlaylistDetail {
         val o = call("getPlaylist", "id" to id).getJSONObject("playlist")
         return PlaylistDetail(Playlist.from(o), o.list("entry").map(Song::from))
     }
 
-    suspend fun search(query: String, artists: Int = 10, albums: Int = 12, songs: Int = 40): SearchResults {
+    open suspend fun search(query: String, artists: Int = 10, albums: Int = 12, songs: Int = 40): SearchResults {
         val o = call(
             "search3", "query" to query,
             "artistCount" to artists, "albumCount" to albums, "songCount" to songs,
@@ -142,56 +142,56 @@ class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
         return SearchResults(o.list("artist").map(Artist::from), SplitAlbums.merge(o.list("album").map(Album::from)), o.list("song").map(Song::from))
     }
 
-    suspend fun starred(): Starred {
+    open suspend fun starred(): Starred {
         val o = call("getStarred2").optJSONObject("starred2")
         return Starred(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
     }
 
     /** A page of songs matching [query]; an empty query lists every song on Navidrome and most others. */
-    suspend fun searchSongs(query: String, count: Int = 500, offset: Int = 0): List<Song> =
+    open suspend fun searchSongs(query: String, count: Int = 500, offset: Int = 0): List<Song> =
         call("search3", "query" to query, "songCount" to count, "songOffset" to offset, "artistCount" to 0, "albumCount" to 0)
             .optJSONObject("searchResult3").list("song").map(Song::from)
 
-    suspend fun randomSongs(size: Int = 100): List<Song> =
+    open suspend fun randomSongs(size: Int = 100): List<Song> =
         call("getRandomSongs", "size" to size).optJSONObject("randomSongs").list("song").map(Song::from)
 
     /** Stars or unstars a song, album or artist. */
-    suspend fun setStarred(id: String, kind: StarKind, starred: Boolean) {
+    open suspend fun setStarred(id: String, kind: StarKind, starred: Boolean) {
         call(if (starred) "star" else "unstar", kind.param to id)
     }
 
     /** "Now playing" ([submission] false) or a finished listen ([submission] true, [time] when it started). */
-    suspend fun scrobble(id: String, submission: Boolean, time: Long? = null) {
+    open suspend fun scrobble(id: String, submission: Boolean, time: Long? = null) {
         call("scrobble", "id" to id, "submission" to submission, "time" to time)
     }
 
-    suspend fun createPlaylist(name: String, songIds: List<String>): String? {
+    open suspend fun createPlaylist(name: String, songIds: List<String>): String? {
         val params = listOf<Pair<String, Any?>>("name" to name) + songIds.map { "songId" to it }
         return call("createPlaylist", params).optJSONObject("playlist")?.str("id").also { onPlaylistsChanged?.invoke() }
     }
 
     /** Sets a playlist's songs to exactly [songIds], in that order. */
-    suspend fun replacePlaylist(playlistId: String, songIds: List<String>) {
+    open suspend fun replacePlaylist(playlistId: String, songIds: List<String>) {
         call("createPlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songId" to it })
         onPlaylistsChanged?.invoke()
     }
 
-    suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
+    open suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + songIds.map { "songIdToAdd" to it })
         onPlaylistsChanged?.invoke()
     }
 
-    suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
+    open suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId) + indexes.map { "songIndexToRemove" to it })
         onPlaylistsChanged?.invoke()
     }
 
     /** Renames a playlist and sets its description. */
-    suspend fun updatePlaylistDetails(playlistId: String, name: String, comment: String, public: Boolean? = null) {
+    open suspend fun updatePlaylistDetails(playlistId: String, name: String, comment: String, public: Boolean? = null) {
         call("updatePlaylist", listOf<Pair<String, Any?>>("playlistId" to playlistId, "name" to name, "comment" to comment, "public" to public))
     }
 
-    suspend fun deletePlaylist(id: String) {
+    open suspend fun deletePlaylist(id: String) {
         call("deletePlaylist", "id" to id)
         onPlaylistsChanged?.invoke()
     }

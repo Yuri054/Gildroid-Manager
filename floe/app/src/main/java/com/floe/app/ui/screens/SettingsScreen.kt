@@ -240,6 +240,9 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { dialog = "signout" },
             )
         },
+        SettingsSection("Servers", Icons.Outlined.Dns, "Play from more than one server • Which comes first") {
+            ServersSettings()
+        },
         SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi and mobile quality • Report what you play") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
@@ -556,7 +559,7 @@ fun SettingsScreen() {
         }
         "clear" -> Confirm("Clear what's kept?", "Songs you've played, and saved covers, will come from the server again.", "Clear", onDismiss = { dialog = null }) {
             app.covers.forget()
-            app.responses.clear()
+            app.clearResponses()
             scope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching { app.musicCache.keys.toList().forEach { app.musicCache.removeResource(it) } }

@@ -36,14 +36,23 @@ data class Server(
      * converts it to MP3 at no more than that many kbps, and estimates its length so the
      * player can seek in it (a converted stream otherwise has none).
      */
-    fun streamUrl(id: String, maxBitRate: Int): String = buildString {
+    fun streamUrl(id: String, maxBitRate: Int): String {
+        // A song from another of your servers streams from there.
+        ServerLinks.route(id)?.let { (other, raw) -> return other.streamUrl(raw, maxBitRate) }
+        return plainStreamUrl(id, maxBitRate)
+    }
+
+    private fun plainStreamUrl(id: String, maxBitRate: Int): String = buildString {
         append(url).append("/rest/stream?").append(authQuery()).append("&id=").append(enc(id))
         if (maxBitRate > 0) append("&maxBitRate=").append(maxBitRate).append("&format=mp3&estimateContentLength=true")
         else append("&format=raw")
     }
 
-    fun coverUrl(coverArt: String, size: Int): String =
-        "$url/rest/getCoverArt?${authQuery()}&id=${enc(coverArt)}&size=$size"
+    fun coverUrl(coverArt: String, size: Int): String {
+        // A cover from another of your servers comes from there, marked so it's kept apart.
+        ServerLinks.route(coverArt)?.let { (other, raw) -> return other.coverUrl(raw, size) + "&floe=" + ServerLinks.keyOf(coverArt) }
+        return "$url/rest/getCoverArt?${authQuery()}&id=${enc(coverArt)}&size=$size"
+    }
 
     companion object {
         const val API_VERSION = "1.16.1"
@@ -97,7 +106,40 @@ fun coverCacheKey(url: String): String {
     val at = url.indexOf(COVER_PATH)
     if (at < 0) return url
     val p = url.substring(at + COVER_PATH.length).split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
-    return "cover:${p["u"]}:${p["id"]}:${p["size"]}"
+    return "cover:${p["u"]}:${p["id"]}:${p["size"]}" + (p["floe"]?.let { ":$it" } ?: "")
 }
 
 private const val COVER_PATH = "/rest/getCoverArt?"
+
+/**
+ * Your other servers, for music from more than one. Things from the first server you signed in
+ * to keep their ids as the server gives them; things from another carry its key in front, as
+ * "key::id", so ids from different servers never clash and each is asked of its own server.
+ */
+object ServerLinks {
+    const val SEP = "::"
+
+    /** The other servers, by key (set from Settings). */
+    @Volatile var others: Map<String, Server> = emptyMap()
+
+    fun tag(key: String, id: String): String = if (key.isEmpty()) id else key + SEP + id
+
+    /** The server key an id belongs to: empty for the first server. */
+    fun keyOf(id: String): String {
+        val at = id.indexOf(SEP)
+        return if (at <= 0) "" else id.substring(0, at).takeIf { it in others || looksLikeKey(it) }.orEmpty()
+    }
+
+    /** The id as its own server knows it. */
+    fun raw(id: String): String = if (keyOf(id).isEmpty()) id else id.substringAfter(SEP)
+
+    /** For an id from another server: that server and the id as it knows it. */
+    fun route(id: String): Pair<Server, String>? {
+        val key = keyOf(id).ifEmpty { return null }
+        val server = others[key] ?: return null
+        return server to id.substringAfter(SEP)
+    }
+
+    /** Keys are "s" and a few letters or digits (see Settings.addServer). */
+    fun looksLikeKey(s: String): Boolean = s.length in 3..8 && s[0] == 's' && s.all { it.isLetterOrDigit() }
+}

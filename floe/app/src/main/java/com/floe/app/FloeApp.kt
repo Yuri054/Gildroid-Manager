@@ -48,7 +48,36 @@ class FloeApp : Application(), ImageLoaderFactory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** The server you're signed in to, or null. */
-    val api: Subsonic? get() = settings.server.value?.let { s -> cachedApi?.takeIf { it.server == s } ?: Subsonic(s, responses).also { it.onPlaylistsChanged = { loadInPlaylists(force = true) }; cachedApi = it } }
+    val api: Subsonic? get() {
+        val home = settings.server.value ?: return null
+        val others = settings.otherServers.value
+        val ranks = settings.serverRanks.value
+        val made = cachedApi
+        if (made != null && made.server == home && cachedOthers == others && cachedRanks == ranks) return made
+        val homeApi = Subsonic(home, responses)
+        val api = if (others.isEmpty()) homeApi else {
+            // Every server, in your order; each keeps its own copy of its answers.
+            val byKey = mapOf("" to homeApi) + others.associate { o ->
+                o.key to Subsonic(o.server, com.floe.app.api.ResponseCache(File(filesDir, "responses-${o.key}")))
+            }
+            com.floe.app.api.MergedSubsonic(homeApi, ranks.mapNotNull { r -> val k = if (r == com.floe.app.data.HOME) "" else r; byKey[k]?.let { k to it } })
+        }
+        api.onPlaylistsChanged = { loadInPlaylists(force = true) }
+        cachedApi = api
+        cachedOthers = others
+        cachedRanks = ranks
+        return api
+    }
+    /** Your username on the server [id] (a playlist's, say) comes from. */
+    fun userOn(id: String): String? = com.floe.app.api.ServerLinks.route(id)?.first?.user ?: settings.server.value?.user
+
+    /** Forgets every server's kept answers. */
+    fun clearResponses() {
+        responses.clear()
+        filesDir.listFiles { f -> f.isDirectory && f.name.startsWith("responses-") }?.forEach { runCatching { it.deleteRecursively() } }
+    }
+    private var cachedOthers: List<com.floe.app.data.Settings.LinkedServer> = emptyList()
+    private var cachedRanks: List<String> = emptyList()
 
     /** The server's last answers, so screens show at once (see [com.floe.app.api.ResponseCache]). */
     val responses by lazy { com.floe.app.api.ResponseCache(File(filesDir, "responses")) }
@@ -170,7 +199,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         com.floe.app.api.AlbumCovers.clear()
         artwork.clear()
         lyrics.forget()
-        responses.clear()
+        clearResponses()
         settings.setServer(null)
     }
 

@@ -239,7 +239,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
     }
 
     val playlist = item.playlist
-    val mine = playlist != null && (playlist.owner.isEmpty() || playlist.owner == app.settings.server.value?.user)
+    val mine = playlist != null && (playlist.owner.isEmpty() || playlist.owner == app.userOn(playlist.id))
 
     if (showSheet) {
         ModalBottomSheet(
