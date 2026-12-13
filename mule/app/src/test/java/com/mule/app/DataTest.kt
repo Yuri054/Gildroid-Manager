@@ -7,8 +7,11 @@ import com.mule.app.data.RiffSort
 import com.mule.app.data.Stats
 import com.mule.app.data.filtered
 import com.mule.app.data.parseTags
+import com.mule.app.data.videoExtension
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -89,5 +92,22 @@ class DataTest {
         assertEquals(listOf(2L), ids(starred = true))
         assertEquals(listOf(2L), ids(kind = true))
         assertEquals(listOf(3L, 1L), ids(kind = false))
+    }
+
+    @Test
+    fun importedVideosKeepTheirKind() {
+        assertEquals("mp4", videoExtension("video/mp4", "clip.MOV"))
+        assertEquals("mov", videoExtension("video/quicktime", null))
+        assertEquals("webm", videoExtension(null, "jam.WebM"))
+        assertEquals("3gp", videoExtension("video/3gpp2", null))
+        assertEquals("mp4", videoExtension(null, "no-ending"))
+        assertEquals("mp4", videoExtension("video/avi", "weird.avi"))
+
+        fun riff(file: String) = Riff(1, "x", file, 0, created = 0)
+        assertTrue(riff("riff-1.mov").isVideo)
+        assertTrue(riff("riff-1.MP4").isVideo)
+        assertFalse(riff("riff-1.wav").isVideo)
+        assertEquals("video/quicktime", riff("riff-1.mov").mimeType)
+        assertEquals("audio/wav", riff("riff-1.wav").mimeType)
     }
 }

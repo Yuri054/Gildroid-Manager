@@ -584,7 +584,7 @@ private fun videoAspect(file: File): Float? = runCatching {
 private fun share(context: android.content.Context, file: File, riff: Riff) {
     val uri = runCatching { FileProvider.getUriForFile(context, context.packageName + ".files", file) }.getOrNull() ?: return
     val send = Intent(Intent.ACTION_SEND)
-        .setType(if (riff.isVideo) "video/mp4" else "audio/wav")
+        .setType(riff.mimeType)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_TITLE, riff.title)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

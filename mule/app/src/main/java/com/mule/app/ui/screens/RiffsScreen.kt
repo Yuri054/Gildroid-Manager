@@ -3,7 +3,11 @@
 package com.mule.app.ui.screens
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
@@ -43,6 +48,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -72,6 +78,7 @@ import com.mule.app.data.RiffSort
 import com.mule.app.data.Riffs
 import com.mule.app.data.Settings
 import com.mule.app.data.filtered
+import com.mule.app.data.videoExtension
 import com.mule.app.ui.components.AppTitle
 import com.mule.app.ui.components.formatTime
 import kotlinx.coroutines.CoroutineScope
@@ -132,6 +139,41 @@ fun RiffsScreen(
             onOpen(id)
         }
     }
+    // Videos picked from the gallery are copied into the riffs folder, so the riff doesn't depend on the original.
+    var importing by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importing = true
+        appScope.launch {
+            val file = withContext(Dispatchers.IO) { copyVideo(context, riffs, uri) }
+            importing = false
+            if (file == null) {
+                snackbar.showSnackbar("Couldn't import that video")
+                return@launch
+            }
+            val ms = withContext(Dispatchers.IO) { videoLength(file) }
+            val tuning = settings.tuning.value
+            val id = riffs.add(
+                Riff(
+                    id = 0,
+                    title = riffs.nextTitle(video = true),
+                    file = file.name,
+                    durationMs = ms,
+                    created = System.currentTimeMillis(),
+                    tuning = if (tuning == Tuning.CHROMATIC) "" else tuning.label,
+                ),
+            )
+            onOpen(id)
+        }
+    }
+    fun importVideo() {
+        try {
+            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar("There's no gallery to pick a video from") }
+        }
+    }
+
     fun recordVideo() {
         val file = riffs.newFile("mp4")
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
@@ -180,6 +222,9 @@ fun RiffsScreen(
         },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SmallFloatingActionButton(onClick = { if (!importing) importVideo() }) {
+                    Icon(Icons.Outlined.VideoLibrary, contentDescription = "Import video from gallery")
+                }
                 SmallFloatingActionButton(onClick = ::recordVideo) {
                     Icon(Icons.Outlined.Videocam, contentDescription = "Record video")
                 }
@@ -191,6 +236,9 @@ fun RiffsScreen(
             }
         },
     ) { padding ->
+        if (importing) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = padding.calculateTopPadding()))
+        }
         if (all != null && list.isEmpty()) {
             Empty(Modifier.padding(padding))
             return@Scaffold
@@ -318,7 +366,7 @@ private fun Empty(modifier: Modifier) {
         Spacer(Modifier.height(16.dp))
         Text("No riffs yet", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Record one with the mic, or film yourself playing it, and it'll wait here for you.",
+            "Record one with the mic, film yourself playing it, or import a video from your gallery, and it'll wait here for you.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -337,3 +385,27 @@ fun videoLength(file: File): Long = runCatching {
         r.release()
     }
 }.getOrDefault(0L)
+
+/**
+ * Copies a picked video into a new file in the riffs folder and returns it, or null if it couldn't be read.
+ * The riff keeps its own copy, so moving or deleting the original doesn't touch it.
+ */
+private fun copyVideo(context: Context, riffs: Riffs, uri: Uri): File? {
+    val resolver = context.contentResolver
+    val name = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+    val file = riffs.newFile(videoExtension(resolver.getType(uri), name))
+    val ok = runCatching {
+        val input = resolver.openInputStream(uri) ?: return@runCatching false
+        input.use { i -> file.outputStream().use { o -> i.copyTo(o) } }
+        true
+    }.getOrDefault(false)
+    if (!ok || file.length() == 0L) {
+        file.delete()
+        return null
+    }
+    return file
+}
