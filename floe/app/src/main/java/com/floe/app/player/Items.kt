@@ -42,7 +42,8 @@ object Items {
             .setArtist(song.artist)
             .setAlbumTitle(song.album)
             .setAlbumArtist(song.artist)
-            .setTrackNumber(song.track)
+            // No album track number here: in a playlist it isn't the song's place, and car
+            // players show (and sort by) it. The player numbers songs by their place instead.
             .setReleaseYear(song.year)
             .setDurationMs(song.duration * 1000L)
             .setArtworkUri(song.coverArt?.let { artworkUri(it, server) })

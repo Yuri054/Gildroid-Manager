@@ -111,9 +111,13 @@ class AutoLibrary(private val app: FloeApp) {
     /** The songs found for [query], each playing the rest of what was found after it. */
     suspend fun searchItems(query: String): List<MediaItem> = songItems(SEARCH + query, search(query))
 
-    fun songItems(list: String, songs: List<Song>): List<MediaItem> = songs.map { song ->
+    fun songItems(list: String, songs: List<Song>): List<MediaItem> = songs.mapIndexed { i, song ->
         val item = Items.of(song, app.settings.server.value)
-        item.buildUpon().setMediaId(list + SEP + song.id).build()
+        item.buildUpon()
+            .setMediaId(list + SEP + song.id)
+            // Numbered by their place in the list, so a car shows them in this order.
+            .setMediaMetadata(item.mediaMetadata.buildUpon().setTrackNumber(i + 1).setTotalTrackCount(songs.size).build())
+            .build()
     }
 
     private fun album(a: Album): MediaItem = folder(

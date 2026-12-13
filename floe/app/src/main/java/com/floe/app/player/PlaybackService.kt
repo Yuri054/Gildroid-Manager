@@ -46,6 +46,23 @@ import kotlinx.coroutines.launch
  * headphone controls that come with a media session. Streams from the server through
  * the cache, tells the server what's playing, and keeps the queue for next time.
  */
+/**
+ * The player as other apps see it (cars, Android Auto, the notification): the playing song is
+ * numbered by its place in the queue, "3 of 12", rather than by its album's track number, which
+ * car players show as its place.
+ */
+private class NumberedPlayer(player: Player) : androidx.media3.common.ForwardingPlayer(player) {
+    override fun getMediaMetadata(): androidx.media3.common.MediaMetadata {
+        val count = mediaItemCount
+        val base = super.getMediaMetadata()
+        if (count == 0) return base
+        return base.buildUpon()
+            .setTrackNumber(currentMediaItemIndex.coerceIn(0, count - 1) + 1)
+            .setTotalTrackCount(count)
+            .build()
+    }
+}
+
 /** Play log writes, one at a time and in order, off the main thread. */
 private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
@@ -101,7 +118,7 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NOW_PLAYING, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaLibrarySession.Builder(this, player, callback)
+        session = MediaLibrarySession.Builder(this, NumberedPlayer(player), callback)
             .setSessionActivity(open)
             .build()
 
