@@ -81,6 +81,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.floe.app.api.SearchResults
 import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.AlbumCard
@@ -185,64 +188,76 @@ fun SearchScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize()) {
         AnimatedVisibility(!typing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { TabHeader("Search") }
-        Row(
-            Modifier.fillMaxWidth().then(if (typing) Modifier.statusBarsPadding().padding(top = 8.dp) else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-        AnimatedVisibility(typing, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
-            IconButton(onClick = ::leave, modifier = Modifier.padding(start = 4.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Stop searching") }
-        }
-        TextField(
-            query, { query = it },
-            placeholder = { Text(if (light) "What do you want to hear?" else "Songs, albums or artists", fontWeight = if (light) FontWeight.SemiBold else null) },
-            leadingIcon = if (typing) null else ({ Icon(Icons.Rounded.Search, contentDescription = null) }),
-            trailingIcon = {
-                when {
-                    searching -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
-                    query.isNotEmpty() -> IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
-                }
-            },
-            singleLine = true,
-            shape = if (typing) CircleShape else if (light) MaterialTheme.shapes.small else RoundedCornerShape(12.dp),
-            // A light field is white with dark text, whatever the theme; while searching, a grey pill.
-            colors = if (typing) {
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-            } else if (light) {
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                    focusedTextColor = Color(0xFF121212),
-                    unfocusedTextColor = Color(0xFF121212),
-                    focusedPlaceholderColor = Color(0xFF535353),
-                    unfocusedPlaceholderColor = Color(0xFF535353),
-                    focusedLeadingIconColor = Color(0xFF121212),
-                    unfocusedLeadingIconColor = Color(0xFF121212),
-                    focusedTrailingIconColor = Color(0xFF121212),
-                    unfocusedTrailingIconColor = Color(0xFF121212),
-                    cursorColor = Color(0xFF121212),
-                )
-            } else {
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); keepSearch(query) }),
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-                .onFocusChanged { focused = it.isFocused },
-        )
+        if (light) {
+            LightSearchField(
+                query = query,
+                onQuery = { query = it },
+                typing = typing,
+                searching = searching,
+                onBack = ::leave,
+                onSearch = { keyboard?.hide(); keepSearch(query) },
+                onFocus = { focused = it },
+            )
+        } else {
+            Row(
+                Modifier.fillMaxWidth().then(if (typing) Modifier.statusBarsPadding().padding(top = 8.dp) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            AnimatedVisibility(typing, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                IconButton(onClick = ::leave, modifier = Modifier.padding(start = 4.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Stop searching") }
+            }
+            TextField(
+                query, { query = it },
+                placeholder = { Text(if (light) "What do you want to hear?" else "Songs, albums or artists", fontWeight = if (light) FontWeight.SemiBold else null) },
+                leadingIcon = if (typing) null else ({ Icon(Icons.Rounded.Search, contentDescription = null) }),
+                trailingIcon = {
+                    when {
+                        searching -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
+                        query.isNotEmpty() -> IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                    }
+                },
+                singleLine = true,
+                shape = if (typing) CircleShape else if (light) MaterialTheme.shapes.small else RoundedCornerShape(12.dp),
+                // A light field is white with dark text, whatever the theme; while searching, a grey pill.
+                colors = if (typing) {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    )
+                } else if (light) {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedTextColor = Color(0xFF121212),
+                        unfocusedTextColor = Color(0xFF121212),
+                        focusedPlaceholderColor = Color(0xFF535353),
+                        unfocusedPlaceholderColor = Color(0xFF535353),
+                        focusedLeadingIconColor = Color(0xFF121212),
+                        unfocusedLeadingIconColor = Color(0xFF121212),
+                        focusedTrailingIconColor = Color(0xFF121212),
+                        unfocusedTrailingIconColor = Color(0xFF121212),
+                        cursorColor = Color(0xFF121212),
+                    )
+                } else {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); keepSearch(query) }),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+                    .onFocusChanged { focused = it.isFocused },
+            )
+            }
         }
         val r = results
         when {
@@ -285,6 +300,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     keepPick(Recent.of(song))
                     app.player.play(r.songs, r.songs.indexOf(song).coerceAtLeast(0), source = source)
                 }
+                // Encore, as on Spotify: the green tick by songs you've saved.
+                val encoreRows = LocalFloeStyle.current.layout.listHeader == "find"
                 CompositionLocalProvider(LocalNav provides recording, LocalPlaySearchSong provides ::playSong) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     when (filter) {
@@ -298,7 +315,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             if (r.songs.isNotEmpty()) {
                                 item(key = "songs-h") { ResultsHeader("Songs") }
                                 items(r.songs.take(4), key = { "s-" + it.id }) { song ->
-                                    SongRow(song, onClick = { playSong(song) })
+                                    SongRow(song, onClick = { playSong(song) }, showSaved = encoreRows)
                                 }
                             }
                             if (lyricHits.isNotEmpty()) {
@@ -316,7 +333,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         }
                         Filter.SONGS -> {
                             items(r.songs, key = { "s-" + it.id }) { song ->
-                                SongRow(song, onClick = { playSong(song) })
+                                SongRow(song, onClick = { playSong(song) }, showSaved = encoreRows)
                             }
                             if (worldSongs.isNotEmpty()) {
                                 item(key = "world-h") { ResultsHeader("Not on your server") }
@@ -331,7 +348,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                         }
                         Filter.ARTISTS -> {
                             items(rankArtists(r.artists, query.trim()), key = { "ar-" + it.id }) { a ->
-                                com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }) {
+                                com.floe.app.ui.components.LibraryRow(a.name, "Artist", onClick = { nav.artist(a.id) }, verified = true) {
                                     Cover(a.coverArt, 56.dp, shape = CircleShape)
                                 }
                             }
@@ -535,7 +552,13 @@ private fun TopResult(r: SearchResults, query: String) {
     ) {
         Cover(cover, 92.dp, shape = if (round) CircleShape else MaterialTheme.shapes.small)
         Spacer(Modifier.height(14.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (round && LocalFloeStyle.current.layout.listHeader == "find") {
+                Spacer(Modifier.width(8.dp))
+                com.floe.app.ui.components.VerifiedBadge(size = 16.dp)
+            }
+        }
         Text(kind, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -654,6 +677,104 @@ private fun GenreTile(name: String, covers: MutableMap<String, String?>, onClick
     }
 }
 
+/**
+ * The light-field themes' search field. At rest it is white with a magnifier; while you search
+ * it becomes Spotify's header, measured off it: a #1F1F1F bar 48dp under the status bar, the back
+ * arrow centred 24dp in, and a 32dp grey pill from 48dp in to 16dp from the edge, its words 14dp in.
+ */
+@Composable
+private fun LightSearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+    typing: Boolean,
+    searching: Boolean,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    onFocus: (Boolean) -> Unit,
+) {
+    val bar by androidx.compose.animation.animateColorAsState(if (typing) Color(0xFF1F1F1F) else Color.Transparent, label = "bar")
+    val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 56.dp, label = "field")
+    val ink = if (typing) MaterialTheme.colorScheme.onSurface else Color(0xFF121212)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(bar)
+            .then(if (typing) Modifier.statusBarsPadding().height(48.dp) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedVisibility(typing, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+            // Spotify's arrow: 15dp across and tall, in a thinner line than Material's.
+            val arrowInk = MaterialTheme.colorScheme.onSurface
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack).semantics { contentDescription = "Stop searching" },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
+                    val w = 1.6.dp.toPx()
+                    val half = w / 2f
+                    val mid = size.height / 2f
+                    val tip = androidx.compose.ui.geometry.Offset(half, mid)
+                    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    drawLine(arrowInk, tip, androidx.compose.ui.geometry.Offset(size.width - half, mid), w, cap)
+                    drawLine(arrowInk, tip, androidx.compose.ui.geometry.Offset(size.width / 2f, half), w, cap)
+                    drawLine(arrowInk, tip, androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - half), w, cap)
+                }
+            }
+        }
+        androidx.compose.foundation.text.BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(if (typing) MaterialTheme.colorScheme.primary else ink),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 4.dp, bottom = if (typing) 0.dp else 4.dp)
+                .height(height)
+                .onFocusChanged { onFocus(it.isFocused) },
+            decorationBox = { inner ->
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(if (typing) CircleShape else MaterialTheme.shapes.small)
+                        .background(if (typing) Color(0xFF363636) else Color.White),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (typing) {
+                        Spacer(Modifier.width(14.dp))
+                    } else {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = null, tint = ink) }
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                "What do you want to listen to?",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (typing) null else FontWeight.SemiBold,
+                                color = if (typing) Color(0xFFB3B3B3) else Color(0xFF535353),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        inner()
+                    }
+                    when {
+                        searching -> CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(if (typing) 16.dp else 20.dp), strokeWidth = 2.dp, color = ink)
+                        query.isNotEmpty() -> Box(
+                            Modifier.size(if (typing) 32.dp else 48.dp).clip(CircleShape).clickable { onQuery("") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = ink, modifier = Modifier.size(if (typing) 20.dp else 24.dp)) }
+                        else -> Spacer(Modifier.width(12.dp))
+                    }
+                }
+            },
+        )
+    }
+}
+
 /** What you searched for before, newest first, each with a way to forget it. */
 @Composable
 private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onForget: (Recent) -> Unit) {
@@ -661,11 +782,31 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
         Empty("Find your music", "Search for songs, albums or artists.")
         return
     }
+    val app = LocalFloe.current
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
+    // What's liked on the server, for the plus or the tick by albums and songs.
+    val liked by androidx.compose.runtime.produceState<Set<String>>(emptySet(), encore) {
+        if (encore) value = runCatching { app.api?.starred() }.getOrNull()?.let { s -> (s.albums.map { it.id } + s.songs.map { it.id }).toSet() }.orEmpty()
+    }
+    val inPlaylists by app.inPlaylists.collectAsState()
+    LaunchedEffect(encore) { if (encore) app.loadInPlaylists() }
+    var savedIn by remember { mutableStateOf<Song?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
-        item(key = "h") { Text(if (LocalFloeStyle.current.layout.listHeader == "find") "Recents" else "Recent searches", style = shelfTitleStyle(), modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+        // Encore, measured against Spotify: "Recents" a size up, 21dp under the bar; rows 64dp apart.
+        item(key = "h") {
+            Text(
+                if (encore) "Recents" else "Recent searches",
+                style = if (encore) shelfTitleStyle().copy(fontSize = 23.sp, lineHeight = 30.sp) else shelfTitleStyle(),
+                modifier = Modifier.padding(start = 16.dp, top = if (encore) 13.dp else 16.dp, bottom = if (encore) 5.dp else 8.dp),
+            )
+        }
         items(recents, key = { it.key }) { q ->
             Row(
-                Modifier.fillMaxWidth().clickable { onPick(q) }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).animateItem(),
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(q) }
+                    .padding(start = 16.dp, end = if (encore) 0.dp else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp)
+                    .animateItem(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (q.kind == Recent.TEXT) {
@@ -677,15 +818,62 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                     // Artists round, albums and songs square, as on Spotify.
                     Cover(q.cover, 48.dp, shape = if (q.kind == Recent.ARTIST) CircleShape else MaterialTheme.shapes.small)
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(q.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            q.title,
+                            style = if (encore) MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp) else MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (encore && q.kind == Recent.ARTIST) {
+                            Spacer(Modifier.width(6.dp))
+                            com.floe.app.ui.components.VerifiedBadge()
+                        }
+                    }
                     if (q.subtitle.isNotEmpty()) Text(q.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = { onForget(q) }) { Icon(Icons.Rounded.Close, contentDescription = "Forget \"${q.title}\"") }
+                if (encore && (q.kind == Recent.ALBUM || q.kind == Recent.SONG)) {
+                    // As on Spotify: a plus to save it, or the green tick once it's saved.
+                    val isSong = q.kind == Recent.SONG
+                    val starredNow = com.floe.app.ui.components.starred(q.id, q.id in liked)
+                    val saved = starredNow || (isSong && inPlaylists?.get(q.id).isNullOrEmpty() == false)
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable {
+                            when {
+                                isSong && saved -> savedIn = q.song
+                                else -> app.setStarred(q.id, if (isSong) com.floe.app.api.StarKind.SONG else com.floe.app.api.StarKind.ALBUM, !saved)
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.floe.app.ui.components.PlusCheck(
+                            saved,
+                            size = 15.dp,
+                            contentDescription = if (saved) "Saved: ${q.title}" else "Save ${q.title}",
+                            ring = Color(0xFFB3B3B3),
+                        )
+                    }
+                }
+                if (encore) {
+                    // Spotify's cross: thin and grey.
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { onForget(q) }.semantics { contentDescription = "Forget \"${q.title}\"" }, contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.size(13.dp)) {
+                            val w = 1.5.dp.toPx()
+                            val grey = Color(0xFFB3B3B3)
+                            drawLine(grey, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height), w)
+                            drawLine(grey, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), w)
+                        }
+                    }
+                } else {
+                    IconButton(onClick = { onForget(q) }) { Icon(Icons.Rounded.Close, contentDescription = "Forget \"${q.title}\"") }
+                }
             }
         }
     }
+    savedIn?.let { song -> com.floe.app.ui.components.AddToPlaylistDialog(listOf(song), onDone = { savedIn = null }) }
 }
 
 /** Plays a song from the search results, keeping it in your recent searches. */

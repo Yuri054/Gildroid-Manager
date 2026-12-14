@@ -280,6 +280,8 @@ fun LibraryRow(
     press: Modifier? = null,
     /** Kept at the top of Your Library: a pin before the line under the name. */
     pinned: Boolean = false,
+    /** An artist: on Encore, the verified badge after the name, as on Spotify. */
+    verified: Boolean = false,
     cover: @Composable () -> Unit,
 ) {
     val card = LocalFloeStyle.current.layout.cardRows
@@ -311,7 +313,13 @@ fun LibraryRow(
         Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
         Column(Modifier.weight(1f)) {
             // What's playing came from here: its name in the accent.
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (verified && encore) {
+                    Spacer(Modifier.width(6.dp))
+                    VerifiedBadge()
+                }
+            }
             if (encore) Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (pinned) PinMark()
