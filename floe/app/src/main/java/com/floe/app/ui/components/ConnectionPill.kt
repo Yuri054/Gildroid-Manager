@@ -61,7 +61,7 @@ fun ConnectionPill() {
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(
             visible = showing != null,
-            enter = slideInVertically(spring(dampingRatio = 0.6f, stiffness = 500f, visibilityThreshold = IntOffset.VisibilityThreshold)) { -it * 2 } + fadeIn(tween(150)),
+            enter = slideInVertically(spring<IntOffset>(dampingRatio = 0.6f, stiffness = 500f)) { -it * 2 } + fadeIn(tween(150)),
             exit = slideOutVertically(tween(250)) { -it * 2 } + fadeOut(tween(250)),
         ) {
             val off = said
