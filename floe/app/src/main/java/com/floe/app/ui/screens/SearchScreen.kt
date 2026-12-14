@@ -37,6 +37,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -186,8 +194,49 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        AnimatedVisibility(!typing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { TabHeader("Search") }
+    // Spotify's Search: the title row scrolls away with the genres and the field stays at the top.
+    // It only comes back once the genres are back at their top, never as you start scrolling down.
+    val titleShift = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val titleHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(typing) { titleShift.floatValue = 0f }
+    val collapse = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (available.y >= 0f) return androidx.compose.ui.geometry.Offset.Zero
+                val before = titleShift.floatValue
+                titleShift.floatValue = (before + available.y).coerceAtLeast(-titleHeight.intValue.toFloat())
+                return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
+            }
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (available.y <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+                val before = titleShift.floatValue
+                titleShift.floatValue = (before + available.y).coerceAtMost(0f)
+                return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
+            }
+        }
+    }
+    Column(modifier.fillMaxSize().then(if (light) Modifier.nestedScroll(collapse) else Modifier)) {
+        if (light) {
+            // The status bar's strip stays put, so the title slides up under it.
+            AnimatedVisibility(!typing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column {
+                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                    Box(
+                        Modifier
+                            .consumeWindowInsets(WindowInsets.statusBars)
+                            .clipToBounds()
+                            .layout { measurable, constraints ->
+                                val p = measurable.measure(constraints)
+                                titleHeight.intValue = p.height
+                                val shift = titleShift.floatValue.roundToInt()
+                                layout(p.width, (p.height + shift).coerceAtLeast(0)) { p.place(0, shift) }
+                            },
+                    ) { TabHeader("Search") }
+                }
+            }
+        } else {
+            AnimatedVisibility(!typing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { TabHeader("Search") }
+        }
         if (light) {
             LightSearchField(
                 query = query,
