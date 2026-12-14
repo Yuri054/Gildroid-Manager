@@ -89,6 +89,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -215,9 +217,27 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (encore) Spacer(Modifier.height(11.dp))
+        // Spotify's header ends 11dp under the chips in a soft shadow, 4dp deep, that stays put
+        // as the list scrolls under it.
+        Column(
+            Modifier.weight(1f).then(
+                if (encore) Modifier.drawWithContent {
+                    drawContent()
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.5f),
+                            1f to Color.Transparent,
+                            endY = 4.dp.toPx(),
+                        ),
+                        size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()),
+                    )
+                } else Modifier,
+            ),
+        ) {
         if (encore) Row(
             // Measured against Spotify: further below the chips, nearer the list, with thin icons.
-            Modifier.fillMaxWidth().padding(top = 22.dp, start = 12.dp, end = 8.dp).height(32.dp),
+            Modifier.fillMaxWidth().padding(top = 11.dp, start = 12.dp, end = 8.dp).height(32.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -272,6 +292,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
             kind == Kind.HIDDEN -> HiddenAlbums(alphabetical, grid, q)
             else -> Everything(kind, sort, grid, q)
+        }
         }
     }
     if (creating) NewPlaylistDialog(onDone = { creating = false })
