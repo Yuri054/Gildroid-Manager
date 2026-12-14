@@ -53,14 +53,25 @@ fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: I
     var dragFraction by remember { mutableFloatStateOf(0f) }
     val total by remember { derivedStateOf { state.layoutInfo.totalItemsCount } }
     if (total < minItems) return
-    // How far down the list is, from the first item showing and how much of it has gone.
+    // How far down the list is, in pixels, so the bar glides with the page: every item's height
+    // as it was last seen (the header is far taller than a song), the rest taken as the average.
+    val heights = remember { HashMap<Int, Int>() }
     val fraction by remember {
         derivedStateOf {
             val info = state.layoutInfo
-            val first = info.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
-            val within = if (first.size > 0) state.firstVisibleItemScrollOffset.toFloat() / first.size else 0f
-            val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(1)
-            if (!state.canScrollForward) 1f else ((first.index + within) / last).coerceIn(0f, 1f)
+            val visible = info.visibleItemsInfo
+            val first = visible.firstOrNull() ?: return@derivedStateOf 0f
+            visible.forEach { heights[it.index] = it.size }
+            if (!state.canScrollForward) return@derivedStateOf 1f
+            val average = heights.filterKeys { it > 0 }.values.average().takeIf { !it.isNaN() } ?: 1.0
+            fun height(i: Int) = heights[i]?.toDouble() ?: average
+            var above = 0.0
+            for (i in 0 until first.index) above += height(i)
+            var all = 0.0
+            for (i in 0 until info.totalItemsCount) all += height(i)
+            val scrolled = above + state.firstVisibleItemScrollOffset
+            val range = all - (info.viewportEndOffset - info.viewportStartOffset)
+            if (range <= 0) 0f else (scrolled / range).toFloat().coerceIn(0f, 1f)
         }
     }
     var shown by remember { mutableStateOf(false) }
@@ -96,12 +107,16 @@ fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: I
                     ) { change, dy ->
                         change.consume()
                         dragFraction = (dragFraction + dy / track).coerceIn(0f, 1f)
+                        // The same reckoning backwards: the pixel the bar stands for, then the item there.
                         val info = state.layoutInfo
-                        val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(0)
-                        val exact = dragFraction * last
-                        val index = exact.toInt().coerceIn(0, (info.totalItemsCount - 1).coerceAtLeast(0))
-                        val size = info.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
-                        scope.launch { state.scrollToItem(index, ((exact - index) * size).roundToInt()) }
+                        val average = heights.filterKeys { it > 0 }.values.average().takeIf { !it.isNaN() } ?: 1.0
+                        fun height(i: Int) = heights[i]?.toDouble() ?: average
+                        var all = 0.0
+                        for (i in 0 until info.totalItemsCount) all += height(i)
+                        var want = dragFraction * (all - (info.viewportEndOffset - info.viewportStartOffset)).coerceAtLeast(0.0)
+                        var index = 0
+                        while (index < info.totalItemsCount - 1 && want >= height(index)) { want -= height(index); index++ }
+                        scope.launch { state.scrollToItem(index, want.roundToInt()) }
                     }
                 }
                 .clearAndSetSemantics { },
