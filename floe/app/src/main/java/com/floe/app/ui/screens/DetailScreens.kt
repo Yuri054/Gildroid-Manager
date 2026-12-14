@@ -1561,9 +1561,6 @@ fun StarredSongsScreen() {
         ScrollPage(
             "Liked songs",
             barWash = LIKED_WASH,
-            // Spotify opens Liked songs with no bar at all, only the round back button: it fills
-            // in once the name passes under it, not while the count is still well below.
-            barFadeFrom = 50.dp,
             pinnedKey = "tools".takeIf { find },
             pinned = tools.takeIf { find },
         ) {
@@ -1781,14 +1778,15 @@ private fun LikedHeader(details: String, query: String, onQuery: (String) -> Uni
                 )
             }
             .statusBarsPadding()
-            .padding(top = 65.dp, start = 16.dp, end = 16.dp),
+            .padding(top = 57.dp, start = 16.dp, end = 16.dp),
     ) {
-        // Measured against Spotify: pulled down, a 35dp field 72dp under the status bar, the name 71dp below it.
+        // Measured against Spotify: pulled down, a 35dp field 72dp under the status bar, the name
+        // 71dp below it; opened, the name 57dp under the status bar (8dp higher than it was).
         Box(
             Modifier
                 .onSizeChanged { findHeight = it.height }
                 .graphicsLayer { alpha = if (findHeight == 0) 1f else (1f - scrolled() / (findHeight * 0.7f)).coerceIn(0f, 1f) }
-                .padding(top = 7.dp, bottom = 71.dp),
+                .padding(top = 15.dp, bottom = 63.dp),
         ) { FindField(query, onQuery, "Find in playlist") }
         Text("Liked songs", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 32.sp), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(details, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
