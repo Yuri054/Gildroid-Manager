@@ -117,6 +117,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -201,6 +202,26 @@ private class DockedPlay {
 
 private val LocalDockedPlay = compositionLocalOf<DockedPlay?> { null }
 private val LocalPageScroll = compositionLocalOf<LazyListState?> { null }
+
+/**
+ * Spotify never leaves its find field half shown: let go with less than half of it out and it
+ * tucks away, more and it comes all the way down, in about 200ms (measured). Further down the
+ * page stays where you leave it.
+ */
+@Composable
+private fun SnapFind(scroll: LazyListState, findHeight: Int) {
+    LaunchedEffect(scroll, findHeight) {
+        if (findHeight <= 0) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (moving || scroll.firstVisibleItemIndex != 0) return@collect
+            val at = scroll.firstVisibleItemScrollOffset
+            if (at in 1 until findHeight) {
+                val to = if (at < findHeight / 2) 0 else findHeight
+                scroll.animateScrollBy((to - at).toFloat(), androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+        }
+    }
+}
 
 /**
  * A page that moves as it scrolls: the cover stays under the bar, shrinking and fading, the bar
@@ -373,6 +394,7 @@ private fun CollectionHeader(
         LaunchedEffect(findHeight) {
             if (findHeight > 0 && scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0, findHeight)
         }
+        SnapFind(scroll, findHeight)
     }
     Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
         if (find != null) {
@@ -1732,6 +1754,7 @@ private fun LikedHeader(details: String, query: String, onQuery: (String) -> Uni
         LaunchedEffect(findHeight) {
             if (findHeight > 0 && scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0, findHeight)
         }
+        SnapFind(scroll, findHeight)
     }
     Column(
         Modifier
