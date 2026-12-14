@@ -84,7 +84,6 @@ import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
@@ -942,11 +941,8 @@ fun ArtistScreen(id: String) {
                         )
                         // Encore, as on Spotify: a seal with a tick under the name.
                         if (find) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                                // White behind the seal, so its tick (a cut-out) shows white.
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
-                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            }
+                            // The same pale mint badge as beside artists in search.
+                            com.floe.app.ui.components.VerifiedBadge(size = 18.dp)
                             Spacer(Modifier.width(6.dp))
                             Text("Verified by Floe", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
