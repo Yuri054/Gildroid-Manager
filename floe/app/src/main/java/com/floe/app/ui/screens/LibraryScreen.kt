@@ -318,12 +318,19 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
         Loaded(loader) { (lists, starred) ->
             val playlists = lists.playlists.filter { it.id !in lists.albums }
             val starredCount = starred?.songs?.size ?: 0
-            val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
+            val encore = LocalFloeStyle.current.layout.listHeader == "find"
+            val dot = if (encore) " • " else " · "
+            // Spotify names a playlist's owner rather than counting its songs: you by the name
+            // you chose, anyone else by their account's.
+            val chosenName by app.settings.displayName.collectAsState()
+            val me = app.settings.server.value?.user.orEmpty()
+            val myName = chosenName.ifEmpty { me }.ifEmpty { "You" }
+            fun ownerOf(owner: String) = if (owner.isEmpty() || owner == me) myName else owner
             val all = buildList {
                 // Liked songs sorts as the newest thing, so it stays near the top even unpinned.
-                add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist$dot${plural(starredCount, "song")}", null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
+                add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist$dot" + if (encore) myName else plural(starredCount, "song"), null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
                 playlists.forEach { p ->
-                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot${plural(p.songCount, "song")}", p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
+                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot" + if (encore) ownerOf(p.owner) else plural(p.songCount, "song"), p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
                 }
                 // What you've just taken out of your library goes at once.
                 starred?.albums?.filter { stars[it.id] != false }?.forEach { a ->
@@ -555,7 +562,14 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
             }
             // "Recents" puts the artists you've starred first, latest first.
             val shown = artists.filter { found(query, it.name) }
-            val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
+            val encore = LocalFloeStyle.current.layout.listHeader == "find"
+            val dot = if (encore) " • " else " · "
+            // Spotify names a playlist's owner rather than counting its songs: you by the name
+            // you chose, anyone else by their account's.
+            val chosenName by app.settings.displayName.collectAsState()
+            val me = app.settings.server.value?.user.orEmpty()
+            val myName = chosenName.ifEmpty { me }.ifEmpty { "You" }
+            fun ownerOf(owner: String) = if (owner.isEmpty() || owner == me) myName else owner
             val sorted = if (alphabetical) shown.sortedBy { it.name.lowercase() }
             else shown.sortedWith(compareByDescending<Artist> { it.starredAt }.thenBy { it.name.lowercase() })
             var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
