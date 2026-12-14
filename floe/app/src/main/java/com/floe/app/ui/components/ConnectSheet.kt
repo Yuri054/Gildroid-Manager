@@ -2,6 +2,7 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.material.icons.outlined.Headphones
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -179,12 +180,20 @@ private fun DeviceRow(icon: ImageVector, name: String, busy: Boolean, onClick: (
 
 /** The button that opens [ConnectSheet]: Floe's devices glyph, in the accent when it's playing elsewhere. */
 @Composable
-fun ConnectButton(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp) {
+fun ConnectButton(
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+    /** As on Spotify's mini player: playing elsewhere, that device's own icon (headphones, a car…). */
+    showDevice: Boolean = false,
+) {
     val app = LocalFloe.current
     val output = com.floe.app.player.rememberOutputDevice()
     androidx.compose.material3.IconButton(onClick = { app.showConnect() }, modifier = modifier) {
         Icon(
-            FloeIcons.Devices,
+            if (showDevice && !output.isPhone) {
+                if (output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES) androidx.compose.material.icons.Icons.Outlined.Headphones
+                else com.floe.app.ui.screens.outputIcon(output)
+            } else FloeIcons.Devices,
             contentDescription = "Connect to a device",
             tint = if (output.isPhone) androidx.compose.material3.LocalContentColor.current else MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(size),

@@ -51,6 +51,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.Bluetooth
 import com.floe.app.api.StarKind
 import com.floe.app.player.PlayerConnection
 import kotlinx.coroutines.delay
@@ -143,14 +147,35 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     Modifier
                         .fillMaxWidth()
                         .offset { IntOffset((drag * 0.5f).roundToInt(), 0) }
-                        .padding(start = if (deep) 6.dp else 8.dp, end = 2.dp, top = if (deep) 6.dp else 8.dp, bottom = if (deep) 4.dp else 6.dp),
+                        // Encore, measured against Spotify: the cover 8dp in on a 56dp card, the
+                        // buttons' last centre 28dp from its edge, the progress line on its foot.
+                        .padding(start = 8.dp, end = if (deep) 8.dp else 2.dp, top = 8.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Cover(song.coverArt, if (deep) 40.dp else 42.dp, shape = RoundedCornerShape(if (deep) 4.dp else 6.dp))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(if (deep) 12.dp else 10.dp))
                     val output = com.floe.app.player.rememberOutputDevice()
                     Column(Modifier.weight(1f)) {
-                        if (output.isPhone || state.error != null) {
+                        if (deep && state.error == null) {
+                            // As on Spotify: the song and artist on one line that scrolls when it's
+                            // too long, fading at its ends; where it plays under it, smaller.
+                            FadingMarquee(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(song.title) }
+                                    if (!output.isPhone) withStyle(androidx.compose.ui.text.SpanStyle(color = content.copy(alpha = 0.75f))) { append(" • " + song.artist) }
+                                },
+                                MaterialTheme.typography.bodyMedium,
+                            )
+                            if (output.isPhone) Text(song.artist, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            else Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (output.bluetooth) Icons.Rounded.Bluetooth else com.floe.app.ui.screens.outputIcon(output),
+                                    contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(output.name, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else if (output.isPhone || state.error != null) {
                             Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (deep) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 state.error ?: song.artist,
@@ -180,7 +205,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     // Deep (Encore) buttons are 40dp, so the bar is Spotify's height: 53dp to Floe's 59.
                     val buttonSize = if (deep) Modifier.size(40.dp) else Modifier
                     // Where it plays (Floe Connect), as on Spotify's.
-                    ConnectButton(buttonSize, size = 24.dp)
+                    ConnectButton(buttonSize, size = 24.dp, showDevice = deep)
                     IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = buttonSize) {
                         // With the scrolling player, the plus that becomes a tick, as on its like button.
                         if (check) PlusCheck(
@@ -215,7 +240,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     }
                 }
                 // The song's progress, as a thin line along the bottom.
-                Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(content.copy(alpha = if (deep) 0.25f else 0.2f))) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = if (plain) 20.dp else 8.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(content.copy(alpha = if (deep) 0.11f else 0.2f))) {
                     ProgressFill(
                         app.player,
                         when {
@@ -225,8 +250,63 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                         },
                     )
                 }
-                Spacer(Modifier.height(2.dp))
+                if (!deep) Spacer(Modifier.height(2.dp))
             }
+        }
+    }
+}
+
+/**
+ * One line that scrolls when it's too long for its room, as Spotify's mini player does: it waits,
+ * glides along at 30dp a second until it comes round again, and waits again. Its right end fades
+ * while there's more to come, and its left end too while it's on the move.
+ */
+@Composable
+private fun FadingMarquee(text: androidx.compose.ui.text.AnnotatedString, style: androidx.compose.ui.text.TextStyle) {
+    val density = LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val colour = LocalContentColor.current
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = constraints.maxWidth
+        val styled = style.merge(androidx.compose.ui.text.TextStyle(color = colour))
+        val layout = remember(text, styled) { measurer.measure(text, styled, maxLines = 1, softWrap = false) }
+        if (layout.size.width <= room) {
+            Text(text, style = styled, maxLines = 1)
+            return@BoxWithConstraints
+        }
+        val gap = with(density) { 40.dp.toPx() }
+        val fade = with(density) { 12.dp.toPx() }
+        val loop = layout.size.width + gap
+        val offset = remember(text) { androidx.compose.animation.core.Animatable(0f) }
+        androidx.compose.runtime.LaunchedEffect(text, loop) {
+            val speed = with(density) { 30.dp.toPx() }
+            while (true) {
+                kotlinx.coroutines.delay(2500)
+                offset.animateTo(loop, androidx.compose.animation.core.tween((loop / speed * 1000).toInt(), easing = androidx.compose.animation.core.LinearEasing))
+                offset.snapTo(0f)
+            }
+        }
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(with(density) { layout.size.height.toDp() })
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
+        ) {
+            val at = offset.value
+            drawText(layout, topLeft = androidx.compose.ui.geometry.Offset(-at, 0f))
+            drawText(layout, topLeft = androidx.compose.ui.geometry.Offset(-at + loop, 0f))
+            val left = (minOf(at, loop - at) / fade).coerceIn(0f, 1f)
+            if (left > 0f) drawRect(
+                Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - left), 1f to Color.Black, startX = 0f, endX = fade),
+                size = androidx.compose.ui.geometry.Size(fade, size.height),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width),
+                topLeft = androidx.compose.ui.geometry.Offset(size.width - fade, 0f),
+                size = androidx.compose.ui.geometry.Size(fade, size.height),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
         }
     }
 }

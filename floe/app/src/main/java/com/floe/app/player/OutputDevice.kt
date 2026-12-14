@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 
 /** Where the music is coming out: the phone itself, headphones, a car, or another speaker. */
-data class OutputDevice(val kind: Kind, val name: String) {
+data class OutputDevice(val kind: Kind, val name: String, val bluetooth: Boolean = false) {
     enum class Kind { PHONE, HEADPHONES, CAR, SPEAKER }
 
     val isPhone get() = kind == Kind.PHONE
@@ -78,10 +78,12 @@ data class OutputDevice(val kind: Kind, val name: String) {
                 AudioDeviceInfo.TYPE_USB_HEADSET -> OutputDevice(Kind.HEADPHONES, name.ifEmpty { "USB headphones" })
                 AudioDeviceInfo.TYPE_BUS -> OutputDevice(Kind.CAR, name.ifEmpty { "Car" })
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 /* BLE headset */ -> when {
-                    looksLikeCar(name) -> OutputDevice(Kind.CAR, name)
-                    else -> OutputDevice(Kind.HEADPHONES, name.ifEmpty { "Bluetooth" })
+                    looksLikeCar(name) -> OutputDevice(Kind.CAR, name, bluetooth = true)
+                    else -> OutputDevice(Kind.HEADPHONES, name.ifEmpty { "Bluetooth" }, bluetooth = true)
                 }
-                27 /* BLE speaker */, AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_DOCK ->
+                27 /* BLE speaker */ ->
+                    OutputDevice(if (looksLikeCar(name)) Kind.CAR else Kind.SPEAKER, name.ifEmpty { "Speaker" }, bluetooth = true)
+                AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_DOCK ->
                     if (looksLikeCar(name)) OutputDevice(Kind.CAR, name) else OutputDevice(Kind.SPEAKER, name.ifEmpty { "Speaker" })
                 AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_AUX_LINE, AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_LINE_DIGITAL ->
                     if (looksLikeCar(name)) OutputDevice(Kind.CAR, name) else OutputDevice(Kind.SPEAKER, name.ifEmpty { "Speaker" })
