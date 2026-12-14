@@ -14,7 +14,12 @@ import java.text.Normalizer
  * play) goes to the server it came from. A server that can't be reached is left out, unless
  * none can be: then its problem is shown as before.
  */
-class MergedSubsonic(home: Subsonic, private val ranked: List<Pair<String, Subsonic>>) : Subsonic(home.server, null) {
+class MergedSubsonic(
+    home: Subsonic,
+    private val ranked: List<Pair<String, Subsonic>>,
+    /** The other servers whose playlists are shown; the one you signed in to always is. */
+    private val playlistKeys: Set<String> = emptySet(),
+) : Subsonic(home.server, null) {
     private val byKey = ranked.toMap()
 
     private fun api(id: String): Pair<String, Subsonic> {
@@ -38,8 +43,11 @@ class MergedSubsonic(home: Subsonic, private val ranked: List<Pair<String, Subso
     // ---- Asking every server ----
 
     /** [block] on every server at once; what came back, in rank order. Throws only if every server failed. */
-    private suspend fun <T> each(block: suspend (String, Subsonic) -> T): List<Pair<String, T>> = coroutineScope {
-        val results = ranked.map { (k, a) -> async { k to runCatching { block(k, a) } } }.awaitAll()
+    private suspend fun <T> each(
+        among: List<Pair<String, Subsonic>> = ranked,
+        block: suspend (String, Subsonic) -> T,
+    ): List<Pair<String, T>> = coroutineScope {
+        val results = among.map { (k, a) -> async { k to runCatching { block(k, a) } } }.awaitAll()
         val ok = results.mapNotNull { (k, r) -> r.getOrNull()?.let { k to it } }
         if (ok.isEmpty()) results.firstOrNull()?.second?.exceptionOrNull()?.let { throw it }
         ok
@@ -88,7 +96,8 @@ class MergedSubsonic(home: Subsonic, private val ranked: List<Pair<String, Subso
     override suspend fun artists(): List<Artist> =
         Dedup.artists(each { k, a -> a.artists().map { it.tag(k) } }.map { it.second }).sortedBy { Dedup.sortName(it.name) }
 
-    override suspend fun playlists(): List<Playlist> = each { k, a -> a.playlists().map { it.tag(k) } }.flatMap { it.second }
+    override suspend fun playlists(): List<Playlist> =
+        each(ranked.filter { (k, _) -> k.isEmpty() || k in playlistKeys }) { k, a -> a.playlists().map { it.tag(k) } }.flatMap { it.second }
 
     override suspend fun search(query: String, artists: Int, albums: Int, songs: Int): SearchResults {
         val found = each { k, a ->

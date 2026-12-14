@@ -60,7 +60,9 @@ class FloeApp : Application(), ImageLoaderFactory {
             val byKey = mapOf("" to homeApi) + others.associate { o ->
                 o.key to Subsonic(o.server, com.floe.app.api.ResponseCache(File(filesDir, "responses-${o.key}")))
             }
-            com.floe.app.api.MergedSubsonic(homeApi, ranks.mapNotNull { r -> val k = if (r == com.floe.app.data.HOME) "" else r; byKey[k]?.let { k to it } })
+            com.floe.app.api.MergedSubsonic(homeApi, ranks.mapNotNull { r -> val k = if (r == com.floe.app.data.HOME) "" else r; byKey[k]?.let { k to it } },
+                playlistKeys = others.filter { it.playlists }.mapTo(HashSet()) { it.key },
+            )
         }
         api.onPlaylistsChanged = { loadInPlaylists(force = true) }
         cachedApi = api

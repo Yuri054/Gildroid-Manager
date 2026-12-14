@@ -72,8 +72,11 @@ class Settings(context: Context) {
         }
     }
 
-    /** Another server to play music from, beside the one you signed in to. [key] marks its ids. */
-    data class LinkedServer(val key: String, val name: String, val server: Server)
+    /**
+     * Another server to play music from, beside the one you signed in to. [key] marks its ids.
+     * Its playlists show in Floe only if [playlists] is on.
+     */
+    data class LinkedServer(val key: String, val name: String, val server: Server, val playlists: Boolean = false)
 
     private val _others = MutableStateFlow(readOthers())
     /** Your other servers (see [com.floe.app.api.ServerLinks]). */
@@ -95,6 +98,7 @@ class Settings(context: Context) {
             LinkedServer(
                 o.getString("key"), o.optString("name"),
                 Server(o.getString("url"), o.getString("user"), o.optString("salt"), o.optString("token"), o.optString("hex").ifEmpty { null }),
+                playlists = o.optBoolean("playlists", false),
             )
         }
     }.getOrDefault(emptyList())
@@ -105,7 +109,8 @@ class Settings(context: Context) {
             array.put(
                 org.json.JSONObject()
                     .put("key", l.key).put("name", l.name).put("url", l.server.url).put("user", l.server.user)
-                    .put("salt", l.server.salt).put("token", l.server.token).put("hex", l.server.hexPassword.orEmpty()),
+                    .put("salt", l.server.salt).put("token", l.server.token).put("hex", l.server.hexPassword.orEmpty())
+                    .put("playlists", l.playlists),
             )
         }
         prefs.edit().putString("other_servers", array.toString()).apply()
@@ -139,6 +144,9 @@ class Settings(context: Context) {
     }
 
     fun removeServer(key: String) = saveOthers(_others.value.filter { it.key != key })
+
+    /** Whether the playlists on server [key] show in Floe. */
+    fun setServerPlaylists(key: String, on: Boolean) = saveOthers(_others.value.map { if (it.key == key) it.copy(playlists = on) else it })
 
     fun renameServer(key: String, name: String) = saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
 

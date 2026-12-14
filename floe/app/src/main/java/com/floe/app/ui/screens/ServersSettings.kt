@@ -24,6 +24,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -108,6 +109,19 @@ fun ColumnScope.ServersSettings() {
                 }
             },
         )
+        if (other != null) {
+            ListItem(
+                headlineContent = { Text("Show its playlists") },
+                supportingContent = { Text("Off: only the playlists on your signed-in server show in Floe") },
+                trailingContent = {
+                    Switch(checked = other.playlists, onCheckedChange = { on ->
+                        settings.setServerPlaylists(key, on)
+                        app.loadInPlaylists(force = true)
+                    })
+                },
+                modifier = Modifier.padding(start = 48.dp),
+            )
+        }
     }
     ListItem(
         leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },

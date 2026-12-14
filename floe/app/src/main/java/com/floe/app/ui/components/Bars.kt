@@ -185,8 +185,11 @@ fun AlbumGrid(
 ) {
     val app = LocalFloe.current
     val scope = rememberCoroutineScope()
-    val albums = remember(type, genre) { mutableStateListOf<Album>() }
-    var done by remember(type, genre) { mutableStateOf(false) }
+    // What was loaded last time, so coming back from an album shows the same list at the same place.
+    val keptKey = "$type|$genre"
+    val kept = remember(type, genre) { KeptAlbums.get(keptKey, app.api) }
+    val albums = remember(type, genre) { mutableStateListOf<Album>().apply { kept?.let { addAll(it.albums) } } }
+    var done by remember(type, genre) { mutableStateOf(kept?.done ?: false) }
     var loading by remember(type, genre) { mutableStateOf(false) }
     var problem by remember(type, genre) { mutableStateOf<String?>(null) }
     val page = 100
@@ -202,6 +205,7 @@ fun AlbumGrid(
                     albums += got.filter { it.id !in seen }
                     // Random albums would repeat forever; one page is plenty.
                     if (got.size < page || type == AlbumList.RANDOM) done = true
+                    if (type != AlbumList.RANDOM) KeptAlbums.put(keptKey, api, albums.toList(), done)
                 }
                 .onFailure { problem = it.message ?: "Couldn't load the albums." }
             loading = false
@@ -256,5 +260,30 @@ fun AlbumGrid(
                     if (type == AlbumList.STARRED) " liked." else if (type == AlbumList.RECENT || type == AlbumList.FREQUENT) " played." else ".")
             }
         }
+    }
+}
+
+/**
+ * The album lists loaded lately, by list and server, so a list you come back to (after opening an
+ * album, say) is there at once and keeps its scroll position. Kept for a while, then loaded afresh.
+ */
+private object KeptAlbums {
+    private class Kept(val api: Any, val albums: List<Album>, val done: Boolean, val at: Long)
+    private val kept = HashMap<String, Kept>()
+    private const val FOR_MS = 30 * 60 * 1000L
+
+    class Loaded(val albums: List<Album>, val done: Boolean)
+
+    fun get(key: String, api: Any?): Loaded? {
+        val k = kept[key] ?: return null
+        if (api == null || k.api !== api || System.currentTimeMillis() - k.at > FOR_MS) {
+            kept.remove(key)
+            return null
+        }
+        return Loaded(k.albums, k.done)
+    }
+
+    fun put(key: String, api: Any, albums: List<Album>, done: Boolean) {
+        kept[key] = Kept(api, albums, done, System.currentTimeMillis())
     }
 }

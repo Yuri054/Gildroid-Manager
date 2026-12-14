@@ -2,6 +2,9 @@ package com.floe.app
 
 import com.floe.app.api.Album
 import com.floe.app.api.Dedup
+import com.floe.app.api.MergedSubsonic
+import com.floe.app.api.Playlist
+import com.floe.app.api.Subsonic
 import com.floe.app.api.Server
 import com.floe.app.api.ServerLinks
 import com.floe.app.api.Song
@@ -10,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 class MultiServerTest {
     private val other = Server("https://two.example.com", "me", "salt", "token")
@@ -59,5 +63,18 @@ class MultiServerTest {
         val b = listOf("b1", "a2", "b2")
         val kept = Dedup.firstWins(listOf(a, b)) { it }
         assertEquals(listOf("a1", "b1", "a2", "a3", "b2"), Dedup.interleave(listOf(a, b), kept))
+    }
+
+    private class Lists(server: Server, val names: List<String>) : Subsonic(server) {
+        override suspend fun playlists() = names.map { Playlist(it, it) }
+    }
+
+    @Test fun otherServersPlaylistsShowOnlyWhenTurnedOn() = runBlocking {
+        val home = Lists(Server("https://one.example.com", "me", "s", "t"), listOf("mine"))
+        val bandcamp = Lists(other, listOf("Mix 1"))
+        val off = MergedSubsonic(home, listOf("" to home, "sb" to bandcamp))
+        assertEquals(listOf("mine"), off.playlists().map { it.name })
+        val on = MergedSubsonic(home, listOf("" to home, "sb" to bandcamp), playlistKeys = setOf("sb"))
+        assertEquals(listOf("mine", "Mix 1"), on.playlists().map { it.name })
     }
 }
