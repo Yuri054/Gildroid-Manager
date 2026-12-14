@@ -77,4 +77,25 @@ class MultiServerTest {
         val on = MergedSubsonic(home, listOf("" to home, "sb" to bandcamp), playlistKeys = setOf("sb"))
         assertEquals(listOf("mine", "Mix 1"), on.playlists().map { it.name })
     }
+
+    private class Library(server: Server, val all: List<Song>) : Subsonic(server) {
+        override suspend fun searchSongs(query: String, count: Int, offset: Int) = all.drop(offset).take(count)
+    }
+
+    @Test fun pagingThroughTwoServersMissesNothing() = runBlocking {
+        // 1,000 songs on one, 400 on the other, 150 of them on both.
+        val home = Library(Server("https://one.example.com", "me", "s", "t"), (0 until 1000).map { Song("h$it", "Song $it", artist = "A") })
+        val two = Library(other, (850 until 1250).map { Song("t$it", "Song $it", artist = "A") })
+        val merged = MergedSubsonic(home, listOf("" to home, "sb" to two))
+        val all = ArrayList<Song>()
+        var offset = 0
+        while (true) {
+            val page = merged.searchSongs("", 500, offset)
+            all += page
+            if (page.size < 500) break
+            offset += page.size
+        }
+        assertEquals(1250, all.map { it.title }.distinct().size)
+        assertEquals(1250, all.size)
+    }
 }

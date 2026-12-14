@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.floe.app.api.AlbumList
 import com.floe.app.api.Song
 import com.floe.app.data.CollectionStats
 import com.floe.app.data.Counted
@@ -75,7 +76,15 @@ import kotlin.math.roundToInt
 
 /** Every song on the server, counted once a session (Count again counts afresh). */
 private object CollectionCache {
-    @Volatile var songs: List<Song>? = null
+    private class Kept(val api: Any, val songs: List<Song>, val at: Long)
+    @Volatile private var kept: Kept? = null
+
+    /** The songs counted lately on [api], if it was within the last few minutes. */
+    fun get(api: Any?): List<Song>? = kept?.takeIf { it.api === api && System.currentTimeMillis() - it.at < 10 * 60 * 1000L }?.songs
+
+    fun put(api: Any, songs: List<Song>) { kept = Kept(api, songs, System.currentTimeMillis()) }
+
+    fun clear() { kept = null }
 }
 
 /**
@@ -85,7 +94,7 @@ private object CollectionCache {
 @Composable
 fun CollectionScreen() {
     val app = LocalFloe.current
-    var songs by remember { mutableStateOf(CollectionCache.songs) }
+    var songs by remember { mutableStateOf(CollectionCache.get(app.api)) }
     var counted by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf<String?>(null) }
     var round by remember { mutableIntStateOf(0) }
@@ -104,8 +113,22 @@ fun CollectionScreen() {
                 if (page.size < 500) break
                 offset += page.size
             }
-            CollectionCache.songs = all
-            songs = all
+            // Some servers leave out when a song was added; its album's date stands in for it.
+            val dated = if (all.none { it.created.isEmpty() }) all else {
+                val albumAdded = HashMap<String, String>()
+                runCatching {
+                    var at = 0
+                    while (true) {
+                        val page = api.albumList(AlbumList.NEWEST, 500, at)
+                        page.forEach { a -> if (a.created.isNotEmpty()) albumAdded.putIfAbsent(a.id, a.created) }
+                        if (page.size < 500) break
+                        at += page.size
+                    }
+                }
+                all.map { s -> if (s.created.isEmpty()) s.albumId?.let(albumAdded::get)?.let { s.copy(created = it) } ?: s else s }
+            }
+            CollectionCache.put(api, dated)
+            songs = dated
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -114,7 +137,7 @@ fun CollectionScreen() {
     }
     Column(Modifier.fillMaxSize()) {
         BackBar("Your collection", actions = {
-            if (songs != null) IconButton(onClick = { CollectionCache.songs = null; songs = null; round++ }) {
+            if (songs != null) IconButton(onClick = { CollectionCache.clear(); songs = null; round++ }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Count again")
             }
         })

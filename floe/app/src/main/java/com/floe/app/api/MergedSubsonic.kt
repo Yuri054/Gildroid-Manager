@@ -68,15 +68,65 @@ class MergedSubsonic(
 
     // ---- Lists, from every server ----
 
+    // ---- Paging: each server keeps its own place ----
+
+    /**
+     * Where each server got to, by list and by how far into the merged list that was. A merged
+     * page holds fewer than the servers sent (the same music shows once), so the next page's
+     * offset can't be passed on as it is: each server goes on from where it stopped.
+     */
+    private class Cursor(val offsets: Map<String, Int>, val seen: Set<String>)
+    private val cursors = HashMap<String, Cursor>()
+
+    /**
+     * One page of a merged list: [fetch] on every server from its own place, then [merge], leaving
+     * out what an earlier page of the same list already had (by [key]). If that leaves less than
+     * [size] while a server still has more, the next pages are fetched too, so a short page still
+     * means the end.
+     */
+    private suspend fun <T> paged(
+        list: String,
+        offset: Int,
+        size: Int,
+        key: (T) -> String,
+        fetch: suspend (String, Subsonic, Int) -> List<T>,
+        merge: (List<List<T>>) -> List<T>,
+    ): List<T> {
+        val from = if (offset == 0) null else synchronized(cursors) { cursors["$list|$offset"] }
+        val offsets = HashMap(from?.offsets.orEmpty())
+        val seen = HashSet(from?.seen.orEmpty())
+        val page = ArrayList<T>()
+        while (true) {
+            val got = each { k, a ->
+                val at = offsets[k] ?: offset
+                at to fetch(k, a, at)
+            }
+            merge(got.map { it.second.second }).forEach { if (seen.add(key(it))) page += it }
+            got.forEach { (k, r) -> offsets[k] = r.first + r.second.size }
+            if (page.size >= size || got.none { it.second.second.size >= size }) break
+        }
+        synchronized(cursors) {
+            if (offset == 0) cursors.keys.removeAll { it.startsWith("$list|") }
+            cursors["$list|${offset + page.size}"] = Cursor(offsets, seen)
+        }
+        return page
+    }
+
     override suspend fun albumList(type: AlbumList, size: Int, offset: Int, genre: String?): List<Album> {
-        val lists = each { k, a -> a.albumList(type, size, offset, genre).map { it.tag(k) } }.map { it.second }
-        val albums = Dedup.albums(lists)
+        val sorted = type in setOf(AlbumList.BY_NAME, AlbumList.BY_ARTIST, AlbumList.NEWEST, AlbumList.STARRED)
+        val merge = { lists: List<List<Album>> -> Dedup.albums(lists).let { if (sorted) it else Dedup.interleave(lists, it) } }
+        val albums = if (type == AlbumList.RANDOM) {
+            // Random lists never run out, so there's no place to keep.
+            merge(each { k, a -> a.albumList(type, size, offset, genre).map { it.tag(k) } }.map { it.second })
+        } else {
+            paged("albums|$type|$genre", offset, size, Dedup::albumKey, { k, a, at -> a.albumList(type, size, at, genre).map { it.tag(k) } }, merge)
+        }
         return when (type) {
             AlbumList.BY_NAME -> albums.sortedBy { Dedup.sortName(it.name) }
             AlbumList.BY_ARTIST -> albums.sortedWith(compareBy({ Dedup.sortName(it.artist) }, { Dedup.sortName(it.name) }))
             AlbumList.NEWEST -> albums.sortedByDescending { it.created }
             AlbumList.STARRED -> albums.sortedByDescending { it.starredAt }
-            else -> Dedup.interleave(lists, albums)
+            else -> albums
         }
     }
 
@@ -120,10 +170,10 @@ class MergedSubsonic(
         return Starred(Dedup.artists(all.map { it.artists }), Dedup.albums(all.map { it.albums }), Dedup.songs(all.map { it.songs }))
     }
 
-    override suspend fun searchSongs(query: String, count: Int, offset: Int): List<Song> {
-        val lists = each { k, a -> a.searchSongs(query, count, offset).map { it.tag(k) } }.map { it.second }
-        return Dedup.interleave(lists, Dedup.songs(lists))
-    }
+    override suspend fun searchSongs(query: String, count: Int, offset: Int): List<Song> =
+        paged("songs|$query", offset, count, Dedup::songKey, { k, a, at -> a.searchSongs(query, count, at).map { it.tag(k) } }) { lists ->
+            Dedup.interleave(lists, Dedup.songs(lists))
+        }
 
     override suspend fun randomSongs(size: Int): List<Song> =
         Dedup.songs(each { k, a -> a.randomSongs(size).map { it.tag(k) } }.map { it.second }).shuffled().take(size)

@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -190,6 +191,8 @@ fun AlbumGrid(
     val kept = remember(type, genre) { KeptAlbums.get(keptKey, app.api) }
     val albums = remember(type, genre) { mutableStateListOf<Album>().apply { kept?.let { addAll(it.albums) } } }
     var done by remember(type, genre) { mutableStateOf(kept?.done ?: false) }
+    // How far into the server's list the pages have reached (repeats are left out of [albums]).
+    var reached by remember(type, genre) { mutableIntStateOf(kept?.reached ?: 0) }
     var loading by remember(type, genre) { mutableStateOf(false) }
     var problem by remember(type, genre) { mutableStateOf<String?>(null) }
     val page = 100
@@ -199,13 +202,14 @@ fun AlbumGrid(
         loading = true
         problem = null
         scope.launch {
-            runCatching { api.albumList(type, page, albums.size, genre) }
+            runCatching { api.albumList(type, page, reached, genre) }
                 .onSuccess { got ->
+                    reached += got.size
                     val seen = albums.mapTo(HashSet()) { it.id }
                     albums += got.filter { it.id !in seen }
                     // Random albums would repeat forever; one page is plenty.
                     if (got.size < page || type == AlbumList.RANDOM) done = true
-                    if (type != AlbumList.RANDOM) KeptAlbums.put(keptKey, api, albums.toList(), done)
+                    if (type != AlbumList.RANDOM) KeptAlbums.put(keptKey, api, albums.toList(), done, reached)
                 }
                 .onFailure { problem = it.message ?: "Couldn't load the albums." }
             loading = false
@@ -268,11 +272,11 @@ fun AlbumGrid(
  * album, say) is there at once and keeps its scroll position. Kept for a while, then loaded afresh.
  */
 private object KeptAlbums {
-    private class Kept(val api: Any, val albums: List<Album>, val done: Boolean, val at: Long)
+    private class Kept(val api: Any, val albums: List<Album>, val done: Boolean, val reached: Int, val at: Long)
     private val kept = HashMap<String, Kept>()
     private const val FOR_MS = 30 * 60 * 1000L
 
-    class Loaded(val albums: List<Album>, val done: Boolean)
+    class Loaded(val albums: List<Album>, val done: Boolean, val reached: Int)
 
     fun get(key: String, api: Any?): Loaded? {
         val k = kept[key] ?: return null
@@ -280,10 +284,10 @@ private object KeptAlbums {
             kept.remove(key)
             return null
         }
-        return Loaded(k.albums, k.done)
+        return Loaded(k.albums, k.done, k.reached)
     }
 
-    fun put(key: String, api: Any, albums: List<Album>, done: Boolean) {
-        kept[key] = Kept(api, albums, done, System.currentTimeMillis())
+    fun put(key: String, api: Any, albums: List<Album>, done: Boolean, reached: Int) {
+        kept[key] = Kept(api, albums, done, reached, System.currentTimeMillis())
     }
 }
