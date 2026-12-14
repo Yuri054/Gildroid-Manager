@@ -66,6 +66,7 @@ class FloeApp : Application(), ImageLoaderFactory {
             )
         }
         api.onPlaylistsChanged = { loadInPlaylists(force = true) }
+        api.localLikes = localLikes
         cachedApi = api
         cachedOthers = others
         cachedRanks = ranks
@@ -158,9 +159,25 @@ class FloeApp : Application(), ImageLoaderFactory {
     private val _stars = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val stars: StateFlow<Map<String, Boolean>> = _stars.asStateFlow()
 
-    fun setStarred(id: String, kind: StarKind, starred: Boolean) {
+    /** Likes kept on the phone, for songs on servers that can't keep them. */
+    val localLikes by lazy { com.floe.app.data.LocalLikes(this) }
+
+    /** Whether [id]'s server keeps no likes of its own, so the phone keeps them: Bandcamp's. */
+    fun likesKeptHere(id: String): Boolean {
+        val server = com.floe.app.api.ServerLinks.route(id)?.first ?: settings.server.value ?: return false
+        return runCatching { java.net.URI(server.url).host.orEmpty() }.getOrDefault("").let { it == "bandcamp.com" || it.endsWith(".bandcamp.com") }
+    }
+
+    /** Likes or unlikes [id]; give [song] where it's to hand, so a like kept on the phone can list it. */
+    fun setStarred(id: String, kind: StarKind, starred: Boolean, song: com.floe.app.api.Song? = null) {
         val api = api ?: return
         _stars.update { it + (id to starred) }
+        if (kind == StarKind.SONG && likesKeptHere(id)) {
+            localLikes.set(id, starred, song)
+            // Told too, in case it keeps them one day; its answer doesn't matter.
+            scope.launch { runCatching { api.setStarred(id, kind, starred) } }
+            return
+        }
         scope.launch {
             runCatching { api.setStarred(id, kind, starred) }.onFailure { e ->
                 _stars.update { it + (id to !starred) }
@@ -190,7 +207,7 @@ class FloeApp : Application(), ImageLoaderFactory {
             if (force) kotlinx.coroutines.delay(600)
             val user = settings.server.value?.user
             val mine = runCatching { api.playlists() }.getOrNull()
-                ?.filter { it.owner.isEmpty() || it.owner == user } ?: return@launch
+                ?.filter { it.owner.isEmpty() || it.owner == user || it.owner == userOn(it.id) } ?: return@launch
             val gate = kotlinx.coroutines.sync.Semaphore(4)
             val ids = kotlinx.coroutines.coroutineScope {
                 mine.map { p ->
@@ -208,7 +225,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         _inPlaylists.value = null
         player.stopAndClear()
         queueStore.clear()
-        _stars.value = emptyMap()
+        _stars.value = localLikes.overrides()
         vibes.forget()
         covers.forget()
         com.floe.app.api.AlbumCovers.clear()
@@ -229,6 +246,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Likes kept on the phone win over what their servers say, from the start.
+        _stars.value = localLikes.overrides()
         scope.launch {
             settings.connectReceive.collect { on ->
                 withContext(Dispatchers.IO) { if (on) connectReceiver.start() else connectReceiver.stop() }

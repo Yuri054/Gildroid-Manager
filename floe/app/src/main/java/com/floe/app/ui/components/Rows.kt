@@ -322,7 +322,7 @@ fun SongSheet(
                 if (single != null) {
                     val isStarred = starred(single.id, single.starred)
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
-                        close { app.setStarred(single.id, StarKind.SONG, !isStarred) }
+                        close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }

@@ -1513,7 +1513,7 @@ fun StarredSongsScreen() {
             AddToThisPlaylistPage(
                 songs.map { it.id }.toSet(),
                 showLiked = false,
-                add = { song -> app.setStarred(song.id, StarKind.SONG, true) },
+                add = { song -> app.setStarred(song.id, StarKind.SONG, true, song) },
             ) { added ->
                 adding = false
                 if (added) loader.reload()

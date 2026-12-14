@@ -181,7 +181,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     val buttonSize = if (deep) Modifier.size(40.dp) else Modifier
                     // Where it plays (Floe Connect), as on Spotify's.
                     ConnectButton(buttonSize, size = 24.dp)
-                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }, modifier = buttonSize) {
+                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = buttonSize) {
                         // With the scrolling player, the plus that becomes a tick, as on its like button.
                         if (check) PlusCheck(
                             isStarred,

@@ -512,7 +512,7 @@ private fun Page(
                     saved,
                     Modifier
                         .clip(CircleShape)
-                        .clickable { app.setStarred(song.id, StarKind.SONG, !saved) }
+                        .clickable { app.setStarred(song.id, StarKind.SONG, !saved, song) }
                         .padding(8.dp),
                     size = 28.dp,
                     contentDescription = if (saved) "Saved" else "Save",

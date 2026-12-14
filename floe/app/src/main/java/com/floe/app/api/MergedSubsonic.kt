@@ -149,6 +149,9 @@ class MergedSubsonic(
     override suspend fun playlists(): List<Playlist> =
         each(ranked.filter { (k, _) -> k.isEmpty() || k in playlistKeys }) { k, a -> a.playlists().map { it.tag(k) } }.flatMap { it.second }
 
+    override suspend fun playlistsOn(key: String): List<Playlist> =
+        (byKey[key] ?: byKey.getValue("")).playlists().map { it.tag(key) }
+
     override suspend fun search(query: String, artists: Int, albums: Int, songs: Int): SearchResults {
         val found = each { k, a ->
             val r = a.search(query, artists, albums, songs)
@@ -167,7 +170,9 @@ class MergedSubsonic(
             val s = a.starred()
             Starred(s.artists.map { it.tag(k) }, s.albums.map { it.tag(k) }, s.songs.map { it.tag(k) })
         }.map { it.second }
-        return Starred(Dedup.artists(all.map { it.artists }), Dedup.albums(all.map { it.albums }), Dedup.songs(all.map { it.songs }))
+        val merged = Starred(Dedup.artists(all.map { it.artists }), Dedup.albums(all.map { it.albums }), Dedup.songs(all.map { it.songs }))
+        // With the songs liked on the phone, for servers that keep no likes.
+        return localLikes?.applyTo(merged) ?: merged
     }
 
     override suspend fun searchSongs(query: String, count: Int, offset: Int): List<Song> =
@@ -254,8 +259,18 @@ class MergedSubsonic(
 
     override suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         val (k, a) = api(playlistId)
-        a.addToPlaylist(ServerLinks.raw(playlistId), on(k, songIds))
-        onPlaylistsChanged?.invoke()
+        val here = on(k, songIds)
+        if (here.isNotEmpty()) {
+            a.addToPlaylist(ServerLinks.raw(playlistId), here)
+            onPlaylistsChanged?.invoke()
+        }
+        // Said, rather than quietly leaving them out.
+        if (here.size < songIds.size) {
+            throw java.io.IOException(
+                if (songIds.size == 1) "That song is on another server, and a playlist only holds songs from its own."
+                else "${songIds.size - here.size} of the songs are on another server, and a playlist only holds songs from its own.",
+            )
+        }
     }
 
     override suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {

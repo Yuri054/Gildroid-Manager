@@ -142,7 +142,26 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         return SearchResults(o.list("artist").map(Artist::from), SplitAlbums.merge(o.list("album").map(Album::from)), o.list("song").map(Song::from))
     }
 
+    /** The playlists on server [key] (see [ServerLinks]), whether or not they're shown elsewhere. */
+    open suspend fun playlistsOn(key: String): List<Playlist> = playlists()
+
+    /** Likes kept on the phone for servers that can't keep them; set on the api Floe uses. */
+    var localLikes: com.floe.app.data.LocalLikes? = null
+
     open suspend fun starred(): Starred {
+        val local = localLikes ?: return serverStarred()
+        // A server that keeps no likes (Bandcamp's) has only the phone's.
+        val fromServer = try {
+            serverStarred()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Starred(emptyList(), emptyList(), emptyList())
+        }
+        return local.applyTo(fromServer)
+    }
+
+    protected suspend fun serverStarred(): Starred {
         val o = call("getStarred2").optJSONObject("starred2")
         return Starred(o.list("artist").map(Artist::from), o.list("album").map(Album::from), o.list("song").map(Song::from))
     }

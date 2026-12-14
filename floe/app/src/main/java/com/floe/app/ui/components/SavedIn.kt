@@ -76,10 +76,16 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
     val app = LocalFloe.current
     val single = songs.singleOrNull()
     val ids = songs.map { it.id }
-    val loader = rememberLoader { app.api?.playlists().orEmpty() }
+    // A playlist holds only its own server's songs: songs all from one server list that server's
+    // playlists (a Bandcamp song, Bandcamp's), even if they aren't shown in Your Library.
+    val songServer = ids.map { com.floe.app.api.ServerLinks.keyOf(it) }.distinct().singleOrNull()
+    val loader = rememberLoader { app.api?.let { if (songServer != null) it.playlistsOn(songServer) else it.playlists() }.orEmpty() }
     val user = app.settings.server.value?.user
-    // Only your own playlists take songs.
-    val playlists = loader.value?.filter { it.owner.isEmpty() || it.owner == user }
+    // Only your own playlists take songs: yours on the server each comes from.
+    val playlists = loader.value?.filter {
+        (it.owner.isEmpty() || it.owner == app.userOn(it.id) || it.owner == user) &&
+            (songServer == null || com.floe.app.api.ServerLinks.keyOf(it.id) == songServer)
+    }
     val where by app.inPlaylists.collectAsState()
     LaunchedEffect(Unit) { app.loadInPlaylists() }
     // What Floe already knows holds the song, so it shows ticked at once.
@@ -121,7 +127,7 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         val adds = list.filter { ticked(it) && !holds(it) }
         val removes = list.filter { !ticked(it) && holds(it) }
         val likeChange = liked?.takeIf { single != null && it != likedNow }
-        if (likeChange != null && single != null) app.setStarred(single.id, StarKind.SONG, likeChange)
+        if (likeChange != null && single != null) app.setStarred(single.id, StarKind.SONG, likeChange, single)
         if (single != null && (adds.isNotEmpty() || removes.isNotEmpty())) {
             // The song's tick in lists follows at once.
             app.noteSavedIn(single.id, list.filter { ticked(it) }.map { it.id }.toSet())

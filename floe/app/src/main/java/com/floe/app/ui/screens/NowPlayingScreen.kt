@@ -218,7 +218,7 @@ private fun PlayerScreen() {
             }
             Spacer(Modifier.width(8.dp))
             val isStarred = starred(song.id, song.starred)
-            LikeOrMoreButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+            LikeOrMoreButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }) {
                 Icon(
                     if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                     contentDescription = if (isStarred) "Unlike" else "Like",

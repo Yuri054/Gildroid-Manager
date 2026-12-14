@@ -844,7 +844,7 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                         Modifier.size(48.dp).clip(CircleShape).clickable {
                             when {
                                 isSong && saved -> savedIn = q.song
-                                else -> app.setStarred(q.id, if (isSong) com.floe.app.api.StarKind.SONG else com.floe.app.api.StarKind.ALBUM, !saved)
+                                else -> app.setStarred(q.id, if (isSong) com.floe.app.api.StarKind.SONG else com.floe.app.api.StarKind.ALBUM, !saved, q.song)
                             }
                         },
                         contentAlignment = Alignment.Center,

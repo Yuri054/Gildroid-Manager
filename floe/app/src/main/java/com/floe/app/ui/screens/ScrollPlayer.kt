@@ -437,7 +437,7 @@ private fun TitleRow(song: Song) {
         }
         Spacer(Modifier.width(8.dp))
         val isStarred = starred(song.id, song.starred)
-        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred) }) {
+        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }) {
             // A like pops in; taking it back just fades.
             com.floe.app.ui.components.PlusCheck(
                 isStarred,
