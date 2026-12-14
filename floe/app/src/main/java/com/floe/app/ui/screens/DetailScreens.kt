@@ -171,10 +171,13 @@ private fun ScrollPage(
     /** How far above the bar the header's foot is when the bar starts filling in, and over how far it fills. */
     barFadeFrom: Dp = 110.dp,
     barFadeOver: Dp = 50.dp,
+    /** The item, by key, that stops under the bar once it reaches it, drawn again there by [pinned]. */
+    pinnedKey: String? = null,
+    pinned: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        MovingPage(title, state, coverArt, dock, barActions, barFadeFrom, barFadeOver, content)
+        MovingPage(title, state, coverArt, dock, barActions, barFadeFrom, barFadeOver, pinnedKey, pinned, content)
         return
     }
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
@@ -209,6 +212,8 @@ private fun MovingPage(
     barActions: @Composable RowScope.() -> Unit,
     barFadeFrom: Dp,
     barFadeOver: Dp,
+    pinnedKey: String?,
+    pinned: (@Composable () -> Unit)?,
     content: LazyListScope.() -> Unit,
 ) {
     val app = LocalFloe.current
@@ -244,6 +249,19 @@ private fun MovingPage(
             }
         }
     }
+    // Whether the pinned item has reached the bar: it then stays there, under it, as on Spotify's
+    // playlists (not its Liked songs, whose genres scroll away).
+    val pinnedIndex = remember { intArrayOf(-1) }
+    val pinnedNow by remember(barBottom, pinnedKey) {
+        derivedStateOf {
+            if (pinnedKey == null) return@derivedStateOf false
+            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == pinnedKey }
+            if (item != null) {
+                pinnedIndex[0] = item.index
+                item.offset < barBottom
+            } else pinnedIndex[0] >= 0 && state.firstVisibleItemIndex > pinnedIndex[0]
+        }
+    }
     val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
     val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
     Box(Modifier.fillMaxSize()) {
@@ -257,6 +275,14 @@ private fun MovingPage(
                 .graphicsLayer { alpha = filled }
                 .background(barColour),
         )
+        if (pinned != null && pinnedNow) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(0, barBottom.roundToInt()) }
+                    .background(barColour),
+            ) { pinned() }
+        }
         CompositionLocalProvider(
             com.floe.app.ui.components.LocalBarScrim provides true,
             com.floe.app.ui.components.LocalBarFilled provides { filled },
@@ -324,6 +350,13 @@ private fun CollectionHeader(
     // then 41dp to the cover, 64.5% of the width. Scrolled past, the field and the room around it
     // go together, leaving the cover 21dp under the status bar.
     val tucked = encore && find != null
+    // Spotify opens a playlist with its find field just out of sight above, the cover straight
+    // under the bar, so the cover shrinks from the first move; pulling down brings the field back.
+    if (tucked && scroll != null) {
+        LaunchedEffect(findHeight) {
+            if (findHeight > 0 && scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0, findHeight)
+        }
+    }
     Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
@@ -1215,7 +1248,23 @@ fun PlaylistScreen(id: String) {
         val source = PlaySource("Playlist", playlist.name)
         // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
         // in, as on album pages.
-        ScrollPage(playlist.name, coverArt = playlist.coverArt, barActions = { if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the playlist") { menu = true } }) {
+        val tools: @Composable () -> Unit = {
+            PlaylistTools(
+                selecting = selecting,
+                onAdd = { adding = true },
+                onEdit = { reordering = true },
+                onDetails = { editing = true },
+                onSort = { sortSheet = true },
+                onSelect = { selecting = !selecting; picked.clear() },
+            )
+        }
+        ScrollPage(
+            playlist.name,
+            coverArt = playlist.coverArt,
+            barActions = { if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the playlist") { menu = true } },
+            pinnedKey = "owner-actions".takeIf { find && mine },
+            pinned = tools.takeIf { find && mine },
+        ) {
             item(key = "header") {
                 CollectionHeader(
                     playlist.coverArt, playlist.name,
@@ -1255,16 +1304,7 @@ fun PlaylistScreen(id: String) {
                 }, end = 20.dp)
             }
             if (find && mine) {
-                item(key = "owner-actions") {
-                    PlaylistTools(
-                        selecting = selecting,
-                        onAdd = { adding = true },
-                        onEdit = { reordering = true },
-                        onDetails = { editing = true },
-                        onSort = { sortSheet = true },
-                        onSelect = { selecting = !selecting; picked.clear() },
-                    )
-                }
+                item(key = "owner-actions") { tools() }
             }
             itemsIndexed(ordered, key = { _, s -> "${s.index}-${s.value.id}" }) { i, entry ->
                 val song = entry.value
