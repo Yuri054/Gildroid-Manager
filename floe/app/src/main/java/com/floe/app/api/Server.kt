@@ -140,6 +140,12 @@ object ServerLinks {
         return server to id.substringAfter(SEP)
     }
 
+    /**
+     * Navidrome's id for an artist's picture ("ar-" and their id), asked of the artist's own
+     * server: the "ar-" goes inside the server's key, not in front of it.
+     */
+    fun artistCover(artistId: String): String = tag(keyOf(artistId), "ar-" + raw(artistId))
+
     /** Keys are "s" and a few letters or digits (see Settings.addServer). */
     fun looksLikeKey(s: String): Boolean = s.length in 3..8 && s[0] == 's' && s.all { it.isLetterOrDigit() }
 }

@@ -199,8 +199,14 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
     companion object {
         /** Unwraps a JSON reply, turning a "failed" status into a [SubsonicException]. */
         fun parse(body: String): JSONObject {
-            val root = try {
-                JSONObject(body)
+            val text = body.trim()
+            // Some servers answer some calls in XML though asked for JSON (Bandcamp's has been
+            // seen to), and some answer a change with nothing at all.
+            if (text.isEmpty()) return JSONObject().put("status", "ok")
+            val root = if (text.startsWith("<?xml") || text.startsWith("<subsonic-response")) {
+                SubsonicXml.toJson(text) ?: throw IOException("That doesn't look like a Subsonic or Navidrome server.")
+            } else try {
+                JSONObject(text)
             } catch (e: JSONException) {
                 throw IOException("That doesn't look like a Subsonic or Navidrome server.", e)
             }
@@ -222,6 +228,48 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
             20, 30 -> "This server's API is too old or too new for Floe: $message"
             else -> message.ifEmpty { "The server reported error $code." }
         }
+    }
+}
+
+/**
+ * Subsonic's XML replies, read into the same shape as its JSON ones: an element's attributes
+ * become fields, its children objects (an array where there are several of one name), and
+ * its text "value" (or, with nothing else in it, the field itself, as a biography is).
+ */
+internal object SubsonicXml {
+    fun toJson(xml: String): JSONObject? = runCatching {
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        }
+        val doc = factory.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
+        val top = doc.documentElement
+        if (top.nodeName.substringAfter(':') != "subsonic-response") return null
+        JSONObject().put("subsonic-response", element(top))
+    }.getOrNull()
+
+    private fun element(e: org.w3c.dom.Element): Any {
+        val o = JSONObject()
+        val attrs = e.attributes
+        for (i in 0 until attrs.length) {
+            val a = attrs.item(i)
+            if (a.nodeName == "xmlns" || a.nodeName.startsWith("xmlns:")) continue
+            o.put(a.nodeName, a.nodeValue)
+        }
+        val text = StringBuilder()
+        val children = LinkedHashMap<String, MutableList<Any>>()
+        val nodes = e.childNodes
+        for (i in 0 until nodes.length) {
+            when (val n = nodes.item(i)) {
+                is org.w3c.dom.Element -> children.getOrPut(n.nodeName.substringAfter(':')) { mutableListOf() }.add(element(n))
+                is org.w3c.dom.Text -> text.append(n.data)
+            }
+        }
+        val words = text.toString().trim()
+        if (o.length() == 0 && children.isEmpty()) return words
+        for ((name, list) in children) o.put(name, if (list.size == 1) list[0] else org.json.JSONArray(list))
+        if (words.isNotEmpty()) o.put("value", words)
+        return o
     }
 }
 

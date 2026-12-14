@@ -76,6 +76,37 @@ class ApiTest {
     }
 
     @Test
+    fun xmlRepliesReadLikeJsonOnes() {
+        // As Bandcamp's server has answered some calls, though asked for JSON.
+        val starred = Subsonic.parse(
+            """<?xml version="1.0" encoding="UTF-8"?>
+            <subsonic-response xmlns="http://subsonic.org/restapi" status="ok" version="1.16.1">
+              <starred2>
+                <song id="t1" title="Stella Splendens" artist="Vox Vulgaris" album="Live" duration="210" starred="2026-12-14T21:00:00Z"/>
+                <song id="t2" title="Second" artist="Vox Vulgaris"/>
+                <album id="a1" name="Live" artist="Vox Vulgaris"/>
+              </starred2>
+            </subsonic-response>""",
+        )
+        val songs = starred.optJSONObject("starred2").list("song").map(Song::from)
+        assertEquals(listOf("Stella Splendens", "Second"), songs.map { it.title })
+        assertEquals(210, songs[0].duration)
+        assertEquals("Live", Album.from(starred.optJSONObject("starred2").list("album").single()).name)
+        // Text inside an element is its value, as a biography is.
+        val info = Subsonic.parse("""<subsonic-response status="ok"><artistInfo2><biography>From Sweden.</biography></artistInfo2></subsonic-response>""")
+        assertEquals("From Sweden.", info.optJSONObject("artistInfo2").optString("biography"))
+        // A failure still says why.
+        try {
+            Subsonic.parse("""<subsonic-response status="failed"><error code="70" message="Not found"/></subsonic-response>""")
+            fail()
+        } catch (e: SubsonicException) {
+            assertEquals(70, e.code)
+        }
+        // A change answered with nothing at all went through.
+        assertEquals("ok", Subsonic.parse("  ").optString("status"))
+    }
+
+    @Test
     fun aLoneObjectCountsAsAList() {
         val o = JSONObject("""{"song":{"id":"1","title":"Only"},"none":null}""")
         assertEquals(1, o.list("song").size)

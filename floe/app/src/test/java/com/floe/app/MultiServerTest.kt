@@ -98,4 +98,10 @@ class MultiServerTest {
         assertEquals(1250, all.map { it.title }.distinct().size)
         assertEquals(1250, all.size)
     }
+
+    @Test
+    fun anArtistsPictureIsAskedOfTheirOwnServer() {
+        assertEquals("ar-42", com.floe.app.api.ServerLinks.artistCover("42"))
+        assertEquals("sbc1::ar-42", com.floe.app.api.ServerLinks.artistCover("sbc1::42"))
+    }
 }

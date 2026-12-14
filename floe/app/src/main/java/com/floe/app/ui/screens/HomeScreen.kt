@@ -119,7 +119,7 @@ private class HomeData(
      * the server's usual "ar-" id, so Home doesn't fetch every artist on the server for them.
      */
     fun artistsOf(from: List<Album>): List<Artist> = from
-        .mapNotNull { a -> a.artistId?.let { id -> Artist(id, a.artist, coverArt = com.floe.app.api.AlbumCovers.ofArtist(id) ?: "ar-$id") } }
+        .mapNotNull { a -> a.artistId?.let { id -> Artist(id, a.artist, coverArt = com.floe.app.api.AlbumCovers.ofArtist(id) ?: com.floe.app.api.ServerLinks.artistCover(id)) } }
         .filter { it.name.isNotBlank() && !it.name.startsWith("Various", ignoreCase = true) }
         .distinctBy { it.id }
 }

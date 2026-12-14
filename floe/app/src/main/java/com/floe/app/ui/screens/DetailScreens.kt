@@ -535,7 +535,8 @@ private fun StarButton(isStarred: Boolean, what: String, onClick: () -> Unit) {
     }
 }
 
-private class AlbumPage(val album: Album, val songs: List<Song>, val more: List<Album>)
+/** An album, with more by its artist and the artist's picture as their own server gives it. */
+private class AlbumPage(val album: Album, val songs: List<Song>, val more: List<Album>, val artistCover: String? = null)
 
 @Composable
 fun AlbumScreen(id: String) {
@@ -544,8 +545,9 @@ fun AlbumScreen(id: String) {
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
         val detail = api.album(id)
-        val more = detail.album.artistId?.let { a -> runCatching { api.artist(a).albums.filter { it.id != id && !it.name.trim().equals(detail.album.name.trim(), ignoreCase = true) } }.getOrNull() }.orEmpty()
-        AlbumPage(detail.album, detail.songs, more)
+        val artist = detail.album.artistId?.let { a -> runCatching { api.artist(a) }.getOrNull() }
+        val more = artist?.albums?.filter { it.id != id && !it.name.trim().equals(detail.album.name.trim(), ignoreCase = true) }.orEmpty()
+        AlbumPage(detail.album, detail.songs, more, artist?.artist?.coverArt)
     }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -565,7 +567,7 @@ fun AlbumScreen(id: String) {
                     album.coverArt, album.name,
                     listOfNotNull("Album", album.year?.toString(), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
-                    byCoverArt = album.artistId?.let { "ar-$it" },
+                    byCoverArt = page.artistCover ?: album.artistId?.let(com.floe.app.api.ServerLinks::artistCover),
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
                 )
             }

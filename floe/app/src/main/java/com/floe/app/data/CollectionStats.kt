@@ -68,7 +68,7 @@ class CollectionStats(
             val artistGroups = all.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim().lowercase() }
             val topArtists = artistGroups.values.sortedByDescending { it.size }.take(5).map { g ->
                 val first = g.first()
-                Counted(first.artist, g.size, first.artistId?.let { "ar-$it" } ?: first.coverArt, first.artistId, g.mapNotNull { it.albumId }.distinct().size)
+                Counted(first.artist, g.size, first.artistId?.let(com.floe.app.api.ServerLinks::artistCover) ?: first.coverArt, first.artistId, g.mapNotNull { it.albumId }.distinct().size)
             }
             val formats = all.groupingBy { (it.suffix ?: "?").lowercase() }.eachCount().entries.sortedByDescending { it.value }
                 .map { Counted(if (it.key == "?") "Unknown" else it.key.uppercase(), it.value) }
