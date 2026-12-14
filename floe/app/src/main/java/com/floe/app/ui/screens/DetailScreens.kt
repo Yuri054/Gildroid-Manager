@@ -191,7 +191,7 @@ private fun ScrollPage(
         BackBar(if (scrolled) title else "", transparent = !scrolled)
         // A long album or playlist: a bar to drag through it, below the top bar.
         val barTop = with(LocalDensity.current) { (androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(this) + 64.dp.roundToPx()).toFloat() }
-        com.floe.app.ui.components.ListScroller(state, { barTop }, LocalBottomInset.current)
+        com.floe.app.ui.components.ListScroller(state, { barTop }, LocalBottomInset.current, hidden = { state.firstVisibleItemIndex == 0 })
     }
 }
 
@@ -367,6 +367,9 @@ private fun MovingPage(
             state,
             { barBottom + if (pinned != null && pinnedNow) pinnedHeight.intValue else 0 },
             LocalBottomInset.current,
+            // Out of sight while the header shows: until the tools stop under the bar, or with
+            // none, until the header has gone.
+            hidden = { if (pinned != null) !pinnedNow else state.firstVisibleItemIndex == 0 },
         )
     }
 }

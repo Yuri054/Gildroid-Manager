@@ -44,7 +44,14 @@ import kotlin.math.roundToInt
  * in px) to [bottom] above the page's foot, and only lists of at least [minItems] items get one.
  */
 @Composable
-fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: Int = 40) {
+fun ListScroller(
+    state: LazyListState,
+    top: () -> Float,
+    bottom: Dp,
+    minItems: Int = 40,
+    /** While true (the page's header still showing), the bar keeps out of sight, as Spotify's does. */
+    hidden: () -> Boolean = { false },
+) {
     val density = LocalDensity.current
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -72,9 +79,10 @@ fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: I
         }
     }
     var shown by remember { mutableStateOf(false) }
-    val moving = state.isScrollInProgress || dragging
-    LaunchedEffect(moving) {
-        if (moving) shown = true else { delay(1200); shown = false }
+    val away by remember { derivedStateOf { hidden() } }
+    val moving = (state.isScrollInProgress && !away) || dragging
+    LaunchedEffect(moving, away) {
+        if (moving) shown = true else if (away) shown = false else { delay(1200); shown = false }
     }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 150 else 300), label = "list-scroller")
     val colour by animateColorAsState(
