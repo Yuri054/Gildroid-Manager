@@ -118,9 +118,21 @@ private class Clip(val player: ExoPlayer, val length: Long)
 @Composable
 fun ArtistPreviewScreen(id: String) {
     val app = LocalFloe.current
+    // One shuffle for this visit, so the kept answer and the fresh one come in the same order.
+    val seed = androidx.compose.runtime.saveable.rememberSaveable(id) { kotlin.random.Random.nextLong() }
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
-        if (id.startsWith("playlist:")) {
+        if (id.startsWith("genre:")) {
+            // A Discover card: its genre's songs in a shuffle, one from the album on the card first.
+            val cover = id.removePrefix("genre:").substringBefore('|')
+            val genre = id.substringAfter('|')
+            val all = api.songsByGenre(genre, 500).distinctBy { it.id }.sortedBy { it.id }.shuffled(kotlin.random.Random(seed))
+            if (all.isEmpty()) error("No $genre songs on your server.")
+            val first = all.firstOrNull { cover.isNotEmpty() && (it.coverArt == cover || it.albumId?.let { a -> a in cover } == true) }
+            val songs = (listOfNotNull(first) + all.filter { it.id != first?.id }).take(80)
+            val lead = songs.first()
+            PreviewFeed("#" + genre.lowercase(), Artist(lead.artistId.orEmpty(), lead.artist), songs, all.size, perSong = true)
+        } else if (id.startsWith("playlist:")) {
             val detail = api.playlist(id.removePrefix("playlist:"))
             if (detail.songs.isEmpty()) error("${detail.playlist.name} has no songs.")
             val first = detail.songs.first()

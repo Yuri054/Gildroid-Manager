@@ -759,7 +759,7 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genre(g.name) } }
+                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
                 }
             }
         }

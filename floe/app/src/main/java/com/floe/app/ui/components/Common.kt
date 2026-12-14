@@ -71,6 +71,8 @@ interface Nav {
     /** The same feed for an album's songs. */
     fun albumPreview(albumId: String)
     fun playlistPreview(playlistId: String)
+    /** The same feed for a genre's songs, starting with one from the album whose cover is [coverArt]. */
+    fun genrePreview(genre: String, coverArt: String?)
     /** Design a cover for a playlist. */
     fun coverDesigner(playlistId: String)
     fun playlist(id: String)
