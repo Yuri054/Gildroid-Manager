@@ -166,6 +166,21 @@ private enum class AddFrom(val label: String) { SUGGESTED("Suggested"), LIKED("L
 @Composable
 internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onClose: (added: Boolean) -> Unit) {
     val app = LocalFloe.current
+    AddToThisPlaylistPage(already, add = { song -> app.api?.addToPlaylist(playlistId, listOf(song.id)) ?: error("Not signed in.") }, onClose = onClose)
+}
+
+/**
+ * The same page for any list: [add] puts a song in it (Liked songs likes it). [showLiked] offers
+ * your liked songs as a source, which Liked songs itself leaves out.
+ */
+@Composable
+internal fun AddToThisPlaylistPage(
+    already: Set<String>,
+    showLiked: Boolean = true,
+    add: suspend (Song) -> Unit,
+    onClose: (added: Boolean) -> Unit,
+) {
+    val app = LocalFloe.current
     var from by remember { mutableStateOf(AddFrom.SUGGESTED) }
     var query by remember { mutableStateOf("") }
     var songs by remember { mutableStateOf<List<Song>?>(null) }
@@ -186,12 +201,11 @@ internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onC
             emptyList()
         }
     }
-    fun add(song: Song) {
-        val api = app.api ?: return
+    fun addSong(song: Song) {
         if (song.id in added) return
         added += song.id
         app.scope.launch {
-            runCatching { api.addToPlaylist(playlistId, listOf(song.id)) }.onFailure {
+            runCatching { add(song) }.onFailure {
                 added -= song.id
                 app.say(it.message ?: "Couldn't add ${song.title}")
             }
@@ -200,7 +214,7 @@ internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onC
     FullPage("Add to this playlist", onClose = { onClose(added.isNotEmpty()) }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AddFrom.entries.filter { it != AddFrom.SEARCH }.forEach { f ->
+                AddFrom.entries.filter { it != AddFrom.SEARCH && (showLiked || it != AddFrom.LIKED) }.forEach { f ->
                     com.floe.app.ui.components.Pill(f.label, from == f && query.isBlank()) { query = ""; from = f }
                 }
             }
@@ -217,8 +231,8 @@ internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onC
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
                         items(list, key = { it.id }) { s ->
                             val done = s.id in added
-                            SongLine(s, Modifier.clickable { add(s) }) {
-                                IconButton(onClick = { add(s) }) {
+                            SongLine(s, Modifier.clickable { addSong(s) }) {
+                                IconButton(onClick = { addSong(s) }) {
                                     com.floe.app.ui.components.PlusCheck(done, size = 26.dp, contentDescription = if (done) "Added" else "Add ${s.title}")
                                 }
                             }

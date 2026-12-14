@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
 import com.floe.app.ui.components.PlayingBars
 import androidx.compose.foundation.layout.RowScope
 import com.floe.app.ui.components.isSource
@@ -414,7 +415,7 @@ private fun CollectionHeader(
 private fun FindField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().height(if (LocalFloeStyle.current.layout.listHeader == "find") 35.dp else 40.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp),
+        modifier.fillMaxWidth().height(if (LocalFloeStyle.current.layout.listHeader == "find") 35.dp else 40.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = if (LocalFloeStyle.current.layout.listHeader == "find") 0.09f else 0.14f)).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -488,16 +489,41 @@ private fun Actions(
         Spacer(Modifier.weight(1f))
         if (toggle) {
             // Shuffle is a switch, as in the player: on, Play starts somewhere random and keeps shuffling.
-            IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
-                // Spotify's shuffle is a little bigger, with a dot under it while on.
+            // Toggling: the arrows dip and spring back as their colour fades over, and the dot
+            // pops in under them (or shrinks away).
+            val press = remember { androidx.compose.animation.core.Animatable(1f) }
+            val scope = rememberCoroutineScope()
+            val tint by androidx.compose.animation.animateColorAsState(
+                if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                androidx.compose.animation.core.tween(220),
+                label = "shuffle-tint",
+            )
+            val dot by androidx.compose.animation.core.animateFloatAsState(
+                if (shuffleOn) 1f else 0f,
+                if (shuffleOn) androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f) else androidx.compose.animation.core.tween(150),
+                label = "shuffle-dot",
+            )
+            IconButton(onClick = {
+                app.player.setShuffle(!shuffleOn)
+                scope.launch {
+                    press.animateTo(0.82f, androidx.compose.animation.core.tween(90))
+                    press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 600f))
+                }
+            }) {
+                // Measured against Spotify: the arrows 22dp across in a 1.7dp line, and while on, a
+                // dot 5dp under them.
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         com.floe.app.ui.components.FloeIcons.Shuffle,
                         contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
-                        modifier = Modifier.size(33.dp),
-                        tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp).graphicsLayer { scaleX = press.value; scaleY = press.value },
+                        tint = tint,
                     )
-                    if (shuffleOn) Box(Modifier.align(Alignment.BottomCenter).offset(y = 9.dp).size(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    if (dot > 0.01f) Box(
+                        Modifier.align(Alignment.BottomCenter).offset(y = 5.dp).size(4.dp)
+                            .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot.coerceIn(0f, 1f) }
+                            .clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    )
                 }
             }
         } else IconButton(onClick = { play(true) }, enabled = enabled) {
@@ -1402,15 +1428,20 @@ fun StarredSongsScreen() {
     val find = LocalFloeStyle.current.layout.listHeader == "find"
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(LikedSort.ADDED) }
+    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
     PageLoaded(loader) { all ->
         // Songs unstarred here drop out straight away.
         val songs = all.filter { stars[it.id] != false }
-        val shown = remember(songs, query, sort) { songs.filter { matches(it, query) }.let(sort.order) }
+        val genres = remember(songs) { com.floe.app.data.SongGenres.top(songs) }
+        val shown = remember(songs, query, sort, genre) {
+            songs.filter { matches(it, query) && (genre == null || com.floe.app.data.SongGenres.has(it, genre!!)) }.let(sort.order)
+        }
         val source = PlaySource("Your library", "Liked songs")
         ScrollPage("Liked songs") {
             item(key = "header") {
                 if (find) {
-                    FindHeader("Liked songs", plural(songs.size, "song"), query, { query = it }, "Find in liked songs", sort.label, LikedSort.entries.map { it.label }) {
+                    FindHeader("Liked songs", plural(songs.size, "song"), query, { query = it }, "Find in liked songs", sort.label, LikedSort.entries.map { it.label }, wash = LIKED_WASH) {
                         sort = LikedSort.entries[it]
                     }
                 } else {
@@ -1421,12 +1452,72 @@ fun StarredSongsScreen() {
                 }
             }
             item(key = "actions") { Actions(app, shown, source, end = 20.dp) }
+            // As on Spotify: your liked songs' genres to narrow the list to, most liked first.
+            if (find && genres.size > 1) item(key = "genres") {
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth().padding(top = 21.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(genres, key = { it }) { g -> GenrePill(g, g == genre) { genre = if (genre == g) null else g } }
+                }
+            }
+            if (find) item(key = "add-here") { AddHereRow(Modifier.padding(top = 20.dp)) { adding = true } }
             itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
                 SongRow(song, onClick = { app.player.play(shown, i, source = source) }, modifier = Modifier.animateItem())
             }
             if (songs.isEmpty()) item { Empty("No liked songs yet", "Tap the heart on a song you love and it'll be here.") }
-            else if (shown.isEmpty()) item { Empty("Nothing matches", "No liked song has \"${query.trim()}\" in its title, artist or album.") }
+            else if (shown.isEmpty()) item {
+                if (query.isBlank() && genre != null) Empty("Nothing matches", "No liked song is $genre.")
+                else Empty("Nothing matches", "No liked song has \"${query.trim()}\" in its title, artist or album.")
+            }
         }
+        if (adding) {
+            // The same page as a playlist's, but its plus likes the song.
+            AddToThisPlaylistPage(
+                songs.map { it.id }.toSet(),
+                showLiked = false,
+                add = { song -> app.setStarred(song.id, StarKind.SONG, true) },
+            ) { added ->
+                adding = false
+                if (added) loader.reload()
+            }
+        }
+    }
+}
+
+/** Spotify's Liked Songs blue, at the top of the page. */
+private val LIKED_WASH = Color(0xFF2D47B8)
+
+/** A genre to narrow Liked songs to, measured against Spotify: 31dp tall, a grey pill, 15sp. */
+@Composable
+private fun GenrePill(name: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .height(31.dp)
+            .clip(CircleShape)
+            .background(if (selected) scheme.primary else Color(0xFF2A2A2A))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name, fontSize = 15.sp, color = if (selected) scheme.onPrimary else Color.White, maxLines = 1)
+    }
+}
+
+/** "Add to this playlist", as a row in the list: a grey square with a plus, the size of a cover. */
+@Composable
+private fun AddHereRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).background(Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
+            Icon(com.floe.app.ui.components.FloeIcons.Create, contentDescription = null, tint = Color(0xFFB3B3B3), modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("Add to this playlist", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1450,6 +1541,8 @@ private fun FindHeader(
     hint: String,
     sortLabel: String,
     sorts: List<String>,
+    /** The colour at the top, fading to the page by 333dp down as Spotify's does; else from the theme. */
+    wash: Color? = null,
     onSort: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1458,12 +1551,25 @@ private fun FindHeader(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(
-                // A little deeper than the Liked songs cover's colour, so the words on it stand out.
-                lerp(scheme.tertiaryContainer, scheme.surface, 0.25f).let { top ->
-                    Brush.verticalGradient(listOf(top, top.copy(alpha = 0.55f), scheme.surface))
-                },
-            )
+            .drawBehind {
+                // Measured against Spotify's Liked Songs: from the top of the screen, how much of the
+                // colour is left at each depth, gone by 333dp (past the play button).
+                val top = wash ?: lerp(scheme.tertiaryContainer, scheme.surface, 0.25f)
+                val depth = 333.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to top,
+                        (67f / 333f) to lerp(scheme.surface, top, 0.80f),
+                        (150f / 333f) to lerp(scheme.surface, top, 0.53f),
+                        (200f / 333f) to lerp(scheme.surface, top, 0.37f),
+                        (253f / 333f) to lerp(scheme.surface, top, 0.21f),
+                        (300f / 333f) to lerp(scheme.surface, top, 0.06f),
+                        1f to scheme.surface,
+                        endY = depth,
+                    ),
+                    size = androidx.compose.ui.geometry.Size(size.width, depth),
+                )
+            }
             .statusBarsPadding()
             .padding(top = 64.dp, start = 16.dp, end = 16.dp),
     ) {
@@ -1472,10 +1578,11 @@ private fun FindHeader(
             Spacer(Modifier.width(8.dp))
             SortButton { sorting = true }
         }
-        Spacer(Modifier.height(96.dp))
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Measured against Spotify: the name 24sp, its top 213dp down, and Play's 61dp below that.
+        Spacer(Modifier.height(71.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 32.sp), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(details, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(15.dp))
     }
 }
 

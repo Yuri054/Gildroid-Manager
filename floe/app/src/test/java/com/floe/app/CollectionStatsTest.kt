@@ -3,6 +3,7 @@ package com.floe.app
 import com.floe.app.api.Song
 import com.floe.app.data.CollectionStats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -43,5 +44,15 @@ class CollectionStatsTest {
         val s = CollectionStats.of(dated, today = LocalDate.of(2026, 12, 14))
         assertEquals(1, s.addedThisMonth)
         assertEquals(2, s.addedThisYear)
+    }
+
+    @Test fun likedSongsGenresMostLikedFirst() {
+        val songs = listOf(
+            Song("1", "A", genre = "Metal"), Song("2", "B", genre = "Folk; Metal"),
+            Song("3", "C", genre = "Rock and Roll"), Song("4", "D", genre = "metal/Folk"), Song("5", "E"),
+        )
+        assertEquals(listOf("Metal", "Folk", "Rock and Roll"), com.floe.app.data.SongGenres.top(songs))
+        assertTrue(com.floe.app.data.SongGenres.has(songs[3], "Metal"))
+        assertEquals(listOf("Folk", "Metal"), com.floe.app.data.SongGenres.of(songs[1]))
     }
 }
