@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -154,6 +155,37 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
 
+    // Asked to look for the server again at once (the phone found a network).
+    private val lookNow = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /**
+     * While the server can't be reached, asks it again now and then (every 10 seconds, easing to a
+     * minute) and at once when the phone joins a network, so greyed songs come back by themselves.
+     */
+    private fun watchForServer() {
+        runCatching {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            cm?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) { lookNow.trySend(Unit) }
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) lookNow.trySend(Unit)
+                }
+            })
+        }
+        scope.launch {
+            com.floe.app.api.Reach.offline.collectLatest { offline ->
+                if (!offline) return@collectLatest
+                var wait = 10_000L
+                while (true) {
+                    kotlinx.coroutines.withTimeoutOrNull(wait) { lookNow.receive() }
+                    // A good answer marks the server found, which ends this.
+                    withContext(Dispatchers.IO) { runCatching { api?.ping() } }
+                    wait = (wait * 3 / 2).coerceAtMost(60_000L)
+                }
+            }
+        }
+    }
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Short notes for the user ("Added to the queue", "Couldn't like that"). */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -264,6 +296,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         CrashLog.install(this)
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
+        watchForServer()
         // Likes kept on the phone win over what their servers say, from the start.
         _stars.value = localLikes.overrides()
         scope.launch {

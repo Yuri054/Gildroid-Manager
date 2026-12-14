@@ -67,6 +67,8 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         conn.setRequestProperty("Accept", "application/json")
         try {
             val code = conn.responseCode
+            // It answered, whatever it said: it can be reached.
+            Reach.found()
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
                 throw IOException("No music server at that address (it answered 404). Check the address.")
             }
