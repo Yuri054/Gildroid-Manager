@@ -300,6 +300,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
     // The Create tab's menu, and naming a playlist made from it.
     val creating = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    // The Create tab's plus turning into the menu's close button: 270ms open, 200ms closed.
+    val createTurn by androidx.compose.animation.core.animateFloatAsState(
+        if (creating.targetState) 1f else 0f,
+        androidx.compose.animation.core.tween(if (creating.targetState) 270 else 200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "create-turn",
+    )
     var naming by remember { mutableStateOf(false) }
     CompositionLocalProvider(
         LocalNav provides nav,
@@ -397,9 +403,10 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Bottom,
                                 ) {
-                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp))
+                                    // While the menu's open, its close button draws this plus, turning.
+                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
                                     Spacer(Modifier.height(1.dp))
-                                    Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                    Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 1f - createTurn })
                                 }
                             }
                         } else run {
@@ -431,8 +438,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                 NavigationBarItem(
                                     selected = false,
                                     onClick = { creating.targetState = !creating.targetState },
-                                    icon = { Icon(FloeIcons.Create, contentDescription = null) },
-                                    label = { Text("Create") },
+                                    icon = { Icon(FloeIcons.Create, contentDescription = null, modifier = Modifier.graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f }) },
+                                    label = { Text("Create", modifier = Modifier.graphicsLayer { alpha = 1f - createTurn }) },
                                 )
                             }
                         }
@@ -509,6 +516,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 com.floe.app.ui.components.createChoices(vibeOn, playlist = { naming = true }, vibeMix = { nav.vibe() }),
                 barHeight = if (fadeBar) 52.dp else 80.dp,
                 tabs = Tab.entries.size + 1,
+                progress = createTurn,
+                // The plus's middle: 13dp above its label in the fading bar; in Material's bar, 30dp down.
+                iconTop = if (fadeBar) 52.dp - 15.dp - 1.dp - 13.dp else 30.dp,
                 onDismiss = { creating.targetState = false },
             )
         }

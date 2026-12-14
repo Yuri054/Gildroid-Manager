@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -66,10 +67,18 @@ fun createChoices(vibe: Boolean, playlist: () -> Unit, vibeMix: () -> Unit): Lis
 /**
  * The Create menu, over everything: the page darkens, a card of [choices] rises just above the
  * tab bar ([barHeight] tall, over the system bar), and the Create tab (the last of [tabs]) turns
- * into a round close button. Tapping outside, the close button or Back puts it away.
+ * into a round close button ([progress], with its plus [iconTop] down the bar). Tapping outside, the close button or Back puts it away.
  */
 @Composable
-fun CreateMenu(visible: MutableTransitionState<Boolean>, choices: List<CreateChoice>, barHeight: Dp, tabs: Int, onDismiss: () -> Unit) {
+fun CreateMenu(
+    visible: MutableTransitionState<Boolean>,
+    choices: List<CreateChoice>,
+    barHeight: Dp,
+    tabs: Int,
+    progress: Float,
+    iconTop: Dp,
+    onDismiss: () -> Unit,
+) {
     if (visible.currentState || visible.targetState) BackHandler(onBack = onDismiss)
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -119,25 +128,31 @@ fun CreateMenu(visible: MutableTransitionState<Boolean>, choices: List<CreateCho
             Spacer(Modifier.height(barHeight + 6.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        // The close button, where the Create tab's plus was.
-        val tabWidth = maxWidth / tabs
-        AnimatedVisibility(
-            visible,
-            enter = fadeIn(tween(160)) + scaleIn(tween(240), initialScale = 0.6f),
-            exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.6f),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .offset(x = tabWidth * (tabs - 1) + (tabWidth - 46.dp) / 2, y = -(barHeight - 46.dp) / 2),
-        ) {
+        // The Create tab's plus, over the darkening: as Spotify's, it turns a quarter of the way
+        // round into a cross while a circle fades in behind it, grey to white, and the cross goes
+        // from light to black on it. [progress] runs 0 (the plus) to 1 (the close button), and
+        // [iconTop] is how far down the bar the plus's middle sits.
+        if (progress > 0f) {
+            val tabWidth = maxWidth / tabs
+            val light = scheme.onSurfaceVariant
             Box(
                 Modifier
-                    .size(46.dp)
+                    .align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .offset(x = tabWidth * (tabs - 1) + (tabWidth - 42.dp) / 2, y = -(barHeight - iconTop - 21.dp))
+                    .size(42.dp)
+                    .graphicsLayer { alpha = (progress * 4f).coerceAtMost(1f) }
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(lerp(Color(0xFF7A7A7A), Color.White, progress).copy(alpha = progress))
                     .clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.Black, modifier = Modifier.size(26.dp)) }
+            ) {
+                Icon(
+                    FloeIcons.Create, contentDescription = "Close",
+                    tint = lerp(light, Color.Black, progress),
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 45f * progress },
+                )
+            }
         }
     }
 }
