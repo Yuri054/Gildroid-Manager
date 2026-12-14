@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -96,7 +97,13 @@ private const val CLIP_MS = 30_000L
 /** The most a preview streams at, in kbps. */
 private const val PREVIEW_KBPS = 96
 
-private class PreviewFeed(val title: String, val artist: Artist, val songs: List<Song>, val total: Int)
+/**
+ * What a preview feed plays. [perSong]: each song shows its own artist (a playlist's), rather
+ * than [artist] for them all.
+ */
+private class PreviewFeed(val title: String, val artist: Artist, val songs: List<Song>, val total: Int, val perSong: Boolean = false) {
+    fun artistOf(song: Song): Artist = if (perSong) Artist(song.artistId.orEmpty(), song.artist) else artist
+}
 
 /** One song's clip, loading or ready in a player of its own; [length] is how long it plays before starting over. */
 private class Clip(val player: ExoPlayer, val length: Long)
@@ -104,7 +111,8 @@ private class Clip(val player: ExoPlayer, val length: Long)
 /**
  * A full-screen feed of songs, one per screen: swipe up for the next. Each plays a 30-second
  * clip from about a third of the way in, over its cover. [id] is an artist's id (their best-known
- * songs, then the rest of their library), or "album:" and an album's id (its songs in order).
+ * songs, then the rest of their library), "album:" and an album's id (its songs in order), or
+ * "playlist:" and a playlist's id (its songs in order, each with its own artist).
  * Subsonic servers have no music videos or looping clips, so the cover itself moves instead.
  */
 @Composable
@@ -112,7 +120,12 @@ fun ArtistPreviewScreen(id: String) {
     val app = LocalFloe.current
     val loader = rememberLoader(id) {
         val api = app.api ?: error("Not signed in.")
-        if (id.startsWith("album:")) {
+        if (id.startsWith("playlist:")) {
+            val detail = api.playlist(id.removePrefix("playlist:"))
+            if (detail.songs.isEmpty()) error("${detail.playlist.name} has no songs.")
+            val first = detail.songs.first()
+            PreviewFeed(detail.playlist.name, Artist(first.artistId.orEmpty(), first.artist), detail.songs, detail.songs.size, perSong = true)
+        } else if (id.startsWith("album:")) {
             val detail = api.album(id.removePrefix("album:"))
             val album = detail.album
             val artist = album.artistId?.let { a -> runCatching { api.artist(a).artist }.getOrNull() }
@@ -253,14 +266,30 @@ private fun Feed(feed: PreviewFeed) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        VerticalPager(pager, Modifier.fillMaxSize(), key = { songs[it].id }) { page ->
+    // The first time you ever open previews: how to get to the next song. Shown until you swipe.
+    val prefs = remember { context.getSharedPreferences("previews", android.content.Context.MODE_PRIVATE) }
+    var hint by remember { mutableStateOf(songs.size > 1 && !prefs.getBoolean("swipe_hint_seen", false)) }
+    LaunchedEffect(Unit) { if (hint) prefs.edit().putBoolean("swipe_hint_seen", true).apply() }
+    LaunchedEffect(pager.currentPage, pager.isScrollInProgress) {
+        if (pager.currentPage != 0 || pager.isScrollInProgress) hint = false
+    }
+
+    // Measured against Spotify: each song a card with rounded corners, between the system bars,
+    // and the next one's top showing 35dp below it, 8dp apart.
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        VerticalPager(
+            pager, Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 43.dp),
+            pageSpacing = 8.dp,
+            key = { songs[it].id },
+        ) { page ->
             val song = songs[page]
             val current = page == pager.settledPage
             Page(
                 song = song,
-                artist = feed.artist,
+                artist = feed.artistOf(song),
                 total = feed.total,
+                perSong = feed.perSong,
                 style = page % 2,
                 moving = current && playing,
                 progress = if (current) progress else 0f,
@@ -273,7 +302,7 @@ private fun Feed(feed: PreviewFeed) {
         }
         // The bar over the feed: back, the artist, and sound on or off.
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
@@ -281,7 +310,7 @@ private fun Feed(feed: PreviewFeed) {
                 feed.title,
                 Modifier.weight(1f),
                 color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 1,
@@ -291,6 +320,66 @@ private fun Feed(feed: PreviewFeed) {
                 Icon(if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, if (muted) "Sound on" else "Sound off", tint = Color.White)
             }
         }
+        AnimatedVisibility(hint, Modifier.fillMaxSize(), enter = fadeIn(tween(300)), exit = fadeOut(tween(250))) { SwipeHint() }
+    }
+}
+
+/**
+ * "Swipe up to see more" over a darkened feed, with a hand pressing and sliding up. It takes
+ * no touches itself, so the swipe it asks for goes straight to the feed.
+ */
+@Composable
+private fun SwipeHint() {
+    val loop = rememberInfiniteTransition(label = "swipe-hint")
+    val t by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1_900, easing = LinearEasing)), label = "t")
+    // Press (0 to 0.18), slide up (to 0.62), lift off (to 0.78), then back to the start unseen.
+    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+    val rise = ease.transform(((t - 0.18f) / 0.44f).coerceIn(0f, 1f))
+    val press = (t / 0.18f).coerceIn(0f, 1f)
+    val lift = ((t - 0.62f) / 0.16f).coerceIn(0f, 1f)
+    val handAlpha = when {
+        t < 0.08f -> t / 0.08f
+        t > 0.78f -> 0f
+        else -> 1f - lift * 0.9f
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f))) {
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.66f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Box(Modifier.size(width = 120.dp, height = 150.dp)) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer { translationY = -rise * 96.dp.toPx() },
+                ) {
+                    // Where the finger touches: a ring that shows as it presses and fades as it lifts.
+                    Box(
+                        Modifier
+                            .padding(bottom = 22.dp)
+                            .size(40.dp)
+                            .graphicsLayer {
+                                val k = 0.6f + 0.4f * press
+                                scaleX = k; scaleY = k
+                                alpha = (press * (1f - lift)).coerceIn(0f, 1f) * (if (t > 0.78f) 0f else 1f)
+                            }
+                            .border(2.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f), CircleShape),
+                    )
+                    Icon(
+                        Icons.Rounded.TouchApp, null,
+                        Modifier
+                            .padding(start = 14.dp, top = 14.dp)
+                            .size(46.dp)
+                            .graphicsLayer { alpha = handAlpha },
+                        tint = Color.White,
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Swipe up to see more", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -299,6 +388,7 @@ private fun Page(
     song: Song,
     artist: Artist,
     total: Int,
+    perSong: Boolean,
     style: Int,
     moving: Boolean,
     progress: Float,
@@ -313,6 +403,7 @@ private fun Page(
     Box(
         Modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap),
     ) {
         if (style == 0) Drifting(song.coverArt) else Centred(song.coverArt, tint, moving)
@@ -340,30 +431,35 @@ private fun Page(
             )
         }
 
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
-        ) {
+        // Measured against Spotify, up from the card's foot: the progress line 4dp up, the song
+        // 77dp tall 9dp above it, the tags 12dp above that, then who it's by.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 4.dp)) {
             // Who it's by, with Follow and Share.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(
-                    artist.coverArt ?: song.coverArt, 36.dp,
+                    artist.coverArt ?: song.coverArt, 32.dp,
                     if (artist.id.isNotBlank()) Modifier.clickable { nav.artist(artist.id) } else Modifier,
                     shape = CircleShape,
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f, fill = false)) {
-                    Text(artist.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(plural(total, "song"), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Text(artist.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (perSong) song.album else plural(total, "song"),
+                        color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Spacer(Modifier.width(12.dp))
                 val following = starred(artist.id, artist.starred)
                 // Only an artist the server knows by id can be followed.
                 if (artist.id.isNotBlank()) Box(
                     Modifier
+                        .height(27.dp)
                         .clip(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = if (following) 0.5f else 0.9f), CircleShape)
+                        .border(1.5.dp, Color.White.copy(alpha = if (following) 0.6f else 0.95f), CircleShape)
                         .clickable { app.setStarred(artist.id, StarKind.ARTIST, !following) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .padding(horizontal = 11.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(if (following) "Following" else "Follow", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
@@ -376,41 +472,40 @@ private fun Page(
                     runCatching { context.startActivity(Intent.createChooser(send, "Share")) }
                 }) { Icon(Icons.Rounded.Share, "Share", tint = Color.White) }
             }
-            Spacer(Modifier.height(10.dp))
-            // A few tags, from what the server knows about the song.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(6.dp))
+            // A few tags, from what the server knows about the song, 20dp apart.
+            Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val tags = buildList {
                     song.genre?.split(';', '/', ',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(2)?.forEach { add(it) }
                     song.year?.takeIf { it > 0 }?.let { add("${it / 10 * 10}s") }
                     song.album.takeIf { it.isNotBlank() && it != song.title }?.let { add(it) }
-                }.map { "#" + it.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "") }.filter { it.length > 1 }
-                Text(
-                    tags.joinToString("  "),
-                    Modifier.weight(1f),
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                }.map { "#" + it.lowercase().replace(Regex("[^\\p{L}\\p{N} ]+"), "").trim() }.filter { it.length > 1 }.distinct()
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    tags.forEach { tag ->
+                        Text(tag, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                }
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More", tint = Color.White) }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(12.dp))
             // The song: tap it for its album; the plus saves it.
             Row(
                 Modifier
+                    .padding(horizontal = 8.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(lerp(tint, Color.Black, 0.55f).copy(alpha = 0.85f))
+                    .height(77.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(lerp(tint, Color.Black, 0.5f).copy(alpha = 0.55f))
+                    .background(Color.White.copy(alpha = 0.1f))
                     .clickable { song.albumId?.let(nav::album) }
-                    .padding(8.dp),
+                    .padding(start = 8.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(song.coverArt, 44.dp, shape = RoundedCornerShape(5.dp))
-                Spacer(Modifier.width(10.dp))
+                Cover(song.coverArt, 56.dp, shape = RoundedCornerShape(4.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(song.artist.ifEmpty { artist.name }, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist.ifEmpty { artist.name }, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val saved = starred(song.id, song.starred)
                 PlusCheck(
@@ -419,12 +514,13 @@ private fun Page(
                         .clip(CircleShape)
                         .clickable { app.setStarred(song.id, StarKind.SONG, !saved) }
                         .padding(8.dp),
+                    size = 28.dp,
                     contentDescription = if (saved) "Saved" else "Save",
                     ring = Color.White,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
+            Spacer(Modifier.height(9.dp))
+            Box(Modifier.padding(horizontal = 29.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color.White))
             }
         }

@@ -576,7 +576,7 @@ fun AlbumScreen(id: String) {
                         // Encore, as on Spotify: the cover as a small card, then a plus in a ring that
                         // saves it to Your Library and turns to a filled tick.
                         Spacer(Modifier.width(8.dp))
-                        PreviewStack(album.coverArt, Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
+                        com.floe.app.ui.components.PreviewCard(listOf(album.coverArt) + songs.map { it.coverArt }, Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
                         Spacer(Modifier.width(16.dp))
                         IconButton(onClick = {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
@@ -900,8 +900,8 @@ fun ArtistScreen(id: String) {
                     leading = {
                         if (find) {
                             Spacer(Modifier.width(8.dp))
-                            PreviewStack(
-                                artist.coverArt ?: albums.firstOrNull()?.coverArt,
+                            com.floe.app.ui.components.PreviewCard(
+                                albums.map { it.coverArt }.ifEmpty { listOf(artist.coverArt) },
                                 Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.preview(artist.id) },
                             )
                             Spacer(Modifier.width(16.dp))
@@ -1198,7 +1198,10 @@ fun PlaylistScreen(id: String) {
                     if (find) {
                         // As on Spotify: the cover as a small card where the menu was.
                         Spacer(Modifier.width(8.dp))
-                        PreviewStack(playlist.coverArt)
+                        com.floe.app.ui.components.PreviewCard(
+                            listOf(playlist.coverArt) + detail.songs.map { it.coverArt },
+                            Modifier.clip(RoundedCornerShape(5.dp)).clickable(enabled = detail.songs.isNotEmpty()) { nav.playlistPreview(playlist.id) },
+                        )
                     } else {
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
                     }
@@ -1649,27 +1652,6 @@ private fun ReleaseRow(album: Album, current: Boolean, modifier: Modifier = Modi
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/**
- * The cover as a small upright card with another peeking out behind it, as at the start of
- * Spotify's play row: 28 by 40dp with a light edge, 34dp across with the one behind.
- */
-@Composable
-private fun PreviewStack(coverArt: String?, modifier: Modifier = Modifier) {
-    Box(modifier.size(width = 34.dp, height = 40.dp)) {
-        Box(
-            Modifier.align(Alignment.CenterEnd).size(width = 10.dp, height = 34.dp)
-                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
-        )
-        Cover(
-            coverArt, null,
-            Modifier.size(width = 28.dp, height = 40.dp)
-                .border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), RoundedCornerShape(5.dp)),
-            shape = RoundedCornerShape(5.dp),
-        )
     }
 }
 

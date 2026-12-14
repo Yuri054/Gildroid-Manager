@@ -265,6 +265,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
             override fun preview(artistId: String) = goTo(ROUTE_PREVIEW + artistId)
             override fun albumPreview(albumId: String) = goTo(ROUTE_PREVIEW + "album:" + albumId)
+            override fun playlistPreview(playlistId: String) = goTo(ROUTE_PREVIEW + "playlist:" + playlistId)
             override fun coverDesigner(playlistId: String) = goTo(ROUTE_DESIGN + playlistId)
             override fun playlist(id: String) = goTo(ROUTE_PLAYLIST + id)
             override fun albums(type: String) = goTo(ROUTE_ALBUMS + type)
