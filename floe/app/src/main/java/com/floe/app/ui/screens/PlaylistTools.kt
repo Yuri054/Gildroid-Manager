@@ -67,6 +67,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
@@ -187,15 +190,21 @@ internal fun PlaylistTools(
     }
 }
 
-/** A page over everything, with its own back arrow and title. */
+/**
+ * A page over everything, with its own back arrow and title. [content] is told how much room to
+ * leave at the bottom for the navigation buttons (or the keyboard), so a list can run on under them.
+ * Encore, measured against Spotify's "Add to this playlist": a #282828 bar 53dp tall that runs up
+ * under the status bar, the title in 17sp bold.
+ */
 @Composable
-private fun FullPage(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+private fun FullPage(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, content: @Composable (bottom: androidx.compose.ui.unit.Dp) -> Unit) {
     // The page's own window doesn't always hear how tall the system bars are, which left its
     // search field under the navigation buttons; the app's window always does, so take the
     // larger of the two.
     val density = androidx.compose.ui.platform.LocalDensity.current
     val appTop = WindowInsets.statusBars.getTop(density)
     val appBottom = WindowInsets.navigationBars.getBottom(density)
+    val encore = com.floe.app.ui.theme.LocalFloeStyle.current.layout.listHeader == "find"
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = androidx.compose.ui.platform.LocalView.current
         androidx.compose.runtime.SideEffect {
@@ -211,29 +220,38 @@ private fun FullPage(title: String, onClose: () -> Unit, action: (@Composable ()
             }
         }
         val top = maxOf(WindowInsets.statusBars.getTop(density), appTop)
-        val bottom = maxOf(WindowInsets.navigationBars.getBottom(density), appBottom)
-        val ime = WindowInsets.ime.getBottom(density)
+        val bottom = maxOf(WindowInsets.navigationBars.getBottom(density), appBottom, WindowInsets.ime.getBottom(density))
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(
-                Modifier.fillMaxSize().padding(
-                    top = with(density) { top.toDp() },
-                    bottom = with(density) { maxOf(bottom, ime).toDp() },
-                ),
-            ) {
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (encore) Modifier.background(Color(0xFF282828)) else Modifier)
+                        .padding(top = with(density) { top.toDp() })
+                        .height(if (encore) 53.dp else 56.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(
+                        title,
+                        style = if (encore) MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp) else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                     Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) { action?.invoke() }
                 }
-                Box(Modifier.weight(1f)) { content() }
+                Box(Modifier.weight(1f)) { content(with(density) { bottom.toDp() }) }
             }
         }
     }
 }
 
 @Composable
-private fun SongLine(song: Song, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SongLine(song: Song, modifier: Modifier = Modifier, wide: Boolean = false, leading: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit) {
+    // Wide: Spotify's, the cover 16dp from the edge and the plus 17dp from the other.
+    Row(modifier.fillMaxWidth().height(64.dp).padding(start = if (wide) 16.dp else 12.dp, end = if (wide) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { leading(); Spacer(Modifier.width(4.dp)) }
         Cover(song.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
         Spacer(Modifier.width(12.dp))
@@ -348,7 +366,10 @@ internal fun AddToThisPlaylistPage(
             }
         }
     }
-    FullPage(title, onClose = { onClose(added.isNotEmpty()) }) {
+    val encore = com.floe.app.ui.theme.LocalFloeStyle.current.layout.listHeader == "find"
+    FullPage(title, onClose = { onClose(added.isNotEmpty()) }) { bottom ->
+        // Measured against Spotify: pills 32dp tall, 8dp under the bar; the list runs on under a
+        // 48dp field that floats 8dp above the navigation buttons, 16dp in from each side.
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.sources.filter { showLiked || it != AddFrom.LIKED }.forEach { f ->
@@ -357,6 +378,7 @@ internal fun AddToThisPlaylistPage(
             }
             Box(Modifier.weight(1f)) {
                 val list = songs
+                val fieldRoom = bottom + 8.dp + 48.dp + 8.dp
                 when {
                     list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     list.isEmpty() -> Text(
@@ -365,35 +387,51 @@ internal fun AddToThisPlaylistPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
-                    else -> LazyColumn(Modifier.fillMaxSize(), state = state.list, contentPadding = PaddingValues(bottom = 8.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), state = state.list, contentPadding = PaddingValues(bottom = fieldRoom)) {
                         items(list, key = { it.id }) { s ->
                             val done = s.id in added
-                            SongLine(s, Modifier.clickable { addSong(s) }) {
+                            SongLine(s, Modifier.clickable { addSong(s) }, wide = encore) {
                                 IconButton(onClick = { addSong(s) }) {
-                                    com.floe.app.ui.components.PlusCheck(done, size = 26.dp, contentDescription = if (done) "Added" else "Add ${s.title}")
+                                    com.floe.app.ui.components.PlusCheck(done, size = if (encore) 22.dp else 26.dp, contentDescription = if (done) "Added" else "Add ${s.title}")
                                 }
                             }
                         }
                     }
                 }
-            }
-            val scheme = MaterialTheme.colorScheme
-            Row(
-                Modifier.padding(16.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("What would you like to add?", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-                    BasicTextField(
-                        query,
-                        { state.query = it; state.from = if (it.isBlank()) state.sources.first() else AddFrom.SEARCH },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                        cursorBrush = SolidColor(scheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                val scheme = MaterialTheme.colorScheme
+                // What scrolls under the field fades into the page.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(fieldRoom)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, scheme.surface.copy(alpha = 0.85f)))),
+                )
+                Row(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottom + 8.dp)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(if (encore) Color(0xFF1F1F1F) else scheme.surfaceContainerHighest)
+                        .then(if (encore) Modifier.border(1.dp, Color(0xFF363636), CircleShape) else Modifier)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text("What would you like to add?", style = MaterialTheme.typography.bodyLarge, color = if (encore) Color(0xFFB3B3B3) else scheme.onSurfaceVariant)
+                        BasicTextField(
+                            query,
+                            { state.query = it; state.from = if (it.isBlank()) state.sources.first() else AddFrom.SEARCH },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                            cursorBrush = SolidColor(scheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -420,8 +458,8 @@ internal fun EditPlaylistPage(songs: List<Song>, onCancel: () -> Unit, onSave: (
             color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.clip(CircleShape).clickable(enabled = changed) { onSave(list.toList()) }.padding(12.dp),
         )
-    }) {
-        LazyColumn(Modifier.fillMaxSize()) {
+    }) { bottom ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom)) {
             // Keyed by place too: a playlist can hold the same song twice.
             itemsIndexed(list, key = { i, s -> "${s.id}-${System.identityHashCode(s)}" }) { i, s ->
                 val lifted = i == dragging
