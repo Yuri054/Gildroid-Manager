@@ -275,11 +275,13 @@ private fun MovingPage(
                 .background(barColour),
         )
         if (pinned != null && pinnedNow) {
+            // On the page's own colour, as on Spotify, so the row stops under the bar with nothing
+            // about it changing; the bar's tint stays above it.
             Box(
                 Modifier
                     .fillMaxWidth()
                     .offset { IntOffset(0, barBottom.roundToInt()) }
-                    .background(barColour),
+                    .background(MaterialTheme.colorScheme.surface),
             ) { pinned() }
         }
         CompositionLocalProvider(
