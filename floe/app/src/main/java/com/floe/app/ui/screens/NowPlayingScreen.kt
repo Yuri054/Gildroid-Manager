@@ -1,5 +1,8 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -484,6 +487,10 @@ internal fun SeekBar() {
 @Composable
 internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
     val app = LocalFloe.current
+    if (LocalFloeStyle.current.layout.listHeader == "find") {
+        SleepSheet(current, onDismiss)
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sleep timer") },
@@ -506,6 +513,63 @@ internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Encore's sleep timer, measured against Spotify's: a sheet in #1F1F1F with a 36dp handle, the
+ * title centred in bold, a hairline under it, then a choice every 48dp, 16dp in. On, it ends with
+ * Turn off timer.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepSheet(current: SleepTimer?, onDismiss: () -> Unit) {
+    val app = LocalFloe.current
+    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun pick(then: () -> Unit) {
+        scope.launch { sheet.hide() }.invokeOnCompletion { then(); onDismiss() }
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = Color(0xFF1F1F1F),
+        contentColor = Color.White,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 10.dp).size(width = 36.dp, height = 4.dp)
+                    .background(Color(0xFF626262), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+            )
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+            Text(
+                "Sleep timer",
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
+            )
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3E3E3E)))
+            Spacer(Modifier.height(4.dp))
+            val choices = listOf(
+                "5 minutes" to { app.player.sleepIn(5) },
+                "10 minutes" to { app.player.sleepIn(10) },
+                "15 minutes" to { app.player.sleepIn(15) },
+                "30 minutes" to { app.player.sleepIn(30) },
+                "45 minutes" to { app.player.sleepIn(45) },
+                "1 hour" to { app.player.sleepIn(60) },
+                "End of track" to { app.player.sleepAtEndOfSong() },
+            ) + listOfNotNull(if (current != null) "Turn off timer" to { app.player.cancelSleep() } else null)
+            choices.forEach { (label, act) ->
+                Box(
+                    Modifier.fillMaxWidth().height(48.dp).clickable { pick(act) }.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { Text(label, fontSize = 16.sp) }
+            }
+        }
+    }
 }
 
 /** The player's like and more buttons: in tonal circles, or plain icons when the theme says so. */
