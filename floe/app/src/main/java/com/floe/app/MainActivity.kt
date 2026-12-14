@@ -382,13 +382,29 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Bottom,
                                     ) {
-                                        androidx.compose.animation.Crossfade(targetState = selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
-                                            Icon(
-                                                if (on) tab.lineSelectedIcon else tab.lineIcon,
-                                                contentDescription = null,
-                                                tint = tint,
-                                                modifier = Modifier.size(26.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-                                            )
+                                        // Search, as on Spotify: chosen, a dot fills the bold lens, springing out from its middle.
+                                        val dot by androidx.compose.animation.core.animateFloatAsState(
+                                            if (selected && tab == Tab.SEARCH) 1f else 0f,
+                                            if (selected) androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f)
+                                            else androidx.compose.animation.core.tween(140),
+                                            label = "search-dot",
+                                        )
+                                        Box(Modifier.size(26.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+                                            androidx.compose.animation.Crossfade(targetState = selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
+                                                Icon(
+                                                    if (on) tab.lineSelectedIcon else tab.lineIcon,
+                                                    contentDescription = null,
+                                                    tint = tint,
+                                                    modifier = Modifier.size(26.dp),
+                                                )
+                                            }
+                                            if (tab == Tab.SEARCH && dot > 0f) {
+                                                androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+                                                    // The lens's middle and the dot's size, in the icon's 24-unit grid.
+                                                    val unit = size.width / 24f
+                                                    drawCircle(tint, radius = 4.3f * unit * dot, center = androidx.compose.ui.geometry.Offset(10.5f * unit, 10.5f * unit))
+                                                }
+                                            }
                                         }
                                         Spacer(Modifier.height(1.dp))
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
