@@ -770,8 +770,8 @@ fun ArtistScreen(id: String) {
                     if (find && scroll != null && scroll.firstVisibleItemIndex == 0) scroll.firstVisibleItemScrollOffset.toFloat() else 0f
                 Box(Modifier.fillMaxWidth().height(headerH).then(if (find) Modifier else Modifier.clipToBounds())) {
                     if (find) {
-                        // The photo is cut off at the header's foot, as Spotify's is, and fades
-                        // there into a band of its own colour that runs down into the page. It's
+                        // The photo is cut off at the header's foot, as Spotify's is, darkening
+                        // into a band of its own colour that runs down into the page. It's
                         // shown whole across (as tall as its shape makes it), and moved up so its
                         // face sits in the header. Moved by hand (Move the photo), it stays where
                         // you put it.
@@ -805,15 +805,27 @@ fun ArtistScreen(id: String) {
                                     Brush.verticalGradient(
                                         0f to Color.Black.copy(alpha = 0.35f),
                                         0.3f to Color.Transparent,
-                                        0.6f to Color.Transparent,
-                                        // Darker at the foot for the name, then a clean edge
-                                        // where the band starts, as on Spotify.
-                                        1f to Color.Black.copy(alpha = 0.3f),
                                     ),
                                 ),
                             )
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (moved() / (headerPx * 0.7f)).coerceIn(0f, 1f) }.background(wash))
                         }
+                        // The photo darkens into its own colour towards the band, as on Spotify.
+                        // This goes with the page, not the photo, so as the page slides up the
+                        // photo fades into it instead of meeting an edge.
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(headerH * 0.65f)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.35f to band.copy(alpha = 0.6f),
+                                        1f to band.copy(alpha = 0.92f),
+                                    ),
+                                ),
+                        )
                         // The page itself, from the header's foot down: the photo's colour, fading
                         // into the page's over about 80dp, as on Spotify.
                         Box(
