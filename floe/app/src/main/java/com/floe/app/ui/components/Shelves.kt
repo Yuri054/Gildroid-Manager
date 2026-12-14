@@ -447,17 +447,33 @@ fun Modifier.edges(shape: Shape): Modifier = when (LocalFloeStyle.current.layout
 }
 
 /**
- * The small pin before a pinned item's line in Your Library. Measured against Spotify's: the pin
- * itself 12dp across, 5.3dp from the words (the icon's box is 17dp, its pin inset about 2.8dp).
+ * The small pin before a pinned item's line in Your Library: Floe's own pin, a rounded bell of a
+ * head on a wide collar and a fine needle, leaning as Spotify's does and the same size: 12dp
+ * across and 5.3dp from the words (the shape fills 16.6 of the box's 24 units, centred).
  */
 @Composable
 private fun PinMark() {
     Icon(
-        androidx.compose.material.icons.Icons.Rounded.PushPin,
+        PinGlyph,
         contentDescription = "Pinned",
         tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(end = 2.5.dp).size(17.dp).graphicsLayer { rotationZ = 45f },
+        modifier = Modifier.padding(end = 2.6.dp).size(17.3.dp).graphicsLayer { rotationZ = 45f },
     )
+}
+
+/** The pin standing up (it's drawn leaning), moved down a little so it's centred once leant. */
+private val PinGlyph: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Pin", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                // Head and collar.
+                "M9.5,3.75 H14.5 Q16.5,3.75 16.5,5.75 L17.5,12.25 Q20,13.45 20,15.75 H4 Q4,13.45 6.5,12.25 L7.5,5.75 Q7.5,3.75 9.5,3.75 Z " +
+                    // Needle.
+                    "M11.2,15.75 H12.8 L12.5,22.9 Q12,23.6 11.5,22.9 Z",
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+        )
+    }.build()
 }
 
 /** The play button's size: Encore's is a little smaller, as on Spotify. */
