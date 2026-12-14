@@ -256,8 +256,22 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     fun goTo(route: String) {
         if (stack.last() != route) stack.add(route)
     }
+    // The tabs you've been to, latest last, as Spotify keeps them: Back goes to the tab before,
+    // not straight Home (Library, then Search, then Back is Library again). Run out, Back goes Home.
+    val tabTrail = rememberSaveable(
+        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf(ROUTE_HOME) }
+    fun selectTab(route: String) {
+        stack.clear(); stack.add(route)
+        tabTrail.remove(route)
+        tabTrail.add(route)
+    }
     fun goBack() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else stack[0] = ROUTE_HOME
+        when {
+            stack.size > 1 -> stack.removeAt(stack.lastIndex)
+            tabTrail.size > 1 -> { tabTrail.removeAt(tabTrail.lastIndex); stack[0] = tabTrail.last() }
+            else -> { stack[0] = ROUTE_HOME; tabTrail.clear(); tabTrail.add(ROUTE_HOME) }
+        }
     }
     val nav = remember {
         object : Nav {
@@ -291,7 +305,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         }
     }
 
-    BackHandler(enabled = stack.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
+    BackHandler(enabled = stack.size > 1 || tabTrail.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
 
     val route = stack.last()
     val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND) || route.startsWith(ROUTE_PREVIEW) || route.startsWith(ROUTE_DESIGN)
@@ -389,7 +403,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { stack.clear(); stack.add(tab.route) },
+                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(tab.route) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Bottom,
                                     ) {
@@ -447,7 +461,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         selected = selected,
                                         onClick = {
                                             // Tapping a tab goes to its top, like leaving whatever was open there.
-                                            stack.clear(); stack.add(tab.route)
+                                            selectTab(tab.route)
                                         },
                                         icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                                         label = { Text(tab.label) },
