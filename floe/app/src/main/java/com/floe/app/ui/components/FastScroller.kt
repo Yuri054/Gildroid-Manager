@@ -69,12 +69,13 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
     var shown by remember { mutableStateOf(false) }
     val moving = state.isScrollInProgress || dragging
     LaunchedEffect(moving) {
-        if (moving) shown = true else { delay(900); shown = false }
+        if (moving) shown = true else { delay(1500); shown = false }
     }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 120 else 260), label = "fast-scroller")
     if (alpha == 0f && !shown) return
 
-    val thumb = 52.dp
+    // Measured against Spotify: a 47dp handle, 14dp of it off the edge, the label 56dp before it.
+    val thumb = 47.dp
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottomInset)) {
         val track = with(density) { (maxHeight - thumb).toPx() }.coerceAtLeast(1f)
         val at = if (dragging) dragFraction else fraction
@@ -92,20 +93,20 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
                     text.uppercase(),
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier
                         .shadow(6.dp, CircleShape)
                         .background(MaterialTheme.colorScheme.inverseSurface, CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
                         .clearAndSetSemantics { },
                 )
-                Spacer(Modifier.width(48.dp))
+                Spacer(Modifier.width(42.dp))
             }
             // The handle: a white circle half off the edge, with arrows up and down.
             val arrows = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.45f)
             Box(
                 Modifier
-                    .offset(x = thumb / 3)
+                    .offset(x = 14.dp)
                     .size(thumb)
                     .shadow(6.dp, CircleShape)
                     .background(MaterialTheme.colorScheme.inverseSurface, CircleShape)
@@ -123,7 +124,7 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
                     }
                     .clearAndSetSemantics { },
             ) {
-                Canvas(Modifier.size(16.dp).align(Alignment.Center).offset(x = (-thumb / 6))) {
+                Canvas(Modifier.size(16.dp).align(Alignment.Center).offset(x = (-7).dp)) {
                     val w = size.width
                     val h = size.height
                     val up = Path().apply { moveTo(w * 0.15f, h * 0.42f); lineTo(w * 0.5f, h * 0.05f); lineTo(w * 0.85f, h * 0.42f); close() }
