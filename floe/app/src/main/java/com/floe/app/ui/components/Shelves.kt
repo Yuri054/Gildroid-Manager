@@ -446,14 +446,17 @@ fun Modifier.edges(shape: Shape): Modifier = when (LocalFloeStyle.current.layout
     else -> this
 }
 
-/** The small pin before a pinned item's line in Your Library. */
+/**
+ * The small pin before a pinned item's line in Your Library. Measured against Spotify's: the pin
+ * itself 12dp across, 5.3dp from the words (the icon's box is 17dp, its pin inset about 2.8dp).
+ */
 @Composable
 private fun PinMark() {
     Icon(
         androidx.compose.material.icons.Icons.Rounded.PushPin,
         contentDescription = "Pinned",
         tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(end = 4.dp).size(14.dp).graphicsLayer { rotationZ = 45f },
+        modifier = Modifier.padding(end = 2.5.dp).size(17.dp).graphicsLayer { rotationZ = 45f },
     )
 }
 
