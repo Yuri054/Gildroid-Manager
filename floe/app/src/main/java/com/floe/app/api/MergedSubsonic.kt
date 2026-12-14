@@ -200,7 +200,8 @@ class MergedSubsonic(
             val s = a.starred()
             Starred(s.artists.map { it.tag(k) }, s.albums.map { it.tag(k) }, s.songs.map { it.tag(k) })
         }.map { it.second }
-        val merged = Starred(Dedup.artists(all.map { it.artists }), Dedup.albums(all.map { it.albums }), Dedup.songs(all.map { it.songs }))
+        // Every server's liked songs together, newest like first.
+        val merged = Starred(Dedup.artists(all.map { it.artists }), Dedup.albums(all.map { it.albums }), Dedup.songs(all.map { it.songs }).sortedByDescending { it.starredAt })
         // With the songs liked on the phone, for servers that keep no likes.
         return localLikes?.applyTo(merged) ?: merged
     }

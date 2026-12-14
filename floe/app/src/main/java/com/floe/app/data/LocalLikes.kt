@@ -46,7 +46,16 @@ class LocalLikes(context: Context) {
         val liked = entries
             .filter { it.second.optBoolean("on") && it.first !in have }
             .sortedByDescending { it.second.optLong("at") }
-            .mapNotNull { (_, e) -> e.optJSONObject("song")?.let { runCatching { Song.from(it).copy(starred = true) }.getOrNull() } }
-        return Starred(s.artists, s.albums, liked + shown)
+            .mapNotNull { (_, e) ->
+                e.optJSONObject("song")?.let { o ->
+                    runCatching {
+                        val at = e.optLong("at")
+                        Song.from(o).copy(starred = true, starredAt = if (at > 0) java.time.Instant.ofEpochMilli(at).toString() else "")
+                    }.getOrNull()
+                }
+            }
+        // In with the server's likes by when each was liked, newest first; a like with no date
+        // stays where its server put it.
+        return Starred(s.artists, s.albums, (liked + shown).sortedByDescending { it.starredAt })
     }
 }

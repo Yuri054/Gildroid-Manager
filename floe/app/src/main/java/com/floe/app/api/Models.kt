@@ -26,6 +26,8 @@ data class Song(
     val playCount: Int = 0,
     /** The file's size in bytes, where the server says. */
     val size: Long = 0,
+    /** When you liked it (ISO 8601, so it sorts as text), where the server or the phone says. */
+    val starredAt: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -36,7 +38,7 @@ data class Song(
         track?.let { put("track", it) }
         disc?.let { put("discNumber", it) }
         year?.let { put("year", it) }
-        if (starred) put("starred", "yes")
+        if (starred) put("starred", starredAt.ifEmpty { "yes" })
         suffix?.let { put("suffix", it) }
         bitRate?.let { put("bitRate", it) }
         genre?.let { put("genre", it) }
@@ -65,6 +67,7 @@ data class Song(
             created = o.optString("created"),
             playCount = o.optInt("playCount"),
             size = o.optLong("size"),
+            starredAt = o.optString("starred").takeIf { it.firstOrNull()?.isDigit() == true }.orEmpty(),
         )
     }
 }
