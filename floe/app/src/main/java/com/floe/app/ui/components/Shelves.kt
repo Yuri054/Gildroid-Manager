@@ -379,6 +379,20 @@ fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, width: Dp? =
 @Composable
 fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null) {
     val nav = LocalNav.current
+    if (LocalFloeStyle.current.layout.listHeader == "find") {
+        // As on Spotify's Home: the circle, then "Artist" in grey above the name in bold, both to the left.
+        Column((if (width != null) modifier.width(width) else modifier).card({ nav.artist(artist.id) })) {
+            Cover(artist.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = CircleShape)
+            Spacer(Modifier.height(10.dp))
+            Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(
+                artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                color = if (isSource("Artist", artist.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     CoverCard(artist.name, "Artist", onClick = { nav.artist(artist.id) }, modifier = modifier, width = width, round = true, current = isSource("Artist", artist.name)) {
         Cover(artist.coverArt, null, it, shape = CircleShape)
     }

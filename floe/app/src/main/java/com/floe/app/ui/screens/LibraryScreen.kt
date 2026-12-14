@@ -229,6 +229,13 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 Text(sort.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
+            // Shuffle all, moved here from Home.
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).clickable { com.floe.app.ui.screens.shuffleAll(app) }
+                    .semantics { contentDescription = "Shuffle all your music" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
             Box(
                 Modifier.size(32.dp).clip(CircleShape).clickable { grid = !grid }
                     .semantics { contentDescription = if (grid) "Show as a list" else "Show as a grid" },

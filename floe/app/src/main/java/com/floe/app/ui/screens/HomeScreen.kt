@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -147,7 +146,6 @@ private var discoverPicked = false
 fun HomeScreen(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
     val nav = LocalNav.current
-    val vibeReady by app.settings.geminiKey.collectAsState()
     val loader = rememberLoader {
         val api = app.api ?: error("Not signed in.")
         coroutineScope {
@@ -213,15 +211,16 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         HomeData(loaded.recent.shown(), loaded.newest.shown(), loaded.frequent.shown(), loaded.starred.shown(), loaded.random.shown(), loaded.playlists, loaded.followed)
                     }
                 }
-                val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
+                // Shuffle lives on Your Library's sort row in the Spotify-style theme, so an album takes its place.
+                val shuffleHere = LocalFloeStyle.current.layout.listHeader != "find"
+                val quick = (d.recent.ifEmpty { d.newest }).take(if (shuffleHere) 6 else 7)
                 val sideMenu = LocalFloeStyle.current.layout.initialAvatar
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {
                     if (albums) item(key = "quick") {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
                             add(Tile("Liked songs", Icons.Rounded.Favorite, null, PlaySource("Your library", "Liked songs")) { playStarred(app) })
-                            add(Tile("Shuffle all", Icons.Rounded.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
-                            if (vibeReady.isNotEmpty()) add(Tile("Vibe mix", Icons.Rounded.AutoAwesome, null) { nav.vibe() })
+                            if (shuffleHere) add(Tile("Shuffle all", Icons.Rounded.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
                             quick.forEach { a -> add(Tile(a.name, null, a.coverArt, PlaySource("Album", a.name)) { nav.album(a.id) }) }
                         }
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
