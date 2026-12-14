@@ -624,6 +624,10 @@ private fun Browse(showVibe: Boolean) {
     // One album cover per genre, fetched as its tile first shows and kept while you browse.
     val covers = remember { mutableStateMapOf<String, String?>() }
     val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
+    if (light) {
+        SectionedBrowse(showVibe, genres.value, genres.state is com.floe.app.ui.components.Load.Failed, covers)
+        return
+    }
     LazyVerticalGrid(
         // Two tiles across on a phone.
         GridCells.Adaptive(140.dp),
@@ -683,6 +687,198 @@ private fun Browse(showVibe: Boolean) {
                 }
             }
         }
+    }
+}
+
+
+// Spotify's browse colours, near enough: the top tiles and the year's own.
+private val TILE_PINK = Color(0xFFDC148C)
+private val TILE_GREEN = Color(0xFF006450)
+private val TILE_NAVY = Color(0xFF1E3264)
+private val TILE_VIOLET = Color(0xFF8400E7)
+private val TILE_LILAC = Color(0xFF9C7FC7)
+private val TILE_ORANGE = Color(0xFFE8730A)
+private val TILE_RED = Color(0xFFE91429)
+private val TILE_BLUE = Color(0xFF0D72EA)
+
+private class BrowseTile(val key: String, val title: String, val colour: Color, val cover: suspend () -> String?, val onClick: () -> Unit)
+
+/**
+ * Search's browse page as Spotify lays it out: short tiles first, a row of tall cards to
+ * discover genres, your year, more lists, then the genres two by two, with See all.
+ * Measured: tiles 156dp across with 16dp between; the first ones 67dp tall, the rest 100dp;
+ * cards 119 by 172dp.
+ */
+@Composable
+private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Genre>?, failed: Boolean, covers: MutableMap<String, String?>) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val year = remember { java.time.Year.now().value.toString() }
+    val month = remember { java.time.YearMonth.now().toString() }
+    var allGenres by rememberSaveable { mutableStateOf(false) }
+    fun firstCover(list: AlbumList, at: Int = 0): suspend () -> String? = { app.api?.albumList(list, size = at + 1)?.getOrNull(at)?.coverArt }
+    val top = buildList {
+        add(BrowseTile("newest", "Recently added", TILE_PINK, firstCover(AlbumList.NEWEST)) { nav.albums(AlbumList.NEWEST.type) })
+        add(BrowseTile("frequent", "Most played", TILE_GREEN, firstCover(AlbumList.FREQUENT)) { nav.albums(AlbumList.FREQUENT.type) })
+        add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
+        add(BrowseTile("liked", "Liked songs", TILE_VIOLET, firstCover(AlbumList.STARRED)) { nav.starredSongs() })
+        if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
+    }
+    val yours = listOf(
+        BrowseTile("rewind", "$year Rewind", TILE_RED, firstCover(AlbumList.FREQUENT, 1)) { nav.rewind(year) },
+        BrowseTile("month", "This month", TILE_ORANGE, firstCover(AlbumList.FREQUENT, 2)) { nav.rewind(month) },
+        BrowseTile("stats", "Your listening", TILE_BLUE, firstCover(AlbumList.RECENT, 1)) { nav.stats() },
+        BrowseTile("collection", "Your collection", TILE_GREEN, firstCover(AlbumList.NEWEST, 1)) { nav.collection() },
+    )
+    val more = listOf(
+        BrowseTile("random", "Discover", TILE_LILAC, firstCover(AlbumList.RANDOM, 1)) { nav.albums(AlbumList.RANDOM.type) },
+        BrowseTile("az", "A to Z", TILE_NAVY, firstCover(AlbumList.BY_NAME)) { nav.albums(AlbumList.BY_NAME.type) },
+        BrowseTile("byartist", "By artist", TILE_PINK, firstCover(AlbumList.BY_ARTIST)) { nav.albums(AlbumList.BY_ARTIST.type) },
+        BrowseTile("starred", "Liked albums", TILE_VIOLET, firstCover(AlbumList.STARRED, 1)) { nav.albums(AlbumList.STARRED.type) },
+    )
+    // A handful of the bigger genres to discover, picked afresh each time you come to Search.
+    val discover = remember(genres) { genres.orEmpty().take(30).shuffled().take(8) }
+    LazyVerticalGrid(
+        GridCells.Fixed(2),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp + LocalBottomInset.current),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(top, key = { it.key }) { TiltTile(it.title, it.colour, 67.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        if (discover.isNotEmpty()) {
+            item(key = "discover-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Discover something new") }
+            item(key = "discover", span = { GridItemSpan(maxLineSpan) }) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    // Out to the screen's edges, as the cards run off it.
+                    Modifier.fillMaxWidth().layout { m, c ->
+                        val edge = 16.dp.roundToPx()
+                        val p = m.measure(c.copy(maxWidth = c.maxWidth + edge * 2))
+                        layout(c.maxWidth, p.height) { p.place(-edge, 0) }
+                    },
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genre(g.name) } }
+                }
+            }
+        }
+        item(key = "yours-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Your $year") }
+        items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        item(key = "more-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("More for you") }
+        items(more, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        when {
+            genres == null -> if (failed) item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres", "Your server didn't list any genres.") }
+            genres.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres yet", "Genres show up here once your music is tagged with them.") }
+            else -> {
+                val many = genres.size > 6
+                item(key = "genres-title", span = { GridItemSpan(maxLineSpan) }) {
+                    BrowseHeading("Genres", if (many) (if (allGenres) "Show less" else "See all") else null) { allGenres = !allGenres }
+                }
+                items(if (allGenres) genres else genres.take(6), key = { "g:" + it.name }) { g ->
+                    TiltTile(g.name, genreColour(g.name), 100.dp, g.name, covers, { app.api?.albumList(AlbumList.BY_GENRE, size = 1, genre = g.name)?.firstOrNull()?.coverArt }) { nav.genre(g.name) }
+                }
+            }
+        }
+    }
+}
+
+/** A section's title, and Spotify's small See all at the other end. */
+@Composable
+private fun BrowseHeading(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (action != null) {
+            Text(
+                action,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFB3B3B3),
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** A coloured tile, its name hyphenated down the left and a cover tipped into the corner. */
+@Composable
+private fun TiltTile(
+    title: String,
+    colour: Color,
+    height: androidx.compose.ui.unit.Dp,
+    key: String,
+    covers: MutableMap<String, String?>,
+    cover: suspend () -> String?,
+    onClick: () -> Unit,
+) {
+    LaunchedEffect(key) { if (key !in covers) covers[key] = runCatching { cover() }.getOrNull() }
+    val tall = height > 80.dp
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(6.dp))
+            .background(colour)
+            .clickable(onClick = onClick),
+    ) {
+        covers[key]?.let { art ->
+            Cover(
+                art, if (tall) 68.dp else 56.dp,
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 16.dp, y = if (tall) 4.dp else 8.dp)
+                    .graphicsLayer { rotationZ = 25f }
+                    .shadow(6.dp, RoundedCornerShape(4.dp)),
+                shape = RoundedCornerShape(4.dp),
+            )
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
+                lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
+            ),
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = if (tall) 3 else 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(0.62f).padding(start = 8.dp, top = 10.dp),
+        )
+    }
+}
+
+/** A tall card to discover a genre by: one of its covers, the genre's tag along the bottom. */
+@Composable
+private fun DiscoverCard(genre: String, covers: MutableMap<String, String?>, onClick: () -> Unit) {
+    val app = LocalFloe.current
+    val key = "discover:$genre"
+    LaunchedEffect(key) {
+        if (key !in covers) covers[key] = runCatching { app.api?.albumList(AlbumList.BY_GENRE, size = 20, genre = genre)?.randomOrNull()?.coverArt }.getOrNull()
+    }
+    Box(
+        Modifier
+            .size(width = 119.dp, height = 172.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(genreColour(genre))
+            .clickable(onClick = onClick),
+    ) {
+        covers[key]?.let { Cover(it, null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp)) }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))),
+        )
+        Text(
+            "#" + genre.lowercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+        )
     }
 }
 
