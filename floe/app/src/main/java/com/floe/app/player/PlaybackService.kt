@@ -94,10 +94,16 @@ class PlaybackService : MediaLibraryService() {
             .setCache(app.musicCache)
             .setUpstreamDataSourceFactory(DefaultDataSource.Factory(this, http))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        // Downloaded songs first, read only: they're kept by Downloads, not as they play.
+        val downloaded = CacheDataSource.Factory()
+            .setCache(app.downloads.cache)
+            .setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(source)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
-                    source,
+                    downloaded,
                     // Converted MP3 is constant bitrate, so seek by time even without an index.
                     DefaultExtractorsFactory()
                         .setConstantBitrateSeekingEnabled(true)
@@ -138,7 +144,8 @@ class PlaybackService : MediaLibraryService() {
         val server = app.settings.server.value ?: return null
         val metered = getSystemService<ConnectivityManager>()?.isActiveNetworkMetered ?: false
         val bitrate = if (metered) app.settings.mobileBitrate.value else app.settings.wifiBitrate.value
-        return items.map { Items.playable(it, server, bitrate) }
+        // A downloaded song plays at the quality it was kept at, from the phone.
+        return items.map { Items.playable(it, server, app.downloads.bitrateOf(it.mediaId) ?: bitrate) }
     }
 
     /** Runs [block] on the service's scope, as the future Media3 asks for. */

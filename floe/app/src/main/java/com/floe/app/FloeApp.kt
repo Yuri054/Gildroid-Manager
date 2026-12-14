@@ -112,6 +112,9 @@ class FloeApp : Application(), ImageLoaderFactory {
         )
     }
 
+    /** Songs downloaded to keep on the phone. */
+    val downloads by lazy { com.floe.app.data.Downloads(this) }
+
     /** Every listen, for Stats and Floe Rewind. */
     val plays by lazy { com.floe.app.data.PlayLog(this) }
 
@@ -259,6 +262,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // Downloads left unfinished carry on.
+        scope.launch(Dispatchers.IO) { downloads.cache }
         // Likes kept on the phone win over what their servers say, from the start.
         _stars.value = localLikes.overrides()
         scope.launch {

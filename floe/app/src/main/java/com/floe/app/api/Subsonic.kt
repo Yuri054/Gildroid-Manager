@@ -15,6 +15,17 @@ import javax.net.ssl.SSLException
 /** The server said no: [code] is the Subsonic error code (40 is a wrong username or password). */
 class SubsonicException(val code: Int, message: String) : IOException(message)
 
+/**
+ * Whether the server could be reached when last asked. While it can't, screens keep showing what
+ * the phone kept, with the songs that aren't downloaded greyed out.
+ */
+object Reach {
+    private val _offline = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val offline: kotlinx.coroutines.flow.StateFlow<Boolean> = _offline
+    fun lost() { _offline.value = true }
+    fun found() { _offline.value = false }
+}
+
 /** Talks to a Subsonic-compatible server (Navidrome, Gonic, Airsonic, Subsonic…). */
 open class Subsonic(val server: Server, private val kept: ResponseCache? = null) {
     /** Told after any change to a playlist's songs, or a playlist made or deleted. */
@@ -33,14 +44,18 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         val body = try {
             get(server.endpoint(method, params))
         } catch (e: UnknownHostException) {
+            Reach.lost()
             throw IOException("Can't find the server. Check the address and your connection.", e)
         } catch (e: ConnectException) {
+            Reach.lost()
             throw IOException("The server isn't answering. Is it running, and is the port right?", e)
         } catch (e: SocketTimeoutException) {
+            Reach.lost()
             throw IOException("The server took too long to answer.", e)
         } catch (e: SSLException) {
             throw IOException("A secure connection couldn't be made: ${e.message}", e)
         }
+        Reach.found()
         parse(body).also { if (keep) kept?.write(method, params, body) }
     }
 

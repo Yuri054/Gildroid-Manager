@@ -1,0 +1,194 @@
+package com.floe.app.data
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import com.floe.app.BuildConfig
+import com.floe.app.FloeApp
+import com.floe.app.api.Song
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Download qualities offered, in kbps; 0 is the original file. */
+val DOWNLOAD_BITRATES = listOf(0, 320, 256, 192, 128, 96)
+
+/**
+ * Songs kept on the phone for good, apart from the songs kept as they play (which make room for
+ * new ones). A list you download (Liked songs, a playlist, an album) is remembered by [lists], so
+ * its songs stay while any downloaded list holds them, and what joins it later is fetched too.
+ * Each song is kept at the quality it was downloaded at, under the same key the player uses for
+ * that quality, so the player finds it on the phone instead of streaming it.
+ */
+@OptIn(UnstableApi::class)
+class Downloads(private val app: FloeApp) {
+    val cache: SimpleCache by lazy {
+        SimpleCache(File(app.filesDir, "downloads"), NoOpCacheEvictor(), StandaloneDatabaseProvider(app))
+    }
+    private val prefs = app.getSharedPreferences("downloads", Context.MODE_PRIVATE)
+
+    /** Songs on the phone, by id, with the quality each was kept at. */
+    private val _songs = MutableStateFlow(readSongs())
+    val songs: StateFlow<Map<String, Int>> = _songs.asStateFlow()
+
+    /** Downloaded lists ("liked", "playlist:id", "album:id"), each with its songs' ids. */
+    private val _lists = MutableStateFlow(readLists())
+    val lists: StateFlow<Map<String, List<String>>> = _lists.asStateFlow()
+
+    /** Songs waiting or downloading, by id: how much of each is done, from 0 to 1. */
+    private val _progress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
+
+    private val queue = Channel<Pair<String, Int>>(Channel.UNLIMITED)
+    private var warned = false
+
+    init {
+        app.scope.launch(Dispatchers.IO) {
+            for ((id, seconds) in queue) fetch(id, seconds)
+        }
+        // What was still to come when Floe last stopped carries on, and again when the server's back.
+        resume()
+        app.scope.launch {
+            com.floe.app.api.Reach.offline.collect { if (!it) resume() }
+        }
+    }
+
+    private fun resume() {
+        val lengths = readLengths()
+        _lists.value.values.flatten().distinct().filter { it !in _songs.value }.forEach { enqueue(it, lengths[it] ?: 0) }
+    }
+
+    /** The quality [id] is kept at, or null when it isn't downloaded. */
+    fun bitrateOf(id: String): Int? = _songs.value[id]
+
+    /** Downloads [songs] as the list [key], or brings a downloaded list up to date with them. */
+    fun download(key: String, songs: List<Song>) {
+        val ids = songs.map { it.id }.distinct()
+        if (_lists.value[key] == ids && ids.all { it in _songs.value || it in _progress.value }) return
+        _lists.update { it + (key to ids) }
+        saveLists()
+        saveLengths(songs)
+        songs.distinctBy { it.id }.forEach { if (it.id !in _songs.value) enqueue(it.id, it.duration) }
+        dropOrphans()
+    }
+
+    /** Takes [key] out of downloads, and with it its songs that no other downloaded list holds. */
+    fun remove(key: String) {
+        _lists.update { it - key }
+        saveLists()
+        dropOrphans()
+    }
+
+    private fun dropOrphans() {
+        val wanted = _lists.value.values.flatten().toSet()
+        val gone = _songs.value.filterKeys { it !in wanted }
+        if (gone.isNotEmpty()) {
+            _songs.update { it - gone.keys }
+            saveSongs()
+        }
+        // Their files go too, and what came of downloads that didn't finish.
+        app.scope.launch(Dispatchers.IO) {
+            runCatching { cache.keys.filter { it.substringBeforeLast('@') !in wanted }.forEach { cache.removeResource(it) } }
+        }
+        _progress.update { p -> p.filterKeys { it in wanted } }
+    }
+
+    private fun enqueue(id: String, seconds: Int) {
+        if (id in _progress.value) return
+        _progress.update { it + (id to 0f) }
+        queue.trySend(id to seconds)
+    }
+
+    private fun fetch(id: String, seconds: Int) {
+        val wanted = _lists.value.values.any { id in it }
+        if (!wanted || id in _songs.value) { _progress.update { it - id }; return }
+        val server = app.settings.server.value ?: run { _progress.update { it - id }; return }
+        val kbps = app.settings.downloadBitrate.value
+        val k = key(id, kbps)
+        val upstream = DefaultHttpDataSource.Factory()
+            .setUserAgent("Floe/${BuildConfig.VERSION_NAME}")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+        val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).createDataSource()
+        val spec = DataSpec.Builder().setUri(server.streamUrl(id, kbps)).setKey(k).build()
+        // A converted song may not say how long it is; its length and quality tell near enough.
+        val guess = if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
+        var last = 0f
+        try {
+            CacheWriter(source, spec, null) { length, cached, _ ->
+                val total = if (length > 0) length else guess
+                if (total > 0) {
+                    val p = (cached.toFloat() / total).coerceIn(0f, 0.99f)
+                    if (p - last >= 0.02f) { last = p; _progress.update { if (id in it) it + (id to p) else it } }
+                }
+            }.cache()
+            if (_lists.value.values.any { id in it }) {
+                _songs.update { it + (id to kbps) }
+                saveSongs()
+            } else runCatching { cache.removeResource(k) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // What came is kept, so the next try carries on from there. Offline, it's tried again next time without a word.
+            val offline = generateSequence<Throwable>(e) { it.cause }.any {
+                it is java.net.UnknownHostException || it is java.net.ConnectException || it is java.net.SocketTimeoutException
+            }
+            if (offline) com.floe.app.api.Reach.lost()
+            else if (!warned) { warned = true; app.scope.launch { app.say("Couldn't download some songs. They'll be tried again next time.") } }
+        } finally {
+            _progress.update { it - id }
+        }
+    }
+
+    private fun key(id: String, kbps: Int) = "$id@$kbps"
+
+    private fun readSongs(): Map<String, Int> = runCatching {
+        val o = JSONObject(prefs.getString("songs", "{}")!!)
+        o.keys().asSequence().associateWith { o.getInt(it) }
+    }.getOrDefault(emptyMap())
+
+    private fun saveSongs() = prefs.edit().putString("songs", JSONObject(_songs.value.mapValues { it.value }).toString()).apply()
+
+    private fun readLists(): Map<String, List<String>> = runCatching {
+        val o = JSONObject(prefs.getString("lists", "{}")!!)
+        o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> List(a.length()) { a.getString(it) } } }
+    }.getOrDefault(emptyMap())
+
+    private fun saveLists() {
+        val o = JSONObject()
+        _lists.value.forEach { (k, ids) -> o.put(k, JSONArray(ids)) }
+        prefs.edit().putString("lists", o.toString()).apply()
+    }
+
+    private fun readLengths(): Map<String, Int> = runCatching {
+        val o = JSONObject(prefs.getString("lengths", "{}")!!)
+        o.keys().asSequence().associateWith { o.getInt(it) }
+    }.getOrDefault(emptyMap())
+
+    private fun saveLengths(songs: List<Song>) {
+        val o = JSONObject(prefs.getString("lengths", "{}")!!)
+        songs.forEach { if (it.duration > 0) o.put(it.id, it.duration) }
+        prefs.edit().putString("lengths", o.toString()).apply()
+    }
+
+    companion object {
+        /** About how big a song of [seconds] is at [kbps], in MB. */
+        fun sizeMb(kbps: Int, seconds: Int): Double = kbps * seconds / 8.0 / 1000.0
+    }
+}

@@ -111,11 +111,22 @@ class PlayerConnection(
         startMs: Long = 0, playWhenReady: Boolean = true,
     ) {
         if (songs.isEmpty()) return
+        // Offline, only what's downloaded can play: the rest is left out of the queue.
+        val downloads = (context.applicationContext as? com.floe.app.FloeApp)?.downloads
+        var queue = songs
+        var at = start.coerceIn(0, songs.lastIndex)
+        var from = startMs
+        if (com.floe.app.api.Reach.offline.value && downloads != null) {
+            val starting = songs[at].id
+            queue = songs.filter { downloads.bitrateOf(it.id) != null }
+            if (queue.isEmpty()) return
+            at = queue.indexOfFirst { it.id == starting }.let { if (it < 0) { from = 0; 0 } else it }
+        }
         setSource(source)
         withPlayer { c ->
             c.shuffleModeEnabled = shuffle
-            val first = if (shuffle) songs.indices.random() else start.coerceIn(0, songs.lastIndex)
-            c.setMediaItems(items(songs), first, startMs.coerceAtLeast(0))
+            val first = if (shuffle) queue.indices.random() else at
+            c.setMediaItems(items(queue), first, from.coerceAtLeast(0))
             c.prepare()
             if (playWhenReady) c.play() else c.pause()
         }

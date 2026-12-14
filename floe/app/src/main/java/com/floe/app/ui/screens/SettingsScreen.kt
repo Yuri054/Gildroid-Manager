@@ -109,6 +109,7 @@ import com.floe.app.ui.components.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.outlined.Download
 
 @Composable
 fun SettingsScreen() {
@@ -188,6 +189,19 @@ fun SettingsScreen() {
     val server by settings.server.collectAsState()
     val wifi by settings.wifiBitrate.collectAsState()
     val mobile by settings.mobileBitrate.collectAsState()
+    val downloadKbps by settings.downloadBitrate.collectAsState()
+    val downloadedSongs by app.downloads.songs.collectAsState()
+    // Your liked songs, as the phone kept them, tell how big a song of yours is at each quality.
+    val sample by androidx.compose.runtime.produceState(emptyList<com.floe.app.api.Song>()) {
+        value = runCatching { withContext(com.floe.app.api.FromPhoneOnly) { app.api?.starred()?.songs.orEmpty() } }.getOrDefault(emptyList())
+    }
+    fun downloadLabel(kbps: Int): String {
+        val seconds = sample.map { it.duration }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average() ?: 210.0
+        val mb = if (kbps == 0) sample.map { it.size }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.div(1_000_000.0)
+        else kbps * seconds / 8_000.0
+        val size = mb?.let { if (it >= 10) "about ${it.toInt()} MB a song" else "about ${"%.1f".format(it)} MB a song" } ?: "the server's own file size"
+        return "${bitrateLabel(kbps)} · $size"
+    }
     val cacheMb by settings.cacheMb.collectAsState()
     val scrobble by settings.scrobble.collectAsState()
     val connectReceive by settings.connectReceive.collectAsState()
@@ -244,7 +258,7 @@ fun SettingsScreen() {
         SettingsSection("Servers", Icons.Outlined.Dns, "Play from more than one server • Which comes first") {
             ServersSettings()
         },
-        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi and mobile quality • Report what you play • Play from other devices") {
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
                 supportingContent = { Text(bitrateLabel(wifi)) },
@@ -256,6 +270,14 @@ fun SettingsScreen() {
                 supportingContent = { Text(bitrateLabel(mobile)) },
                 leadingContent = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
                 modifier = Modifier.clickable { dialog = "mobile" },
+            )
+            ListItem(
+                headlineContent = { Text("Download quality") },
+                supportingContent = {
+                    Text(downloadLabel(downloadKbps) + if (downloadedSongs.isNotEmpty()) " • ${downloadedSongs.size} songs downloaded" else "")
+                },
+                leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "download" },
             )
             ListItem(
                 headlineContent = { Text("Report what you play") },
@@ -537,6 +559,7 @@ fun SettingsScreen() {
             tiles = listOf(
                 QualityTile(Icons.Outlined.SignalCellularAlt, "Mobile data quality", bitrateLabel(mobile)) { dialog = "mobile" },
                 QualityTile(Icons.Outlined.Wifi, "Wi-Fi quality", bitrateLabel(wifi)) { dialog = "wifi" },
+                QualityTile(Icons.Outlined.Download, "Download quality", bitrateLabel(downloadKbps)) { dialog = "download" },
             ),
         )
     } else {
@@ -552,6 +575,7 @@ fun SettingsScreen() {
     when (dialog) {
         "app-theme" -> ThemePicker(app.themes, onDismiss = { dialog = null })
         "wifi" -> Choice("Quality on Wi-Fi", BITRATES, wifi, ::bitrateLabel, note = BITRATE_NOTE) { if (it != null) settings.setWifiBitrate(it); dialog = null }
+        "download" -> Choice("Download quality", com.floe.app.data.DOWNLOAD_BITRATES, downloadKbps, ::downloadLabel, note = DOWNLOAD_NOTE) { if (it != null) settings.setDownloadBitrate(it); dialog = null }
         "mobile" -> Choice("Quality on mobile data", BITRATES, mobile, ::bitrateLabel, note = BITRATE_NOTE) { if (it != null) settings.setMobileBitrate(it); dialog = null }
         "cache" -> Choice("Keep up to", CACHE_SIZES, cacheMb, ::cacheLabel) {
             if (it != null && it != cacheMb) {
@@ -614,6 +638,7 @@ fun SettingsScreen() {
     }
 }
 
+private const val DOWNLOAD_NOTE = "Sizes are for a song of average length in your Liked songs. Songs already downloaded stay as they are."
 private const val BITRATE_NOTE = "Below Original, the server converts songs to MP3 as they stream, which uses less data."
 
 @Composable

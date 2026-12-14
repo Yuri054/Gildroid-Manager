@@ -164,6 +164,11 @@ class Settings(context: Context) {
     val wifiBitrate: StateFlow<Int> = _wifiBitrate.asStateFlow()
     fun setWifiBitrate(kbps: Int) { prefs.edit().putInt("wifi_bitrate", kbps).apply(); _wifiBitrate.value = kbps }
 
+    private val _downloadBitrate = MutableStateFlow(prefs.getInt("download_bitrate", 320))
+    /** The quality songs are downloaded at, in kbps; 0 for the original file. */
+    val downloadBitrate: StateFlow<Int> = _downloadBitrate.asStateFlow()
+    fun setDownloadBitrate(kbps: Int) { prefs.edit().putInt("download_bitrate", kbps).apply(); _downloadBitrate.value = kbps }
+
     private val _mobileBitrate = MutableStateFlow(prefs.getInt("mobile_bitrate", 0))
     val mobileBitrate: StateFlow<Int> = _mobileBitrate.asStateFlow()
     fun setMobileBitrate(kbps: Int) { prefs.edit().putInt("mobile_bitrate", kbps).apply(); _mobileBitrate.value = kbps }

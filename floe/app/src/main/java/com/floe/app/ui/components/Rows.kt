@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.semantics
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -147,13 +148,23 @@ fun SongRow(
     LaunchedEffect(showSaved) { if (showSaved) app.loadInPlaylists() }
     // Saved: liked, or in one of your own playlists.
     val saved = isStarred || inPlaylists?.get(song.id).isNullOrEmpty() == false
+    // Downloads: each row reads only its own song, so one coming down doesn't redraw the list.
+    val have = app.downloads.songs.collectAsState()
+    val coming = app.downloads.progress.collectAsState()
+    val downloaded by remember(song.id) { androidx.compose.runtime.derivedStateOf { song.id in have.value } }
+    val downloading by remember(song.id) { androidx.compose.runtime.derivedStateOf { coming.value[song.id] } }
+    // Offline, what isn't downloaded still shows, from what the phone kept, but greyed and can't play.
+    val offline by com.floe.app.api.Reach.offline.collectAsState()
+    val unplayable = offline && !downloaded
+    val tap = if (unplayable) ({}) else onClick
     Row(
         modifier
             .fillMaxWidth()
             .then(
-                if (encore) Modifier.songPress(flash, onClick, onLongClick = { menu = true })
-                else Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+                if (encore) Modifier.songPress(flash && !unplayable, tap, onLongClick = { menu = true })
+                else Modifier.combinedClickable(onClick = tap, onLongClick = { menu = true }),
             )
+            .then(if (unplayable) Modifier.alpha(0.4f) else Modifier)
             // Encore, measured against Spotify: rows 64dp apart, the menu 33dp in from the edge.
             .padding(start = 16.dp, end = if (encore) menuInset else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -193,16 +204,26 @@ fun SongRow(
             val withAlbum = showAlbum && song.album.isNotEmpty() && LocalFloeStyle.current.layout.listHeader != "find"
             val sub = if (withAlbum) "${song.artist} · ${song.album}" else song.artist
             // Encore, as on Spotify: the artist alone, a little larger (13sp).
-            Text(
-                if (encore && !extra) sub else listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                style = if (encore) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Downloaded, as on Spotify: a small filled arrow before the artist.
+                if (downloaded) {
+                    DownloadedMark()
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    if (encore && !extra) sub else listOf(sub, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                    style = if (encore) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        // Saved songs carry a filled tick by the menu; it opens where the song is saved.
-        if (showSaved && saved) SavedTick(song.title) { savedIn = true }
+        // Coming down: a ring filling in, where the saved tick goes. Saved songs carry a filled
+        // tick by the menu; it opens where the song is saved.
+        val p = downloading
+        if (p != null) SongDownloading(p)
+        else if (showSaved && saved) SavedTick(song.title) { savedIn = true }
         IconButton(onClick = { menu = true }) {
             com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true)
         }

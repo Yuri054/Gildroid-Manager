@@ -684,9 +684,12 @@ fun AlbumScreen(id: String) {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
                             app.say(if (isStarred) "Removed from Your Library" else "Added to Your Library")
                         }) { com.floe.app.ui.components.PlusCheck(isStarred, size = 22.dp, contentDescription = if (isStarred) "Remove from Your Library" else "Add to Your Library") }
+                        // Measured against Spotify: the download ring's centre 48dp after the plus's.
+                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs)
                     } else {
                         StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
+                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs)
                     }
                 })
             }
@@ -1332,6 +1335,9 @@ fun PlaylistScreen(id: String) {
                             listOf(playlist.coverArt) + detail.songs.map { it.coverArt },
                             Modifier.clip(RoundedCornerShape(5.dp)).clickable(enabled = detail.songs.isNotEmpty()) { nav.playlistPreview(playlist.id) },
                         )
+                        // Measured against Spotify: the download ring's centre 84dp in, 34dp after the card.
+                        Spacer(Modifier.width(10.dp))
+                        com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs)
                     } else {
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
                     }
@@ -1342,6 +1348,7 @@ fun PlaylistScreen(id: String) {
                             tint = if (sort != PlaylistSort.CUSTOM) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
                     }
+                    if (!find) com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs)
                 }, end = 20.dp)
             }
             if (find && mine) {
@@ -1574,7 +1581,12 @@ fun StarredSongsScreen() {
                     )
                 }
             }
-            item(key = "actions") { Actions(app, shown, source, end = 20.dp) }
+            item(key = "actions") {
+                Actions(app, shown, source, leading = {
+                    // Measured against Spotify: the download ring first, its centre 28dp in.
+                    com.floe.app.ui.components.DownloadButton("liked", songs, Modifier.offset(x = (-4).dp))
+                }, end = 20.dp)
+            }
             // As on Spotify's Liked Songs: Add, Filter, Sort and Select, scrolling away with the page.
             if (find) item(key = "tools") { tools() }
             itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
