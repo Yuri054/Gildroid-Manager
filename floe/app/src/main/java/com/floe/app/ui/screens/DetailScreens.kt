@@ -1784,20 +1784,17 @@ private fun LikedHeader(details: String, query: String, onQuery: (String) -> Uni
         Modifier
             .fillMaxWidth()
             .drawBehind {
-                // Measured against Spotify's Liked Songs: how much of the blue is left at each depth.
-                val top = LIKED_WASH
-                val depth = 446.dp.toPx()
+                // Sampled from Spotify's Liked Songs, pulled down: its blue at each depth from the
+                // top of the screen, gone into the page by 320dp, just under the pills' top.
+                val depth = 320.dp.toPx()
+                val stops = listOf(
+                    0f to 0xFF2D47B8, 20f to 0xFF2A42AE, 40f to 0xFF293FA4, 67f to 0xFF273A96,
+                    93f to 0xFF243688, 133f to 0xFF213073, 150f to 0xFF1F2D6A, 187f to 0xFF1D2758,
+                    207f to 0xFF1B244D, 227f to 0xFF1B2143, 247f to 0xFF181D3A, 267f to 0xFF151A2E,
+                    283f to 0xFF151827,
+                ).map { (dp, c) -> dp / 320f to Color(c) } + (1f to scheme.surface)
                 drawRect(
-                    Brush.verticalGradient(
-                        0f to top,
-                        (180f / 446f) to lerp(scheme.surface, top, 0.80f),
-                        (263f / 446f) to lerp(scheme.surface, top, 0.53f),
-                        (313f / 446f) to lerp(scheme.surface, top, 0.37f),
-                        (366f / 446f) to lerp(scheme.surface, top, 0.21f),
-                        (413f / 446f) to lerp(scheme.surface, top, 0.06f),
-                        1f to scheme.surface,
-                        endY = depth,
-                    ),
+                    Brush.verticalGradient(*stops.toTypedArray(), endY = depth),
                     size = androidx.compose.ui.geometry.Size(size.width, depth),
                 )
             }
