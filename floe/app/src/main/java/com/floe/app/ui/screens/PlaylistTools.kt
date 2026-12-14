@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,20 +87,54 @@ import kotlinx.coroutines.launch
 
 /** One of the playlist's tool pills: an icon and a word, filled in the accent when [on]. */
 @Composable
-private fun ToolPill(label: String, icon: ImageVector, on: Boolean = false, onClick: () -> Unit) {
+private fun ToolPill(
+    label: String,
+    icon: ImageVector,
+    on: Boolean = false,
+    /** The colour when [on] with white on it, as Liked songs' Filter is; else the accent. */
+    onTint: androidx.compose.ui.graphics.Color? = null,
+    onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
+    val onFill = onTint ?: scheme.primary
+    val onInk = if (onTint != null) androidx.compose.ui.graphics.Color.White else scheme.onPrimary
     Row(
         Modifier
             .height(32.dp)
             .clip(CircleShape)
-            .background(if (on) scheme.primary else scheme.surfaceContainerHighest)
+            .background(if (on) onFill else scheme.surfaceContainerHighest)
             .clickable(onClick = onClick)
             .padding(start = 9.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = if (on) scheme.onPrimary else scheme.onSurface, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = if (on) onInk else scheme.onSurface, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(7.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (on) scheme.onPrimary else scheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (on) onInk else scheme.onSurface)
+    }
+}
+
+/**
+ * Liked songs' pills, as on Spotify's: Add, Filter (in [tint] while the genre bar is up), Sort and
+ * Select, in a row that scrolls sideways.
+ */
+@Composable
+internal fun LikedTools(
+    filtering: Boolean,
+    selecting: Boolean,
+    tint: androidx.compose.ui.graphics.Color,
+    onAdd: () -> Unit,
+    onFilter: () -> Unit,
+    onSort: () -> Unit,
+    onSelect: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 21.dp, bottom = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ToolPill("Add", Icons.Rounded.Add, onClick = onAdd)
+        ToolPill("Filter", Icons.Rounded.Tune, on = filtering, onTint = tint, onClick = onFilter)
+        ToolPill("Sort", Icons.AutoMirrored.Rounded.Sort, onClick = onSort)
+        ToolPill("Select", Icons.Outlined.Checklist, on = selecting, onClick = onSelect)
     }
 }
 
@@ -160,13 +195,37 @@ private fun SongLine(song: Song, modifier: Modifier = Modifier, leading: (@Compo
 private enum class AddFrom(val label: String) { SUGGESTED("Suggested"), LIKED("Liked songs"), SEARCH("Search") }
 
 /**
+ * What the "Add to this playlist" page has: where its songs are from, the songs, which you've
+ * added and how far you've scrolled. Kept by the screen that opens the page, so the page keeps
+ * them all when the screen behind it changes (a song you add shows up there at once).
+ */
+internal class AddPageState(already: Set<String>) {
+    /** What's in the list already, as it was when the page opened. */
+    val already: Set<String> = already
+    var from by mutableStateOf(AddFrom.SUGGESTED)
+    var query by mutableStateOf("")
+    var songs by mutableStateOf<List<Song>?>(null)
+    /** Which source and search [songs] came from, so coming back to the page doesn't ask again. */
+    var loadedFor: Pair<AddFrom, String>? = null
+    val added = mutableStateListOf<String>()
+    val list = androidx.compose.foundation.lazy.LazyListState()
+}
+
+/** The page's state for as long as it's open: a new one each time [open] turns true. */
+@Composable
+internal fun rememberAddPageState(open: Boolean, already: () -> Set<String>): AddPageState? {
+    val state = remember(open) { if (open) AddPageState(already()) else null }
+    return state
+}
+
+/**
  * "Add to this playlist": songs to add with a plus each (a tick once added), from suggestions,
  * your liked songs, or a search at the bottom. [onClose] says whether anything was added.
  */
 @Composable
-internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onClose: (added: Boolean) -> Unit) {
+internal fun AddToThisPlaylistPage(playlistId: String, state: AddPageState, onClose: (added: Boolean) -> Unit) {
     val app = LocalFloe.current
-    AddToThisPlaylistPage(already, add = { song -> app.api?.let { it.know(listOf(song)); it.addToPlaylist(playlistId, listOf(song.id)) } ?: error("Not signed in.") }, onClose = onClose)
+    AddToThisPlaylistPage(state, add = { song -> app.api?.let { it.know(listOf(song)); it.addToPlaylist(playlistId, listOf(song.id)) } ?: error("Not signed in.") }, onClose = onClose)
 }
 
 /**
@@ -175,21 +234,24 @@ internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onC
  */
 @Composable
 internal fun AddToThisPlaylistPage(
-    already: Set<String>,
+    state: AddPageState,
     showLiked: Boolean = true,
+    title: String = "Add to this playlist",
     add: suspend (Song) -> Unit,
     onClose: (added: Boolean) -> Unit,
 ) {
     val app = LocalFloe.current
-    var from by remember { mutableStateOf(AddFrom.SUGGESTED) }
-    var query by remember { mutableStateOf("") }
-    var songs by remember { mutableStateOf<List<Song>?>(null) }
-    val added = remember { mutableStateListOf<String>() }
+    val from = state.from
+    val query = state.query
+    val songs = state.songs
+    val added = state.added
+    val already = state.already
     BackHandler { onClose(added.isNotEmpty()) }
     LaunchedEffect(from, query) {
         val api = app.api ?: return@LaunchedEffect
-        songs = null
-        songs = try {
+        if (state.songs != null && state.loadedFor == (from to query)) return@LaunchedEffect
+        state.songs = null
+        state.songs = try {
             when (from) {
                 AddFrom.SUGGESTED -> api.randomSongs(50)
                 AddFrom.LIKED -> api.starred().songs
@@ -200,6 +262,8 @@ internal fun AddToThisPlaylistPage(
         } catch (e: Exception) {
             emptyList()
         }
+        state.loadedFor = from to query
+        state.list.scrollToItem(0)
     }
     fun addSong(song: Song) {
         if (song.id in added) return
@@ -211,11 +275,11 @@ internal fun AddToThisPlaylistPage(
             }
         }
     }
-    FullPage("Add to this playlist", onClose = { onClose(added.isNotEmpty()) }) {
+    FullPage(title, onClose = { onClose(added.isNotEmpty()) }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AddFrom.entries.filter { it != AddFrom.SEARCH && (showLiked || it != AddFrom.LIKED) }.forEach { f ->
-                    com.floe.app.ui.components.Pill(f.label, from == f && query.isBlank()) { query = ""; from = f }
+                    com.floe.app.ui.components.Pill(f.label, from == f && query.isBlank()) { state.query = ""; state.from = f }
                 }
             }
             Box(Modifier.weight(1f)) {
@@ -228,7 +292,7 @@ internal fun AddToThisPlaylistPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+                    else -> LazyColumn(Modifier.fillMaxSize(), state = state.list, contentPadding = PaddingValues(bottom = 8.dp)) {
                         items(list, key = { it.id }) { s ->
                             val done = s.id in added
                             SongLine(s, Modifier.clickable { addSong(s) }) {
@@ -251,7 +315,7 @@ internal fun AddToThisPlaylistPage(
                     if (query.isEmpty()) Text("What would you like to add?", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                     BasicTextField(
                         query,
-                        { query = it; from = if (it.isBlank()) AddFrom.SUGGESTED else AddFrom.SEARCH },
+                        { state.query = it; state.from = if (it.isBlank()) AddFrom.SUGGESTED else AddFrom.SEARCH },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
                         cursorBrush = SolidColor(scheme.primary),

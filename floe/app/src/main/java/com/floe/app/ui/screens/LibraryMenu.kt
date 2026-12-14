@@ -344,7 +344,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
         LaunchedEffect(Unit) { app.say("Couldn't get its songs."); done() }
     }
     when (page) {
-        MenuPage.ADD_HERE -> AddToThisPlaylistPage(item.id, songs.orEmpty().map { it.id }.toSet()) { added ->
+        MenuPage.ADD_HERE -> AddToThisPlaylistPage(item.id, remember { AddPageState(songs.orEmpty().map { it.id }.toSet()) }) { added ->
             done()
             if (added) onChanged()
         }
