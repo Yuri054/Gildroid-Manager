@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,21 +122,42 @@ private fun ToolPill(
 @Composable
 internal fun LikedTools(
     filtering: Boolean,
+    /** A genre's picked: Sort and Select give way to "Make this a playlist", as on Spotify. */
+    narrowed: Boolean,
     selecting: Boolean,
     tint: androidx.compose.ui.graphics.Color,
     onAdd: () -> Unit,
     onFilter: () -> Unit,
     onSort: () -> Unit,
     onSelect: () -> Unit,
+    onMakePlaylist: () -> Unit,
 ) {
+    val scroll = rememberScrollState()
+    // Selecting brings Select into view, as Spotify's row slides along to it.
+    LaunchedEffect(selecting) { if (selecting) scroll.animateScrollTo(scroll.maxValue) else scroll.animateScrollTo(0) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 21.dp, bottom = 13.dp),
+        Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 21.dp, bottom = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ToolPill("Add", Icons.Rounded.Add, onClick = onAdd)
         ToolPill("Filter", Icons.Rounded.Tune, on = filtering, onTint = tint, onClick = onFilter)
-        ToolPill("Sort", Icons.AutoMirrored.Rounded.Sort, onClick = onSort)
-        ToolPill("Select", Icons.Outlined.Checklist, on = selecting, onClick = onSelect)
+        androidx.compose.animation.AnimatedContent(
+            narrowed,
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
+            },
+            label = "liked-tools",
+        ) { genre ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (genre) {
+                    ToolPill("Make this a playlist", Icons.Outlined.MusicNote, onClick = onMakePlaylist)
+                } else {
+                    ToolPill("Sort", Icons.AutoMirrored.Rounded.Sort, onClick = onSort)
+                    ToolPill("Select", Icons.Outlined.Checklist, on = selecting, onTint = tint, onClick = onSelect)
+                }
+            }
+        }
     }
 }
 
@@ -192,17 +215,35 @@ private fun SongLine(song: Song, modifier: Modifier = Modifier, leading: (@Compo
     }
 }
 
-private enum class AddFrom(val label: String) { SUGGESTED("Suggested"), LIKED("Liked songs"), SEARCH("Search") }
+internal enum class AddFrom(val label: String) {
+    SUGGESTED("Suggested"), LIKED("Liked songs"),
+    // Liked songs' own, as on Spotify's "Add to Liked Songs".
+    MOST_PLAYED("Most played"), SONGS("Songs"), RECENT("Recently played"),
+    SEARCH("Search"),
+}
+
+/** A playlist's sources: suggestions and your liked songs. */
+internal val PlaylistSources = listOf(AddFrom.SUGGESTED, AddFrom.LIKED)
+
+/** Liked songs' sources, as Spotify's: what you play most, any songs, and what you played lately. */
+internal val LikedSources = listOf(AddFrom.MOST_PLAYED, AddFrom.SONGS, AddFrom.RECENT)
+
+/** Songs from the albums of [list], most played first when [byPlays]. */
+private suspend fun songsOfAlbums(api: com.floe.app.api.Subsonic, list: com.floe.app.api.AlbumList, byPlays: Boolean): List<Song> {
+    val albums = api.albumList(list, 8)
+    val songs = albums.flatMap { runCatching { api.album(it.id).songs }.getOrDefault(emptyList()) }
+    return (if (byPlays) songs.sortedByDescending { it.playCount } else songs).take(60)
+}
 
 /**
  * What the "Add to this playlist" page has: where its songs are from, the songs, which you've
  * added and how far you've scrolled. Kept by the screen that opens the page, so the page keeps
  * them all when the screen behind it changes (a song you add shows up there at once).
  */
-internal class AddPageState(already: Set<String>) {
+internal class AddPageState(already: Set<String>, val sources: List<AddFrom> = PlaylistSources) {
     /** What's in the list already, as it was when the page opened. */
     val already: Set<String> = already
-    var from by mutableStateOf(AddFrom.SUGGESTED)
+    var from by mutableStateOf(sources.first())
     var query by mutableStateOf("")
     var songs by mutableStateOf<List<Song>?>(null)
     /** Which source and search [songs] came from, so coming back to the page doesn't ask again. */
@@ -213,8 +254,8 @@ internal class AddPageState(already: Set<String>) {
 
 /** The page's state for as long as it's open: a new one each time [open] turns true. */
 @Composable
-internal fun rememberAddPageState(open: Boolean, already: () -> Set<String>): AddPageState? {
-    val state = remember(open) { if (open) AddPageState(already()) else null }
+internal fun rememberAddPageState(open: Boolean, sources: List<AddFrom> = PlaylistSources, already: () -> Set<String>): AddPageState? {
+    val state = remember(open) { if (open) AddPageState(already(), sources) else null }
     return state
 }
 
@@ -253,8 +294,10 @@ internal fun AddToThisPlaylistPage(
         state.songs = null
         state.songs = try {
             when (from) {
-                AddFrom.SUGGESTED -> api.randomSongs(50)
+                AddFrom.SUGGESTED, AddFrom.SONGS -> api.randomSongs(50)
                 AddFrom.LIKED -> api.starred().songs
+                AddFrom.MOST_PLAYED -> songsOfAlbums(api, com.floe.app.api.AlbumList.FREQUENT, byPlays = true)
+                AddFrom.RECENT -> songsOfAlbums(api, com.floe.app.api.AlbumList.RECENT, byPlays = false)
                 AddFrom.SEARCH -> if (query.isBlank()) emptyList() else { delay(300); api.search(query.trim(), artists = 0, albums = 0, songs = 50).songs }
             }.filter { it.id !in already }
         } catch (e: CancellationException) {
@@ -278,7 +321,7 @@ internal fun AddToThisPlaylistPage(
     FullPage(title, onClose = { onClose(added.isNotEmpty()) }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AddFrom.entries.filter { it != AddFrom.SEARCH && (showLiked || it != AddFrom.LIKED) }.forEach { f ->
+                state.sources.filter { showLiked || it != AddFrom.LIKED }.forEach { f ->
                     com.floe.app.ui.components.Pill(f.label, from == f && query.isBlank()) { state.query = ""; state.from = f }
                 }
             }
@@ -315,7 +358,7 @@ internal fun AddToThisPlaylistPage(
                     if (query.isEmpty()) Text("What would you like to add?", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                     BasicTextField(
                         query,
-                        { state.query = it; state.from = if (it.isBlank()) AddFrom.SUGGESTED else AddFrom.SEARCH },
+                        { state.query = it; state.from = if (it.isBlank()) state.sources.first() else AddFrom.SEARCH },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
                         cursorBrush = SolidColor(scheme.primary),

@@ -1494,7 +1494,9 @@ fun StarredSongsScreen() {
     val picked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var addPicked by remember { mutableStateOf(false) }
     // Kept out here, so the page keeps its place when a song you like there shows up behind it.
-    val addPage = rememberAddPageState(adding) { loader.value.orEmpty().map { it.id }.toSet() + app.likedNow.value.map { it.id } }
+    val addPage = rememberAddPageState(adding, LikedSources) { loader.value.orEmpty().map { it.id }.toSet() + app.likedNow.value.map { it.id } }
+    val genreBar = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    val nav = LocalNav.current
     PageLoaded(loader) { all ->
         // Songs liked anywhere since (the playing song's tick, say) come in at the top at once, and
         // songs unliked drop out.
@@ -1508,7 +1510,36 @@ fun StarredSongsScreen() {
             songs.filter { matches(it, query) && (genre == null || com.floe.app.data.SongGenres.has(it, genre!!)) }.let(sort.order)
         }
         val source = PlaySource("Your library", "Liked songs")
-        ScrollPage("Liked songs", barWash = LIKED_WASH) {
+        // Spotify's Liked Songs now keeps these pills under the bar once they reach it, as playlists do.
+        val tools: @Composable () -> Unit = {
+            LikedTools(
+                filtering = filtering,
+                narrowed = genre != null,
+                selecting = selecting,
+                tint = LIKED_WASH,
+                onAdd = { adding = true },
+                onFilter = { filtering = !filtering; if (!filtering) genre = null; if (filtering) { selecting = false; picked.clear() } },
+                onSort = { sorting = true },
+                onSelect = { selecting = !selecting; picked.clear(); if (selecting) { filtering = false; genre = null } },
+                onMakePlaylist = {
+                    val name = genre ?: return@LikedTools
+                    val ids = shown.map { it.id }
+                    app.api?.let { api ->
+                        app.scope.launch {
+                            runCatching { api.createPlaylist(name, ids) }
+                                .onSuccess { id -> app.say("Made a playlist of ${plural(ids.size, "song")}: $name"); if (id != null) nav.playlist(id) }
+                                .onFailure { app.say(it.message ?: "Couldn't make the playlist.") }
+                        }
+                    }
+                },
+            )
+        }
+        ScrollPage(
+            "Liked songs",
+            barWash = LIKED_WASH,
+            pinnedKey = "tools".takeIf { find },
+            pinned = tools.takeIf { find },
+        ) {
             item(key = "header") {
                 if (find) {
                     LikedHeader(plural(songs.size, "song"), query) { query = it }
@@ -1521,18 +1552,18 @@ fun StarredSongsScreen() {
             }
             item(key = "actions") { Actions(app, shown, source, end = 20.dp) }
             // As on Spotify's Liked Songs: Add, Filter, Sort and Select, scrolling away with the page.
-            if (find) item(key = "tools") {
-                LikedTools(
-                    filtering = filtering,
-                    selecting = selecting,
-                    tint = LIKED_WASH,
-                    onAdd = { adding = true },
-                    onFilter = { filtering = !filtering; if (!filtering) genre = null; if (filtering) { selecting = false; picked.clear() } },
-                    onSort = { sorting = true },
-                    onSelect = { selecting = !selecting; picked.clear(); if (selecting) { filtering = false; genre = null } },
-                )
-            }
+            if (find) item(key = "tools") { tools() }
             itemsIndexed(shown, key = { _, s -> s.id }) { i, song ->
+                if (find) {
+                    val on = song.id in picked
+                    SelectableRow(selecting, on, Modifier.animateItem()) {
+                        SongRow(song, onClick = {
+                            if (selecting) { if (on) picked.remove(song.id) else picked.add(song.id) }
+                            else app.player.play(shown, i, source = source)
+                        })
+                    }
+                    return@itemsIndexed
+                }
                 if (selecting) {
                     val on = song.id in picked
                     fun flip() { if (on) picked.remove(song.id) else picked.add(song.id) }
@@ -1552,13 +1583,22 @@ fun StarredSongsScreen() {
             // Room for the genre bar, so the last songs can scroll clear of it.
             if (find && filtering) item(key = "genre-room") { Spacer(Modifier.height(48.dp)) }
         }
-        if (find && filtering && genres.isNotEmpty()) {
-            val bottom = with(LocalDensity.current) { (LocalBottomInset.current + 12.dp).roundToPx() }
+        // Measured on Spotify: the bar rises about 33dp as it fades in, in 170ms, and goes the same way.
+        genreBar.targetState = find && filtering && genres.isNotEmpty()
+        if (genreBar.currentState || genreBar.targetState) {
+            val density = LocalDensity.current
+            val bottom = with(density) { (LocalBottomInset.current + 12.dp).roundToPx() }
             androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, -bottom)) {
-                GenreBar(genres, genre, LIKED_WASH, onPick = { genre = if (genre == it) null else it }, onClose = { filtering = false; genre = null })
+                androidx.compose.animation.AnimatedVisibility(
+                    genreBar,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { with(density) { 33.dp.roundToPx() } },
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(150)) { with(density) { 33.dp.roundToPx() } },
+                ) {
+                    GenreBar(genres, genre, LIKED_WASH, onPick = { genre = if (genre == it) null else it }, onClose = { filtering = false; genre = null })
+                }
             }
         }
-        if (selecting) {
+        if (selecting && (picked.isNotEmpty() || !find)) {
             val bottom = with(LocalDensity.current) { (LocalBottomInset.current + 8.dp).roundToPx() }
             androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, -bottom)) {
                 val chosen = songs.filter { it.id in picked }
@@ -1602,6 +1642,39 @@ fun StarredSongsScreen() {
 
 /** Spotify's Liked Songs blue, at the top of the page. */
 private val LIKED_WASH = Color(0xFF2D47B8)
+
+/**
+ * A song row that makes room for a tick box when [selecting], as on Spotify's Liked Songs: the
+ * row slides 33dp right as the box fades in, in 200ms, and back when you're done.
+ */
+@Composable
+private fun SelectableRow(selecting: Boolean, on: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shift by androidx.compose.animation.core.animateFloatAsState(
+        if (selecting) 1f else 0f,
+        androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "select-shift",
+    )
+    Box(modifier.fillMaxWidth()) {
+        Box(Modifier.padding(start = 33.dp * shift)) { content() }
+        if (shift > 0f) {
+            // Spotify's box: a thin grey square, filled in the accent with a tick once picked.
+            val scheme = MaterialTheme.colorScheme
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 14.dp)
+                    .graphicsLayer { alpha = shift }
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (on) scheme.primary else Color.Transparent)
+                    .then(if (on) Modifier else Modifier.border(1.5.dp, Color(0xFFB3B3B3), RoundedCornerShape(3.dp))),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (on) Icon(Icons.Rounded.Check, contentDescription = "Picked", tint = scheme.onPrimary, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
 
 /**
  * Liked songs' genres along the bottom, as on Spotify once Filter is on: a round close button,
