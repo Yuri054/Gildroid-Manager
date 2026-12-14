@@ -301,9 +301,7 @@ private fun PlayerScreen() {
             } else {
                 IconButton(onClick = { showLyrics = true }) { Icon(FloeIcons.Lyrics, contentDescription = "Lyrics") }
             }
-            IconButton(onClick = { if (!showOutputSwitcher(context)) app.say("This phone has no panel for choosing where it plays") }) {
-                Icon(Icons.Rounded.SpeakerGroup, contentDescription = "Choose where it plays")
-            }
+            com.floe.app.ui.components.ConnectButton()
             IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
         }
     }

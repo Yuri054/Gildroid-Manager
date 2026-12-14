@@ -24,6 +24,7 @@ import com.floe.app.player.PlayerConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -217,9 +218,22 @@ class FloeApp : Application(), ImageLoaderFactory {
         settings.setServer(null)
     }
 
+    /** Lets your other devices play here, while that's on in Settings (Floe Connect). */
+    val connectReceiver by lazy { com.floe.app.connect.ConnectReceiver(this) }
+
+    private val _connectOpen = MutableStateFlow(false)
+    /** Whether the Connect sheet (where it plays) is open. */
+    val connectOpen: StateFlow<Boolean> = _connectOpen.asStateFlow()
+    fun showConnect(open: Boolean = true) { _connectOpen.value = open }
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        scope.launch {
+            settings.connectReceive.collect { on ->
+                withContext(Dispatchers.IO) { if (on) connectReceiver.start() else connectReceiver.stop() }
+            }
+        }
         // Which cover each album has, before anything reads songs (the saved queue, say).
         val albumCovers = filesDir.resolve("album-covers.txt")
         runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }

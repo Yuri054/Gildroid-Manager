@@ -190,6 +190,7 @@ fun SettingsScreen() {
     val mobile by settings.mobileBitrate.collectAsState()
     val cacheMb by settings.cacheMb.collectAsState()
     val scrobble by settings.scrobble.collectAsState()
+    val connectReceive by settings.connectReceive.collectAsState()
     val theme by settings.themeMode.collectAsState()
     val dynamic by settings.dynamicColor.collectAsState()
     val geminiKey by settings.geminiKey.collectAsState()
@@ -243,7 +244,7 @@ fun SettingsScreen() {
         SettingsSection("Servers", Icons.Outlined.Dns, "Play from more than one server • Which comes first") {
             ServersSettings()
         },
-        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi and mobile quality • Report what you play") {
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi and mobile quality • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
                 supportingContent = { Text(bitrateLabel(wifi)) },
@@ -262,6 +263,13 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
                 trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
                 modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
+            )
+            ListItem(
+                headlineContent = { Text("Let other devices play here") },
+                supportingContent = { Text("Floe on your other phones, computers and TVs can find this one on the Wi-Fi and play on it, when they're signed in to your server as you") },
+                leadingContent = { Icon(com.floe.app.ui.components.FloeIcons.Devices, contentDescription = null) },
+                trailingContent = { Switch(checked = connectReceive, onCheckedChange = settings::setConnectReceive) },
+                modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
             )
         },
         SettingsSection("Lyrics", Icons.Outlined.Lyrics, "Find lyrics online • Search by lyrics") {

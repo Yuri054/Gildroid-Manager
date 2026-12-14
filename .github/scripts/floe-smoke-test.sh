@@ -58,6 +58,15 @@ long_press() {
   set -- $b
   adb shell input swipe $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) 900; sleep 2
 }
+# Taps $1, first moving the page up if it's in the bottom quarter (under the mini player).
+bring_up() {
+  local b size h
+  b=$(bounds_of "$1") || { tap_text "$1"; return $?; }
+  set -- "$1" $b
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); h=${size#*x}
+  if [ $(( ($3 + $5) / 2 )) -gt $(( h * 3 / 4 )) ]; then swipe_up; fi
+  tap_text "$1"
+}
 keyboard_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK; sleep 1; }
 # Scrolls down a little, opens the second thing on screen whose text matches $1, goes back, and
 # fails ($2 names the page) unless it's where it was.
@@ -182,7 +191,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 # playlist stays out until its playlists are turned on.
 tap_text "Home"; sleep 2
 tap_text "Settings"; sleep 2
-scroll_to "Add a server" && tap_text "Add a server"; sleep 2
+scroll_to "Add a server" && bring_up "Add a server"; sleep 2
 tap_text "Address"; adb shell input text "http://10.0.2.2:4534"
 tap_text "Username"; adb shell input text "floe"
 tap_text "Password"; adb shell input text "floetest"
@@ -196,7 +205,7 @@ tap_text "Your Library"; sleep 4
 absent "Mix 1" "The second server's playlist shows though its playlists are off"
 tap_text "Home"; sleep 2
 tap_text "Settings"; sleep 2
-scroll_to "Show its playlists" && tap_text "Show its playlists"; sleep 2
+scroll_to "Show its playlists" && bring_up "Show its playlists"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Your Library"; sleep 5
 expect "Mix 1" "The second server's playlist doesn't show once its playlists are on"
@@ -244,6 +253,35 @@ long_press "Test Album" && scroll_to "Unhide album" && tap_text "Unhide album"; 
 expect "Nothing hidden" "Unhiding didn't take the album out of Hidden"
 tap_text "Show everything"; sleep 2
 
+# Floe Connect: the devices button opens the Connect sheet; with "Let other devices play here"
+# on, Floe answers the protocol (floe/docs/connect.md), only to a sign-in as the same person.
+tap_text "Home"; sleep 2
+tap_text "Connect to a device"; sleep 3
+expect "Connect" "The Connect sheet didn't open"
+expect "This phone" "The Connect sheet doesn't show this phone"
+shot connect
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Settings"; sleep 2
+scroll_to "Let other devices play here" && bring_up "Let other devices play here"; sleep 3
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb forward tcp:47700 tcp:47700
+INFO=$(curl -s --max-time 10 http://localhost:47700/v1/info)
+echo "Connect info: $INFO"
+echo "$INFO" | grep -q '"app":"Floe"' || { echo "::error::Floe Connect didn't answer /v1/info"; FAILED=1; }
+SALT=c0ffee12
+TOKEN=$(printf 'floetest%s' "$SALT" | md5sum | cut -d' ' -f1)
+AUTH="{\"server\":\"http://10.0.2.2:4533\",\"user\":\"floe\",\"salt\":\"$SALT\",\"token\":\"$TOKEN\"}"
+connect_post() { curl -s --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$2" "http://localhost:47700$1"; }
+CODE=$(connect_post /v1/control "{\"auth\":{\"server\":\"http://10.0.2.2:4533\",\"user\":\"floe\",\"salt\":\"$SALT\",\"token\":\"0000\"},\"action\":\"pause\"}")
+[ "$CODE" = 401 ] || { echo "::error::Floe Connect took a wrong sign-in (HTTP $CODE)"; FAILED=1; }
+CODE=$(connect_post /v1/control "{\"auth\":$AUTH,\"action\":\"pause\"}"); sleep 3
+if [ "$CODE" != 200 ] || playing; then echo "::error::Floe Connect couldn't pause (HTTP $CODE)"; FAILED=1; fi
+STATE=$(curl -s --max-time 20 -H 'Content-Type: application/json' -d "{\"auth\":$AUTH}" http://localhost:47700/v1/state)
+echo "Connect state: $STATE"
+echo "$STATE" | grep -q '"playing":false' || { echo "::error::Floe Connect's state doesn't say it's paused"; FAILED=1; }
+CODE=$(connect_post /v1/control "{\"auth\":$AUTH,\"action\":\"play\"}"); sleep 4
+if [ "$CODE" != 200 ] || ! playing; then echo "::error::Floe Connect couldn't play again (HTTP $CODE)"; FAILED=1; fi
+
 # Keeps playing in the background.
 adb shell input keyevent KEYCODE_HOME; sleep 8
 if playing; then echo "Still playing in the background."; else echo "::error::Playback stopped when Floe went to the background"; FAILED=1; fi
@@ -256,7 +294,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden connect; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

@@ -114,6 +114,40 @@ object FloeIcons {
         }.build()
     }
 
+    /** Floe Connect: a phone, and a speaker beside it with its cone and tweeter. */
+    val Devices: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("Devices", 24.dp, 24.dp, 24f, 24f).apply {
+            // The phone, left, its right side hidden behind the speaker.
+            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round) {
+                moveTo(8.5f, 4f); lineTo(4.5f, 4f)
+                quadTo(2.5f, 4f, 2.5f, 6f); lineTo(2.5f, 18f)
+                quadTo(2.5f, 20f, 4.5f, 20f); lineTo(8.5f, 20f)
+                moveTo(5f, 17f); lineTo(6f, 17f)
+            }
+            // The speaker.
+            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12.5f, 2.5f); lineTo(19.5f, 2.5f)
+                quadTo(21.5f, 2.5f, 21.5f, 4.5f); lineTo(21.5f, 19.5f)
+                quadTo(21.5f, 21.5f, 19.5f, 21.5f); lineTo(12.5f, 21.5f)
+                quadTo(10.5f, 21.5f, 10.5f, 19.5f); lineTo(10.5f, 4.5f)
+                quadTo(10.5f, 2.5f, 12.5f, 2.5f); close()
+                // The cone.
+                moveTo(16f, 11.3f)
+                arcTo(3.7f, 3.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 18.7f)
+                arcTo(3.7f, 3.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 11.3f)
+                close()
+            }
+            // The tweeter.
+            path(fill = ink) {
+                moveTo(16f, 5.4f)
+                arcTo(1.3f, 1.3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 8f)
+                arcTo(1.3f, 1.3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 5.4f)
+                close()
+            }
+        }.build()
+    }
+
     val Home: ImageVector by lazy { house("Home", false) }
     val HomeFilled: ImageVector by lazy { house("HomeFilled", true) }
     val Search: ImageVector by lazy { lens("Search", false) }

@@ -249,7 +249,7 @@ internal fun ScrollPlayer() {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val output = com.floe.app.player.rememberOutputDevice()
                     Row(
-                        Modifier.weight(1f).clip(CircleShape).clickable { if (!showOutputSwitcher(context)) app.say("This phone has no panel for choosing where it plays") }.padding(12.dp),
+                        Modifier.weight(1f).clip(CircleShape).clickable { app.showConnect() }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(

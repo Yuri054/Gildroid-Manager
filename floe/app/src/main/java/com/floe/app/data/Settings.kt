@@ -172,6 +172,11 @@ class Settings(context: Context) {
     val cacheMb: StateFlow<Int> = _cacheMb.asStateFlow()
     fun setCacheMb(mb: Int) { prefs.edit().putInt("cache_mb", mb).apply(); _cacheMb.value = mb }
 
+    private val _connectReceive = MutableStateFlow(prefs.getBoolean("connect_receive", false))
+    /** Let Floe on your other devices find this one on the Wi-Fi and play on it (Floe Connect). */
+    val connectReceive: StateFlow<Boolean> = _connectReceive.asStateFlow()
+    fun setConnectReceive(on: Boolean) { prefs.edit().putBoolean("connect_receive", on).apply(); _connectReceive.value = on }
+
     private val _scrobble = MutableStateFlow(prefs.getBoolean("scrobble", true))
     /** Tell the server what you play, for its play counts, "recently played" and Last.fm. */
     val scrobble: StateFlow<Boolean> = _scrobble.asStateFlow()

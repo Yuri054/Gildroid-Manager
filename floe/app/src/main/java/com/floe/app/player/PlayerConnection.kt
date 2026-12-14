@@ -102,16 +102,22 @@ class PlayerConnection(
         }.apply()
     }
 
-    /** Plays [songs] from [start] (or from a random one, shuffled). */
-    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: PlaySource? = null) {
+    /**
+     * Plays [songs] from [start] (or from a random one, shuffled), [startMs] into it; with
+     * [playWhenReady] false, it's left paused there.
+     */
+    fun play(
+        songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: PlaySource? = null,
+        startMs: Long = 0, playWhenReady: Boolean = true,
+    ) {
         if (songs.isEmpty()) return
         setSource(source)
         withPlayer { c ->
             c.shuffleModeEnabled = shuffle
             val first = if (shuffle) songs.indices.random() else start.coerceIn(0, songs.lastIndex)
-            c.setMediaItems(items(songs), first, 0)
+            c.setMediaItems(items(songs), first, startMs.coerceAtLeast(0))
             c.prepare()
-            c.play()
+            if (playWhenReady) c.play() else c.pause()
         }
     }
 
