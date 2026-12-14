@@ -189,6 +189,9 @@ private fun ScrollPage(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
         BackBar(if (scrolled) title else "", transparent = !scrolled)
+        // A long album or playlist: a bar to drag through it, below the top bar.
+        val barTop = with(LocalDensity.current) { (androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(this) + 64.dp.roundToPx()).toFloat() }
+        com.floe.app.ui.components.ListScroller(state, { barTop }, LocalBottomInset.current)
     }
 }
 
@@ -300,6 +303,7 @@ private fun MovingPage(
             ),
         )
     }
+    val pinnedHeight = remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalDockedPlay provides dockedPlay.takeIf { dock }, LocalPageScroll provides state) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
@@ -316,6 +320,7 @@ private fun MovingPage(
             // about it changing; the bar's tint stays above it.
             Box(
                 Modifier
+                    .onSizeChanged { pinnedHeight.intValue = it.height }
                     .fillMaxWidth()
                     .offset { IntOffset(0, barBottom.roundToInt()) }
                     .background(MaterialTheme.colorScheme.surface),
@@ -356,6 +361,13 @@ private fun MovingPage(
                 PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(toggleShuffle && app.player.state.value.shuffle) }, playing = playing, enabled = dockedPlay.enabled)
             }
         }
+        // A long album or playlist, as on Spotify: a bar to drag through it, from below the top
+        // bar (and the tools stopped under it) down to the player.
+        com.floe.app.ui.components.ListScroller(
+            state,
+            { barBottom + if (pinned != null && pinnedNow) pinnedHeight.intValue else 0 },
+            LocalBottomInset.current,
+        )
     }
 }
 
