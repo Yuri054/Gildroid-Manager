@@ -99,6 +99,21 @@ class MultiServerTest {
         assertEquals(1250, all.size)
     }
 
+    private class Shelf(server: Server, val all: List<Song>) : Subsonic(server) {
+        val added = ArrayList<String>()
+        override suspend fun searchSongs(query: String, count: Int, offset: Int) = all.filter { it.title.contains(query, ignoreCase = true) }
+        override suspend fun addToPlaylist(playlistId: String, songIds: List<String>) { added += songIds }
+    }
+
+    @Test fun aSongFromAnotherServerGoesInAsYourServersOwnCopy() = runBlocking {
+        val home = Shelf(Server("https://one.example.com", "me", "s", "t"), listOf(Song("h1", "Rókátanc", artist = "Vox Vulgaris")))
+        val bandcamp = Shelf(other, emptyList())
+        val merged = MergedSubsonic(home, listOf("" to home, "sbc1" to bandcamp))
+        merged.know(listOf(Song("sbc1::b9", "Rókátanc", artist = "Vox Vulgaris")))
+        merged.addToPlaylist("p1", listOf("sbc1::b9"))
+        assertEquals(listOf("h1"), home.added)
+    }
+
     @Test
     fun anArtistsPictureIsAskedOfTheirOwnServer() {
         assertEquals("ar-42", com.floe.app.api.ServerLinks.artistCover("42"))

@@ -126,6 +126,12 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         return AlbumDetail(album.copy(songCount = all.size, duration = all.sumOf { it.duration }), all)
     }
 
+    /** One song, by its id. */
+    open suspend fun song(id: String): Song = Song.from(call("getSong", "id" to id).getJSONObject("song"))
+
+    /** Notes [songs] the screen has, so a playlist change can tell what an id from another server is. */
+    open fun know(songs: List<Song>) {}
+
     open suspend fun playlists(): List<Playlist> =
         call("getPlaylists").optJSONObject("playlists").list("playlist").map(Playlist::from)
 
@@ -141,9 +147,6 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         ).optJSONObject("searchResult3")
         return SearchResults(o.list("artist").map(Artist::from), SplitAlbums.merge(o.list("album").map(Album::from)), o.list("song").map(Song::from))
     }
-
-    /** The playlists on server [key] (see [ServerLinks]), whether or not they're shown elsewhere. */
-    open suspend fun playlistsOn(key: String): List<Playlist> = playlists()
 
     /** Likes kept on the phone for servers that can't keep them; set on the api Floe uses. */
     var localLikes: com.floe.app.data.LocalLikes? = null

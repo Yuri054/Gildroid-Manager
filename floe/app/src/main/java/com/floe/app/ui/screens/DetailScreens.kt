@@ -1467,8 +1467,13 @@ fun StarredSongsScreen() {
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     PageLoaded(loader) { all ->
-        // Songs unstarred here drop out straight away.
-        val songs = all.filter { stars[it.id] != false }
+        // Songs liked anywhere since (the playing song's tick, say) come in at the top at once, and
+        // songs unliked drop out.
+        val likedNow by app.likedNow.collectAsState()
+        val songs = remember(all, likedNow, stars) {
+            val have = all.mapTo(HashSet()) { it.id }
+            (likedNow.filter { it.id !in have } + all).filter { stars[it.id] != false }
+        }
         val genres = remember(songs) { com.floe.app.data.SongGenres.top(songs) }
         val shown = remember(songs, query, sort, genre) {
             songs.filter { matches(it, query) && (genre == null || com.floe.app.data.SongGenres.has(it, genre!!)) }.let(sort.order)

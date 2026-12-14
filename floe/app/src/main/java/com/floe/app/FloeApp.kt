@@ -67,6 +67,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         }
         api.onPlaylistsChanged = { loadInPlaylists(force = true) }
         api.localLikes = localLikes
+        (api as? com.floe.app.api.MergedSubsonic)?.guests = playlistGuests
         cachedApi = api
         cachedOthers = others
         cachedRanks = ranks
@@ -159,6 +160,9 @@ class FloeApp : Application(), ImageLoaderFactory {
     private val _stars = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val stars: StateFlow<Map<String, Boolean>> = _stars.asStateFlow()
 
+    /** Songs from another server in your playlists, kept on the phone. */
+    val playlistGuests by lazy { com.floe.app.data.PlaylistGuests(this) }
+
     /** Likes kept on the phone, for songs on servers that can't keep them. */
     val localLikes by lazy { com.floe.app.data.LocalLikes(this) }
 
@@ -168,10 +172,18 @@ class FloeApp : Application(), ImageLoaderFactory {
         return runCatching { java.net.URI(server.url).host.orEmpty() }.getOrDefault("").let { it == "bandcamp.com" || it.endsWith(".bandcamp.com") }
     }
 
-    /** Likes or unlikes [id]; give [song] where it's to hand, so a like kept on the phone can list it. */
+    // Songs liked in this session, newest first, so Liked songs shows them at once.
+    private val _likedNow = MutableStateFlow<List<com.floe.app.api.Song>>(emptyList())
+    val likedNow: StateFlow<List<com.floe.app.api.Song>> = _likedNow.asStateFlow()
+
+    /** Likes or unlikes [id]; give [song] where it's to hand, so lists can show it straight away. */
     fun setStarred(id: String, kind: StarKind, starred: Boolean, song: com.floe.app.api.Song? = null) {
         val api = api ?: return
         _stars.update { it + (id to starred) }
+        if (kind == StarKind.SONG) _likedNow.update { now ->
+            val rest = now.filter { it.id != id }
+            if (starred && song != null) listOf(song.copy(starred = true)) + rest else rest
+        }
         if (kind == StarKind.SONG && likesKeptHere(id)) {
             localLikes.set(id, starred, song)
             // Told too, in case it keeps them one day; its answer doesn't matter.
@@ -226,6 +238,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         player.stopAndClear()
         queueStore.clear()
         _stars.value = localLikes.overrides()
+        _likedNow.value = emptyList()
         vibes.forget()
         covers.forget()
         com.floe.app.api.AlbumCovers.clear()

@@ -33,7 +33,21 @@ class MergedSubsonic(
 
     private fun Song.tag(k: String) = if (k.isEmpty()) this else copy(
         id = t(k, id), artistId = artistId?.let { t(k, it) }, albumId = albumId?.let { t(k, it) }, coverArt = coverArt?.let { t(k, it) },
-    )
+    ).also { known(it) }
+
+    /** Songs from other servers lately seen, by id, so adding one to a playlist knows what it is. */
+    private val seen = object : LinkedHashMap<String, Song>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Song>?) = size > 3000
+    }
+
+    private fun known(song: Song) {
+        if (ServerLinks.keyOf(song.id).isNotEmpty()) synchronized(seen) { seen[song.id] = song }
+    }
+
+    override fun know(songs: List<Song>) = songs.forEach(::known)
+
+    /** Songs from other servers kept in your playlists on the phone (see [com.floe.app.data.PlaylistGuests]). */
+    var guests: com.floe.app.data.PlaylistGuests? = null
     private fun Album.tag(k: String) = if (k.isEmpty()) this else copy(
         id = t(k, id), artistId = artistId?.let { t(k, it) }, coverArt = coverArt?.let { t(k, it) },
     )
@@ -148,9 +162,11 @@ class MergedSubsonic(
 
     override suspend fun playlists(): List<Playlist> =
         each(ranked.filter { (k, _) -> k.isEmpty() || k in playlistKeys }) { k, a -> a.playlists().map { it.tag(k) } }.flatMap { it.second }
+            .map { p -> p.withGuests(guests?.songs(p.id).orEmpty()) }
 
-    override suspend fun playlistsOn(key: String): List<Playlist> =
-        (byKey[key] ?: byKey.getValue("")).playlists().map { it.tag(key) }
+    /** [this] counting the songs from other servers kept with it. */
+    private fun Playlist.withGuests(extra: List<Song>) =
+        if (extra.isEmpty()) this else copy(songCount = songCount + extra.size, duration = duration + extra.sumOf { it.duration })
 
     override suspend fun search(query: String, artists: Int, albums: Int, songs: Int): SearchResults {
         val found = each { k, a ->
@@ -228,7 +244,9 @@ class MergedSubsonic(
     override suspend fun playlist(id: String): PlaylistDetail {
         val (k, a) = api(id)
         val d = a.playlist(ServerLinks.raw(id))
-        return PlaylistDetail(d.playlist.tag(k), d.songs.map { it.tag(k) })
+        // Then the songs from other servers kept with it on the phone.
+        val extra = guests?.songs(id).orEmpty().onEach(::known)
+        return PlaylistDetail(d.playlist.tag(k).withGuests(extra), d.songs.map { it.tag(k) } + extra)
     }
 
     override suspend fun setStarred(id: String, kind: StarKind, starred: Boolean) {
@@ -244,37 +262,83 @@ class MergedSubsonic(
     /** The songs among [songIds] on server [key], as it knows them. */
     private fun on(key: String, songIds: List<String>) = songIds.filter { ServerLinks.keyOf(it) == key }.map(ServerLinks::raw)
 
-    /** Made on the server of its first song, with that server's songs. */
+    /** What a song from another server is: as last seen, or asked of its server. */
+    private suspend fun lookUp(id: String): Song? {
+        synchronized(seen) { seen[id] }?.let { return it }
+        val (k, a) = api(id)
+        return runCatching { a.song(ServerLinks.raw(id)).tag(k) }.getOrNull()
+    }
+
+    /**
+     * [songIds] for a playlist on server [k]: its own songs as they are; a song from elsewhere as
+     * the same song on [k] where [k] has it, or else kept with the playlist on the phone. Also how
+     * many couldn't be told what they are.
+     */
+    private suspend fun place(k: String, a: Subsonic, songIds: List<String>): Triple<List<String>, List<Song>, Int> {
+        val here = ArrayList<String>()
+        val away = ArrayList<Song>()
+        var lost = 0
+        for (id in songIds) {
+            if (ServerLinks.keyOf(id) == k) { here += ServerLinks.raw(id); continue }
+            val song = lookUp(id)
+            if (song == null) { lost++; continue }
+            val title = Dedup.norm(song.title)
+            val artist = Dedup.norm(song.artist)
+            val same = runCatching { a.searchSongs(song.title, 25, 0) }.getOrNull()
+                ?.firstOrNull { Dedup.norm(it.title) == title && Dedup.norm(it.artist) == artist }
+            if (same != null) here += same.id
+            else if (guests != null) away += song
+            else lost++
+        }
+        return Triple(here, away, lost)
+    }
+
+    private fun couldNotPlace(lost: Int, of: Int) = java.io.IOException(
+        if (of == 1) "Floe couldn't find that song's details to add it." else "Floe couldn't find $lost of the songs' details to add them.",
+    )
+
+    /** Made on your own server; songs from elsewhere go in as [place] puts them. */
     override suspend fun createPlaylist(name: String, songIds: List<String>): String? {
-        val key = songIds.firstOrNull()?.let(ServerLinks::keyOf) ?: ""
-        val a = byKey[key] ?: byKey.getValue("")
-        return a.createPlaylist(name, on(key, songIds))?.let { t(key, it) }.also { onPlaylistsChanged?.invoke() }
+        val a = byKey.getValue("")
+        val (here, away, lost) = place("", a, songIds)
+        val id = a.createPlaylist(name, here)?.let { t("", it) }
+        if (id != null && away.isNotEmpty()) guests?.add(id, away)
+        onPlaylistsChanged?.invoke()
+        if (lost > 0 && here.isEmpty() && away.isEmpty()) throw couldNotPlace(lost, songIds.size)
+        return id
     }
 
     override suspend fun replacePlaylist(playlistId: String, songIds: List<String>) {
         val (k, a) = api(playlistId)
         a.replacePlaylist(ServerLinks.raw(playlistId), on(k, songIds))
+        val kept = guests?.songs(playlistId).orEmpty().associateBy { it.id }
+        val away = songIds.filter { ServerLinks.keyOf(it) != k }
+        if (kept.isNotEmpty() || away.isNotEmpty()) guests?.set(playlistId, away.mapNotNull { kept[it] ?: lookUp(it) })
         onPlaylistsChanged?.invoke()
     }
 
     override suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         val (k, a) = api(playlistId)
-        val here = on(k, songIds)
-        if (here.isNotEmpty()) {
-            a.addToPlaylist(ServerLinks.raw(playlistId), here)
-            onPlaylistsChanged?.invoke()
-        }
-        // Said, rather than quietly leaving them out.
-        if (here.size < songIds.size) {
-            throw java.io.IOException(
-                if (songIds.size == 1) "That song is on another server, and a playlist only holds songs from its own."
-                else "${songIds.size - here.size} of the songs are on another server, and a playlist only holds songs from its own.",
-            )
-        }
+        val (here, away, lost) = place(k, a, songIds)
+        if (here.isNotEmpty()) a.addToPlaylist(ServerLinks.raw(playlistId), here)
+        if (away.isNotEmpty()) guests?.add(playlistId, away)
+        onPlaylistsChanged?.invoke()
+        if (lost > 0) throw couldNotPlace(lost, songIds.size)
     }
 
+    /** [indexes] count the playlist's own songs first, then those kept with it on the phone. */
     override suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
-        api(playlistId).second.removeFromPlaylist(ServerLinks.raw(playlistId), indexes)
+        val (_, a) = api(playlistId)
+        val raw = ServerLinks.raw(playlistId)
+        val extra = guests?.songs(playlistId).orEmpty()
+        if (extra.isEmpty()) {
+            a.removeFromPlaylist(raw, indexes)
+        } else {
+            val own = a.playlist(raw).songs.size
+            indexes.filter { it < own }.takeIf { it.isNotEmpty() }?.let { a.removeFromPlaylist(raw, it) }
+            val gone = indexes.filter { it >= own }.map { it - own }.toSet()
+            if (gone.isNotEmpty()) guests?.set(playlistId, extra.filterIndexed { i, _ -> i !in gone })
+        }
         onPlaylistsChanged?.invoke()
     }
 
@@ -284,6 +348,7 @@ class MergedSubsonic(
 
     override suspend fun deletePlaylist(id: String) {
         api(id).second.deletePlaylist(ServerLinks.raw(id))
+        guests?.set(id, emptyList())
         onPlaylistsChanged?.invoke()
     }
 }

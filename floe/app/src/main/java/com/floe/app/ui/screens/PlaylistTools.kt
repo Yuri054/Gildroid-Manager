@@ -166,7 +166,7 @@ private enum class AddFrom(val label: String) { SUGGESTED("Suggested"), LIKED("L
 @Composable
 internal fun AddToThisPlaylistPage(playlistId: String, already: Set<String>, onClose: (added: Boolean) -> Unit) {
     val app = LocalFloe.current
-    AddToThisPlaylistPage(already, add = { song -> app.api?.addToPlaylist(playlistId, listOf(song.id)) ?: error("Not signed in.") }, onClose = onClose)
+    AddToThisPlaylistPage(already, add = { song -> app.api?.let { it.know(listOf(song)); it.addToPlaylist(playlistId, listOf(song.id)) } ?: error("Not signed in.") }, onClose = onClose)
 }
 
 /**
