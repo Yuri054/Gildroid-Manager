@@ -377,18 +377,24 @@ fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, width: Dp? =
 }
 
 @Composable
-fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null) {
+fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null, mixed: Boolean = false) {
     val nav = LocalNav.current
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        // As on Spotify's Home: the circle, then "Artist" in grey above the name in bold, both to the left.
-        Column((if (width != null) modifier.width(width) else modifier).card({ nav.artist(artist.id) })) {
+        // As on Spotify's Home: in a shelf of all sorts ([mixed]), the circle, then "Artist" in
+        // grey above the name in bold, both to the left; in a shelf of artists alone, just the
+        // name, bold and centred.
+        Column(
+            (if (width != null) modifier.width(width) else modifier).card({ nav.artist(artist.id) }),
+            horizontalAlignment = if (mixed) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
             Cover(artist.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = CircleShape)
             Spacer(Modifier.height(10.dp))
-            Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (mixed) Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(
                 artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
                 color = if (isSource("Artist", artist.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = if (mixed) null else androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         return

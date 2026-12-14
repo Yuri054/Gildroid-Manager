@@ -256,7 +256,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             items(mixed, key = { it.key }) { p ->
                                 when (p) {
                                     is Pick.OfAlbum -> AlbumCard(p.album, width = shelfCardWidth())
-                                    is Pick.OfArtist -> ArtistCard(p.artist, width = shelfCardWidth())
+                                    is Pick.OfArtist -> ArtistCard(p.artist, width = shelfCardWidth(), mixed = true)
                                 }
                             }
                         }
