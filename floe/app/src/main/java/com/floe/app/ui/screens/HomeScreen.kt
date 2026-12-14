@@ -46,6 +46,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -171,6 +172,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     val layout = LocalFloeStyle.current.layout
     // With a chips header, Home can show everything, just albums, or just playlists.
     var filter by rememberSaveable { mutableStateOf(HomeFilter.ALL) }
+    val hidden by app.library.hidden.collectAsState()
     val albums = filter != HomeFilter.PLAYLISTS
     val lists = filter != HomeFilter.ALBUMS
     Column(modifier.fillMaxSize()) {
@@ -203,7 +205,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
-            Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { d ->
+            Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { loaded ->
+                // Albums you've hidden stay off Home.
+                val d = remember(loaded, hidden) {
+                    if (hidden.isEmpty()) loaded else {
+                        fun List<Album>.shown() = filter { it.id !in hidden }
+                        HomeData(loaded.recent.shown(), loaded.newest.shown(), loaded.frequent.shown(), loaded.starred.shown(), loaded.random.shown(), loaded.playlists, loaded.followed)
+                    }
+                }
                 val quick = (d.recent.ifEmpty { d.newest }).take(if (vibeReady.isNotEmpty()) 5 else 6)
                 val sideMenu = LocalFloeStyle.current.layout.initialAvatar
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current)) {

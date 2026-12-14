@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * How you've arranged Your Library, kept on this phone: the sort you chose, the order you dragged
- * things into, and what you've pinned to the top. Things are named by their library keys
+ * things into, what you've pinned to the top, and the albums you've hidden. Things are named by their library keys
  * ("p-<id>", "al-<id>", "ar-<id>", [LIKED]).
  */
 class LibraryOrder(context: Context) {
@@ -42,6 +42,38 @@ class LibraryOrder(context: Context) {
 
     fun pin(key: String, pinned: Boolean) =
         setPins(if (pinned) listOf(key) + (_pins.value - key) else _pins.value - key)
+
+    /** An album you've hidden: enough of it to list and open it without asking the server. */
+    data class HiddenAlbum(val id: String, val name: String, val artist: String, val coverArt: String?)
+
+    private val _hidden = MutableStateFlow(readHidden())
+    /**
+     * Albums you've hidden, by id: left out of Home and Your Library's lists (they're still found
+     * by search and on their artist's page), and listed under Your Library's Hidden filter.
+     */
+    val hidden: StateFlow<Map<String, HiddenAlbum>> = _hidden.asStateFlow()
+
+    fun hide(album: HiddenAlbum) = saveHidden(_hidden.value + (album.id to album))
+
+    fun unhide(id: String) = saveHidden(_hidden.value - id)
+
+    private fun readHidden(): Map<String, HiddenAlbum> = runCatching {
+        val array = org.json.JSONArray(prefs.getString("hidden_albums", "[]"))
+        (0 until array.length()).associate { i ->
+            val o = array.getJSONObject(i)
+            val id = o.getString("id")
+            id to HiddenAlbum(id, o.optString("name"), o.optString("artist"), o.optString("cover").ifEmpty { null })
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun saveHidden(hidden: Map<String, HiddenAlbum>) {
+        val array = org.json.JSONArray()
+        hidden.values.forEach { a ->
+            array.put(org.json.JSONObject().put("id", a.id).put("name", a.name).put("artist", a.artist).put("cover", a.coverArt.orEmpty()))
+        }
+        prefs.edit().putString("hidden_albums", array.toString()).apply()
+        _hidden.value = hidden
+    }
 
     private fun read(name: String) = prefs.getString(name, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
     private fun write(name: String, keys: List<String>) = prefs.edit().putString(name, keys.joinToString("\n")).apply()

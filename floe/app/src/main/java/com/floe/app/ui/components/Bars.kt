@@ -45,6 +45,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -222,6 +223,21 @@ fun AlbumGrid(
     }
     val nav = LocalNav.current
     val gridState = rememberLazyGridState()
+    // Albums you've hidden stay out (they're under Your Library's Hidden filter).
+    val hidden by app.library.hidden.collectAsState()
+    var menuFor by remember { mutableStateOf<Album?>(null) }
+    menuFor?.let { a ->
+        androidx.compose.runtime.key(a.id) {
+            com.floe.app.ui.screens.LibraryMenu(
+                com.floe.app.ui.screens.LibraryItem(
+                    "al-${a.id}", com.floe.app.ui.screens.LibraryType.ALBUM, a.id, a.name,
+                    listOf("Album", a.artist).filter { it.isNotEmpty() }.joinToString(" · "), a.coverArt, a.starredAt,
+                    com.floe.app.player.PlaySource("Album", a.name), album = a,
+                ) { nav.album(a.id) },
+                pinned = null, onDismiss = { menuFor = null }, onChanged = {},
+            )
+        }
+    }
     // Fetch the next page well before the end, so a fast fling doesn't run out of list and stop.
     LaunchedEffect(gridState, type, genre) {
         snapshotFlow {
@@ -239,12 +255,13 @@ fun AlbumGrid(
         contentPadding = PaddingValues(start = if (asList) 0.dp else 10.dp, end = if (asList) 0.dp else 10.dp, top = 4.dp, bottom = 4.dp + LocalBottomInset.current),
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
-        items(albums, key = { it.id }) { album ->
+        items(albums.filter { it.id !in hidden }, key = { it.id }) { album ->
             if (asList) {
                 LibraryRow(
                     album.name,
                     listOf("Album", album.artist).filter { it.isNotEmpty() }.joinToString(" · "),
                     onClick = { nav.album(album.id) },
+                    onLongClick = { menuFor = album },
                 ) { Cover(album.coverArt, 56.dp, shape = MaterialTheme.shapes.small) }
             } else {
                 AlbumCard(album)

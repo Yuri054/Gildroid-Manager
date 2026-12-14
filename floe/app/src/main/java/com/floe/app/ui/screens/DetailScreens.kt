@@ -96,6 +96,8 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -547,6 +549,7 @@ fun AlbumScreen(id: String) {
     }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    val hiddenAlbums by app.library.hidden.collectAsState()
     PageLoaded(loader) { page ->
         com.floe.app.api.Renames.version.collectAsState().value
         val album = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
@@ -622,6 +625,8 @@ fun AlbumScreen(id: String) {
                 extraActions = listOf(
                     SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },
                     SheetAction("Rename", Icons.Outlined.Edit) { renaming = true },
+                    if (album.id in hiddenAlbums) SheetAction("Unhide album", Icons.Outlined.Visibility) { app.hideAlbum(album, hide = false) }
+                    else SheetAction("Hide album", Icons.Outlined.VisibilityOff) { app.hideAlbum(album) },
                 ),
             )
         }

@@ -92,6 +92,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.floe.app.api.Album
 import com.floe.app.api.AlbumList
 import com.floe.app.api.Artist
 import com.floe.app.ui.components.BarButton
@@ -113,7 +114,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists") }
+private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), HIDDEN("Hidden") }
 
 private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
 
@@ -202,8 +203,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     Icon(Icons.Rounded.Close, contentDescription = "Show everything", modifier = Modifier.size(18.dp))
                 }
             }
+            val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty()
             Kind.entries.forEach { k ->
-                if (kind == null || kind == k) {
+                // Hidden shows only once something is.
+                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden || kind == k)) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
                         Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
@@ -260,6 +263,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             // Finding among albums looks through the ones you've liked; the server's whole list is too long to narrow here.
             kind == Kind.ALBUMS && q.isEmpty() -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
             kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
+            kind == Kind.HIDDEN -> HiddenAlbums(alphabetical, grid, q)
             else -> Everything(kind, sort, grid, q)
         }
     }
@@ -291,6 +295,7 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
     val order by app.library.order.collectAsState()
     val pins by app.library.pins.collectAsState()
     val stars by app.stars.collectAsState()
+    val hidden by app.library.hidden.collectAsState()
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -328,7 +333,8 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
                     add(LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
                 }
             }
-            val arranged = arrange(all, sort, order, pins)
+            // Albums you've hidden are under the Hidden filter instead.
+            val arranged = arrange(all.filter { it.type != LibraryType.ALBUM || it.id !in hidden }, sort, order, pins)
             val shown = arranged.filter { e -> fits(kind, e.type) && found(query, e.title, e.subtitle) }
             val list: List<LibraryItem> = if (dragKey != null) live else shown
             val pinSet = pins.toSet()
@@ -502,6 +508,31 @@ private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
     Kind.PLAYLISTS -> type == LibraryType.PLAYLIST
     Kind.ALBUMS -> type == LibraryType.ALBUM
     Kind.ARTISTS -> type == LibraryType.ARTIST
+    Kind.HIDDEN -> false
+}
+
+/** The albums you've hidden, newest hidden last unless sorted A to Z; the menu unhides them. */
+@Composable
+private fun HiddenAlbums(alphabetical: Boolean, grid: Boolean, query: String = "") {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val hidden by app.library.hidden.collectAsState()
+    val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
+    val albums = hidden.values.filter { found(query, it.name, it.artist) }
+        .let { if (alphabetical) it.sortedBy { a -> a.name.lowercase() } else it.reversed() }
+    if (hidden.isEmpty()) {
+        Empty("Nothing hidden", "Hide an album from its menu and it moves here, out of Home and Your Library.")
+        return
+    }
+    var menuFor by remember { mutableStateOf<LibraryItem?>(null) }
+    EntryGrid(grid, label = { i -> albums.getOrNull(i)?.let { scrollLabel(it.name, "", alphabetical) } }) {
+        items(albums, key = { it.id }) { a ->
+            val album = Album(a.id, a.name, a.artist, coverArt = a.coverArt)
+            val item = LibraryItem("al-${a.id}", LibraryType.ALBUM, a.id, a.name, listOf("Album", a.artist).filter { it.isNotEmpty() }.joinToString(dot), a.coverArt, "", PlaySource("Album", a.name), album = album) { nav.album(a.id) }
+            EntryView(item, grid, pinned = false, press = rememberLibraryPress(item.key, onTap = item.open, onMenu = { menuFor = item }, onDragStart = null))
+        }
+    }
+    menuFor?.let { item -> key(item.key) { LibraryMenu(item, pinned = null, onDismiss = { menuFor = null }, onChanged = {}) } }
 }
 
 @Composable

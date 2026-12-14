@@ -70,6 +70,18 @@ class FloeApp : Application(), ImageLoaderFactory {
         cachedRanks = ranks
         return api
     }
+    /** Hides an album from Home and Your Library, or shows it again; says so. */
+    fun hideAlbum(album: com.floe.app.api.Album, hide: Boolean = true) {
+        if (hide) {
+            library.hide(com.floe.app.data.LibraryOrder.HiddenAlbum(album.id, album.name, album.artist, album.coverArt))
+            library.pin("al-${album.id}", false)
+            say("Hidden. Find it under Hidden in Your Library")
+        } else {
+            library.unhide(album.id)
+            say("No longer hidden")
+        }
+    }
+
     /** Your username on the server [id] (a playlist's, say) comes from. */
     fun userOn(id: String): String? = com.floe.app.api.ServerLinks.route(id)?.first?.user ?: settings.server.value?.user
 

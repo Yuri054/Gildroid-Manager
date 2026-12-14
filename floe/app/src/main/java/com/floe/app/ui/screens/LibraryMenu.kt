@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Reorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -198,6 +200,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
     var songs by remember { mutableStateOf<List<Song>?>(null) }
     var loaded by remember { mutableStateOf(false) }
     val stars by app.stars.collectAsState()
+    val hidden by app.library.hidden.collectAsState()
 
     suspend fun load(): List<Song>? {
         val api = app.api ?: return null
@@ -308,6 +311,12 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                     LibraryType.ALBUM -> {
                         SheetRow(Icons.Outlined.RemoveCircleOutline, "Remove from Your Library") {
                             close { app.setStarred(item.id, StarKind.ALBUM, false); app.library.pin(item.key, false) }
+                        }
+                        val isHidden = item.id in hidden
+                        SheetRow(if (isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (isHidden) "Unhide album" else "Hide album") {
+                            close {
+                                app.hideAlbum(item.album ?: com.floe.app.api.Album(item.id, item.title, coverArt = item.coverArt), hide = !isHidden)
+                            }
                         }
                         item.album?.artistId?.let { artistId ->
                             SheetRow(Icons.Outlined.Person, "Go to artist") { close { nav.artist(artistId) } }

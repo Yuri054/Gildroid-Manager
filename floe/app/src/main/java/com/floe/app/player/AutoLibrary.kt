@@ -60,8 +60,8 @@ class AutoLibrary(private val app: FloeApp) {
                 folder(LIKED, "Liked"),
                 folder(PLAYLISTS, "Playlists"),
             )
-            parentId == RECENT -> api.albumList(AlbumList.RECENT, 40).map(::album)
-            parentId == ALBUMS -> api.albumList(AlbumList.NEWEST, 100).map(::album)
+            parentId == RECENT -> api.albumList(AlbumList.RECENT, 40).filter { it.id !in app.library.hidden.value }.map(::album)
+            parentId == ALBUMS -> api.albumList(AlbumList.NEWEST, 100).filter { it.id !in app.library.hidden.value }.map(::album)
             parentId == PLAYLISTS -> api.playlists().map(::playlist)
             parentId == LIKED -> songItems(LIKED, api.starred().songs)
             parentId.startsWith(ALBUM) -> songItems(parentId, songsOf(parentId))
