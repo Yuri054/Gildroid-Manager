@@ -286,7 +286,10 @@ fun LibraryRow(
 ) {
     val card = LocalFloeStyle.current.layout.cardRows
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
-    val tap = press ?: Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    // Encore, as on Spotify: no light-up when pressed.
+    val tap = press ?: if (encore) {
+        Modifier.combinedClickable(interactionSource = null, indication = null, onClick = onClick, onLongClick = onLongClick)
+    } else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     Row(
         if (card) {
             modifier

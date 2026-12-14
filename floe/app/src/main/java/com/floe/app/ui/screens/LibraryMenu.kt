@@ -121,13 +121,15 @@ internal fun rememberLibraryPress(
     val end by rememberUpdatedState(onDragEnd)
     val source = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
+    // Encore, as on Spotify: a row doesn't light up when pressed.
+    val encore = com.floe.app.ui.theme.LocalFloeStyle.current.layout.listHeader == "find"
     return Modifier
         .semantics {
             role = Role.Button
             onClick { tap(); true }
             onLongClick("More options") { menu(); true }
         }
-        .indication(source, ripple())
+        .then(if (encore) Modifier else Modifier.indication(source, ripple()))
         .pointerInput(key) {
             awaitEachGesture {
                 val down = awaitFirstDown()
