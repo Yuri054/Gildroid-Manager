@@ -1561,6 +1561,9 @@ fun StarredSongsScreen() {
         ScrollPage(
             "Liked songs",
             barWash = LIKED_WASH,
+            // Spotify opens Liked songs with no bar at all, only the round back button: it fills
+            // in once the name passes under it, not while the count is still well below.
+            barFadeFrom = 50.dp,
             pinnedKey = "tools".takeIf { find },
             pinned = tools.takeIf { find },
         ) {
