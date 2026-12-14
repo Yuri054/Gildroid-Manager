@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +53,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
 
 /** One thing the Create menu makes. */
 class CreateChoice(val title: String, val detail: String, val icon: ImageVector, val onClick: () -> Unit)
@@ -67,21 +75,22 @@ fun createChoices(vibe: Boolean, playlist: () -> Unit, vibeMix: () -> Unit): Lis
 /**
  * The Create menu, over everything: the page darkens, a card of [choices] rises just above the
  * tab bar ([barHeight] tall, over the system bar), and the Create tab (the last of [tabs]) turns
- * into a round close button ([progress], with its plus [iconTop] down the bar). Tapping outside, the close button or Back puts it away.
+ * into a round close button ([progress]; [iconCentre] is where the tab's plus is, in the window).
+ * Tapping outside, the close button or Back puts it away.
  */
 @Composable
 fun CreateMenu(
     visible: MutableTransitionState<Boolean>,
     choices: List<CreateChoice>,
     barHeight: Dp,
-    tabs: Int,
     progress: Float,
-    iconTop: Dp,
+    iconCentre: Offset?,
     onDismiss: () -> Unit,
 ) {
     if (visible.currentState || visible.targetState) BackHandler(onBack = onDismiss)
     val scheme = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(180))) {
             Box(
                 Modifier
@@ -128,29 +137,52 @@ fun CreateMenu(
             Spacer(Modifier.height(barHeight + 6.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        // The Create tab's plus, over the darkening: as Spotify's, it turns a quarter of the way
-        // round into a cross while a circle fades in behind it, grey to white, and the cross goes
-        // from light to black on it. [progress] runs 0 (the plus) to 1 (the close button), and
-        // [iconTop] is how far down the bar the plus's middle sits.
-        if (progress > 0f) {
-            val tabWidth = maxWidth / tabs
+        // The Create tab's plus, over the darkening, drawn just where the tab's own is so nothing
+        // jumps: as Spotify's, it first turns an eighth of the way round into a cross, then a circle
+        // grows in behind it, grey to white, the cross going from light to black on it, and the
+        // button settles a little lower as the tab's label fades. Closing runs the same backwards.
+        if (progress > 0f && iconCentre != null) {
+            val density = LocalDensity.current
             val light = scheme.onSurfaceVariant
+            // The turn takes the first part, the circle the rest, overlapping a little.
+            val turn = (progress / 0.7f).coerceIn(0f, 1f)
+            val disc = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            val size = 42.dp
+            val drop = with(density) { 6.dp.toPx() } * disc
             Box(
                 Modifier
-                    .align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .offset(x = tabWidth * (tabs - 1) + (tabWidth - 42.dp) / 2, y = -(barHeight - iconTop - 21.dp))
-                    .size(42.dp)
-                    .graphicsLayer { alpha = (progress * 4f).coerceAtMost(1f) }
-                    .clip(CircleShape)
-                    .background(lerp(Color(0xFF7A7A7A), Color.White, progress).copy(alpha = progress))
-                    .clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
+                    .offset {
+                        val half = size.toPx() / 2
+                        IntOffset(
+                            (iconCentre.x - origin.x - half).roundToInt(),
+                            (iconCentre.y - origin.y - half + drop).roundToInt(),
+                        )
+                    }
+                    .size(size)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "Close",
+                        onClick = onDismiss,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val s = 0.55f + 0.45f * disc
+                            scaleX = s; scaleY = s
+                            alpha = disc
+                        }
+                        .clip(CircleShape)
+                        .background(lerp(Color(0xFF7A7A7A), Color.White, disc)),
+                )
                 Icon(
                     FloeIcons.Create, contentDescription = "Close",
-                    tint = lerp(light, Color.Black, progress),
-                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 45f * progress },
+                    tint = lerp(light, Color.Black, disc),
+                    modifier = Modifier.size(26.dp - 2.dp * disc).graphicsLayer { rotationZ = 45f * turn },
                 )
             }
         }

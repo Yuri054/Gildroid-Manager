@@ -1,5 +1,7 @@
 package com.floe.app
 
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -300,12 +302,21 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
     // The Create tab's menu, and naming a playlist made from it.
     val creating = remember { androidx.compose.animation.core.MutableTransitionState(false) }
-    // The Create tab's plus turning into the menu's close button: 270ms open, 200ms closed.
+    // The Create tab's plus turning into the menu's close button, as Spotify's: about 400ms open,
+    // a quicker 260ms closed; where the plus is, in the window, so the button starts just there.
     val createTurn by androidx.compose.animation.core.animateFloatAsState(
         if (creating.targetState) 1f else 0f,
-        androidx.compose.animation.core.tween(if (creating.targetState) 270 else 200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        androidx.compose.animation.core.tween(
+            if (creating.targetState) 400 else 260,
+            easing = if (creating.targetState) androidx.compose.animation.core.FastOutSlowInEasing else androidx.compose.animation.core.LinearOutSlowInEasing,
+        ),
         label = "create-turn",
     )
+    var createAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val trackCreate = Modifier.onGloballyPositioned { c ->
+        val p = c.positionInWindow()
+        createAt = androidx.compose.ui.geometry.Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f)
+    }
     var naming by remember { mutableStateOf(false) }
     CompositionLocalProvider(
         LocalNav provides nav,
@@ -420,7 +431,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     verticalArrangement = Arrangement.Bottom,
                                 ) {
                                     // While the menu's open, its close button draws this plus, turning.
-                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
+                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp).then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
                                     Spacer(Modifier.height(1.dp))
                                     Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 1f - createTurn })
                                 }
@@ -454,7 +465,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                 NavigationBarItem(
                                     selected = false,
                                     onClick = { creating.targetState = !creating.targetState },
-                                    icon = { Icon(FloeIcons.Create, contentDescription = null, modifier = Modifier.graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f }) },
+                                    icon = { Icon(FloeIcons.Create, contentDescription = null, modifier = Modifier.then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f }) },
                                     label = { Text("Create", modifier = Modifier.graphicsLayer { alpha = 1f - createTurn }) },
                                 )
                             }
@@ -531,10 +542,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 creating,
                 com.floe.app.ui.components.createChoices(vibeOn, playlist = { naming = true }, vibeMix = { nav.vibe() }),
                 barHeight = if (fadeBar) 52.dp else 80.dp,
-                tabs = Tab.entries.size + 1,
                 progress = createTurn,
-                // The plus's middle: 13dp above its label in the fading bar; in Material's bar, 30dp down.
-                iconTop = if (fadeBar) 52.dp - 15.dp - 1.dp - 13.dp else 30.dp,
+                iconCentre = createAt,
                 onDismiss = { creating.targetState = false },
             )
         }
