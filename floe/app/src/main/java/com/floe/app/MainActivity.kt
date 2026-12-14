@@ -563,6 +563,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             )
         }
         if (naming) com.floe.app.ui.screens.NewPlaylistDialog(onDone = { naming = false })
+        // Losing and finding the server: a pill drops in at the top.
+        com.floe.app.ui.components.ConnectionPill()
         }
     }
     }
