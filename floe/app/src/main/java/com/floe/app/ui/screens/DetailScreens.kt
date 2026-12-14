@@ -391,14 +391,16 @@ private fun CollectionHeader(
             .then(
                 if (scroll == null) Modifier
                 else Modifier.graphicsLayer {
-                    // Once the find field has gone, the cover stays under the bar, shrinking and fading.
+                    // Once the find field has gone, the cover stays under the bar and shrinks as fast
+                    // as the page moves, so the name keeps its distance below it (measured against
+                    // Spotify: 184px of scroll took 184px off the cover). Small, it fades out.
                     val pinned = (scrolled() - findHeight).coerceIn(0f, size.height * 2)
-                    val p = (pinned / size.height).coerceIn(0f, 1f)
+                    val s = (1f - pinned / size.height).coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(0.5f, 0f)
                     translationY = pinned
-                    scaleX = 1f - 0.45f * p
-                    scaleY = 1f - 0.45f * p
-                    alpha = (1f - 1.15f * p).coerceIn(0f, 1f)
+                    scaleX = s
+                    scaleY = s
+                    alpha = ((s - 0.3f) / 0.35f).coerceIn(0f, 1f)
                 },
             )
         if (cover != null) cover(coverModifier) else Cover(coverArt, null, coverModifier, shape = MaterialTheme.shapes.small)
