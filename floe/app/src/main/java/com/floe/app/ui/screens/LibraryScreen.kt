@@ -626,7 +626,7 @@ private fun rowCoverSize() = when {
 
 /** Names a new, empty playlist and opens it. */
 @Composable
-private fun NewPlaylistDialog(onDone: () -> Unit) {
+fun NewPlaylistDialog(onDone: () -> Unit) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     var name by remember { mutableStateOf("") }

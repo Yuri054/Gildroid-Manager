@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -92,9 +93,12 @@ fun NamePlaylistPage(suggested: String?, onCancel: () -> Unit, onCreate: (String
                     // Lighter grey at the top fading into the page's own dark.
                     .background(Brush.verticalGradient(listOf(lerp(scheme.surface, Color.White, 0.28f), lerp(scheme.surface, Color.White, 0.12f), scheme.surface))),
             ) {
+                // Centred in what the keyboard leaves: high up while typing, back in the middle
+                // of the screen once the keyboard goes away.
                 Column(
-                    Modifier.fillMaxWidth().statusBarsPadding().imePadding().padding(horizontal = 28.dp).padding(top = 56.dp),
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         "Give your playlist a name",

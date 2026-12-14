@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.foundation.background
@@ -295,6 +297,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val drawerScope = rememberCoroutineScope()
     val hasMenu = LocalFloeStyle.current.layout.initialAvatar
     BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
+    // The Create tab's menu, and naming a playlist made from it.
+    val creating = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    var naming by remember { mutableStateOf(false) }
     CompositionLocalProvider(
         LocalNav provides nav,
         com.floe.app.ui.components.LocalSideMenu provides if (hasMenu) ({ drawerScope.launch { drawer.open() }; Unit }) else null,
@@ -317,6 +322,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     ) {
         val layout = LocalFloeStyle.current.layout
         val glow = layout.glow
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             // With a glow, the screens sit on it rather than on a plain background.
             modifier = if (glow == "none") Modifier else Modifier.themeGlow(glow, playerState.current?.coverArt, layout.glowStrength, layout.glowMotion == "drift", playerState.playing),
@@ -381,6 +387,19 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
+                                // Create: opens its menu, where the plus turns into a close button.
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable(role = Role.Button) { creating.targetState = !creating.targetState },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom,
+                                ) {
+                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp))
+                                    Spacer(Modifier.height(1.dp))
+                                    Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                                }
                             }
                         } else run {
                             val style = LocalFloeStyle.current
@@ -408,6 +427,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         } else NavigationBarItemDefaults.colors(),
                                     )
                                 }
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = { creating.targetState = !creating.targetState },
+                                    icon = { Icon(FloeIcons.Create, contentDescription = null) },
+                                    label = { Text("Create") },
+                                )
                             }
                         }
                     }
@@ -473,6 +498,20 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     }
                 }
             }
+        }
+        // Create: a menu over everything, from the tab bar's last tab.
+        if (!full) {
+            val fadeBar = layout.navBar == "fade"
+            val vibeOn = app.settings.geminiKey.collectAsState().value.isNotEmpty()
+            com.floe.app.ui.components.CreateMenu(
+                creating,
+                com.floe.app.ui.components.createChoices(vibeOn, playlist = { naming = true }, vibeMix = { nav.vibe() }),
+                barHeight = if (fadeBar) 52.dp else 80.dp,
+                tabs = Tab.entries.size + 1,
+                onDismiss = { creating.targetState = false },
+            )
+        }
+        if (naming) com.floe.app.ui.screens.NewPlaylistDialog(onDone = { naming = false })
         }
     }
     }

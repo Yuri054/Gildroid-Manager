@@ -43,7 +43,12 @@ scroll_to() {
     dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
     adb shell input swipe $(( w / 2 )) $(( h * 6 / 10 )) $(( w / 2 )) $(( h * 3 / 10 )) 400; sleep 2
   done
-  dump | grep -qE "(text|content-desc)=\"$1\""
+  # Pages reopen where they were left, so it may be above.
+  for i in $(seq 1 24); do
+    dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
+    adb shell input swipe $(( w / 2 )) $(( h * 3 / 10 )) $(( w / 2 )) $(( h * 6 / 10 )) 400; sleep 2
+  done
+  dump | grep -qE "(text|content-desc)=\"$1\"" || { echo "No \"$1\" anywhere on the page"; return 1; }
 }
 # Fails if $1 shows (checked for a few seconds).
 absent() { if bounds_of "$1" >/dev/null; then echo "::error::$2"; FAILED=1; fi; }
@@ -287,6 +292,17 @@ echo "$STATE" | grep -q '"playing":false' || { echo "::error::Floe Connect's sta
 CODE=$(connect_post /v1/control "{\"auth\":$AUTH,\"action\":\"play\"}"); sleep 4
 if [ "$CODE" != 200 ] || ! playing; then echo "::error::Floe Connect couldn't play again (HTTP $CODE)"; FAILED=1; fi
 
+# Create: the tab bar's last tab opens a menu over everything, and Playlist asks for a name.
+tap_text "Create"; sleep 2
+expect "Make a playlist of songs from your server" "The Create menu didn't open"
+shot create
+tap_text "Playlist"; sleep 3
+expect "(New playlist|Give your playlist a name)" "Create, then Playlist, didn't ask for a name"
+shot create-name
+keyboard_down
+tap_text "Cancel"; sleep 2
+absent "Make a playlist of songs from your server" "The Create menu stayed open"
+
 # Keeps playing in the background.
 adb shell input keyevent KEYCODE_HOME; sleep 8
 if playing; then echo "Still playing in the background."; else echo "::error::Playback stopped when Floe went to the background"; FAILED=1; fi
@@ -299,7 +315,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden connect; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden connect create create-name; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

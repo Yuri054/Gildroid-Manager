@@ -148,6 +148,15 @@ object FloeIcons {
         }.build()
     }
 
+    /** A plain, thin plus: the Create tab. */
+    val Create: ImageVector by lazy {
+        ImageVector.Builder("Create", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 3.5f); lineTo(12f, 20.5f)
+                moveTo(3.5f, 12f); lineTo(20.5f, 12f)
+            }
+        }.build()
+    }
     val Home: ImageVector by lazy { house("Home", false) }
     val HomeFilled: ImageVector by lazy { house("HomeFilled", true) }
     val Search: ImageVector by lazy { lens("Search", false) }
