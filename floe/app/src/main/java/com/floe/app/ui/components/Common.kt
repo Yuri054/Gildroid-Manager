@@ -31,6 +31,7 @@ import com.floe.app.api.ArtworkSources
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -290,6 +291,18 @@ fun coverSize(px: Int): Int = when {
     else -> 1200
 }
 
+/** What screens in the back stack last loaded, by their saved token; the least recently used go. */
+private object LoaderMemory {
+    private val kept = object : LinkedHashMap<String, Load.Ready<*>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Load.Ready<*>>?) = size > 60
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> get(token: String): Load<T>? = synchronized(kept) { kept[token] as Load.Ready<T>? }
+
+    fun put(token: String, value: Load.Ready<*>) = synchronized(kept) { kept[token] = value }
+}
+
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Failed(val message: String) : Load<Nothing>
@@ -306,13 +319,19 @@ class Loader<T>(val state: Load<T>, val refreshing: Boolean, val reload: () -> U
  */
 @Composable
 fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
+    // A screen you go back to shows what it had at once, so its lists keep their scroll position;
+    // it's then asked for again quietly.
+    val token = rememberSaveable(*keys) { java.util.UUID.randomUUID().toString() }
     var attempt by remember(*keys) { mutableIntStateOf(0) }
-    var state by remember(*keys) { mutableStateOf<Load<T>>(Load.Loading) }
+    var state by remember(*keys) { mutableStateOf<Load<T>>(LoaderMemory.get(token) ?: Load.Loading) }
     var refreshing by remember(*keys) { mutableStateOf(false) }
     val latest by rememberUpdatedState(load)
     val app = LocalFloe.current
+    LaunchedEffect(state) { (state as? Load.Ready<T>)?.let { LoaderMemory.put(token, it) } }
     LaunchedEffect(attempt, *keys) {
         val had = state is Load.Ready
+        // Coming back to a screen: no pull-to-refresh spinner, only when you asked.
+        val quiet = attempt == 0
         // First visit: show what the server said last time at once, then ask it again quietly.
         val fromPhone = !had && try {
             state = Load.Ready(withContext(com.floe.app.api.FromPhoneOnly) { latest() })
@@ -322,7 +341,7 @@ fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
         } catch (e: Exception) {
             false
         }
-        if (had) refreshing = true else if (!fromPhone) state = Load.Loading
+        if (had) refreshing = !quiet else if (!fromPhone) state = Load.Loading
         try {
             state = Load.Ready(latest())
         } catch (e: CancellationException) {
@@ -330,7 +349,7 @@ fun <T> rememberLoader(vararg keys: Any?, load: suspend () -> T): Loader<T> {
         } catch (e: Exception) {
             val message = e.message ?: "Something went wrong."
             // Offline with something kept: keep showing it without complaint.
-            if (had) app.say(message) else if (!fromPhone) state = Load.Failed(message)
+            if (had) { if (!quiet) app.say(message) } else if (!fromPhone) state = Load.Failed(message)
         } finally {
             refreshing = false
         }
