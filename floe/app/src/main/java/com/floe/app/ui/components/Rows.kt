@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -84,6 +85,29 @@ fun starred(id: String, loaded: Boolean): Boolean {
 }
 
 /**
+ * A song row's press on Encore, as Spotify's: no highlight at all, or with [flash] (an album's songs,
+ * an artist's top songs) the row goes black for an instant as you let go, about 50ms, then straight back.
+ */
+@Composable
+fun Modifier.songPress(flash: Boolean, onClick: () -> Unit, onLongClick: () -> Unit): Modifier {
+    val dark = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    return this
+        .drawBehind {
+            if (dark.value > 0f) drawRoundRect(Color.Black.copy(alpha = dark.value), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+        }
+        .combinedClickable(
+            interactionSource = null,
+            indication = null,
+            onClick = {
+                if (flash) scope.launch { dark.snapTo(1f); kotlinx.coroutines.delay(50); dark.snapTo(0f) }
+                onClick()
+            },
+            onLongClick = onLongClick,
+        )
+}
+
+/**
  * A song in a list. Tap plays it; hold or the menu button opens [SongSheet].
  * [number] shows a track number in place of the cover.
  */
@@ -100,6 +124,11 @@ fun SongRow(
     showSaved: Boolean = false,
     /** On Encore, how far in from the edge the row ends; a playlist's menu sits further in, as on Spotify. */
     menuInset: androidx.compose.ui.unit.Dp = 8.dp,
+    /**
+     * On Encore, whether a tap flashes the row dark for an instant, as Spotify does on an album's
+     * and an artist's top songs; elsewhere (playlists, Liked songs, search) a tap shows nothing.
+     */
+    flash: Boolean = false,
 ) {
     val app = LocalFloe.current
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
@@ -121,7 +150,10 @@ fun SongRow(
     Row(
         modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .then(
+                if (encore) Modifier.songPress(flash, onClick, onLongClick = { menu = true })
+                else Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+            )
             // Encore, measured against Spotify: rows 64dp apart, the menu 33dp in from the edge.
             .padding(start = 16.dp, end = if (encore) menuInset else 4.dp, top = if (encore) 8.dp else 6.dp, bottom = if (encore) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,

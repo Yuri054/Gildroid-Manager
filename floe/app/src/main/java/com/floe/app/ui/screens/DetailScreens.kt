@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.floe.app.ui.components.songPress
 import com.floe.app.ui.components.AddToPlaylistDialog
 
 import androidx.compose.animation.animateContentSize
@@ -670,7 +671,7 @@ fun AlbumScreen(id: String) {
                     item(key = "disc-${song.disc}-$i") { SectionHeader("Disc ${song.disc}") }
                 }
                 item(key = "song-$i-${song.id}") {
-                    SongRow(song, onClick = { app.player.play(songs, i, source = source) }, showAlbum = false, showCover = false, showSaved = true)
+                    SongRow(song, onClick = { app.player.play(songs, i, source = source) }, showAlbum = false, showCover = false, showSaved = true, flash = true)
                 }
             }
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
@@ -1015,7 +1016,7 @@ fun ArtistScreen(id: String) {
                             else Modifier,
                         ),
                     ) { app.player.play(page.popular, i, source = source) }
-                    else SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1)
+                    else SongRow(song, onClick = { app.player.play(page.popular, i, source = source) }, number = i + 1, flash = true)
                 }
                 if (find && page.popular.size > 5) item(key = "popular-more") {
                     SeeButton(if (morePopular) "See less" else "See more") { morePopular = !morePopular }
@@ -1108,7 +1109,8 @@ private fun PopularRow(song: Song, place: Int, plays: Long?, modifier: Modifier 
     var menu by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        // Encore only: a tap flashes the row dark for an instant, as on Spotify's artist pages.
+        modifier.fillMaxWidth().songPress(flash = true, onClick = onClick, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
