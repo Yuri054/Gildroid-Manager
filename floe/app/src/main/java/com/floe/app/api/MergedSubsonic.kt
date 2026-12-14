@@ -131,9 +131,9 @@ class MergedSubsonic(
         val merge = { lists: List<List<Album>> -> Dedup.albums(lists).let { if (sorted) it else Dedup.interleave(lists, it) } }
         val albums = if (type == AlbumList.RANDOM) {
             // Random lists never run out, so there's no place to keep.
-            merge(each { k, a -> a.albumList(type, size, offset, genre).map { it.tag(k) } }.map { it.second })
+            merge(each { k, a -> a.albumList(type, size, offset, spelt(k, genre)).map { it.tag(k) } }.map { it.second })
         } else {
-            paged("albums|$type|$genre", offset, size, Dedup::albumKey, { k, a, at -> a.albumList(type, size, at, genre).map { it.tag(k) } }, merge)
+            paged("albums|$type|$genre", offset, size, Dedup::albumKey, { k, a, at -> a.albumList(type, size, at, spelt(k, genre)).map { it.tag(k) } }, merge)
         }
         return when (type) {
             AlbumList.BY_NAME -> albums.sortedBy { Dedup.sortName(it.name) }
@@ -144,13 +144,27 @@ class MergedSubsonic(
         }
     }
 
-    override suspend fun genres(): List<Genre> =
-        each { _, a -> a.genres() }.flatMap { it.second }
+    /** Each server's own spelling of each genre, by the genre in small letters, as [genres] last found them. */
+    private val genreSpellings = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    /** How server [k] writes [genre], which may be in other capitals than the one shown. */
+    private fun spelt(k: String, genre: String?): String? =
+        genre?.let { genreSpellings[k]?.get(it.trim().lowercase()) ?: it }
+
+    override suspend fun genres(): List<Genre> {
+        val found = each { _, a -> a.genres() }
+        found.forEach { (k, list) -> genreSpellings[k] = list.associate { it.name.trim().lowercase() to it.name } }
+        // One genre across servers in any capitals, shown in capitals (Bandcamp's tags are all small letters).
+        return found.flatMap { it.second }
             .groupBy { it.name.trim().lowercase() }
-            .map { (_, same) -> Genre(same.first().name, same.sumOf { it.songCount }, same.sumOf { it.albumCount }) }
+            .map { (_, same) ->
+                val name = com.floe.app.data.SongGenres.best(same.sortedByDescending { it.songCount }.map { it.name.trim() })
+                Genre(name, same.sumOf { it.songCount }, same.sumOf { it.albumCount })
+            }
+    }
 
     override suspend fun songsByGenre(genre: String, count: Int): List<Song> {
-        val lists = each { k, a -> a.songsByGenre(genre, count).map { it.tag(k) } }.map { it.second }
+        val lists = each { k, a -> a.songsByGenre(spelt(k, genre)!!, count).map { it.tag(k) } }.map { it.second }
         return Dedup.interleave(lists, Dedup.songs(lists))
     }
 

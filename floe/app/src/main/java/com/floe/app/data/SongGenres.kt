@@ -17,7 +17,27 @@ object SongGenres {
             .groupBy { it.lowercase() }
             .values.sortedWith(compareByDescending<List<String>> { it.size }.thenBy { it.first().lowercase() })
             .take(count)
-            .map { spellings -> spellings.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key }
+            .map { spellings -> best(spellings.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }) }
+
+    /**
+     * How to show a genre: as it's spelt if it has any capitals, else in capitals the way most
+     * servers write them ("dungeon synth" is Dungeon Synth, "rock and roll" Rock and Roll).
+     * Bandcamp's tags come all in small letters.
+     */
+    fun pretty(name: String): String {
+        if (name.any { it.isUpperCase() }) return name
+        var first = true
+        return name.split(' ').joinToString(" ") { word ->
+            val small = !first && word in SMALL_WORDS
+            first = false
+            if (small) word else word.split('-').joinToString("-") { part -> part.replaceFirstChar { it.titlecase() } }
+        }
+    }
+
+    /** Of the ways [spellings] (most used first) write one genre, the one to show. */
+    fun best(spellings: List<String>): String = spellings.firstOrNull { s -> s.any { it.isUpperCase() } } ?: pretty(spellings.first())
+
+    private val SMALL_WORDS = setOf("and", "of", "the", "n", "in", "a", "or", "to", "for", "on", "with", "&")
 
     /** Whether [song] is [genre] (in any capitals). */
     fun has(song: Song, genre: String): Boolean = of(song).any { it.equals(genre, ignoreCase = true) }
