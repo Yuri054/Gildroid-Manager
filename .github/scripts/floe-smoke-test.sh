@@ -58,14 +58,19 @@ long_press() {
   set -- $b
   adb shell input swipe $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) 900; sleep 2
 }
-# Taps $1, first moving the page up if it's in the bottom quarter (under the mini player).
+# Taps $1, first moving the page up while it's low on the screen (under the mini player).
 bring_up() {
   local b size h
-  b=$(bounds_of "$1") || { tap_text "$1"; return $?; }
-  set -- "$1" $b
+  local name=$1 i
   size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); h=${size#*x}
-  if [ $(( ($3 + $5) / 2 )) -gt $(( h * 3 / 4 )) ]; then swipe_up; fi
-  tap_text "$1"
+  # On small screens the mini player and bar cover more than the bottom quarter.
+  for i in 1 2 3; do
+    b=$(bounds_of "$name") || break
+    set -- $b
+    [ $(( ($2 + $4) / 2 )) -gt $(( h * 55 / 100 )) ] || break
+    swipe_up
+  done
+  tap_text "$name"
 }
 keyboard_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK; sleep 1; }
 # Scrolls down a little, opens the second thing on screen whose text matches $1, goes back, and
