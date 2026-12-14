@@ -173,10 +173,12 @@ private fun ScrollPage(
     /** The item, by key, that stops under the bar once it reaches it, drawn again there by [pinned]. */
     pinnedKey: String? = null,
     pinned: (@Composable () -> Unit)? = null,
+    /** A colour the filled bar runs from, strong at its top and fading down, as on Spotify's Liked Songs. */
+    barWash: Color? = null,
     content: LazyListScope.() -> Unit,
 ) {
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        MovingPage(title, state, coverArt, dock, barActions, barFadeFrom, barFadeOver, pinnedKey, pinned, content)
+        MovingPage(title, state, coverArt, dock, barActions, barFadeFrom, barFadeOver, pinnedKey, pinned, barWash, content)
         return
     }
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
@@ -213,6 +215,7 @@ private fun MovingPage(
     barFadeOver: Dp,
     pinnedKey: String?,
     pinned: (@Composable () -> Unit)?,
+    barWash: Color?,
     content: LazyListScope.() -> Unit,
 ) {
     val app = LocalFloe.current
@@ -263,6 +266,16 @@ private fun MovingPage(
     }
     val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
     val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
+    val surface = MaterialTheme.colorScheme.surface
+    val barBrush = remember(barWash, barColour, surface) {
+        if (barWash == null) androidx.compose.ui.graphics.SolidColor(barColour)
+        else androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(surface, barWash, 0.6f),
+                androidx.compose.ui.graphics.lerp(surface, barWash, 0.36f),
+            ),
+        )
+    }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalDockedPlay provides dockedPlay.takeIf { dock }, LocalPageScroll provides state) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
@@ -272,7 +285,7 @@ private fun MovingPage(
                 .fillMaxWidth()
                 .height(with(density) { barBottom.toDp() })
                 .graphicsLayer { alpha = filled }
-                .background(barColour),
+                .background(barBrush),
         )
         if (pinned != null && pinnedNow) {
             // On the page's own colour, as on Spotify, so the row stops under the bar with nothing
@@ -1481,7 +1494,7 @@ fun StarredSongsScreen() {
             songs.filter { matches(it, query) && (genre == null || com.floe.app.data.SongGenres.has(it, genre!!)) }.let(sort.order)
         }
         val source = PlaySource("Your library", "Liked songs")
-        ScrollPage("Liked songs") {
+        ScrollPage("Liked songs", barWash = LIKED_WASH) {
             item(key = "header") {
                 if (find) {
                     FindHeader("Liked songs", plural(songs.size, "song"), query, { query = it }, "Find in liked songs", sort.label, LikedSort.entries.map { it.label }, wash = LIKED_WASH) {
