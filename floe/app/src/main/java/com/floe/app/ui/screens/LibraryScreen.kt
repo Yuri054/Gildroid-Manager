@@ -89,6 +89,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
@@ -119,6 +123,9 @@ import kotlinx.coroutines.launch
 private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), HIDDEN("Hidden") }
 
 private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
+
+/** Scrolls Spotify's sort row away with Your Library's list; set only in that look. */
+private val LocalSortScroll = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.input.nestedscroll.NestedScrollConnection?> { null }
 
 /** Your playlists and what you've starred, filtered by kind, in a list or a grid. */
 @Composable
@@ -220,9 +227,31 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         if (encore) Spacer(Modifier.height(11.dp))
         // Spotify's header ends 11dp under the chips in a soft shadow, 4dp deep, that stays put
         // as the list scrolls under it.
+        // In Spotify the sort row is the list's first line: it scrolls away with the list and only
+        // comes back with the list's top.
+        val sortShift = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val sortHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        LaunchedEffect(kind, grid, sort, finding) { sortShift.floatValue = 0f }
+        val sortScroll = remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                    if (available.y >= 0f) return Offset.Zero
+                    val before = sortShift.floatValue
+                    sortShift.floatValue = (before + available.y).coerceAtLeast(-sortHeight.intValue.toFloat())
+                    return Offset(0f, sortShift.floatValue - before)
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                    if (available.y <= 0f) return Offset.Zero
+                    val before = sortShift.floatValue
+                    sortShift.floatValue = (before + available.y).coerceAtMost(0f)
+                    return Offset(0f, sortShift.floatValue - before)
+                }
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSortScroll provides sortScroll.takeIf { encore }) {
         Column(
             Modifier.weight(1f).then(
-                if (encore) Modifier.drawWithContent {
+                if (encore) Modifier.nestedScroll(sortScroll).drawWithContent {
                     drawContent()
                     drawRect(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -237,7 +266,15 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         ) {
         if (encore) Row(
             // Measured against Spotify: further below the chips, nearer the list, with thin icons.
-            Modifier.fillMaxWidth().padding(top = 11.dp, start = 12.dp, end = 8.dp).height(32.dp),
+            Modifier
+                .clipToBounds()
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints)
+                    sortHeight.intValue = p.height
+                    val shift = sortShift.floatValue.roundToInt()
+                    layout(p.width, (p.height + shift).coerceAtLeast(0)) { p.place(0, shift) }
+                }
+                .fillMaxWidth().padding(top = 11.dp, start = 12.dp, end = 8.dp).height(32.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -294,6 +331,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             else -> Everything(kind, sort, grid, q)
         }
         }
+        }
     }
     if (creating) NewPlaylistDialog(onDone = { creating = false })
     if (sorting) {
@@ -336,6 +374,8 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
     var dragBy by remember { mutableStateOf(Offset.Zero) }
 
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
+        // Inside the pull to refresh, so a pull down shows the sort row again before it refreshes.
+        Box(LocalSortScroll.current?.let { Modifier.nestedScroll(it) } ?: Modifier) {
         Loaded(loader) { (lists, starred) ->
             val playlists = lists.playlists.filter { it.id !in lists.albums }
             val starredCount = starred?.songs?.size ?: 0
@@ -513,6 +553,7 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
             }
         }
     }
+    }
     menuFor?.let { item ->
         key(item.key) {
             LibraryMenu(item, pinned = item.key in pins, onDismiss = { menuFor = null }, onChanged = loader.reload)
@@ -576,6 +617,8 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
     val nav = LocalNav.current
     val loader = rememberLoader { app.api?.artists().orEmpty() }
     PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.reload, modifier = Modifier.fillMaxSize()) {
+        // Inside the pull to refresh, so a pull down shows the sort row again before it refreshes.
+        Box(LocalSortScroll.current?.let { Modifier.nestedScroll(it) } ?: Modifier) {
         Loaded(loader) { artists ->
             if (artists.isEmpty()) {
                 Empty("No artists yet", "Artists show up once your server has music.")
@@ -602,6 +645,7 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
             }
             menuFor?.let { item -> key(item.key) { LibraryMenu(item, pinned = null, onDismiss = { menuFor = null }, onChanged = loader.reload) } }
         }
+    }
     }
 }
 
