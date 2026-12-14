@@ -204,3 +204,22 @@ fun DownloadedMark(modifier: Modifier = Modifier, size: Dp = 12.dp) {
         arrow(mark, r * 0.92f, r * 0.2f)
     }
 }
+
+/** Download, as a still icon for menus: a ring with an arrow, or once downloaded, filled in the accent. */
+@Composable
+fun DownloadGlyph(on: Boolean, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+    val ring = androidx.compose.material3.LocalContentColor.current
+    val accent = MaterialTheme.colorScheme.primary
+    val mark = MaterialTheme.colorScheme.onPrimary
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2f
+        val line = r * 0.14f
+        if (on) {
+            drawCircle(accent, radius = r)
+            arrow(mark, r, line * 1.15f)
+        } else {
+            drawCircle(ring, radius = r - line / 2f, style = Stroke(line))
+            arrow(ring, r, line)
+        }
+    }
+}

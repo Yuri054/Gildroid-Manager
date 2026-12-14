@@ -359,6 +359,7 @@ fun SongSheet(
                 val inPlaylists by app.inPlaylists.collectAsState()
                 val saved = single != null && (starred(single.id, single.starred) || inPlaylists?.get(single.id).isNullOrEmpty() == false)
                 SheetItem("Add to playlist", { PlusCheck(saved, size = 22.dp, contentDescription = null) }, addToPlaylist)
+                DownloadItem(songs, ::close)
                 val (removes, others) = extraActions.partition { it.label.startsWith("Remove") }
                 removes.forEach { a -> SheetItem(a.label, { MenuGlyphIcon(MenuGlyph.MINUS_CIRCLE) }) { close(a.onClick) } }
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
@@ -372,6 +373,7 @@ fun SongSheet(
                 SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
                 SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic, addToQueue)
                 SheetItem("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd, addToPlaylist)
+                DownloadItem(songs, ::close)
                 if (single != null) {
                     val isStarred = starred(single.id, single.starred)
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
@@ -433,6 +435,25 @@ fun RenameDialog(title: String, current: String, renamed: Boolean, onDismiss: ()
             }
         },
     )
+}
+
+/** Download, or Remove download once every one of [songs] is on the phone. */
+@Composable
+private fun DownloadItem(songs: List<Song>, close: (() -> Unit) -> Unit) {
+    val app = LocalFloe.current
+    val have by app.downloads.songs.collectAsState()
+    val all = songs.isNotEmpty() && songs.all { it.id in have }
+    SheetItem(if (all) "Remove download" else "Download", { DownloadGlyph(all) }) {
+        close {
+            if (all) {
+                val kept = app.downloads.removeSongs(songs.map { it.id })
+                app.say(if (kept) "Still downloaded with a downloaded playlist or album" else "Removed from downloads")
+            } else {
+                app.downloads.downloadSongs(songs)
+                app.say(if (songs.size == 1) "Downloading" else "Downloading ${plural(songs.size, "song")}")
+            }
+        }
+    }
 }
 
 @Composable

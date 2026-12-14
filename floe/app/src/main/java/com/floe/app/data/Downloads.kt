@@ -87,6 +87,26 @@ class Downloads(private val app: FloeApp) {
         dropOrphans()
     }
 
+    /** Downloads [songs] one by one, each kept for itself ("song:id") rather than as part of a list. */
+    fun downloadSongs(songs: List<Song>) {
+        val one = songs.distinctBy { it.id }
+        _lists.update { l -> l + one.associate { "song:${it.id}" to listOf(it.id) } }
+        saveLists()
+        saveLengths(one)
+        one.forEach { if (it.id !in _songs.value) enqueue(it.id, it.duration) }
+    }
+
+    /**
+     * Takes songs downloaded one by one out of downloads; true when some stay all the same,
+     * because a downloaded list holds them.
+     */
+    fun removeSongs(ids: List<String>): Boolean {
+        _lists.update { l -> l - ids.map { "song:$it" }.toSet() }
+        saveLists()
+        dropOrphans()
+        return ids.any { it in _songs.value }
+    }
+
     /** Takes [key] out of downloads, and with it its songs that no other downloaded list holds. */
     fun remove(key: String) {
         _lists.update { it - key }
