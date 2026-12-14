@@ -67,6 +67,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
@@ -249,11 +253,36 @@ private fun FullPage(title: String, onClose: () -> Unit, action: (@Composable ()
 }
 
 @Composable
-private fun SongLine(song: Song, modifier: Modifier = Modifier, wide: Boolean = false, leading: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit) {
+private fun SongLine(
+    song: Song,
+    modifier: Modifier = Modifier,
+    wide: Boolean = false,
+    previewing: Boolean = false,
+    onPreview: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
     // Wide: Spotify's, the cover 16dp from the edge and the plus 17dp from the other.
     Row(modifier.fillMaxWidth().height(64.dp).padding(start = if (wide) 16.dp else 12.dp, end = if (wide) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { leading(); Spacer(Modifier.width(4.dp)) }
-        Cover(song.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
+        if (onPreview == null) {
+            Cover(song.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
+        } else {
+            // Spotify's add page: a white play mark on each cover plays a preview of the song.
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onPreview)
+                    .semantics { contentDescription = if (previewing) "Stop the preview" else "Preview ${song.title}" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Cover(song.coverArt, 48.dp, shape = RoundedCornerShape(4.dp))
+                Icon(
+                    if (previewing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -356,6 +385,35 @@ internal fun AddToThisPlaylistPage(
         state.loadedFor = from to query
         state.list.scrollToItem(0)
     }
+    // Previews: a 30-second clip from about a third of the way in, as the preview feed plays,
+    // one at a time, over whatever was playing.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var previewing by remember { mutableStateOf<String?>(null) }
+    val previewPlayer = remember { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    androidx.compose.runtime.DisposableEffect(previewPlayer) {
+        val ended = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) previewing = null
+            }
+        }
+        previewPlayer.addListener(ended)
+        onDispose { previewPlayer.removeListener(ended); previewPlayer.release() }
+    }
+    LaunchedEffect(previewing) {
+        if (previewing != null) { delay(30_000); previewPlayer.stop(); previewing = null }
+    }
+    fun preview(song: Song) {
+        if (previewing == song.id) { previewPlayer.stop(); previewing = null; return }
+        val srv = app.settings.server.value ?: return
+        if (app.player.state.value.playing) app.player.toggle()
+        val length = song.duration * 1000L
+        val start = if (length > 60_000) length * 3 / 10 else 0L
+        val url = srv.streamUrl(song.id, 96) + if (start > 0) "&timeOffset=${start / 1000}" else ""
+        previewPlayer.setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+        previewPlayer.prepare()
+        previewPlayer.play()
+        previewing = song.id
+    }
     fun addSong(song: Song) {
         if (song.id in added) return
         added += song.id
@@ -390,7 +448,7 @@ internal fun AddToThisPlaylistPage(
                     else -> LazyColumn(Modifier.fillMaxSize(), state = state.list, contentPadding = PaddingValues(bottom = fieldRoom)) {
                         items(list, key = { it.id }) { s ->
                             val done = s.id in added
-                            SongLine(s, Modifier.clickable { addSong(s) }, wide = encore) {
+                            SongLine(s, Modifier.clickable { addSong(s) }, wide = encore, previewing = previewing == s.id, onPreview = { preview(s) }) {
                                 IconButton(onClick = { addSong(s) }) {
                                     com.floe.app.ui.components.PlusCheck(done, size = if (encore) 22.dp else 26.dp, contentDescription = if (done) "Added" else "Add ${s.title}")
                                 }
