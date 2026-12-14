@@ -133,7 +133,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     # A crashed emulator otherwise leaves the job waiting for it for hours.
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: .
@@ -186,6 +186,39 @@ jobs:
           done
           echo "$STATUS"
           curl -sf "http://localhost:4533/rest/getAlbumList2?$API&type=newest" | head -c 600; echo
+      - name: Start a second server, with the test album too, 30 more and a playlist
+        run: |
+          set -e
+          # The same Test Album (shown once from the first server), then "Other Artist" with 30
+          # short albums: long enough lists to scroll and come back to.
+          mkdir -p music2 navidrome2-data
+          cp -r "music/Test Artist" music2/
+          docker run --rm -v "$PWD/music2:/music" --entrypoint sh deluan/navidrome:latest -c '
+            for n in $(seq 1 30); do
+              i=$(printf %02d $n)
+              d="/music/Other Artist/Album $i"; mkdir -p "$d"
+              ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=$((300 + n * 7)):duration=2" -ac 2 -b:a 96k \
+                -metadata title="Track $i" -metadata artist="Other Artist" -metadata album_artist="Other Artist" \
+                -metadata album="Album $i" -metadata track=1 -metadata date=$((1990 + n)) -metadata genre="Drone" \
+                "$d/01 - Track $i.mp3"
+            done'
+          docker run -d --name navidrome2 -p 4534:4533 \
+            -v "$PWD/music2:/music:ro" -v "$PWD/navidrome2-data:/data" \
+            -e ND_LOGLEVEL=info deluan/navidrome:latest
+          for i in $(seq 60); do curl -sf http://localhost:4534/ping >/dev/null && break; sleep 1; done
+          curl -sf -X POST http://localhost:4534/auth/createAdmin -H 'Content-Type: application/json' \
+            -d '{"username":"floe","password":"floetest"}' >/dev/null
+          API="u=floe&p=floetest&v=1.16.1&c=ci&f=json"
+          curl -sf "http://localhost:4534/rest/startScan?$API" >/dev/null || true
+          for i in $(seq 90); do
+            STATUS=$(curl -sf "http://localhost:4534/rest/getScanStatus?$API" || true)
+            echo "$STATUS" | grep -q '"scanning":false' && echo "$STATUS" | grep -qE '"count":3[3-9]' && break
+            sleep 2
+          done
+          echo "$STATUS"
+          # A playlist that should stay out of Floe until its playlists are turned on.
+          SONG=$(curl -sf "http://localhost:4534/rest/search3?$API&query=Track&songCount=1" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
+          curl -sf "http://localhost:4534/rest/createPlaylist?$API&name=Mix%201&songId=$SONG" | head -c 300; echo
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -201,7 +234,9 @@ jobs:
           script: .github/scripts/floe-smoke-test.sh apk/*.apk
       - name: Navidrome's log
         if: always()
-        run: docker logs navidrome 2>&1 | tail -60 || true
+        run: |
+          docker logs navidrome 2>&1 | tail -60 || true
+          docker logs navidrome2 2>&1 | tail -30 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

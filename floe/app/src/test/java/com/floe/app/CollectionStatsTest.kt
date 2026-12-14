@@ -31,4 +31,17 @@ class CollectionStatsTest {
         assertEquals(1, s.lengths.last().songs)
         assertEquals("A", s.topArtists.first().name)
     }
+
+    @Test fun songsWithNoAddedDateTakeTheirAlbums() {
+        val songs = listOf(
+            Song("1", "Dated", albumId = "a", created = "2026-02-21T10:00:00Z"),
+            Song("2", "Undated", albumId = "b"),
+            Song("3", "No album"),
+        )
+        val dated = CollectionStats.withAlbumDates(songs, mapOf("a" to "2026-01-01T00:00:00Z", "b" to "2026-12-10T08:00:00Z"))
+        assertEquals(listOf("2026-02-21T10:00:00Z", "2026-12-10T08:00:00Z", ""), dated.map { it.created })
+        val s = CollectionStats.of(dated, today = LocalDate.of(2026, 12, 14))
+        assertEquals(1, s.addedThisMonth)
+        assertEquals(2, s.addedThisYear)
+    }
 }

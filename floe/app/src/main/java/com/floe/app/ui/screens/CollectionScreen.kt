@@ -125,7 +125,7 @@ fun CollectionScreen() {
                         at += page.size
                     }
                 }
-                all.map { s -> if (s.created.isEmpty()) s.albumId?.let(albumAdded::get)?.let { s.copy(created = it) } ?: s else s }
+                CollectionStats.withAlbumDates(all, albumAdded)
             }
             CollectionCache.put(api, dated)
             songs = dated

@@ -45,6 +45,39 @@ scroll_to() {
   done
   dump | grep -qE "(text|content-desc)=\"$1\""
 }
+# Fails if $1 shows (checked for a few seconds).
+absent() { if bounds_of "$1" >/dev/null; then echo "::error::$2"; FAILED=1; fi; }
+swipe_up() {
+  local size w h
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
+  adb shell input swipe $(( w / 2 )) $(( h * 7 / 10 )) $(( w / 2 )) $(( h * 4 / 10 )) 500; sleep 2
+}
+long_press() {
+  local b
+  b=$(bounds_of "$1") || { echo "::error::No \"$1\" to hold"; FAILED=1; return 1; }
+  set -- $b
+  adb shell input swipe $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) 900; sleep 2
+}
+keyboard_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK; sleep 1; }
+# Scrolls down a little, opens the second thing on screen whose text matches $1, goes back, and
+# fails ($2 names the page) unless it's where it was.
+comes_back_in_place() {
+  local node name before after
+  swipe_up; swipe_up
+  node=$(dump | tr '>' '\n' | grep -E "text=\"$1\"" | sed -n 2p)
+  name=$(echo "$node" | grep -oE 'text="[^"]+"' | head -1 | cut -d'"' -f2)
+  before=$(echo "$node" | grep -oE 'bounds="[^"]+"')
+  [ -n "$name" ] || { echo "::error::Nothing like \"$1\" on $2 to open"; FAILED=1; return 1; }
+  echo "$2: opening \"$name\" at $before"
+  tap_text "$name"; sleep 3
+  adb shell input keyevent KEYCODE_BACK; sleep 3
+  after=$(dump | tr '>' '\n' | grep -m1 -E "text=\"$name\"" | grep -oE 'bounds="[^"]+"')
+  if [ "$before" != "$after" ]; then
+    echo "::error::$2 didn't come back to where it was (\"$name\" was at $before, now ${after:-gone})"; FAILED=1
+  else
+    echo "$2 came back in place."
+  fi
+}
 # 3 is PlaybackState.STATE_PLAYING.
 playing() { adb shell dumpsys media_session | grep -A 12 "$PKG" | grep -qE "state=PlaybackState \{state=(3|PLAYING)"; }
 
@@ -145,6 +178,72 @@ expect "All [0-9]+ saved[^\"]*" "Save all covers didn't finish"
 shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
+# A second server: its music joins the library, the album on both shows once, and its
+# playlist stays out until its playlists are turned on.
+tap_text "Home"; sleep 2
+tap_text "Settings"; sleep 2
+scroll_to "Add a server" && tap_text "Add a server"; sleep 2
+tap_text "Address"; adb shell input text "http://10.0.2.2:4534"
+tap_text "Username"; adb shell input text "floe"
+tap_text "Password"; adb shell input text "floetest"
+keyboard_down
+tap_text "Add"; sleep 8
+scroll_to "Show its playlists"
+expect "Show its playlists" "The second server wasn't added"
+shot servers
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Your Library"; sleep 4
+absent "Mix 1" "The second server's playlist shows though its playlists are off"
+tap_text "Home"; sleep 2
+tap_text "Settings"; sleep 2
+scroll_to "Show its playlists" && tap_text "Show its playlists"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Your Library"; sleep 5
+expect "Mix 1" "The second server's playlist doesn't show once its playlists are on"
+shot library-two-servers
+
+# The collection counts both servers, the album on both once: 3 + 30 songs.
+tap_text "Home"; sleep 2
+tap_text "Settings"; sleep 2
+scroll_to "What[^ ]* on your server[^\"]*" && tap_text "What[^ ]* on your server[^\"]*"; sleep 8
+expect "33" "Your collection doesn't count 33 songs across the two servers"
+shot collection
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# The Albums list, A to Z: the album on both servers once, and back from an album to the same place.
+tap_text "Your Library"; sleep 3
+tap_text "Albums"; sleep 2
+tap_text "Recents" && tap_text "Alphabetical"; sleep 4
+expect "Album 01" "The second server's albums aren't in the Albums list"
+comes_back_in_place "Album [0-9]+" "The Albums list"
+shot albums-back
+scroll_to "Test Album"
+[ "$(dump | grep -o 'text="Test Album"' | wc -l)" = 1 ] || { echo "::error::Test Album shows more than once"; FAILED=1; }
+tap_text "Show everything"; sleep 2
+
+# An artist page: back from one of its albums to the same place.
+tap_text "Artists"; sleep 3
+scroll_to "Other Artist" && tap_text "Other Artist"; sleep 4
+comes_back_in_place "(Album|Track) [0-9]+" "The artist page"
+shot artist-back
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_text "Show everything"; sleep 2
+
+# Hide an album: it leaves Home and shows under Hidden in Your Library, then unhide it.
+tap_text "Home"; sleep 3
+tap_text "Test Album"; sleep 3
+tap_text "More for the album" && scroll_to "Hide album" && tap_text "Hide album"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 3
+absent "Test Album" "A hidden album still shows on Home"
+tap_text "Your Library"; sleep 3
+tap_text "Hidden"; sleep 2
+expect "Test Album" "The hidden album isn't under Hidden"
+shot hidden
+long_press "Test Album" && scroll_to "Unhide album" && tap_text "Unhide album"; sleep 2
+expect "Nothing hidden" "Unhiding didn't take the album out of Hidden"
+tap_text "Show everything"; sleep 2
+
 # Keeps playing in the background.
 adb shell input keyevent KEYCODE_HOME; sleep 8
 if playing; then echo "Still playing in the background."; else echo "::error::Playback stopped when Floe went to the background"; FAILED=1; fi
@@ -157,7 +256,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

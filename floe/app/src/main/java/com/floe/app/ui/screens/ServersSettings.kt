@@ -119,7 +119,10 @@ fun ColumnScope.ServersSettings() {
                         app.loadInPlaylists(force = true)
                     })
                 },
-                modifier = Modifier.padding(start = 48.dp),
+                modifier = Modifier.padding(start = 48.dp).clickable {
+                    settings.setServerPlaylists(key, !other.playlists)
+                    app.loadInPlaylists(force = true)
+                },
             )
         }
     }

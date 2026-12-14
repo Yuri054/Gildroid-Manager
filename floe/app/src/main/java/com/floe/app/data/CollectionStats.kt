@@ -44,6 +44,10 @@ class CollectionStats(
     companion object {
         private val lossless = setOf("flac", "wav", "aiff", "aif", "ape", "wv", "dsf", "dff", "alac")
 
+        /** [songs] with any that have no added date given their album's ([albumAdded], by album id). */
+        fun withAlbumDates(songs: List<Song>, albumAdded: Map<String, String>): List<Song> =
+            songs.map { s -> if (s.created.isEmpty()) s.albumId?.let(albumAdded::get)?.let { s.copy(created = it) } ?: s else s }
+
         fun date(iso: String): LocalDate? = runCatching { LocalDate.parse(iso.take(10)) }.getOrNull()
 
         fun of(all: List<Song>, today: LocalDate = LocalDate.now()): CollectionStats {
