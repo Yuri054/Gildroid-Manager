@@ -249,6 +249,13 @@ shot artist-back
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_text "Show everything"; sleep 2
 
+# With two servers, an album says quietly at its foot which one it's from.
+tap_text "Home"; sleep 3
+tap_text "Test Album"; sleep 3
+scroll_to "From [^\"]+" || { echo "::error::The album doesn't say which server it's from"; FAILED=1; }
+shot album-source
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
 # Hide an album: it leaves Home and shows under Hidden in Your Library, then unhide it.
 tap_text "Home"; sleep 3
 tap_text "Test Album"; sleep 3
@@ -315,7 +322,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back hidden connect create create-name; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect create create-name; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

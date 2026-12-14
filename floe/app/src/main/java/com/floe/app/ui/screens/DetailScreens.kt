@@ -618,6 +618,18 @@ fun AlbumScreen(id: String) {
                     items(page.more, key = { it.id }) { AlbumCard(it, width = com.floe.app.ui.components.shelfCardWidth()) }
                 }
             }
+            // Quietly, at the very end: which of your servers the album comes from, once you have more than one.
+            if (app.settings.otherServers.value.isNotEmpty()) {
+                val from = serverName(app.settings, com.floe.app.api.ServerLinks.keyOf(album.id).ifEmpty { com.floe.app.data.HOME })
+                if (from != null) item(key = "source") {
+                    Text(
+                        "From $from",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+                    )
+                }
+            }
         }
         if (menu) {
             SongSheet(

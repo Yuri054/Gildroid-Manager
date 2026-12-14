@@ -235,3 +235,10 @@ private suspend fun connect(address: String, user: String, password: String): Se
 
 private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }.getOrNull()?.ifBlank { null } ?: url
 
+/** What a server is called in Settings, by its key ([HOME] for the one signed in to). */
+internal fun serverName(settings: com.floe.app.data.Settings, key: String): String? {
+    if (key == HOME) return settings.server.value?.let { hostOf(it.url) }
+    val other = settings.otherServers.value.firstOrNull { it.key == key } ?: return null
+    return other.name.ifBlank { null } ?: hostOf(other.server.url)
+}
+
