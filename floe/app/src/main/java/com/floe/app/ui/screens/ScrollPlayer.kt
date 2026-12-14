@@ -119,6 +119,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.media3.common.Player
 import com.floe.app.api.Artist
 import com.floe.app.api.LyricLine
@@ -212,63 +215,74 @@ internal fun ScrollPlayer() {
             .background(Brush.verticalGradient(listOf(stage, lerp(stage, floor, 0.55f), floor))),
     ) {
         val screen = maxHeight
+        val wide = maxWidth
         Column(Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(scroll)) {
-            Column(Modifier.height(screen).systemBarsPadding().padding(horizontal = 16.dp)) {
-                val from = playingFrom(state.source, song)
+            // Measured against Spotify's player: the cover as wide as the page less 24dp sides,
+            // everything under it at set distances, and the lyrics card peeking in below. On a
+            // short screen the cover gives way so the controls still fit.
+            Column(Modifier.statusBarsPadding()) {
+                // Spotify counts Liked songs as a playlist here.
+                val from = playingFrom(state.source, song)?.let { if (it == ("Your library" to "Liked songs")) "Playlist" to it.second else it }
                 TopRow(from?.first, from?.second, sleep?.let { sleepLabel(it) }, onClose = nav::back, onMore = { menu = true })
-                CoverPager(Modifier.weight(1f))
-                TitleRow(song)
-                SeekBar()
-                state.error?.let { problem ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = app.player::retry) { Text("Try again") }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ShuffleButton(state.shuffle) { app.player.setShuffle(!state.shuffle) }
-                    IconButton(onClick = app.player::previous, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(38.dp))
-                    }
-                    BigPlayButton(state.playing, state.buffering, app.player::toggle)
-                    IconButton(onClick = app.player::next, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(38.dp))
-                    }
-                    IconButton(onClick = { sleepDialog = true }) {
-                        Icon(
-                            if (sleep != null) Icons.Rounded.Timer else Icons.Outlined.Timer,
-                            contentDescription = if (sleep != null) "Sleep timer is on" else "Sleep timer",
-                            tint = if (sleep != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val output = com.floe.app.player.rememberOutputDevice()
-                    Row(
-                        Modifier.weight(1f).clip(CircleShape).clickable { app.showConnect() }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            outputIcon(output),
-                            contentDescription = "Playing on ${output.name}. Choose where it plays",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        if (!output.isPhone) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(output.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(15.dp))
+                val side = minOf(wide - 48.dp, screen - 396.dp).coerceAtLeast(160.dp)
+                CoverPager(Modifier.fillMaxWidth().height(side))
+                Column(Modifier.padding(horizontal = 24.dp)) {
+                    TitleRow(song)
+                    SeekBar()
+                    state.error?.let { problem ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = app.player::retry) { Text("Try again") }
                         }
                     }
-                    // Straight to the song's lyrics, beside the queue.
-                    IconButton(onClick = { lyricsOpen = true }) {
-                        Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics")
+                    // The controls sit where Spotify's do: the outer two at the page's edges, the
+                    // skips a little over halfway in, all centred on the play button.
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 17.dp), contentAlignment = Alignment.Center) {
+                        val outer = maxWidth / 2 - 12.dp
+                        val inner = outer * 0.526f
+                        ShuffleButton(state.shuffle, Modifier.offset(x = -outer)) { app.player.setShuffle(!state.shuffle) }
+                        IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
+                            Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
+                        }
+                        BigPlayButton(state.playing, state.buffering, app.player::toggle)
+                        IconButton(onClick = app.player::next, modifier = Modifier.offset(x = inner)) {
+                            Icon(com.floe.app.ui.components.FloeIcons.SkipAhead, contentDescription = "Next", modifier = Modifier.size(21.dp, 24.dp))
+                        }
+                        IconButton(onClick = { sleepDialog = true }, modifier = Modifier.offset(x = outer)) {
+                            Icon(
+                                if (sleep != null) Icons.Rounded.Timer else Icons.Outlined.Timer,
+                                contentDescription = if (sleep != null) "Sleep timer is on" else "Sleep timer",
+                                tint = if (sleep != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(27.dp),
+                            )
+                        }
                     }
-                    IconButton(onClick = { queueOpen = true }) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue")
+                    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val output = com.floe.app.player.rememberOutputDevice()
+                        // The device's icon hangs a little past the page's edge, as Spotify's does.
+                        Row(
+                            Modifier.weight(1f).offset(x = (-14).dp).clip(CircleShape).clickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                outputIcon(output),
+                                contentDescription = "Playing on ${output.name}. Choose where it plays",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(25.dp),
+                            )
+                            if (!output.isPhone) {
+                                Spacer(Modifier.width(5.dp))
+                                Text(output.name, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        // Straight to the song's lyrics, beside the queue, where Spotify has its share button.
+                        IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
+                            Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
+                            Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
+                        }
                     }
                 }
             }
@@ -338,8 +352,8 @@ internal fun playingFrom(source: com.floe.app.player.PlaySource?, song: Song?): 
 
 @Composable
 private fun TopRow(kind: String?, name: String?, sleep: String?, onClose: () -> Unit, onMore: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the player") }
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) { Icon(com.floe.app.ui.components.FloeIcons.ChevronDown, contentDescription = "Close the player") }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 if (kind != null) "Playing from $kind" else "Now playing",
@@ -388,11 +402,12 @@ private fun CoverPager(modifier: Modifier) {
         pager,
         modifier.fillMaxWidth(),
         pageSpacing = 32.dp,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
         beyondViewportPageCount = 1,
         key = { order.getOrNull(it) ?: it },
     ) { page ->
         val s = state.queue.getOrNull(order.getOrNull(page) ?: -1)
-        Box(Modifier.fillMaxSize().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Cover(
                 s?.coverArt, null,
                 Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true),
@@ -407,7 +422,7 @@ private fun CoverPager(modifier: Modifier) {
 private fun TitleRow(song: Song) {
     val app = LocalFloe.current
     val nav = LocalNav.current
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 27.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             song,
             transitionSpec = { fadeIn(tween(300, delayMillis = 80)) togetherWith fadeOut(tween(150)) },
@@ -418,7 +433,7 @@ private fun TitleRow(song: Song) {
             Column {
                 Text(
                     s.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     modifier = Modifier
@@ -427,7 +442,7 @@ private fun TitleRow(song: Song) {
                 )
                 Text(
                     s.artist,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -437,11 +452,11 @@ private fun TitleRow(song: Song) {
         }
         Spacer(Modifier.width(8.dp))
         val isStarred = starred(song.id, song.starred)
-        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }) {
+        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = Modifier.offset(x = 8.dp)) {
             // A like pops in; taking it back just fades.
             com.floe.app.ui.components.PlusCheck(
                 isStarred,
-                size = 28.dp,
+                size = 29.dp,
                 contentDescription = if (isStarred) "Unlike" else "Like",
                 ring = MaterialTheme.colorScheme.onSurface,
             )
@@ -450,16 +465,16 @@ private fun TitleRow(song: Song) {
 }
 
 @Composable
-private fun ShuffleButton(on: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Box(contentAlignment = Alignment.Center) {
             val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "shuffle")
-            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint)
-            // The little dot under it when it's on.
+            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint, modifier = Modifier.size(27.dp))
+            // The little dot under it when it's on, hanging below so the arrows stay level with play.
             val dot by animateFloatAsState(if (on) 1f else 0f, label = "dot")
-            Spacer(Modifier.height(2.dp))
             Box(
                 Modifier
+                    .offset(y = 14.5.dp)
                     .size(4.dp)
                     .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot }
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
@@ -522,7 +537,7 @@ private fun LyricsCard(load: LyricsLoad, colour: Color, onOpen: () -> Unit) {
     val bg by animateColorAsState(colour, tween(700), label = "lyrics card")
     Column(
         Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
@@ -607,7 +622,7 @@ private fun ArtistCard(artistId: String) {
     val a = artist ?: return
     Box(
         Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
             .fillMaxWidth()
             .height(220.dp)
             .clip(RoundedCornerShape(12.dp))

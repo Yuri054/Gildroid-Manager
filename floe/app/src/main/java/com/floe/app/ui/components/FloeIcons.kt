@@ -10,6 +10,56 @@ import androidx.compose.ui.unit.dp
 
 /** Icons Material doesn't have. Drawn on the usual 24 grid; tinted like any icon. */
 object FloeIcons {
+    /** A wide, thin chevron pointing down, to close the player. */
+    val ChevronDown: ImageVector by lazy {
+        ImageVector.Builder("ChevronDown", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 8f); lineTo(12f, 16f); lineTo(20f, 8f)
+            }
+        }.build()
+    }
+
+    /** Skip ahead: a tall, softly cornered triangle and a bar, 21 by 24. */
+    val SkipAhead: ImageVector by lazy { skip("SkipAhead", ahead = true) }
+
+    /** Skip back: [SkipAhead] the other way round. */
+    val SkipBack: ImageVector by lazy { skip("SkipBack", ahead = false) }
+
+    private fun skip(name: String, ahead: Boolean): ImageVector {
+        val ink = SolidColor(Color.Black)
+        fun x(v: Float) = if (ahead) v else 21f - v
+        return ImageVector.Builder(name, 21.dp, 24.dp, 21f, 24f).apply {
+            // Filled and stroked with round joins, which softens the corners.
+            path(fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(x(1f), 1.2f); lineTo(x(15.2f), 12f); lineTo(x(1f), 22.8f); close()
+            }
+            path(fill = ink) {
+                moveTo(x(17.7f), 0.6f); lineTo(x(20.4f), 0.6f)
+                quadTo(x(21f), 0.6f, x(21f), 1.2f); lineTo(x(21f), 22.8f)
+                quadTo(x(21f), 23.4f, x(20.4f), 23.4f); lineTo(x(17.7f), 23.4f)
+                quadTo(x(17.1f), 23.4f, x(17.1f), 22.8f); lineTo(x(17.1f), 1.2f)
+                quadTo(x(17.1f), 0.6f, x(17.7f), 0.6f); close()
+            }
+        }.build()
+    }
+
+    /** The queue: a card on top of the pile, outlined, and two lines under it. */
+    val QueueStack: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("QueueStack", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 2f) {
+                moveTo(6.5f, 3.5f); lineTo(17.5f, 3.5f)
+                arcTo(2.75f, 2.75f, 0f, isMoreThanHalf = false, isPositiveArc = true, 17.5f, 9f)
+                lineTo(6.5f, 9f)
+                arcTo(2.75f, 2.75f, 0f, isMoreThanHalf = false, isPositiveArc = true, 6.5f, 3.5f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = 2.2f) {
+                moveTo(3.5f, 14.5f); lineTo(20.5f, 14.5f)
+                moveTo(3.5f, 20f); lineTo(20.5f, 20f)
+            }
+        }.build()
+    }
     /** A speech bubble with lines of words and a note beside it. */
     val Lyrics: ImageVector by lazy {
         val ink = SolidColor(Color.Black)

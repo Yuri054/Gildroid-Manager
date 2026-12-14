@@ -431,9 +431,11 @@ internal fun SeekBar() {
     LaunchedEffect(progress.positionMs) { target?.let { t -> if (kotlin.math.abs(progress.positionMs - t) < 1_500) target = null } }
     LaunchedEffect(target) { if (target != null) { delay(5_000); target = null } }
     val shown = dragging ?: target?.let { if (duration > 0) (it.toFloat() / duration).coerceIn(0f, 1f) else null } ?: progress.fraction
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    // Encore's bar is Spotify's: thinner around it, a smaller ball and a lighter line.
+    val encore = LocalFloeStyle.current.layout.player == "scroll"
+    Column(Modifier.fillMaxWidth().padding(top = if (encore) 11.dp else 8.dp)) {
         val active = if (LocalFloeStyle.current.layout.coverAccent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+        val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = if (encore) 0.3f else 0.2f)
         // Our own bar rather than Material's slider, whose line and thumb are measured
         // differently, leaving the filled part short of the ball. The line runs the full width,
         // lined up with the cover and the times, as on Spotify; the ball sits where the line ends.
@@ -446,7 +448,7 @@ internal fun SeekBar() {
         androidx.compose.foundation.Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(28.dp)
+                .height(if (encore) 22.dp else 28.dp)
                 .semantics {
                     contentDescription = "Seek"
                     progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(shown, 0f..1f)
@@ -473,7 +475,7 @@ internal fun SeekBar() {
             val x = size.width * shown.coerceIn(0f, 1f)
             drawLine(inactive, Offset(line / 2, y), Offset(size.width - line / 2, y), strokeWidth = line, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             if (x > 0f) drawLine(active, Offset(line / 2, y), Offset(maxOf(x, line / 2), y), strokeWidth = line, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            val r = with(density) { (if (dragging != null) 7.dp else 5.dp).toPx() }
+            val r = with(density) { (if (dragging != null) 7.dp else if (encore) 4.dp else 5.dp).toPx() }
             if (enabled) drawCircle(active, r, Offset(x, y))
         }
         Row(Modifier.fillMaxWidth()) {
