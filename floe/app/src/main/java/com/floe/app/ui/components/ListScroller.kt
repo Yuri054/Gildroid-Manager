@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -48,7 +46,6 @@ import kotlin.math.roundToInt
 @Composable
 fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: Int = 40) {
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     val total by remember { derivedStateOf { state.layoutInfo.totalItemsCount } }
@@ -107,16 +104,19 @@ fun ListScroller(state: LazyListState, top: () -> Float, bottom: Dp, minItems: I
                     ) { change, dy ->
                         change.consume()
                         dragFraction = (dragFraction + dy / track).coerceIn(0f, 1f)
-                        // The same reckoning backwards: the pixel the bar stands for, then the item there.
+                        // Moved by the pixels between where the list is and where the bar now
+                        // stands for, as a finger on the list would move it, rather than by jumping
+                        // to an item (jumps on every move left the list blank while dragging).
                         val info = state.layoutInfo
                         val average = heights.filterKeys { it > 0 }.values.average().takeIf { !it.isNaN() } ?: 1.0
                         fun height(i: Int) = heights[i]?.toDouble() ?: average
                         var all = 0.0
                         for (i in 0 until info.totalItemsCount) all += height(i)
-                        var want = dragFraction * (all - (info.viewportEndOffset - info.viewportStartOffset)).coerceAtLeast(0.0)
-                        var index = 0
-                        while (index < info.totalItemsCount - 1 && want >= height(index)) { want -= height(index); index++ }
-                        scope.launch { state.scrollToItem(index, want.roundToInt()) }
+                        val range = (all - (info.viewportEndOffset - info.viewportStartOffset)).coerceAtLeast(0.0)
+                        var now = state.firstVisibleItemScrollOffset.toDouble()
+                        for (i in 0 until state.firstVisibleItemIndex) now += height(i)
+                        val delta = (dragFraction * range - now).toFloat()
+                        if (delta != 0f) state.dispatchRawDelta(delta)
                     }
                 }
                 .clearAndSetSemantics { },
