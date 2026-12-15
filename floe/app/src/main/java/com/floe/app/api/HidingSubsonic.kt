@@ -1,5 +1,6 @@
 package com.floe.app.api
 
+import kotlinx.coroutines.async
 import org.json.JSONObject
 
 /**
@@ -15,9 +16,41 @@ class HidingSubsonic(val inner: Subsonic, private val hidden: () -> Set<String>)
     override suspend fun call(method: String, params: List<Pair<String, Any?>>): JSONObject = inner.call(method, params)
     override suspend fun ping() = inner.ping()
 
-    override suspend fun albumList(type: AlbumList, size: Int, offset: Int, genre: String?) = inner.albumList(type, size, offset, genre).shown()
-    override suspend fun genres() = inner.genres()
-    override suspend fun songsByGenre(genre: String, count: Int) = inner.songsByGenre(genre, count).kept()
+    // With Floe's genres on, browsing by genre goes by them (the server only knows the tags'):
+    // the albums Floe has looked at by its genres, and any it hasn't yet by their tags'.
+    override suspend fun albumList(type: AlbumList, size: Int, offset: Int, genre: String?): List<Album> {
+        if (type != AlbumList.BY_GENRE || genre == null || !FloeGenres.active) return inner.albumList(type, size, offset, genre).shown()
+        val mine = FloeGenres.albums(genre)
+        val others = if (offset + size <= mine.size) emptyList()
+            else runCatching { inner.albumList(type, 500, 0, genre) }.getOrDefault(emptyList()).filter { !FloeGenres.has(it.id) }
+        return (mine + others).shown().drop(offset).take(size)
+    }
+
+    override suspend fun genres(): List<Genre> {
+        if (!FloeGenres.active) return inner.genres()
+        val mine = FloeGenres.genres()
+        val names = mine.mapTo(HashSet()) { it.name.trim().lowercase() }
+        // A genre only albums Floe hasn't looked at yet have stays, as the server counts it.
+        val left = runCatching { inner.genres() }.getOrDefault(emptyList()).filter { it.name.trim().lowercase() !in names }
+            .filter { g -> FloeGenres.all().none { it.tag?.trim()?.equals(g.name.trim(), ignoreCase = true) == true } }
+        return mine + left
+    }
+
+    override suspend fun songsByGenre(genre: String, count: Int): List<Song> {
+        if (!FloeGenres.active) return inner.songsByGenre(genre, count).kept()
+        val albums = FloeGenres.albums(genre).shown()
+        val out = ArrayList<Song>()
+        for (chunk in albums.chunked(6)) {
+            if (out.size >= count) break
+            out += kotlinx.coroutines.coroutineScope {
+                chunk.map { a -> async { runCatching { inner.album(a.id).songs }.getOrDefault(emptyList()) } }.flatMap { it.await() }
+            }
+        }
+        if (out.size < count) {
+            out += runCatching { inner.songsByGenre(genre, count) }.getOrDefault(emptyList()).filter { it.albumId == null || !FloeGenres.has(it.albumId) }
+        }
+        return out.kept().take(count)
+    }
     override suspend fun topSongs(artistName: String, count: Int) = inner.topSongs(artistName, count).kept()
     override suspend fun artistInfo(id: String, count: Int) = inner.artistInfo(id, count)
     override suspend fun similarArtists(id: String, count: Int) = inner.similarArtists(id, count)

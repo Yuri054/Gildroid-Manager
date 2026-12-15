@@ -312,7 +312,7 @@ class PlaybackService : MediaLibraryService() {
         val listened = scrobbles.playedMs()
         if (app.settings.keepStats.value && listened >= 2_000) {
             val play = com.floe.app.data.Play(
-                song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.genre,
+                song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.tagGenre,
                 song.duration, logStarted, listened, scrobbles.counts(),
             )
             app.scope.launch(logWriter) { runCatching { logRows[session] = app.plays.save(play, logRows[session]) } }

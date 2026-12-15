@@ -138,6 +138,11 @@ class FloeApp : Application(), ImageLoaderFactory {
             .mapLatest { kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { plays.all() }.getOrDefault(emptyList()) } }
             // Listens to albums you've hidden stay out of stats, Rewind and the rest.
             .combine(library.hidden) { all, hidden -> if (hidden.isEmpty()) all else all.filter { it.albumId == null || it.albumId !in hidden } }
+            // With Floe's genres on, listens are shown with them; the log itself keeps the tags'.
+            .combine(com.floe.app.api.FloeGenres.version) { all, _ ->
+                if (!com.floe.app.api.FloeGenres.active) all
+                else all.map { p -> com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre).let { g -> if (g == p.genre) p else p.copy(genre = g) } }
+            }
             .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(15_000), null)
     }
     val library by lazy { com.floe.app.data.LibraryOrder(this) }
@@ -157,6 +162,12 @@ class FloeApp : Application(), ImageLoaderFactory {
     val albumsSeen by lazy { com.floe.app.data.AlbumsSeen(this) }
     val wanted by lazy { com.floe.app.data.Wanted(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
+
+    /** Sets Floe's own genres for albums (a developer option). */
+    val genreTagger by lazy { com.floe.app.data.GenreTagger(this) }
+
+    /** Makes the server's answers be read afresh, so a change in how they're shown (Floe's genres, say) shows. */
+    fun refreshApi() { cachedApi = null }
     val artwork by lazy { com.floe.app.data.ArtworkStore(File(filesDir, "artwork.json")) }
 
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
@@ -316,6 +327,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         val albumCovers = filesDir.resolve("album-covers.txt")
         runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }
         com.floe.app.api.Renames.load(filesDir.resolve("renames.json"))
+        com.floe.app.api.FloeGenres.load(filesDir.resolve("floe-genres.json"), settings.floeGenres.value)
         scope.launch(Dispatchers.IO) {
             // Open the cover cache now, so the first screen doesn't wait while it reads its index.
             runCatching { imageLoader.diskCache?.openSnapshot("floe-warm-up")?.close() }

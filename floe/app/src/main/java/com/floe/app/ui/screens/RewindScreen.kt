@@ -473,7 +473,7 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
 
 // ---- The pages ----
 
-private fun Play.asSong() = Song(songId, title, artist, artistId, album, albumId, coverArt, durationSec, genre = genre)
+private fun Play.asSong() = Song(songId, title, artist, artistId, album, albumId, coverArt, durationSec, genre = genre, tagGenre = tagGenre)
 
 private fun yearOf(at: Long, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochMilli(at).atZone(zone).year
 

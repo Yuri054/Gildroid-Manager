@@ -98,7 +98,7 @@ fun <T> rememberWorked(vararg keys: Any?, work: () -> T): T? {
 fun songsOf(ranked: List<Ranked>, plays: List<Play>): List<Song> {
     val latest = plays.associateBy { it.songId }
     return ranked.mapNotNull { r ->
-        latest[r.key]?.let { p -> Song(p.songId, p.title, p.artist, p.artistId, p.album, p.albumId, p.coverArt, p.durationSec, genre = p.genre) }
+        latest[r.key]?.let { p -> Song(p.songId, p.title, p.artist, p.artistId, p.album, p.albumId, p.coverArt, p.durationSec, genre = p.genre, tagGenre = p.tagGenre) }
     }
 }
 

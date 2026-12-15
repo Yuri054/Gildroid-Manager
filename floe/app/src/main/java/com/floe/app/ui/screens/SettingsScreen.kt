@@ -56,6 +56,9 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.CodeOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.NetworkCheck
@@ -576,7 +579,7 @@ fun SettingsScreen() {
             )
         },
     ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address") {
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres") {
             val method by settings.shareMethod.collectAsState()
             val public by settings.publicAddress.collectAsState()
             ListItem(
@@ -604,12 +607,82 @@ fun SettingsScreen() {
                     scope.launch { app.say(checkPublicAddress(public)) }
                 },
             )
+            // Floe's own genres: kept only on the phone, shown in place of the tags' while on.
+            val floeGenres by settings.floeGenres.collectAsState()
+            val genreVersion by com.floe.app.api.FloeGenres.version.collectAsState()
+            val tagging by app.genreTagger.progress.collectAsState()
+            val geminiSet = settings.geminiKey.collectAsState().value.isNotBlank()
+            val (known, tagged) = remember(genreVersion) { com.floe.app.api.FloeGenres.count to com.floe.app.api.FloeGenres.tagged }
+            ListItem(
+                headlineContent = { Text("Floe genres") },
+                supportingContent = {
+                    Text(
+                        "Genres for your albums from what Last.fm and Deezer say, sorted by Gemini onto one list, shown in place of your tags. " +
+                            "Only on this phone: your server and files are never changed, and turning this off puts every genre back as tagged"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Sell, contentDescription = null) },
+                trailingContent = {
+                    androidx.compose.material3.Switch(floeGenres, { on ->
+                        settings.setFloeGenres(on)
+                        app.refreshApi()
+                        app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
+                    })
+                },
+                modifier = Modifier.clickable {
+                    val on = !floeGenres
+                    settings.setFloeGenres(on)
+                    app.refreshApi()
+                    app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
+                },
+            )
+            if (floeGenres) {
+                val step = tagging
+                ListItem(
+                    headlineContent = { Text(if (step != null) "Stop" else if (known == 0) "Set genres for my albums" else "Set genres for new albums") },
+                    supportingContent = {
+                        Text(
+                            when {
+                                step != null -> "${step.step}" + (if (step.total > 0) ": ${step.done} of ${step.total}" else if (step.done > 0) ": ${step.done}" else "")
+                                !geminiSet -> "Needs your Gemini API key (under Vibe mixes). Only artists' and albums' names are sent"
+                                known == 0 -> "Looks up every album. Only artists' and albums' names are sent, to Last.fm, Deezer and Gemini"
+                                else -> "$tagged of $known albums have a Floe genre"
+                            },
+                        )
+                    },
+                    leadingContent = {
+                        if (step != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(enabled = step != null || geminiSet) {
+                        if (step != null) app.genreTagger.stop() else app.genreTagger.start()
+                    },
+                )
+                if (known > 0 && step == null) ListItem(
+                    headlineContent = { Text("Set every album's genre again") },
+                    supportingContent = { Text("Looks them all up afresh. Genres you set by hand are redone too") },
+                    leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                    modifier = Modifier.clickable(enabled = geminiSet) { app.genreTagger.start(again = true) },
+                )
+            }
+            if (known > 0) ListItem(
+                headlineContent = { Text("Remove Floe genres") },
+                supportingContent = { Text("Deletes every genre Floe set, from this phone. Your tags were never changed") },
+                leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    app.genreTagger.stop()
+                    com.floe.app.api.FloeGenres.removeAll()
+                    app.refreshApi()
+                    app.say("Floe genres removed")
+                },
+            )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
-                supportingContent = { Text("Hides this section. Share goes back to Spotify links") },
+                supportingContent = { Text("Hides this section. Share goes back to Spotify links, and genres to your tags'") },
                 leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
                 modifier = Modifier.clickable {
                     settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
+                    if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
                     settings.setDeveloper(false)
                 },
             )

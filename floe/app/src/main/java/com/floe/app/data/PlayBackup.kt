@@ -18,7 +18,7 @@ object PlayBackup {
             list.put(
                 JSONObject()
                     .put("songId", p.songId).put("title", p.title).put("artist", p.artist).putOpt("artistId", p.artistId)
-                    .put("album", p.album).putOpt("albumId", p.albumId).putOpt("coverArt", p.coverArt).putOpt("genre", p.genre)
+                    .put("album", p.album).putOpt("albumId", p.albumId).putOpt("coverArt", p.coverArt).putOpt("genre", p.tagGenre)
                     .put("durationSec", p.durationSec).put("startedAt", p.startedAt)
                     .put("listenedMs", p.listenedMs).put("counted", p.counted),
             )

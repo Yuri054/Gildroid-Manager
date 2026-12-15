@@ -251,6 +251,15 @@ class Settings(context: Context) {
     val developer: StateFlow<Boolean> = _developer.asStateFlow()
     fun setDeveloper(on: Boolean) { prefs.edit().putBoolean("developer", on).apply(); _developer.value = on }
 
+    private val _floeGenres = MutableStateFlow(prefs.getBoolean("floe_genres", false))
+    /** Whether genres Floe set for albums are shown in place of their tags' (a developer option; see [com.floe.app.api.FloeGenres]). */
+    val floeGenres: StateFlow<Boolean> = _floeGenres.asStateFlow()
+    fun setFloeGenres(on: Boolean) {
+        prefs.edit().putBoolean("floe_genres", on).apply()
+        _floeGenres.value = on
+        com.floe.app.api.FloeGenres.setOn(on)
+    }
+
     /** How Share sends a song or album. */
     private val _shareMethod = MutableStateFlow(ShareMethod.of(prefs.getString("share_method", null)))
     val shareMethod: StateFlow<ShareMethod> = _shareMethod.asStateFlow()

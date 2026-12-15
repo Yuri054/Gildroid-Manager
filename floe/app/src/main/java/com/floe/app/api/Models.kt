@@ -28,6 +28,8 @@ data class Song(
     val size: Long = 0,
     /** When you liked it (ISO 8601, so it sorts as text), where the server or the phone says. */
     val starredAt: String = "",
+    /** The genre as the song's tag gives it, whatever Floe shows (see [FloeGenres]); what's kept on the phone. */
+    val tagGenre: String? = genre,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -41,7 +43,7 @@ data class Song(
         if (starred) put("starred", starredAt.ifEmpty { "yes" })
         suffix?.let { put("suffix", it) }
         bitRate?.let { put("bitRate", it) }
-        genre?.let { put("genre", it) }
+        tagGenre?.let { put("genre", it) }
         if (created.isNotEmpty()) put("created", created)
         if (playCount > 0) put("playCount", playCount)
     }
@@ -63,7 +65,8 @@ data class Song(
             starred = o.has("starred"),
             suffix = o.str("suffix"),
             bitRate = o.int("bitRate"),
-            genre = o.str("genre"),
+            genre = FloeGenres.of(o.str("albumId") ?: o.str("parent"), o.str("genre")),
+            tagGenre = o.str("genre"),
             created = o.optString("created"),
             playCount = o.optInt("playCount"),
             size = o.optLong("size"),
@@ -92,6 +95,8 @@ data class Album(
     val releaseTypes: List<String> = emptyList(),
     /** Whether the server marks it a compilation (OpenSubsonic). */
     val compilation: Boolean = false,
+    /** The genre as the album's tags give it, whatever Floe shows (see [FloeGenres]). */
+    val tagGenre: String? = genre,
 ) {
     companion object {
         fun from(o: JSONObject): Album = Album(
@@ -103,7 +108,8 @@ data class Album(
             songCount = o.optInt("songCount"),
             duration = o.optInt("duration"),
             year = o.int("year"),
-            genre = o.str("genre"),
+            genre = FloeGenres.of(o.getString("id"), o.str("genre")),
+            tagGenre = o.str("genre"),
             starred = o.has("starred"),
             created = o.optString("created"),
             starredAt = o.optString("starred"),

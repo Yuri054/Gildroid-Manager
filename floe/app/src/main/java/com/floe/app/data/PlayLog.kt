@@ -38,7 +38,7 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
 
     private fun values(p: Play) = ContentValues().apply {
         put("song_id", p.songId); put("title", p.title); put("artist", p.artist); put("artist_id", p.artistId)
-        put("album", p.album); put("album_id", p.albumId); put("cover_art", p.coverArt); put("genre", p.genre)
+        put("album", p.album); put("album_id", p.albumId); put("cover_art", p.coverArt); put("genre", p.tagGenre)
         put("duration_s", p.durationSec); put("started_at", p.startedAt)
         put("listened_ms", p.listenedMs); put("counted", if (p.counted) 1 else 0)
     }

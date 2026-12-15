@@ -667,6 +667,7 @@ fun AlbumScreen(id: String) {
     }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var genreEdit by remember { mutableStateOf(false) }
     val hiddenAlbums by app.library.hidden.collectAsState()
     PageLoaded(loader) { page ->
         com.floe.app.api.Renames.version.collectAsState().value
@@ -760,10 +761,20 @@ fun AlbumScreen(id: String) {
                     SheetAction("Share", Icons.Outlined.Share) { com.floe.app.ui.components.shareAlbum(app, context, album) },
                     SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },
                     SheetAction("Rename", Icons.Outlined.Edit) { renaming = true },
+                    // With Floe genres on, an album's genre can be set by hand, on this phone only.
+                    if (app.settings.floeGenres.value) SheetAction("Set genre", Icons.Outlined.Edit) { genreEdit = true } else null,
                     if (album.id in hiddenAlbums) SheetAction("Unhide album", Icons.Outlined.Visibility) { app.hideAlbum(album, hide = false) }
                     else SheetAction("Hide album", Icons.Outlined.VisibilityOff) { app.hideAlbum(album) },
-                ),
+                ).filterNotNull(),
             )
+        }
+        if (genreEdit) {
+            com.floe.app.ui.components.RenameDialog("Album genre", album.genre.orEmpty(), com.floe.app.api.FloeGenres.set(album.id), onDismiss = { genreEdit = false }) { g ->
+                com.floe.app.api.FloeGenres.set(album, g)
+                app.refreshApi()
+                genreEdit = false
+                loader.reload()
+            }
         }
         if (renaming) {
             com.floe.app.ui.components.RenameDialog("Rename album", album.name, com.floe.app.api.Renames.albumRenamed(album.id), onDismiss = { renaming = false }) { name ->
