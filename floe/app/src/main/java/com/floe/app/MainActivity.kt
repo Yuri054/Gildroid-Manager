@@ -355,6 +355,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     ) {
         val layout = LocalFloeStyle.current.layout
         val glow = layout.glow
+        // Encore starts as Spotify does: the bars, then Home's chips, page and covers, then the mini player.
+        com.floe.app.ui.components.Intro.Start(enabled = layout.listHeader == "find" && route == ROUTE_HOME)
         Box(Modifier.fillMaxSize()) {
         Scaffold(
             // With a glow, the screens sit on it rather than on a plain background.
@@ -377,7 +379,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             )
                         } else Modifier,
                     ) {
-                        if (route != ROUTE_QUEUE) MiniPlayer()
+                        if (route != ROUTE_QUEUE) {
+                            Box(Modifier.graphicsLayer { alpha = com.floe.app.ui.components.Intro.fade(com.floe.app.ui.components.Intro.MINI, 30) }) { MiniPlayer() }
+                        }
                         if (app.connectOpen.collectAsState().value) com.floe.app.ui.components.ConnectSheet(onDismiss = { app.showConnect(false) })
                         if (fade) {
                             // A compact bar of plain icons and small labels, on the fade.

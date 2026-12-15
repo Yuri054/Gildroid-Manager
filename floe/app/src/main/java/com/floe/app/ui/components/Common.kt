@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -252,13 +253,15 @@ fun Cover(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
+        // While Encore starts, covers wait with a picture outline in their place, as Spotify's do.
+        val held = !Intro.past(Intro.COVERS)
         Icon(
-            Icons.Rounded.MusicNote,
+            if (held) Icons.Outlined.Image else Icons.Rounded.MusicNote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.fillMaxSize(0.4f),
+            modifier = Modifier.fillMaxSize(if (held) 0.36f else 0.4f),
         )
-        if (server != null && coverArt != null) {
+        if (server != null && coverArt != null && !held) {
             // A picked picture first (a smaller copy, then as picked). Then the server's: any size
             // already on the phone, so a saved cover shows at once even if it's not the size
             // asked for, and only then the network (the size asked for, then the ones Save all

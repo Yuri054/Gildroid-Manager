@@ -141,6 +141,15 @@ fun HomeSkeleton(tiles: Int = 8) {
                 }
             }
         }
+        ShelfSkeleton()
+    }
+}
+
+/** Shelves while they load: a grey heading over three grey squares, three times. */
+@Composable
+fun ShelfSkeleton() {
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
+    Column(Modifier.fillMaxWidth()) {
         repeat(3) {
             Box(
                 Modifier.padding(start = 16.dp, top = 28.dp, bottom = 12.dp).width(if (it % 2 == 0) 150.dp else 110.dp).height(20.dp)
