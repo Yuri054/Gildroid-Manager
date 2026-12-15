@@ -136,7 +136,8 @@ fun ReleasesScreen(artistId: String) {
 @Composable
 private fun ReleaseLine(album: Album, current: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        // No light-up when pressed, as in Your Library and on Spotify.
+        Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(album.coverArt, 88.dp, shape = MaterialTheme.shapes.small)

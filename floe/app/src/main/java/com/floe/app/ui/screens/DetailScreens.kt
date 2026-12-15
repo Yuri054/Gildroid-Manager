@@ -1993,7 +1993,8 @@ internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit
 @Composable
 private fun ReleaseRow(album: Album, current: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        // No light-up when pressed, as in Your Library and on Spotify.
+        modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(album.coverArt, 88.dp, shape = MaterialTheme.shapes.small)
