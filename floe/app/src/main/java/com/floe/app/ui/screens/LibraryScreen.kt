@@ -597,7 +597,7 @@ private fun HiddenAlbums(alphabetical: Boolean, grid: Boolean, query: String = "
     val albums = hidden.values.filter { found(query, it.name, it.artist) }
         .let { if (alphabetical) it.sortedBy { a -> a.name.lowercase() } else it.reversed() }
     if (hidden.isEmpty()) {
-        Empty("Nothing hidden", "Hide an album from its menu and it moves here, out of Home and Your Library.")
+        Empty("Nothing hidden", "Hide an album from its menu and it moves here. It and its songs show nowhere else.")
         return
     }
     var menuFor by remember { mutableStateOf<LibraryItem?>(null) }

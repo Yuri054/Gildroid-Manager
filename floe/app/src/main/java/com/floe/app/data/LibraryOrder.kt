@@ -48,8 +48,8 @@ class LibraryOrder(context: Context) {
 
     private val _hidden = MutableStateFlow(readHidden())
     /**
-     * Albums you've hidden, by id: left out of Home and Your Library's lists (they're still found
-     * by search and on their artist's page), and listed under Your Library's Hidden filter.
+     * Albums you've hidden, by id: they and their songs are left out of everything (see
+     * [com.floe.app.api.HidingSubsonic]) and listed only under Your Library's Hidden filter.
      */
     val hidden: StateFlow<Map<String, HiddenAlbum>> = _hidden.asStateFlow()
 

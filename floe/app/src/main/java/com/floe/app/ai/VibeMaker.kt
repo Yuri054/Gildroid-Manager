@@ -62,7 +62,8 @@ class VibeMaker(private val app: FloeApp) {
         val key = app.settings.geminiKey.value.ifBlank { error("Add a Gemini API key in Settings first.") }
         val stats = if (fromListening) {
             progress("Reading your listening stats…")
-            val plays = withContext(Dispatchers.IO) { app.plays.all() }
+            val hidden = app.library.hidden.value
+            val plays = withContext(Dispatchers.IO) { app.plays.all() }.filter { it.albumId == null || it.albumId !in hidden }
             Stats.of(plays, Period.ALL)
         } else {
             null

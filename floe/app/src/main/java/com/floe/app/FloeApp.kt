@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -70,12 +71,14 @@ class FloeApp : Application(), ImageLoaderFactory {
         api.localLikes = localLikes
         (api as? com.floe.app.api.MergedSubsonic)?.guests = playlistGuests
         (api as? com.floe.app.api.MergedSubsonic)?.albumsSeen = albumsSeen
-        cachedApi = api
+        // Albums you've hidden, and their songs, stay out of every list.
+        val shown = com.floe.app.api.HidingSubsonic(api) { library.hidden.value.keys }
+        cachedApi = shown
         cachedOthers = others
         cachedRanks = ranks
-        return api
+        return shown
     }
-    /** Hides an album from Home and Your Library, or shows it again; says so. */
+    /** Hides an album, and its songs, from everywhere but Your Library's Hidden filter, or shows it again; says so. */
     fun hideAlbum(album: com.floe.app.api.Album, hide: Boolean = true) {
         if (hide) {
             library.hide(com.floe.app.data.LibraryOrder.HiddenAlbum(album.id, album.name, album.artist, album.coverArt))
@@ -133,6 +136,8 @@ class FloeApp : Application(), ImageLoaderFactory {
             plays.changes.drop(1).debounce { if (plays.lastWasUpdate) 5_000L else 0L }.collect { emit(Unit) }
         }
             .mapLatest { kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { plays.all() }.getOrDefault(emptyList()) } }
+            // Listens to albums you've hidden stay out of stats, Rewind and the rest.
+            .combine(library.hidden) { all, hidden -> if (hidden.isEmpty()) all else all.filter { it.albumId == null || it.albumId !in hidden } }
             .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(15_000), null)
     }
     val library by lazy { com.floe.app.data.LibraryOrder(this) }
