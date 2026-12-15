@@ -261,9 +261,9 @@ private class Pen(context: Context, val c: Canvas) {
      */
     fun text(
         text: String, x: Float, y: Float, size: Float, color: Long, face: Typeface,
-        align: Paint.Align = Paint.Align.LEFT, width: Float = W - 2 * 80f, min: Float = size * 0.7f, alpha: Int = 255,
+        align: Paint.Align = Paint.Align.LEFT, width: Float = W - 2 * 80f, min: Float = size * 0.7f, alpha: Int = 255, spacing: Float = 0f,
     ) {
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size; this.color = argb(color); this.alpha = alpha; textAlign = align }
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size; this.color = argb(color); this.alpha = alpha; textAlign = align; letterSpacing = spacing }
         while (p.measureText(text) > width && p.textSize > min) p.textSize -= 2f
         val shown = TextUtils.ellipsize(text, p, width, TextUtils.TruncateAt.END).toString()
         c.drawText(shown, x, y, p)
@@ -375,23 +375,53 @@ private class Pen(context: Context, val c: Canvas) {
     }
 }
 
-/** The year at a glance, as the story ends: picture over ribbons, then the lists and numbers. */
+/**
+ * The year at a glance, as the story ends, laid out as Spotify's year card and measured from it:
+ * every size and place is a share of the card's width [u] (the card is 1.8 widths tall).
+ */
 private fun Pen.year(d: CardData, cover: Bitmap?) {
     val s = d.s
+    val u = H / 1.80f
+    val x0 = (W - u) / 2f
+    fun x(f: Float) = x0 + f * u
+    fun y(f: Float) = f * u
     fill(INK_DARK)
-    swirl(W / 2f, 560f, 1080f, listOf(0xFFD9473F, 0xFF7A2B2B, 0xFF2EC4B6, 0xFF55D67E, 0xFF4F8DF5, 0xFFB8E0F0, 0xFFD9473F), INK_DARK)
-    fade(H * 0.44f, H * 0.52f, INK_DARK)
-    c.drawRect(0f, H * 0.52f, W.toFloat(), H.toFloat(), Paint().apply { color = argb(INK_DARK) })
-    picture(cover, RectF(160f, 105f, 920f, 865f))
-    text("Top Artists", 80f, 1060f, 34f, CORAL, plain, width = 440f)
-    text("Top Songs", 565f, 1060f, 34f, CORAL, plain, width = 440f)
-    s.topArtists.take(5).forEachIndexed { i, r -> text("${i + 1}  ${r.title}", 80f, 1135f + i * 68f, 46f, CORAL, heavy, width = 450f, min = 34f) }
-    s.topSongs.take(5).forEachIndexed { i, r -> text("${i + 1}  ${r.title}", 565f, 1135f + i * 68f, 46f, CORAL, heavy, width = 450f, min = 34f) }
-    text("Minutes Listened", 80f, 1545f, 34f, CORAL, plain, width = 440f)
-    text("Top Genre", 565f, 1545f, 34f, CORAL, plain, width = 440f)
-    text("%,d".format(s.minutes), 80f, 1640f, 92f, CORAL, heavy, width = 460f)
-    text(s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—", 565f, 1640f, 92f, CORAL, heavy, width = 460f, min = 52f)
-    footer(d.period.label, CORAL)
+    val coverTop = y(0.087f)
+    val side = 0.594f * u
+    // The iridescent rim round the picture, fading out just under it.
+    swirl(W / 2f, coverTop + side * 0.5f, 0.48f * u, listOf(0xFFD9473F, 0xFF7A2B2B, 0xFF2EC4B6, 0xFF55D67E, 0xFF4F8DF5, 0xFFB8E0F0, 0xFFD9473F), INK_DARK)
+    fade(coverTop + side, coverTop + side + 0.12f * u, INK_DARK)
+    c.drawRect(0f, coverTop + side + 0.12f * u, W.toFloat(), H.toFloat(), Paint().apply { color = argb(INK_DARK) })
+    picture(cover, RectF(x(0.206f), coverTop, x(0.206f) + side, coverTop + side))
+
+    val cols = listOf(x(0.072f), x(0.530f))
+    val colW = 0.40f * u
+    val label = 0.0236f * u
+    val line = 0.0463f * u
+    val big = 0.077f * u
+    listOf("Top Artists" to s.topArtists.take(5).map { it.title }, "Top Songs" to s.topSongs.take(5).map { it.title }).forEachIndexed { c, (title, items) ->
+        text(title, cols[c], y(0.960f), label, CORAL, plain, width = colW, min = label)
+        // Every line the same size, as on the card: a long name is cut short, not shrunk.
+        items.forEachIndexed { i, name -> text("${i + 1} $name", cols[c], y(1.031f + 0.0551f * i), line, CORAL, bold, width = colW, min = line, spacing = -0.01f) }
+    }
+    listOf("Minutes Listened" to "%,d".format(s.minutes), "Top Genre" to (s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—"))
+        .forEachIndexed { c, (title, value) ->
+            text(title, cols[c], y(1.3715f), label, CORAL, plain, width = colW, min = label)
+            // A long value shrinks to fit whole.
+            text(value, cols[c], y(1.472f), big, CORAL, heavy, width = colW, min = big * 0.55f, spacing = -0.01f)
+        }
+    // Floe's mark where the card has its logo (the drawable has a third of its size as margin),
+    // and the card's name along the foot, to the right.
+    logo?.let {
+        val mark = 0.095f * u
+        val box = mark / 0.667f
+        val cx = x(0.057f) + mark / 2f
+        val cy = y(1.685f) + mark / 2f
+        it.setTint(argb(CORAL))
+        it.setBounds((cx - box / 2).roundToInt(), (cy - box / 2).roundToInt(), (cx + box / 2).roundToInt(), (cy + box / 2).roundToInt())
+        it.draw(c)
+    }
+    text("FLOE REWIND ${d.period.label.uppercase()}", x(0.948f), y(1.7527f), 0.0524f * u, CORAL, heavy, Paint.Align.RIGHT, width = 0.70f * u)
 }
 
 /** The top artist big and round, the next four below it. */

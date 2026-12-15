@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -138,6 +139,12 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -1229,78 +1236,115 @@ private fun FirstYear(years: List<Year>) {
 @Composable
 private fun Summary(period: Period, s: StatsResult) {
     val ink = Color(0xFFF0897A)
-    Column(Modifier.fillMaxSize().background(Color(0xFF181818))) {
-        // An iridescent swirl turning slowly behind the picture, its rim showing round it.
-        val turning = rememberInfiniteTransition(label = "holo").animateFloat(0f, 360f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "turn")
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .weight(0.48f)
-                .clipToBounds()
-                .drawBehind {
-                    drawRect(HOLO.base)
-                    swirl(Offset(size.width * 0.5f, size.height * 0.62f), size.width * 1.0f, HOLO, turning.value)
-                    drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to HOLO.base))
+    val density = LocalDensity.current
+    val turning = rememberInfiniteTransition(label = "holo").animateFloat(0f, 360f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "turn")
+    // Laid out as Spotify's year card, measured from it: every size and gap is a share of the
+    // card's width [u], so it keeps its proportions on any phone and at any font size. The card
+    // sits between the bar at the top and the buttons along the foot, a little smaller where
+    // the phone is too short for it at full width.
+    BoxWithConstraints(Modifier.fillMaxSize().background(HOLO.base)) {
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        val top = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.toPx() }
+        val bottom = WindowInsets.navigationBars.getBottom(density) + with(density) { 156.dp.toPx() }
+        // From the cover's top to the foot of the logo, the card is 1.693 widths tall.
+        val room = (h - top - bottom).coerceAtLeast(1f)
+        val u = minOf(w, room / 1.693f)
+        val left = (w - u) / 2f
+        val t = top + (room - 1.693f * u) / 2f
+        fun sp(px: Float) = with(density) { px.toSp() }
+        fun dp(px: Float) = with(density) { px.toDp() }
+        val coverSide = 0.594f * u
+
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                // The iridescent swirl turning slowly behind the picture, its rim showing round it,
+                // fading out just under the picture as on the card.
+                swirl(Offset(size.width / 2f, t + coverSide * 0.62f), u * 1.0f, HOLO, turning.value)
+                val fadeFrom = t + coverSide * 0.98f
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 1f to HOLO.base, startY = fadeFrom, endY = fadeFrom + 0.13f * u),
+                    topLeft = Offset(0f, fadeFrom), size = androidx.compose.ui.geometry.Size(size.width, size.height - fadeFrom),
+                )
+            },
+        )
+        Cover(
+            s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, dp(coverSide),
+            Modifier.offset { IntOffset((left + 0.206f * u).roundToInt(), t.roundToInt()) }.pop(0),
+            shape = RoundedCornerShape(0.dp),
+        )
+
+        // Two columns, at 7.2% and 53% across; each line set by its baseline.
+        val colX = listOf(left + 0.072f * u, left + 0.530f * u)
+        val colW = listOf(0.40f * u, 0.40f * u)
+        val label = sp(0.0236f * u)
+        val line = sp(0.0463f * u)
+        val big = 0.077f * u
+        Box(Modifier.fillMaxSize().reveal(1)) {
+            listOf("Top Artists" to s.topArtists.take(5).map { it.title }, "Top Songs" to s.topSongs.take(5).map { it.title })
+                .forEachIndexed { c, (title, items) ->
+                    Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], t + 0.873f * u, colW[c]))
+                    items.forEachIndexed { i, name ->
+                        Text(
+                            "${i + 1} $name", fontSize = line, fontFamily = TitleFont, fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.baselineAt(colX[c], t + (0.944f + 0.0551f * i) * u, colW[c]),
+                        )
+                    }
                 }
-                .statusBarsPadding()
-                .padding(top = 60.dp, bottom = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val side = minOf(maxWidth * 0.7f, maxHeight)
-            Cover(
-                s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, side,
-                Modifier.pop(0), shape = RoundedCornerShape(0.dp),
+        }
+        Box(Modifier.fillMaxSize().reveal(2)) {
+            listOf(
+                "Minutes Listened" to "%,d".format(s.minutes),
+                "Top Genre" to (s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—"),
+            ).forEachIndexed { c, (title, value) ->
+                Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], t + 1.2845f * u, colW[c]))
+                // A long value ("Heavy Metal", say) gets smaller to fit whole, rather than cut off.
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val fitted = remember(value, u) {
+                    var px = big
+                    while (px > big * 0.55f) {
+                        val wide = measurer.measure(
+                            value,
+                            androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+                            maxLines = 1, softWrap = false,
+                        ).size.width
+                        if (wide <= colW[c]) break
+                        px *= 0.96f
+                    }
+                    px
+                }
+                Text(
+                    value, fontSize = sp(fitted), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp,
+                    color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.baselineAt(colX[c], t + 1.385f * u, colW[c]),
+                )
+            }
+        }
+        Box(Modifier.fillMaxSize().reveal(3)) {
+            // The mark as big as the card's logo: the drawable keeps a third of its size as margin.
+            val logo = 0.095f * u
+            val box = logo / 0.667f
+            val inset = (box - logo) / 2f
+            Icon(
+                painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink,
+                modifier = Modifier.offset { IntOffset((left + 0.057f * u - inset).roundToInt(), (t + 1.598f * u - inset).roundToInt()) }.size(dp(box)),
             )
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .weight(0.52f)
-                .navigationBarsPadding()
-                // Clear of the bar and the buttons along the foot.
-                .padding(start = 28.dp, end = 20.dp, top = 8.dp, bottom = 150.dp),
-        ) {
-            Row(Modifier.reveal(1)) {
-                SummaryList("Top Artists", s.topArtists.take(5).map { it.title }, ink, Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
-                SummaryList("Top Songs", s.topSongs.take(5).map { it.title }, ink, Modifier.weight(1f))
-            }
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.reveal(2)) {
-                SummaryValue("Minutes Listened", "%,d".format(s.minutes), ink, Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
-                SummaryValue("Top Genre", s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—", ink, Modifier.weight(1f))
-            }
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(3)) {
-                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink, modifier = Modifier.size(72.dp).padding(end = 0.dp))
-                Spacer(Modifier.weight(1f))
-                Text("FLOE REWIND ${period.label.uppercase()}", fontSize = 16.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryList(title: String, items: List<String>, ink: Color, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, fontSize = 14.sp, color = ink)
-        Spacer(Modifier.height(6.dp))
-        items.forEachIndexed { i, t ->
+            val text = "FLOE REWIND ${period.label.uppercase()}"
             Text(
-                "${i + 1}  $t", fontSize = 17.sp, lineHeight = 23.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
-                color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                text, fontSize = sp(0.0524f * u), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink,
+                maxLines = 1, softWrap = false, textAlign = TextAlign.End,
+                modifier = Modifier.baselineAt(left + 0.20f * u, t + 1.666f * u, 0.748f * u),
             )
         }
     }
 }
 
-@Composable
-private fun SummaryValue(title: String, value: String, ink: Color, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, fontSize = 14.sp, color = ink)
-        Text(value, fontSize = 30.sp, lineHeight = 32.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+/** Places this with its first baseline at [y] and its left edge at [x], [width] wide (all in pixels). */
+private fun Modifier.baselineAt(x: Float, y: Float, width: Float) = layout { m, c ->
+    val p = m.measure(androidx.compose.ui.unit.Constraints(minWidth = width.roundToInt(), maxWidth = width.roundToInt(), maxHeight = c.maxHeight))
+    val base = p[androidx.compose.ui.layout.FirstBaseline].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified } ?: p.height
+    layout(c.minWidth, c.minHeight) { p.place(x.roundToInt(), (y - base).roundToInt()) }
 }
 
 // ---- Words and buttons ----
