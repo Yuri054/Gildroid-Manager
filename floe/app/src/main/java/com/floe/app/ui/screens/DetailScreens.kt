@@ -146,6 +146,7 @@ import com.floe.app.ui.components.Loaded
 import com.floe.app.ui.components.PlayFab
 import com.floe.app.ui.components.SectionHeader
 import com.floe.app.ui.components.SheetAction
+import androidx.compose.material.icons.outlined.Share
 import com.floe.app.ui.components.SongRow
 import com.floe.app.ui.components.SongSheet
 import com.floe.app.ui.components.coverGradient
@@ -752,9 +753,11 @@ fun AlbumScreen(id: String) {
             }
         }
         if (menu) {
+            val context = androidx.compose.ui.platform.LocalContext.current
             SongSheet(
                 songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
                 extraActions = listOf(
+                    SheetAction("Share", Icons.Outlined.Share) { com.floe.app.ui.components.shareAlbum(app, context, album) },
                     SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },
                     SheetAction("Rename", Icons.Outlined.Edit) { renaming = true },
                     if (album.id in hiddenAlbums) SheetAction("Unhide album", Icons.Outlined.Visibility) { app.hideAlbum(album, hide = false) }
