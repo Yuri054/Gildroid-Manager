@@ -48,6 +48,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -245,6 +246,13 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
     var held by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var sound by remember { mutableStateOf(true) }
+    var picking by remember { mutableStateOf(false) }
+    // Before Android 10, saving to Pictures needs a permission, asked for on the first save.
+    var pendingSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val askStorage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) pendingSave?.invoke() else app.say("Floe needs storage access to save the picture")
+        pendingSave = null
+    }
 
     fun go(step: Int) {
         val to = (pager.currentPage + step).coerceIn(0, pages.lastIndex)
@@ -401,16 +409,42 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.ArrowDownward, contentDescription = "Next chapter", tint = Color.White, modifier = Modifier.size(20.dp)) }
                 }
-                if (current.shares) WhitePill("Share this story", Modifier.align(Alignment.BottomCenter)) {
-                    val layer = layers[pager.currentPage] ?: return@WhitePill
-                    scope.launch {
-                        runCatching { share(context, layer.toImageBitmap().asAndroidBitmap(), "floe-rewind-${period.key}-${current.key}.png") }
-                            .onFailure { app.say("Couldn't make the picture.") }
+                if (current.shares) {
+                    val name = "floe-rewind-${period.key}-${current.key}.png"
+                    WhitePill("Share this story", Modifier.align(Alignment.BottomCenter)) {
+                        val layer = layers[pager.currentPage] ?: return@WhitePill
+                        scope.launch {
+                            runCatching { shareImage(context, layer.toImageBitmap().asAndroidBitmap(), name) }
+                                .onFailure { app.say("Couldn't make the picture.") }
+                        }
+                    }
+                    Column(Modifier.align(Alignment.BottomEnd), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (current.key == "summary") "Cards" else "Save", fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).clickable {
+                                // The last page offers the cards to choose from; the others save as they are.
+                                if (current.key == "summary") { picking = true; return@clickable }
+                                val layer = layers[pager.currentPage] ?: return@clickable
+                                val save = {
+                                    scope.launch {
+                                        runCatching { saveImage(context, layer.toImageBitmap().asAndroidBitmap(), name) }
+                                            .onSuccess { app.say("Saved to Pictures/Floe") }
+                                            .onFailure { app.say("Couldn't save the picture.") }
+                                    }
+                                    Unit
+                                }
+                                if (needsStoragePermission(context)) { pendingSave = save; askStorage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+                                else save()
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Download, contentDescription = "Save the picture", tint = Color.White, modifier = Modifier.size(20.dp)) }
                     }
                 }
             }
         }
     }
+    if (picking) CardPicker(CardData(period, s, f, found.age)) { picking = false }
 }
 
 // ---- The pages ----
@@ -1534,7 +1568,7 @@ private fun darker(c: Color) = Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.
 private fun dayLabel(d: LocalDate) =
     "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
 
-private suspend fun share(context: Context, bitmap: Bitmap, name: String) {
+internal suspend fun shareImage(context: Context, bitmap: Bitmap, name: String) {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
@@ -1607,5 +1641,38 @@ fun RewindBanner(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.width(12.dp))
         Cover(cover, 64.dp, shape = CircleShape)
+    }
+}
+
+private fun needsStoragePermission(context: Context): Boolean =
+    android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q &&
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+
+/** Saves [bitmap] as a PNG in Pictures/Floe, where the gallery finds it. */
+internal suspend fun saveImage(context: Context, bitmap: Bitmap, name: String) = withContext(Dispatchers.IO) {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        val resolver = context.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Floe")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw java.io.IOException("No place to save")
+        try {
+            resolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: throw java.io.IOException("Couldn't write")
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    } else {
+        @Suppress("DEPRECATION")
+        val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "Floe").apply { mkdirs() }
+        val file = File(dir, name)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        android.media.MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/png"), null)
     }
 }
