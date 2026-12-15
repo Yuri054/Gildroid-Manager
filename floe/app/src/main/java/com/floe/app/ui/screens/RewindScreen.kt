@@ -1301,12 +1301,13 @@ private fun Summary(period: Period, s: StatsResult) {
                 Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], t + 1.2845f * u, colW[c]))
                 // A long value ("Heavy Metal", say) gets smaller to fit whole, rather than cut off.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val face = TitleFont
                 val fitted = remember(value, u) {
                     var px = big
                     while (px > big * 0.55f) {
                         val wide = measurer.measure(
                             value,
-                            androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+                            androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = face, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
                             maxLines = 1, softWrap = false,
                         ).size.width
                         if (wide <= colW[c]) break
