@@ -393,7 +393,7 @@ fun SettingsScreen() {
             )
             if (globalCounts) ListItem(
                 headlineContent = { Text("Last.fm API key") },
-                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A free key gives Last.fm's bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
+                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
                 modifier = Modifier.clickable { dialog = "lastfm-key" },
             )
         },
@@ -730,7 +730,7 @@ private fun LastfmKeyDialog(current: String, onDone: () -> Unit, onSave: (String
         text = {
             Column {
                 Text(
-                    "Make a free API account on Last.fm (any name and description will do) and paste its API key here. Only the key is needed, not the shared secret.",
+                    "Make an API account on Last.fm (any name and description will do) and paste its API key here. Since December 2026 a key only works while its account has Last.fm Pro. Only the key is needed, not the shared secret.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
