@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,8 +128,6 @@ internal fun CardPicker(data: CardData, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color(0xFF1F1F1F),
-        // Swiping between cards mustn't pull the sheet away: it closes from its button, back, or outside it.
-        sheetGesturesEnabled = false,
         dragHandle = null,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -139,7 +139,14 @@ internal fun CardPicker(data: CardData, onDismiss: () -> Unit) {
                 ) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             }
             Spacer(Modifier.height(10.dp))
-            HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 84.dp), pageSpacing = 14.dp) { i ->
+            // Swiping between cards mustn't pull the sheet away: a drag that turns out up or down
+            // over the cards is kept here, so only one from the title closes it.
+            HorizontalPager(
+                pager,
+                contentPadding = PaddingValues(horizontal = 84.dp),
+                pageSpacing = 14.dp,
+                modifier = Modifier.pointerInput(Unit) { detectVerticalDragGestures { change, _ -> change.consume() } },
+            ) { i ->
                 val design = designs[i]
                 LaunchedEffect(design) {
                     if (made[design] == null) runCatching { renderCard(context, app, design, data) }.onSuccess { made[design] = it }
