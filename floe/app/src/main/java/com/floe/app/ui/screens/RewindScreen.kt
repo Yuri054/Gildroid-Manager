@@ -291,7 +291,17 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
                 progress = (progress + step / length).coerceAtMost(1f)
             }
         }
-        if (pager.currentPage < pages.lastIndex) pager.animateScrollToPage(pager.currentPage + 1)
+        // Turned from outside this effect: it starts again as soon as the next page counts as
+        // current (halfway through the turn), which would cancel the turn and leave the pages
+        // stopped between two.
+        val next = pager.currentPage + 1
+        if (next <= pages.lastIndex) scope.launch { pager.animateScrollToPage(next) }
+    }
+    // Never left between two pages: once nothing's moving them, settle on the nearer.
+    LaunchedEffect(pager.isScrollInProgress) {
+        if (!pager.isScrollInProgress && pager.currentPageOffsetFraction != 0f) {
+            scope.launch { pager.animateScrollToPage(pager.currentPage) }
+        }
     }
 
     // The song under the page: from your server, a stretch from its middle, faded in and out.
