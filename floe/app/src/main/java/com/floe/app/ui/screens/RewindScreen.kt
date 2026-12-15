@@ -72,6 +72,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -1230,7 +1231,7 @@ private fun Summary(period: Period, s: StatsResult) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .weight(0.5f)
+                .weight(0.46f)
                 .backdrop(NEON)
                 .drawWithContent {
                     drawContent()
@@ -1249,9 +1250,10 @@ private fun Summary(period: Period, s: StatsResult) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .weight(0.5f)
+                .weight(0.54f)
                 .navigationBarsPadding()
-                .padding(start = 28.dp, end = 20.dp, top = 12.dp, bottom = 92.dp),
+                // Clear of the bar and the buttons along the foot.
+                .padding(start = 28.dp, end = 20.dp, top = 8.dp, bottom = 150.dp),
         ) {
             Row(Modifier.reveal(1)) {
                 SummaryList("Top Artists", s.topArtists.take(5).map { it.title }, ink, Modifier.weight(1f))
@@ -1266,9 +1268,9 @@ private fun Summary(period: Period, s: StatsResult) {
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(3)) {
-                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink, modifier = Modifier.size(48.dp))
+                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink, modifier = Modifier.size(72.dp).padding(end = 0.dp))
                 Spacer(Modifier.weight(1f))
-                Text("FLOE REWIND ${period.label.uppercase()}", fontSize = 18.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1)
+                Text("FLOE REWIND ${period.label.uppercase()}", fontSize = 16.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1)
             }
         }
     }
@@ -1281,7 +1283,7 @@ private fun SummaryList(title: String, items: List<String>, ink: Color, modifier
         Spacer(Modifier.height(6.dp))
         items.forEachIndexed { i, t ->
             Text(
-                "${i + 1}  $t", fontSize = 19.sp, lineHeight = 26.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
+                "${i + 1}  $t", fontSize = 17.sp, lineHeight = 23.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
                 color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1292,7 +1294,7 @@ private fun SummaryList(title: String, items: List<String>, ink: Color, modifier
 private fun SummaryValue(title: String, value: String, ink: Color, modifier: Modifier) {
     Column(modifier) {
         Text(title, fontSize = 14.sp, color = ink)
-        Text(value, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, fontSize = 30.sp, lineHeight = 32.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1464,7 +1466,8 @@ private fun Modifier.backdrop(look: Look, seed: Int = 0): Modifier {
     val a = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "drift")
     val f = t.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "flow")
     val variant = Math.floorMod(seed, 4)
-    return drawBehind {
+    // Kept inside its own box: the bands are wide, and would spill onto what's beside it.
+    return clipToBounds().drawBehind {
         drawRect(look.base)
         val w = size.width
         val h = size.height
