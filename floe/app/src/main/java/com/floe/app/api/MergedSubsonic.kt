@@ -138,10 +138,32 @@ class MergedSubsonic(
         return when (type) {
             AlbumList.BY_NAME -> albums.sortedBy { Dedup.sortName(it.name) }
             AlbumList.BY_ARTIST -> albums.sortedWith(compareBy({ Dedup.sortName(it.artist) }, { Dedup.sortName(it.name) }))
-            AlbumList.NEWEST -> albums.sortedByDescending { it.created }
+            AlbumList.NEWEST -> newestFirst(albums)
             AlbumList.STARRED -> albums.sortedByDescending { it.starredAt }
             else -> albums
         }
+    }
+
+    /** When albums of a server with untrustworthy dates were first seen (see [com.floe.app.data.AlbumsSeen]). */
+    var albumsSeen: com.floe.app.data.AlbumsSeen? = null
+
+    /**
+     * Recently added across servers, by when each album was added. Dates are read as moments,
+     * as servers write them differently. A server whose dates can't be trusted (none read, or all
+     * of them within the last few minutes or ahead of now, as if stamped when asked) is dated
+     * by when the phone first saw each album instead.
+     */
+    private fun newestFirst(albums: List<Album>): List<Album> {
+        val now = System.currentTimeMillis()
+        val added = HashMap<String, Long>()
+        albums.groupBy { ServerLinks.keyOf(it.id) }.forEach { (k, theirs) ->
+            val read = theirs.associate { it.id to Dates.millis(it.created) }
+            val known = read.values.filterNotNull()
+            val trusted = known.isNotEmpty() && known.any { it < now - 10 * 60_000 } && known.none { it > now + 86_400_000 }
+            if (trusted) read.forEach { (id, at) -> added[id] = at ?: 0L }
+            else albumsSeen?.of(k, theirs.map { it.id })?.let(added::putAll)
+        }
+        return albums.sortedByDescending { added[it.id] ?: 0L }
     }
 
     /** Each server's own spelling of each genre, by the genre in small letters, as [genres] last found them. */

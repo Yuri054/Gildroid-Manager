@@ -1898,7 +1898,7 @@ enum class PlaylistSort(val label: String) {
         return when (this) {
             CUSTOM -> songs
             // Subsonic doesn't say when a song joined the playlist, so this is when it joined the library.
-            RECENT -> songs.sortedByDescending { it.value.created }
+            RECENT -> songs.sortedByDescending { com.floe.app.api.Dates.millis(it.value.created) ?: 0L }
             TITLE -> songs.sortedWith(compareBy(text) { it.value.title })
             ARTIST -> songs.sortedWith(compareBy<IndexedValue<Song>, String>(text) { it.value.artist }.thenBy(text) { it.value.album }.thenBy { it.value.disc ?: 0 }.thenBy { it.value.track ?: 0 })
             ALBUM -> songs.sortedWith(compareBy<IndexedValue<Song>, String>(text) { it.value.album }.thenBy { it.value.disc ?: 0 }.thenBy { it.value.track ?: 0 })
