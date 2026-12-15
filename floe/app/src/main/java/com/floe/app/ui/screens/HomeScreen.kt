@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.floe.app.FloeApp
@@ -178,8 +177,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         if (layout.chipsHeader) {
             Row(
                 // Measured against Spotify: a lower bar, a 32dp picture 12dp from the first chip.
-                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 16.dp)
-                    .graphicsLayer { alpha = com.floe.app.ui.components.Intro.fade(com.floe.app.ui.components.Intro.CHIPS, 110) },
+                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -204,13 +202,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             )
             if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
-        // While Encore starts: the page fades in after the chips, its shelves grey until the covers come.
-        val holding = !com.floe.app.ui.components.Intro.past(com.floe.app.ui.components.Intro.COVERS)
-        PullToRefreshBox(
-            isRefreshing = loader.refreshing,
-            onRefresh = { discoverPicked = false; loader.reload() },
-            modifier = Modifier.weight(1f).graphicsLayer { alpha = com.floe.app.ui.components.Intro.fade(com.floe.app.ui.components.Intro.PAGE, 125) },
-        ) {
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
             Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { loaded ->
                 // Albums you've hidden stay off Home.
                 val d = remember(loaded, hidden) {
@@ -245,10 +237,6 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 }
                             }
                         }
-                    }
-                    if (holding) {
-                        item(key = "intro") { com.floe.app.ui.components.ShelfSkeleton() }
-                        return@LazyColumn
                     }
                     // With a side menu, Rewind lives there instead.
                     if (filter == HomeFilter.ALL && !sideMenu) item(key = "rewind") { RewindBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }

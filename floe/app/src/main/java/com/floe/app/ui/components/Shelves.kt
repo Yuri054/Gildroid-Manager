@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,8 +133,11 @@ fun Modifier.placeholder(shape: Shape = RoundedCornerShape(6.dp)): Modifier {
 /** Home while it loads: quick tiles, then shelves of grey squares. */
 @Composable
 fun HomeSkeleton(tiles: Int = 8) {
-    val encore = LocalFloeStyle.current.layout.listHeader == "find"
-    Column(Modifier.fillMaxSize()) {
+    // As Spotify's, when Home takes a moment: the grey stand-ins fade in over about 125ms
+    // rather than snapping on.
+    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { shown.animateTo(1f, androidx.compose.animation.core.tween(125)) }
+    Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(tiles / 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

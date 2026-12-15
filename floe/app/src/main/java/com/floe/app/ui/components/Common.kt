@@ -253,15 +253,17 @@ fun Cover(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
-        // While Encore starts, covers wait with a picture outline in their place, as Spotify's do.
-        val held = !Intro.past(Intro.COVERS)
+        // On Encore, as on Spotify, a cover on its way shows an outline of a picture; the note
+        // is for one that has no picture.
+        var gaveUp by remember(coverArt, picked) { mutableStateOf(false) }
+        val coming = LocalFloeStyle.current.layout.listHeader == "find" && server != null && coverArt != null && !gaveUp
         Icon(
-            if (held) Icons.Outlined.Image else Icons.Rounded.MusicNote,
+            if (coming) Icons.Outlined.Image else Icons.Rounded.MusicNote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.fillMaxSize(if (held) 0.36f else 0.4f),
+            modifier = Modifier.fillMaxSize(if (coming) 0.36f else 0.4f),
         )
-        if (server != null && coverArt != null && !held) {
+        if (server != null && coverArt != null) {
             // A picked picture first (a smaller copy, then as picked). Then the server's: any size
             // already on the phone, so a saved cover shows at once even if it's not the size
             // asked for, and only then the network (the size asked for, then the ones Save all
@@ -279,7 +281,7 @@ fun Cover(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onError = { if (at < tries.lastIndex) at++ },
+                onError = { if (at < tries.lastIndex) at++ else gaveUp = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
