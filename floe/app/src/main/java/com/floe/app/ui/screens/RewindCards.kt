@@ -292,6 +292,15 @@ private class Pen(context: Context, val c: Canvas) {
         }
     }
 
+    /** A disc of colour sweeping round [cx], [cy], hollowed so only an iridescent rim shows. */
+    fun swirl(cx: Float, cy: Float, r: Float, colors: List<Long>, base: Long) {
+        val b = argb(base)
+        val clear = b and 0x00FFFFFF
+        c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.SweepGradient(cx, cy, colors.map { argb(it) }.toIntArray(), null) })
+        c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx, cy, r, intArrayOf(b, b, clear), floatArrayOf(0f, 0.72f, 0.84f), Shader.TileMode.CLAMP) })
+        c.drawCircle(cx, cy, r * 1.04f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx, cy, r * 1.04f, intArrayOf(clear, b), floatArrayOf(0.88f, 1f), Shader.TileMode.CLAMP) })
+    }
+
     /** Soft blobs of colour on [base]. */
     fun aurora(base: Long, colors: List<Long>) {
         fill(base)
@@ -353,9 +362,8 @@ private class Pen(context: Context, val c: Canvas) {
 private fun Pen.year(d: CardData, cover: Bitmap?) {
     val s = d.s
     fill(INK_DARK)
-    ribbon(H * 0.12f, -0.25f, H * 0.05f, 0.6f, listOf(CYAN, RED, GREEN, VIOLET))
-    ribbon(H * 0.42f, -0.12f, H * 0.04f, 2.4f, listOf(RED, CYAN, GREEN, VIOLET))
-    fade(H * 0.4f, H * 0.52f, INK_DARK)
+    swirl(W / 2f, 560f, 1080f, listOf(0xFFD9473F, 0xFF7A2B2B, 0xFF2EC4B6, 0xFF55D67E, 0xFF4F8DF5, 0xFFB8E0F0, 0xFFD9473F), INK_DARK)
+    fade(H * 0.44f, H * 0.52f, INK_DARK)
     c.drawRect(0f, H * 0.52f, W.toFloat(), H.toFloat(), Paint().apply { color = argb(INK_DARK) })
     picture(cover, RectF(160f, 105f, 920f, 865f))
     text("Top Artists", 80f, 1060f, 34f, CORAL, plain, width = 440f)

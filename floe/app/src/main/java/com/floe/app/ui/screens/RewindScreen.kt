@@ -182,6 +182,8 @@ private val ORBS = Look(Backdrop.ORBS, Color(0xFF1E1036), listOf(Color(0xFF8E3CF
 private val ORBS_PACK = Look(Backdrop.ORBS, Color(0xFF1A1640), listOf(Violet, Sky, Color(0xFFE04CB0)), Lilac)
 private val PRISM = Look(Backdrop.PRISM, Color(0xFF141212), listOf(Red, Color(0xFFF2A65A), Lime, Cyan, Violet), Coral)
 private val PRISM_PACK = Look(Backdrop.PRISM, Color(0xFF16142E), listOf(Violet, Sky, Cyan, Color(0xFFE04CB0)), Lilac)
+/** The last card's swirl: warm reds round to teal, green and blue, as on a foil. */
+private val HOLO = Look(Backdrop.SWIRL, Color(0xFF181818), listOf(Color(0xFFD9473F), Color(0xFF7A2B2B), Color(0xFF2EC4B6), Color(0xFF55D67E), Color(0xFF4F8DF5), Color(0xFFB8E0F0), Color(0xFFD9473F)), Coral)
 private val TEAL = Look(Backdrop.ORBS, Color(0xFF0E1C1E), listOf(Cyan, Green, Sky), Lime)
 
 /**
@@ -1228,29 +1230,32 @@ private fun FirstYear(years: List<Year>) {
 private fun Summary(period: Period, s: StatsResult) {
     val ink = Color(0xFFF0897A)
     Column(Modifier.fillMaxSize().background(Color(0xFF181818))) {
-        Box(
+        // An iridescent swirl turning slowly behind the picture, its rim showing round it.
+        val turning = rememberInfiniteTransition(label = "holo").animateFloat(0f, 360f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "turn")
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .weight(0.46f)
-                .backdrop(NEON)
-                .drawWithContent {
-                    drawContent()
-                    // The ribbons fade into the black below.
-                    drawRect(Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color(0xFF181818)))
+                .weight(0.48f)
+                .clipToBounds()
+                .drawBehind {
+                    drawRect(HOLO.base)
+                    swirl(Offset(size.width * 0.5f, size.height * 0.62f), size.width * 1.0f, HOLO, turning.value)
+                    drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to HOLO.base))
                 }
                 .statusBarsPadding()
-                .padding(top = 64.dp, bottom = 12.dp),
+                .padding(top = 60.dp, bottom = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val side = minOf(maxWidth * 0.7f, maxHeight)
             Cover(
-                s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, null,
-                Modifier.fillMaxHeight().aspectRatio(1f).pop(0), shape = RoundedCornerShape(0.dp),
+                s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, side,
+                Modifier.pop(0), shape = RoundedCornerShape(0.dp),
             )
         }
         Column(
             Modifier
                 .fillMaxWidth()
-                .weight(0.54f)
+                .weight(0.52f)
                 .navigationBarsPadding()
                 // Clear of the bar and the buttons along the foot.
                 .padding(start = 28.dp, end = 20.dp, top = 8.dp, bottom = 150.dp),
