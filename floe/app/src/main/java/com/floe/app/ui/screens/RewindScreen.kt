@@ -184,6 +184,8 @@ private class Page(
     val waits: Boolean = false,
     val shares: Boolean = false,
     val ms: Int = 6500,
+    /** Draws to the edges itself, under the buttons, instead of in the padded middle. */
+    val bleed: Boolean = false,
     val content: @Composable () -> Unit,
 )
 
@@ -344,7 +346,8 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
                             detectTapGestures(onLongPress = {}) { at -> if (at.x < size.width * 0.3f) go(-1) else go(1) }
                         },
                 ) {
-                    Box(
+                    if (page.bleed) page.content()
+                    else Box(
                         Modifier
                             .fillMaxSize()
                             .statusBarsPadding()
@@ -682,7 +685,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
             Sub("Now go bask in your glory.", Modifier.reveal(1))
         }
     })
-    add(Page("summary", 8, NEON, theme(0), shares = true, ms = 15000) { Summary(period, s, plays) })
+    add(Page("summary", 8, NEON, theme(0), shares = true, ms = 15000, bleed = true) { Summary(period, s) })
 }
 
 /** A name for how you listened, and a line about it. */
@@ -1161,75 +1164,80 @@ private fun FirstYear(years: List<Year>) {
 
 // ---- The summary card ----
 
+/**
+ * The card to end on and share: neon ribbons with your top artist's picture across the top, then
+ * your top artists and songs, minutes and top genre, big, on black. It fills the page.
+ */
 @Composable
-private fun Summary(period: Period, s: StatsResult, plays: List<Play>) {
-    val app = LocalFloe.current
-    val quiet = LocalQuiet.current
-    val songs = remember(s, plays) { songsOf(s.topSongs.take(if (period.kind == Period.Kind.YEAR) 50 else 25), plays) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Your ${period.label} in Music", fontSize = 20.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, modifier = Modifier.reveal(0))
-        Spacer(Modifier.height(12.dp))
+private fun Summary(period: Period, s: StatsResult) {
+    val ink = Color(0xFFF0897A)
+    Column(Modifier.fillMaxSize().background(Color(0xFF181818))) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(0.5f)
+                .backdrop(NEON)
+                .drawWithContent {
+                    drawContent()
+                    // The ribbons fade into the black below.
+                    drawRect(Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color(0xFF181818)))
+                }
+                .statusBarsPadding()
+                .padding(top = 64.dp, bottom = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Cover(
+                s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, null,
+                Modifier.fillMaxHeight().aspectRatio(1f).pop(0), shape = RoundedCornerShape(0.dp),
+            )
+        }
         Column(
             Modifier
-                .fillMaxWidth(0.88f)
-                .widthIn(max = 340.dp)
-                .pop(1)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF1A1A1A))
-                .padding(14.dp),
+                .fillMaxWidth()
+                .weight(0.5f)
+                .navigationBarsPadding()
+                .padding(start = 28.dp, end = 20.dp, top = 12.dp, bottom = 92.dp),
         ) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1.25f).clip(RoundedCornerShape(4.dp)).backdrop(NEON), contentAlignment = Alignment.Center) {
-                Cover(s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, null, Modifier.fillMaxHeight(0.72f).aspectRatio(1f), shape = RoundedCornerShape(2.dp))
+            Row(Modifier.reveal(1)) {
+                SummaryList("Top Artists", s.topArtists.take(5).map { it.title }, ink, Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                SummaryList("Top Songs", s.topSongs.take(5).map { it.title }, ink, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(12.dp))
-            Row {
-                SummaryList("Top Artists", s.topArtists.take(5).map { it.title }, Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                SummaryList("Top Songs", s.topSongs.take(5).map { it.title }, Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.reveal(2)) {
+                SummaryValue("Minutes Listened", "%,d".format(s.minutes), ink, Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                SummaryValue("Top Genre", s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—", ink, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(10.dp))
-            Row {
-                SummaryValue("Minutes Listened", "%,d".format(s.minutes), Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                SummaryValue("Top Genre", s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Coral, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(3)) {
+                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.weight(1f))
-                Text("FLOE REWIND", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Coral)
+                Text("FLOE REWIND ${period.label.uppercase()}", fontSize = 18.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(
-            Modifier.reveal(2).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape).clickable {
-                quiet()
-                app.player.play(songs, source = PlaySource("Floe Rewind", period.label))
-            }.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Play your top songs", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        }
     }
 }
 
 @Composable
-private fun SummaryList(title: String, items: List<String>, modifier: Modifier) {
+private fun SummaryList(title: String, items: List<String>, ink: Color, modifier: Modifier) {
     Column(modifier) {
-        Text(title, fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+        Text(title, fontSize = 14.sp, color = ink)
+        Spacer(Modifier.height(6.dp))
         items.forEachIndexed { i, t ->
-            Text("${i + 1} $t", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Coral, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${i + 1}  $t", fontSize = 19.sp, lineHeight = 26.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
+                color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
-private fun SummaryValue(title: String, value: String, modifier: Modifier) {
+private fun SummaryValue(title: String, value: String, ink: Color, modifier: Modifier) {
     Column(modifier) {
-        Text(title, fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
-        Text(value, fontSize = 20.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
+        Text(title, fontSize = 14.sp, color = ink)
+        Text(value, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
