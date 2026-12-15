@@ -6,22 +6,24 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,36 +32,38 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,27 +73,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.floe.app.FloeApp
+import com.floe.app.R
+import com.floe.app.api.Song
 import com.floe.app.data.Period
 import com.floe.app.data.Play
 import com.floe.app.data.Ranked
@@ -108,87 +121,140 @@ import com.floe.app.ui.components.plural
 import com.floe.app.ui.theme.TitleFont
 import com.floe.app.ui.theme.TitleWeight
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
-import java.time.Month
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
+// Floe Rewind, told the way a year-in-music story is: full-screen pages over glowing ribbons and
+// ripples, a chapter at a time (minutes, listening age, genres, sound status, top songs, top
+// album, a pack of artist cards, a time machine), ending on a card to share. The song the page is
+// about plays under it.
+
+/** The background a page is drawn on. */
+private enum class Backdrop { RIBBONS, RIPPLES, AURORA, RAYS }
+
+/** A page's look: what's drawn behind, its colours, and the colour its headlines take. */
+private class Look(val backdrop: Backdrop, val base: Color, val colors: List<Color>, val accent: Color)
+
+private val Cyan = Color(0xFF86E6F2)
+private val Red = Color(0xFFEF4F5E)
+private val Green = Color(0xFF55D67E)
+private val Violet = Color(0xFF8E6CF3)
+private val Lime = Color(0xFFD7F25B)
+private val Lilac = Color(0xFFA990FA)
+private val Coral = Color(0xFFF47C6C)
+private val Grass = Color(0xFF9BE15D)
+private val Sky = Color(0xFF5DA9F5)
+
+private val NEON = Look(Backdrop.RIBBONS, Color(0xFF121212), listOf(Cyan, Red, Green, Violet), Lime)
+private val CORAL = Look(Backdrop.RIBBONS, Color(0xFF141212), listOf(Red, Cyan, Color(0xFF3FBF8F), Color(0xFFF2A65A)), Coral)
+private val MOSS = Look(Backdrop.RIBBONS, Color(0xFF131A0E), listOf(Green, Lime, Cyan, Violet), Lime)
+private val RIPPLE = Look(Backdrop.RIPPLES, Color(0xFF1E1840), listOf(Grass, Sky, Violet), Lilac)
+private val VIOLET = Look(Backdrop.AURORA, Color(0xFF231446), listOf(Color(0xFF8E3CF0), Color(0xFFE04CB0), Color(0xFF5B48F0)), Lime)
+private val PACK = Look(Backdrop.AURORA, Color(0xFF1C1838), listOf(Color(0xFF6C4CF0), Color(0xFF4A3AC8), Color(0xFF2E2368)), Lilac)
+private val RAYS = Look(Backdrop.RAYS, Color(0xFF221B58), listOf(Sky, Grass, Violet), Lilac)
+
 /**
- * One page of a Rewind: what it shows, in the colour of [cover]. A page that [waits] (the quiz)
- * doesn't move on by itself until it's answered; [confetti] falls behind the last one.
+ * One page: its [look], the [song] that plays under it, and what it shows. A page that [waits]
+ * (a guess, the card pack) doesn't move on until it's answered; one that [shares] offers
+ * "Share this story". Pages of one [chapter] share the bar along the bottom.
  */
 private class Page(
     val key: String,
-    val cover: String?,
+    val chapter: Int,
+    val look: Look,
+    val song: Play?,
     val waits: Boolean = false,
-    val confetti: Boolean = false,
-    val content: @Composable (ink: Color) -> Unit,
+    val shares: Boolean = false,
+    val ms: Int = 6500,
+    val content: @Composable () -> Unit,
 )
 
 /** Whether the page is the one on screen, so its parts animate in (and again on coming back). */
 private val LocalActive = compositionLocalOf { false }
 
-/** Tells the pager the quiz has been answered. */
+/** Tells the pager that a page that waits has been answered. */
 private val LocalAnswered = compositionLocalOf<() -> Unit> { {} }
 
-/** How long a page stays before the next one comes, as in a story. */
-private const val PAGE_MS = 9000f
+/** The page's look, for the words and shapes on it. */
+private val LocalLook = compositionLocalOf { NEON }
 
-/** Floe Rewind: a month or a year of listening, a page at a time, each one shareable as a picture. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Stops the song under the pages, when something else is played from them. */
+private val LocalQuiet = compositionLocalOf<() -> Unit> { {} }
+
+/** Floe Rewind: a month or a year of listening, a page at a time. */
 @Composable
 fun RewindScreen(key: String) {
     val nav = LocalNav.current
     val plays = rememberPlays()
     val period = remember(key) { Period.parse(key) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF121212))) {
+        val worked = if (period != null && plays != null) rememberWorked(plays, period) {
+            val stats = Stats.of(plays, period)
+            stats to (if (stats.isEmpty) null else Rewinds.facts(plays, period, stats))
+        } else null
+        val stats = worked?.first
+        val facts = worked?.second
+        val ready = period != null && plays != null && stats != null && !stats.isEmpty && facts != null
         when {
             period == null -> Empty("No such Rewind", "")
-            plays == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            else -> {
-                // Worked out away from the screen's thread, so opening a Rewind never stutters.
-                val worked = rememberWorked(plays, period) {
-                    val stats = Stats.of(plays, period)
-                    stats to (if (stats.isEmpty) null else Rewinds.facts(plays, period, stats))
-                }
-                val stats = worked?.first
-                val facts = worked?.second
-                when {
-                    stats == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    stats.isEmpty || facts == null -> Empty("Nothing to look back on", "Nothing was played in ${period.label}.")
-                    else -> Pages(period, stats, facts, plays)
-                }
-            }
+            plays == null || stats == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Lime)
+            stats.isEmpty || facts == null -> Empty("Nothing to look back on", "Nothing was played in ${period.label}.")
+            else -> Pages(period, stats, facts, plays)
         }
-        IconButton(onClick = nav::back, modifier = Modifier.statusBarsPadding().padding(8.dp).align(Alignment.TopEnd)) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close Rewind", tint = Color.White)
-        }
+        if (!ready) RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close Rewind", Modifier.statusBarsPadding().padding(8.dp)) { nav.back() }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Play>) {
     val app = LocalFloe.current
+    val nav = LocalNav.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pages = remember(s, f) { pagesFor(period, s, f, plays) }
+    // Listening ages need the albums' years, which the server knows: asked once, for a few seconds at most.
+    val ages by produceState<Ages?>(null, period.key) { value = ages(app, plays, period) }
+    val found = ages
+    if (found == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Lime) }
+        return
+    }
+    val pages = remember(s, f, found) { pagesFor(period, s, f, plays, found) }
     val pager = rememberPagerState { pages.size }
-    var answered by remember { mutableStateOf(false) }
+    val answered = remember { mutableStateMapOf<String, Boolean>() }
+    val layers = remember { mutableMapOf<Int, GraphicsLayer>() }
     var held by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var sound by remember { mutableStateOf(true) }
 
-    // Each page fills its segment and then turns, like a story; holding a finger down pauses it.
+    fun go(step: Int) {
+        val to = (pager.currentPage + step).coerceIn(0, pages.lastIndex)
+        if (to != pager.currentPage) scope.launch { pager.animateScrollToPage(to) }
+    }
+    fun nextChapter() {
+        val here = pages[pager.currentPage].chapter
+        val to = pages.indexOfFirst { it.chapter > here }.takeIf { it >= 0 } ?: pages.lastIndex
+        scope.launch { pager.animateScrollToPage(to) }
+    }
+
+    // Each page fills its part of the bar and then turns; holding a finger down pauses it.
     LaunchedEffect(pager.currentPage) {
         progress = 0f
         var last = 0L
@@ -197,11 +263,51 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
             val step = if (last == 0L) 0L else now - last
             last = now
             val page = pages[pager.currentPage]
-            if (!held && !pager.isScrollInProgress && !(page.waits && !answered)) {
-                progress = (progress + step / PAGE_MS).coerceAtMost(1f)
+            val waiting = page.waits && answered[page.key] != true
+            if (!held && !pager.isScrollInProgress && !waiting) {
+                // Once a page that waited is answered, it goes on soon after.
+                val length = if (page.waits) 2600f else page.ms.toFloat()
+                progress = (progress + step / length).coerceAtMost(1f)
             }
         }
         if (pager.currentPage < pages.lastIndex) pager.animateScrollToPage(pager.currentPage + 1)
+    }
+
+    // The song under the page: from your server, a stretch from its middle, faded in and out.
+    val preview = remember { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    var playing by remember { mutableStateOf<Play?>(null) }
+    DisposableEffect(Unit) {
+        val was = app.player.state.value.playing
+        if (was) app.player.toggle()
+        onDispose {
+            preview.release()
+            if (was && !app.player.state.value.playing) app.player.toggle()
+        }
+    }
+    val wanted = pages.getOrNull(pager.currentPage)?.song?.takeIf { sound }
+    LaunchedEffect(wanted?.songId) {
+        suspend fun fade(to: Float) {
+            val from = preview.volume
+            for (k in 1..10) { preview.volume = from + (to - from) * k / 10f; delay(40) }
+        }
+        if (wanted == null) {
+            if (preview.isPlaying) fade(0f)
+            preview.pause()
+            playing = null
+            return@LaunchedEffect
+        }
+        if (playing?.songId == wanted.songId) return@LaunchedEffect
+        if (preview.isPlaying) fade(0f)
+        val server = app.settings.server.value ?: return@LaunchedEffect
+        val length = wanted.durationSec * 1000L
+        val start = if (length > 60_000) length * 3 / 10 else 0L
+        val url = server.streamUrl(wanted.songId, 128) + if (start > 0) "&timeOffset=${start / 1000}" else ""
+        preview.setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+        preview.volume = 0f
+        preview.prepare()
+        preview.play()
+        playing = wanted
+        fade(1f)
     }
 
     Box(
@@ -218,112 +324,1163 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
                 }
             },
     ) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it].key }) { i ->
+        VerticalPager(pager, Modifier.fillMaxSize(), key = { pages[it].key }) { i ->
             val page = pages[i]
             val layer = rememberGraphicsLayer()
-            val tint = coverTint(page.cover, Color(0xFF14262E), strength = 2.2f)
-            val ink = contentOn(tint)
+            SideEffect { layers[i] = layer }
             CompositionLocalProvider(
                 LocalActive provides (pager.settledPage == i),
-                LocalAnswered provides { answered = true },
+                LocalAnswered provides { answered[page.key] = true },
+                LocalLook provides page.look,
+                LocalQuiet provides { sound = false },
             ) {
-                Box(Modifier.fillMaxSize()) {
-                    // The part that's shared: background and page, without the buttons.
+                // What's shared: the background and the page, without the buttons over them.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
+                        .backdrop(page.look)
+                        .pointerInput(Unit) {
+                            detectTapGestures(onLongPress = {}) { at -> if (at.x < size.width * 0.3f) go(-1) else go(1) }
+                        },
+                ) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
-                            .blobs(tint),
-                    ) {
-                        if (page.confetti) Confetti(tint, Modifier.fillMaxSize())
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .statusBarsPadding()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 28.dp, vertical = 56.dp),
-                        ) {
-                            Text(
-                                "FLOE REWIND · ${period.label.uppercase()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                letterSpacing = 2.sp,
-                                color = ink.copy(alpha = 0.75f),
-                            )
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) { page.content(ink) }
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(start = 28.dp, end = 28.dp, top = 64.dp, bottom = 118.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { page.content() }
+                }
+            }
+        }
+
+        // Along the top: back, the song that's playing (or Floe's mark), and the sound.
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Close Rewind") { nav.back() }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val now = playing
+                if (sound && now != null) SongPill(now)
+                else Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+            }
+            RoundButton(
+                if (sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                if (sound) "Turn the sound off" else "Turn the sound on",
+            ) { sound = !sound }
+        }
+
+        // Along the bottom: the chapter's bar, the way on, and sharing.
+        val current = pages[pager.currentPage]
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
+            val inChapter = pages.indices.filter { pages[it].chapter == current.chapter }
+            if (inChapter.size > 1) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                inChapter.forEach { i ->
+                    val fill = when {
+                        i < pager.currentPage -> 1f
+                        i == pager.currentPage -> progress
+                        else -> 0f
+                    }
+                    Box(Modifier.weight(1f).height(2.5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
+                        Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(Color.White))
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(56.dp)) {
+                if (pager.currentPage < pages.lastIndex) Column(Modifier.align(Alignment.BottomStart), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Next", fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).clickable { nextChapter() },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.ArrowDownward, contentDescription = "Next chapter", tint = Color.White, modifier = Modifier.size(20.dp)) }
+                }
+                if (current.shares) WhitePill("Share this story", Modifier.align(Alignment.BottomCenter)) {
+                    val layer = layers[pager.currentPage] ?: return@WhitePill
+                    scope.launch {
+                        runCatching { share(context, layer.toImageBitmap().asAndroidBitmap(), "floe-rewind-${period.key}-${current.key}.png") }
+                            .onFailure { app.say("Couldn't make the picture.") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- The pages ----
+
+private fun Play.asSong() = Song(songId, title, artist, artistId, album, albumId, coverArt, durationSec, genre = genre)
+
+private fun yearOf(at: Long, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochMilli(at).atZone(zone).year
+
+private fun monthName(at: Long): String =
+    Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).month.getDisplayName(TextStyle.FULL, Locale.getDefault())
+
+/** A top artist's card: the front's numbers, and the back's. */
+private class Card(
+    val rank: Int,
+    val name: String,
+    val cover: String?,
+    val plays: Int,
+    val minutes: Int,
+    val share: Int,
+    val first: Long?,
+    val songs: Int,
+    val days: Int,
+    val topSong: Play?,
+)
+
+/** Your first year in the play log, and the ones after it, before this one. */
+private class Year(val year: Int, val artist: String, val cover: String?, val song: Play?, val minutesNow: Int)
+
+private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List<Play>, ages: Ages): List<Page> = buildList {
+    val year = period.kind == Period.Kind.YEAR
+    val span = if (year) "year" else "month"
+    val zone = ZoneId.systemDefault()
+    val inside = plays.filter { it.startedAt >= period.start && it.startedAt < period.end }
+    val lastOf = inside.associateBy { it.songId }
+    fun song(r: Ranked?): Play? = r?.let { lastOf[it.key] }
+    val tops = s.topSongs
+    fun theme(i: Int): Play? = song(tops.getOrNull(i) ?: tops.lastOrNull())
+    val genreCount = inside.mapNotNull { it.genre?.trim()?.lowercase()?.takeIf(String::isNotEmpty) }.distinct().size
+
+    // 0: minutes
+    add(Page("intro", 0, NEON, theme(4)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Head("You listened a lot this $span", Modifier.reveal(0))
+            Spacer(Modifier.height(10.dp))
+            Sub("We kept a tally.", Modifier.reveal(1))
+        }
+    })
+    add(Page("minutes", 0, NEON, theme(4), shares = true) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Nice", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.reveal(0))
+            Spacer(Modifier.height(8.dp))
+            Huge("%,d".format(countUp(s.minutes)), Cyan, Modifier.pop(1))
+            Head("minutes listened", Modifier.reveal(2))
+            Spacer(Modifier.height(18.dp))
+            val days = s.minutes / (60 * 24)
+            val more = f.previousMinutes?.let { before ->
+                val change = ((s.minutes - before) * 100f / before.coerceAtLeast(1)).roundToInt()
+                when {
+                    change > 0 -> " $change% more than last $span."
+                    change < 0 -> " ${-change}% less than last $span."
+                    else -> ""
+                }
+            }.orEmpty()
+            Sub(
+                (if (days >= 1) "That's ${plural(days, "whole day")} of music." else "${plural(s.plays, "play")} of ${plural(s.songCount, "song")}.") + more,
+                Modifier.reveal(3),
+            )
+        }
+    })
+
+    // 1: listening age
+    ages.age?.let { age ->
+        add(Page("age-intro", 1, RIPPLE, theme(5)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Head("New $span, new listening age?", Modifier.reveal(0))
+                Spacer(Modifier.height(10.dp))
+                Sub("Let's find out.", Modifier.reveal(1))
+            }
+        })
+        ages.previousAge?.let { before ->
+            add(Page("age-guess", 1, RIPPLE, theme(5), waits = true) { AgeGuess(before, age, span) })
+        }
+        add(Page("age", 1, RIPPLE, theme(5), shares = true) {
+            val before = ages.previousAge
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Head(
+                    when {
+                        before == null -> "Your listening age is"
+                        age - before <= -10 -> "You took decades off"
+                        age - before < -1 -> "You took a few years off"
+                        age - before <= 1 -> "Same as ever"
+                        age - before < 10 -> "You grew up a little"
+                        else -> "You aged like a fine record"
+                    },
+                    Modifier.reveal(0),
+                )
+                Huge("${countUp(age)}", Lilac, Modifier.pop(1))
+                Sub(
+                    if (before != null && ages.previousEra != null && ages.previousEra != ages.era) "Your listening moved from the ${ages.previousEra} to the ${ages.era}."
+                    else "Your listening leaned on music from the ${ages.era}.",
+                    Modifier.reveal(2),
+                )
+            }
+        })
+    }
+
+    // 2: genres
+    if (s.topGenres.isNotEmpty()) {
+        val genreSong = inside.filter { it.genre?.trim()?.lowercase() == s.topGenres.first().key }
+            .groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last()
+        if (genreCount >= 3) add(Page("genre-count", 2, CORAL, genreSong) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Head("You jumped between $genreCount genres", Modifier.reveal(0))
+                Spacer(Modifier.height(10.dp))
+                Sub(
+                    when {
+                        genreCount >= 20 -> "Your calves must be sore."
+                        genreCount >= 8 -> "Quite the range."
+                        else -> "A few favourite corners."
+                    },
+                    Modifier.reveal(1),
+                )
+            }
+        })
+        add(Page("genres", 2, CORAL, genreSong, shares = true, ms = 8000) { Genres(s.topGenres.take(5), inside, period) })
+    }
+
+    // 3: sound status
+    val (status, about) = statusOf(f, s, genreCount)
+    add(Page("status-intro", 3, VIOLET, theme(6)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Cube(Modifier.size(170.dp).pop(0))
+            Spacer(Modifier.height(28.dp))
+            Head("You and your music had chemistry", Modifier.reveal(1))
+            Spacer(Modifier.height(10.dp))
+            Sub("So, what's your sound status?", Modifier.reveal(2))
+        }
+    })
+    add(Page("status", 3, VIOLET, theme(6), shares = true) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Your sound status", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Lime, modifier = Modifier.reveal(0))
+            Head(status, Modifier.reveal(1), color = Color(0xFFF4F0FF), size = 36.sp)
+            Spacer(Modifier.height(20.dp))
+            Cube(Modifier.size(190.dp).pop(2))
+            Spacer(Modifier.height(20.dp))
+            Sub(about, Modifier.reveal(3))
+        }
+    })
+
+    // 4: top songs, counted down
+    if (tops.isNotEmpty()) {
+        add(Page("songs-intro", 4, CORAL, theme(3)) {
+            Box(contentAlignment = Alignment.Center) {
+                Mosaic(tops.take(16).map { it.coverArt }, Modifier.fillMaxWidth())
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Head("${s.songCount} songs kept you company", Modifier.reveal(0))
+                    Spacer(Modifier.height(10.dp))
+                    Sub("But one rose above them all. Cue the countdown.", Modifier.reveal(1))
+                }
+            }
+        })
+        for (k in (minOf(3, tops.size) - 1) downTo 1) {
+            val r = tops[k]
+            add(Page("song-$k", 4, CORAL, song(r)) { Countdown("#${k + 1}", r, songLine(r, inside, year, top = false)) })
+        }
+        add(Page("song-top", 4, CORAL, song(tops[0]), shares = true) { Countdown("Your top song", tops[0], songLine(tops[0], inside, year, top = true)) })
+        if (tops.size >= 3) add(Page("songs", 4, CORAL, song(tops[0]), shares = true) { TopSongs(tops.take(5)) })
+        add(Page("playlist", 4, CORAL, song(tops[0])) { PlaylistCard(period, s, plays) })
+    }
+
+    // 5: top album
+    s.topAlbums.firstOrNull()?.takeIf { it.plays >= 2 }?.let { a ->
+        val ofAlbum = inside.filter { (it.albumId ?: it.album) == a.key }
+        val albumSong = ofAlbum.groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last()
+        add(Page("album-intro", 5, NEON, albumSong) {
+            Head("Speaking of albums, here's the one you played most", Modifier.reveal(0))
+        })
+        add(Page("album", 5, MOSS, albumSong, shares = true) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Cover(a.coverArt, null, Modifier.fillMaxWidth(0.78f).widthIn(max = 300.dp).aspectRatio(1f).pop(0), shape = RoundedCornerShape(4.dp))
+                Spacer(Modifier.height(22.dp))
+                Text("Your top album", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Lime, modifier = Modifier.reveal(1))
+                Head(a.title, Modifier.reveal(2), size = 34.sp)
+                Text(a.subtitle, fontSize = 15.sp, color = Lime.copy(alpha = 0.85f), modifier = Modifier.reveal(2))
+                Spacer(Modifier.height(12.dp))
+                Sub("${plural(a.plays, "total play")}. You spent ${hours(a.minutes)} with it.", Modifier.reveal(3))
+            }
+        })
+    }
+
+    // 6: top artists, as a pack of cards
+    val cards = s.topArtists.take(5).mapIndexed { i, r ->
+        val ps = inside.filter { it.artist.lowercase() == r.key }
+        Card(
+            rank = i + 1, name = r.title, cover = r.coverArt, plays = r.plays, minutes = r.minutes,
+            share = if (s.minutes > 0) (r.minutes * 100f / s.minutes).roundToInt() else 0,
+            first = ps.minOfOrNull { it.startedAt },
+            songs = ps.map { it.songId }.distinct().size,
+            days = ps.map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }.distinct().size,
+            topSong = ps.groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last(),
+        )
+    }
+    if (cards.isNotEmpty()) {
+        add(Page("artists-intro", 6, PACK, theme(2)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Head("You listened to ${s.artistCount} artists", Modifier.reveal(0))
+                Spacer(Modifier.height(10.dp))
+                Sub(if (cards.size >= 5) "Your top five are sealed inside." else "Your favourites are sealed inside.", Modifier.reveal(1))
+            }
+        })
+        add(Page("pack", 6, PACK, theme(2), waits = true) { Pack(cards.size, period.label) })
+        cards.drop(1).reversed().forEach { c ->
+            add(Page("artist-${c.rank}", 6, PACK, c.topSong, ms = 7500) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("#${c.rank}", fontSize = 26.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Lilac, modifier = Modifier.reveal(0))
+                    Spacer(Modifier.height(14.dp))
+                    ArtistCard(c, period.label, Modifier.fillMaxWidth(0.8f).widthIn(max = 320.dp).pop(1))
+                    Spacer(Modifier.height(18.dp))
+                    Sub("Tap the card to flip it", Modifier.reveal(2), size = 13.sp)
+                }
+            })
+        }
+        val top = cards[0]
+        add(Page("artist-top", 6, PACK, top.topSong, shares = true, ms = 8000) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Head("Your top artist", Modifier.reveal(0), color = Lilac)
+                Spacer(Modifier.height(6.dp))
+                Sub("You spent ${hours(top.minutes)} with them, ${top.share}% of all your listening.", Modifier.reveal(1), size = 14.sp)
+                Spacer(Modifier.height(16.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    ArtistCard(top, period.label, Modifier.fillMaxWidth(0.78f).widthIn(max = 310.dp).pop(2))
+                    Sparkles(Modifier.matchParentSize())
+                }
+            }
+        })
+        if (cards.size >= 3) add(Page("artists", 6, PACK, top.topSong, shares = true) { GroupCard(cards) })
+    }
+
+    // 7: a time machine, to your first year (Rewinds of a year only)
+    if (year) {
+        val thisYear = yearOf(period.start, zone)
+        val earlier = plays.filter { it.counted && it.startedAt < period.start }.groupBy { yearOf(it.startedAt, zone) }
+        val years = earlier.keys.filter { it < thisYear }.sorted().mapNotNull { y ->
+            val ps = earlier[y].orEmpty()
+            val (artist, mine) = ps.groupBy { it.artist.lowercase() }.maxByOrNull { it.value.size } ?: return@mapNotNull null
+            val now = inside.filter { it.artist.lowercase() == artist }
+            Year(
+                year = y,
+                artist = mine.last().artist,
+                cover = mine.groupBy { it.coverArt }.maxByOrNull { it.value.size }?.key,
+                song = mine.groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last(),
+                minutesNow = (now.sumOf { it.listenedMs } / 60_000).toInt(),
+            )
+        }
+        if (years.isNotEmpty()) {
+            add(Page("time-intro", 7, RAYS, years.first().song) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Head("Oh, and one more thing", Modifier.reveal(0))
+                    Spacer(Modifier.height(10.dp))
+                    Sub("We built you a time machine. See you in ${years.first().year}.", Modifier.reveal(1))
+                }
+            })
+            add(Page("first-year", 7, RAYS, years.first().song, shares = true, ms = 9000) { FirstYear(years) })
+        }
+    }
+
+    // 8: the end
+    add(Page("outro", 8, RIPPLE, theme(0)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Head("Whew, what a $span", Modifier.reveal(0))
+            Spacer(Modifier.height(10.dp))
+            Sub("Now go bask in your glory.", Modifier.reveal(1))
+        }
+    })
+    add(Page("summary", 8, NEON, theme(0), shares = true, ms = 15000) { Summary(period, s, plays) })
+}
+
+/** A name for how you listened, and a line about it. */
+private fun statusOf(f: RewindFacts, s: StatsResult, genres: Int): Pair<String, String> {
+    val skips = (f.skipRate * 100).roundToInt()
+    val (name, line) = when {
+        skips >= 35 -> "It's Complicated" to "You skipped $skips% of what came on, and kept coming back for more."
+        f.variety >= 0.6f -> "Always Curious" to "Rarely the same song twice: ${plural(s.songCount, "different song")}, and on to the next."
+        f.variety <= 0.3f -> "Ride or Die" to "When you love a song, you stay with it. Again. And again."
+        else -> "Easy Rotation" to "Half old favourites, half something new, and happy that way."
+    }
+    val moods = if (genres >= 3) " You moved between $genres genres," else " Mostly"
+    val h = s.peakHour % 12
+    val clock = "${if (h == 0) 12 else h} ${if (s.peakHour < 12) "am" else "pm"}"
+    return name to "$line$moods most of it around $clock."
+}
+
+/** When a song was played most: the month (or, in a month's Rewind, the day). */
+private fun songLine(r: Ranked, inside: List<Play>, year: Boolean, top: Boolean): String {
+    val ps = inside.filter { it.songId == r.key && it.counted }.ifEmpty { inside.filter { it.songId == r.key } }
+    val first = ps.minOfOrNull { it.startedAt } ?: return ""
+    val zone = ZoneId.systemDefault()
+    return if (top) {
+        if (year) "You first played this in ${monthName(first)} and went on to listen ${plural(r.plays, "time")}."
+        else "You first played this on ${dayLabel(Instant.ofEpochMilli(first).atZone(zone).toLocalDate())} and went on to listen ${plural(r.plays, "time")}."
+    } else if (year) {
+        val month = ps.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).month }.maxByOrNull { it.value.size }?.value?.first()?.startedAt ?: first
+        "You played this most in ${monthName(month)}. Right time, right song."
+    } else {
+        val day = ps.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).dayOfWeek }.maxByOrNull { it.value.size }?.key
+        if (day != null) "You played this most on ${day.getDisplayName(TextStyle.FULL, Locale.getDefault())}s." else ""
+    }
+}
+
+// ---- Listening age ----
+
+/** How old your listening is: the age you'd be if the music you played most came out in your late teens. */
+private class Ages(val age: Int?, val era: String?, val previousAge: Int?, val previousEra: String?)
+
+private fun previousOf(period: Period): Period? {
+    val date = Instant.ofEpochMilli(period.start).atZone(ZoneId.systemDefault()).toLocalDate()
+    return when (period.kind) {
+        Period.Kind.YEAR -> Period.year(date.year - 1)
+        Period.Kind.MONTH -> Period.month(YearMonth.from(date).minusMonths(1))
+        else -> null
+    }
+}
+
+private fun eraOf(year: Int): String {
+    val decade = year / 10 * 10
+    val part = when (year % 10) { in 0..3 -> "early"; in 4..6 -> "mid"; else -> "late" }
+    return "$part ${if (decade < 2000) "${decade % 100}s" else "${decade}s"}"
+}
+
+private suspend fun ages(app: FloeApp, plays: List<Play>, period: Period): Ages {
+    val none = Ages(null, null, null, null)
+    val api = app.api ?: return none
+    val previous = previousOf(period)
+    fun inside(p: Period) = plays.filter { it.startedAt >= p.start && it.startedAt < p.end }
+    // The albums you spent most time with, by how long.
+    fun weights(ps: List<Play>) = ps.filter { it.albumId != null }.groupBy { it.albumId!! }
+        .mapValues { (_, v) -> v.sumOf { it.listenedMs } }.entries.sortedByDescending { it.value }.take(30)
+    val now = weights(inside(period))
+    val before = previous?.let { p -> inside(p).takeIf { ps -> ps.sumOf { it.listenedMs } >= 30 * 60_000L }?.let(::weights) }.orEmpty()
+    val years = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    withTimeoutOrNull(6000) {
+        coroutineScope {
+            (now + before).map { it.key }.distinct().chunked(6).forEach { chunk ->
+                chunk.map { id ->
+                    async {
+                        val y = runCatching { api.album(id).album.year }.getOrNull()
+                        if (y != null && y in 1900..2100) years[id] = y
+                        Unit
+                    }
+                }.awaitAll()
+            }
+        }
+    }
+    fun centre(w: List<Map.Entry<String, Long>>): Int? {
+        val known = w.mapNotNull { e -> years[e.key]?.let { it to e.value } }.sortedBy { it.first }
+        val total = known.sumOf { it.second }
+        if (known.size < 3 || total <= 0) return null
+        var run = 0L
+        return known.first { (_, ms) -> run += ms; run * 2 >= total }.first
+    }
+    fun age(at: Period, centre: Int) = (yearOf(at.start) - centre + 17).coerceIn(5, 99)
+    val c = centre(now) ?: return none
+    val p = if (previous != null) centre(before) else null
+    return Ages(age(period, c), eraOf(c), p?.let { age(previous!!, it) }, p?.let(::eraOf))
+}
+
+/** "Your listening age last year was…": younger, the same, or older? The page waits for a guess. */
+@Composable
+private fun AgeGuess(before: Int, age: Int, span: String) {
+    val answered = LocalAnswered.current
+    var picked by remember { mutableStateOf<Int?>(null) }
+    val truth = when { age - before < -1 -> 0; age - before > 1 -> 2; else -> 1 }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Head("Your listening age last $span was", Modifier.reveal(0), color = Lilac, size = 24.sp)
+        Huge("$before", Lilac, Modifier.pop(1))
+        Spacer(Modifier.height(8.dp))
+        val shown = picked
+        if (shown == null) {
+            Sub("But what about this $span?", Modifier.reveal(2), size = 14.sp)
+            Spacer(Modifier.height(14.dp))
+            listOf("Younger", "The same", "Older").forEachIndexed { i, label ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp)
+                        .reveal(3 + i)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                        .clickable { picked = i; answered() }
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Lilac) }
+            }
+        } else {
+            Spacer(Modifier.height(20.dp))
+            Head(if (shown == truth) "You got it" else "Not quite", Modifier.pop(0), color = Lilac)
+        }
+    }
+}
+
+// ---- Genres, songs and the playlist ----
+
+@Composable
+private fun Genres(genres: List<Ranked>, inside: List<Play>, period: Period) {
+    val app = LocalFloe.current
+    val quiet = LocalQuiet.current
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth()) {
+        Head("Your top genres", Modifier.reveal(0), size = 26.sp)
+        Spacer(Modifier.height(16.dp))
+        genres.forEachIndexed { i, g ->
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .reveal(1 + i)
+                    .clickable {
+                        val songs = inside.filter { it.genre?.trim()?.lowercase() == g.key }.distinctBy { it.songId }.map { it.asSong() }
+                        quiet()
+                        app.player.play(songs, shuffle = true, source = PlaySource("Floe Rewind", "${g.title} · ${period.label}"))
+                    }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${i + 1}", fontSize = 18.sp, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.width(30.dp))
+                Text(
+                    g.title.replaceFirstChar { it.titlecase() }, fontSize = if (i == 0) 28.sp else 24.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
+                    color = look.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Rounded.PlayArrow, contentDescription = "Play ${g.title}", tint = Color.White)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
+    }
+}
+
+@Composable
+private fun Countdown(label: String, r: Ranked, line: String) {
+    val look = LocalLook.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Cover(r.coverArt, null, Modifier.fillMaxWidth(0.74f).widthIn(max = 290.dp).aspectRatio(1f).pop(0), shape = RoundedCornerShape(4.dp))
+        Spacer(Modifier.height(20.dp))
+        Text(label, fontSize = 18.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = look.accent, modifier = Modifier.reveal(1))
+        Head(r.title, Modifier.reveal(2), size = 32.sp)
+        Text(r.subtitle, fontSize = 15.sp, color = look.accent.copy(alpha = 0.85f), modifier = Modifier.reveal(2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (line.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Sub(line, Modifier.reveal(3), size = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun TopSongs(songs: List<Ranked>) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth()) {
+        Head("Your top songs", Modifier.reveal(0).fillMaxWidth(), size = 26.sp)
+        Spacer(Modifier.height(18.dp))
+        songs.forEachIndexed { i, r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).reveal(1 + i), verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}", fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.width(24.dp))
+                Cover(r.coverArt, 60.dp, shape = RoundedCornerShape(2.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, fontSize = 18.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = look.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(r.subtitle, fontSize = 13.sp, color = look.accent.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** Your top songs as a playlist, to save or play. */
+@Composable
+private fun PlaylistCard(period: Period, s: StatsResult, plays: List<Play>) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val quiet = LocalQuiet.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    val songs = remember(s, plays) { songsOf(s.topSongs.take(if (period.kind == Period.Kind.YEAR) 50 else 25), plays) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth(0.72f).widthIn(max = 280.dp).aspectRatio(0.86f).pop(0).clip(RoundedCornerShape(6.dp)).backdrop(NEON),
+        ) {
+            Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Coral, modifier = Modifier.align(Alignment.Start).size(36.dp))
+                Spacer(Modifier.weight(0.4f))
+                Text("Your Top Songs", fontSize = 30.sp, lineHeight = 30.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, textAlign = TextAlign.Center)
+                Spacer(Modifier.weight(0.2f))
+                Text(period.label, fontSize = if (period.label.length > 6) 34.sp else 64.sp, lineHeight = 64.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center, maxLines = 2)
+                Spacer(Modifier.weight(0.4f))
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Head("Tada, all your favourite songs in one playlist", Modifier.reveal(1), size = 24.sp)
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(2)) {
+            WhitePill(if (saving) "Saving…" else "Save to your library") {
+                val api = app.api ?: return@WhitePill
+                if (saving) return@WhitePill
+                saving = true
+                scope.launch {
+                    runCatching { api.createPlaylist("Floe Rewind · ${period.label}", songs.map { it.id }) }
+                        .onSuccess { id -> app.say("Saved as a playlist"); id?.let(nav::playlist) }
+                        .onFailure { app.say(it.message ?: "Couldn't save it.") }
+                    saving = false
+                }
+            }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Color.White).clickable {
+                    quiet()
+                    app.player.play(songs, source = PlaySource("Floe Rewind", period.label))
+                },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Play your top songs", tint = Color.Black) }
+        }
+    }
+}
+
+// ---- Artist cards ----
+
+/** The sealed pack of artist cards: tap it to tear it open. */
+@Composable
+private fun Pack(count: Int, label: String) {
+    val answered = LocalAnswered.current
+    var torn by remember { mutableStateOf(false) }
+    val tear by animateFloatAsState(if (torn) 1f else 0f, tween(700, easing = FastOutSlowInEasing), label = "tear")
+    val shine = rememberInfiniteTransition(label = "shine").animateFloat(-1f, 2f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sweep")
+    val foil = listOf(Color(0xFFBDF3F2), Color(0xFFF3C6E8), Color(0xFFD6C8FA), Color(0xFFBDE9F6), Color(0xFFF5D3EC))
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth(0.76f)
+                .widthIn(max = 300.dp)
+                .aspectRatio(0.74f)
+                .pop(0)
+                .graphicsLayer { alpha = 1f - (tear - 0.6f).coerceAtLeast(0f) * 2.5f; scaleX = 1f - tear * 0.1f; scaleY = 1f - tear * 0.1f }
+                .clickable(interactionSource = null, indication = null) { if (!torn) { torn = true; answered() } },
+        ) {
+            val strip = maxHeight * 0.12f
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = strip)
+                    .clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp))
+                    .background(Brush.linearGradient(foil))
+                    .drawWithContent {
+                        drawContent()
+                        val x = size.width * shine.value
+                        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), start = Offset(x - 120f, 0f), end = Offset(x + 120f, size.height)))
+                    },
+            ) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(14.dp)) {
+                        Text("Your\nTop $count\nArtists", fontSize = 46.sp, lineHeight = 44.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.Black)
+                        Spacer(Modifier.weight(1f))
+                        Row {
+                            Text("TRADING CARD PACK", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f))
+                            Text("#1–$count", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                         }
                     }
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                runCatching {
-                                    val bitmap = layer.toImageBitmap().asAndroidBitmap()
-                                    share(context, bitmap, "floe-rewind-${period.key}-${page.key}.png")
-                                }.onFailure { app.say("Couldn't make the picture.") }
-                            }
-                        },
-                        modifier = Modifier.navigationBarsPadding().padding(12.dp).align(Alignment.BottomEnd),
-                    ) { Icon(Icons.Rounded.Share, contentDescription = "Share this page", tint = ink) }
+                    SideStrip("FLOE REWIND $label", Color.Black, Color.Transparent, Modifier.width(30.dp).fillMaxHeight())
                 }
             }
+            // The strip along the top, crimped, that tears away.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(strip + 6.dp)
+                    .graphicsLayer {
+                        translationY = -tear * 260.dp.toPx()
+                        translationX = tear * 60.dp.toPx()
+                        rotationZ = -14f * tear
+                        alpha = 1f - tear
+                    }
+                    .drawBehind {
+                        val teeth = 18
+                        val path = Path().apply {
+                            moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height - 6.dp.toPx())
+                            for (k in teeth downTo 0) lineTo(size.width * k / teeth, if (k % 2 == 0) size.height else size.height - 6.dp.toPx())
+                            close()
+                        }
+                        drawPath(path, Brush.linearGradient(foil.reversed()))
+                        for (k in 0..teeth) drawLine(Color.Black.copy(alpha = 0.12f), Offset(size.width * k / teeth, 0f), Offset(size.width * k / teeth, size.height * 0.7f), 1.dp.toPx())
+                    },
+            )
         }
-        // Where you are, as segments across the top; the current one fills as the page plays.
-        Row(
-            Modifier.statusBarsPadding().padding(start = 16.dp, end = 64.dp, top = 22.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            pages.indices.forEach { i ->
-                val fill = when {
-                    i < pager.currentPage -> 1f
-                    i == pager.currentPage -> progress
-                    else -> 0f
-                }
-                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-                    Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(Color.White.copy(alpha = 0.95f)))
-                }
-            }
-        }
+        Spacer(Modifier.height(20.dp))
+        Sub(if (torn) "*crinkle crinkle*" else "Tap to tear it open", Modifier.reveal(1), size = 14.sp)
     }
 }
 
-private fun darker(c: Color) = Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.45f, 1f)
-
-/** [c] turned [degrees] round the colour wheel, a little brighter. */
-private fun shifted(c: Color, degrees: Float): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[0] = (hsv[0] + degrees + 360f) % 360f
-    hsv[1] = (hsv[1] * 1.2f).coerceIn(0.25f, 0.9f)
-    hsv[2] = (hsv[2] * 1.25f).coerceIn(0.3f, 0.95f)
-    return Color(android.graphics.Color.HSVToColor(hsv))
-}
-
-/** The page's background: its colour, with soft blobs of nearby colours drifting about. */
+/** A strip down the side of a card, with [text] running along it. */
 @Composable
-private fun Modifier.blobs(tint: Color): Modifier {
-    val t = rememberInfiniteTransition(label = "blobs")
-    val a = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(20000, easing = LinearEasing)), label = "drift")
-    val deep = darker(tint)
-    val one = shifted(tint, 35f)
-    val two = shifted(tint, -40f)
-    return drawBehind {
-        drawRect(Brush.verticalGradient(listOf(tint, deep)))
-        val w = size.width
-        val h = size.height
-        val angle = a.value
-        fun blob(x: Float, y: Float, r: Float, c: Color, alpha: Float) {
-            val centre = Offset(x, y)
-            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), Color.Transparent), center = centre, radius = r), radius = r, center = centre)
-        }
-        blob(w * (0.15f + 0.2f * cos(angle)), h * (0.2f + 0.08f * sin(angle * 2)), w * 0.8f, one, 0.55f)
-        blob(w * (0.9f + 0.12f * sin(angle)), h * (0.75f + 0.1f * cos(angle)), w * 0.9f, two, 0.5f)
-        blob(w * (0.5f + 0.3f * sin(angle + 1.5f)), h * (0.5f + 0.15f * cos(angle * 3)), w * 0.5f, Color.White, 0.08f)
-        // Two thin rings turning slowly, for a bit of shape.
-        rotate(angle * 57.3f / 2f, Offset(w * 0.85f, h * 0.12f)) {
-            drawCircle(Color.White.copy(alpha = 0.07f), radius = w * 0.35f, center = Offset(w * 0.85f, h * 0.12f), style = Stroke(1.5.dp.toPx()))
-        }
-        drawCircle(Color.White.copy(alpha = 0.05f), radius = w * (0.55f + 0.03f * sin(angle * 2)), center = Offset(w * 0.05f, h * 0.95f), style = Stroke(1.dp.toPx()))
+private fun SideStrip(text: String, ink: Color, fill: Color, modifier: Modifier, brush: Brush? = null) {
+    Box(modifier.then(if (brush != null) Modifier.background(brush) else Modifier.background(fill)), contentAlignment = Alignment.Center) {
+        Text(
+            text, fontSize = 12.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink, maxLines = 1, softWrap = false,
+            modifier = Modifier.wrapContentSize(unbounded = true).rotate(90f),
+        )
     }
 }
+
+private val CardStrip = Brush.verticalGradient(listOf(Color(0xFFF2C14E), Color(0xFFF08A5D), Color(0xFFB06CF3), Color(0xFF8E6CF3)))
+
+/** An artist's card: a picture, a name and two numbers on the front, more on the back. Tap to flip. */
+@Composable
+private fun ArtistCard(c: Card, label: String, modifier: Modifier) {
+    var flipped by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (flipped) 180f else 0f, tween(600, easing = FastOutSlowInEasing), label = "flip")
+    Box(
+        modifier
+            .aspectRatio(0.68f)
+            .graphicsLayer { rotationY = turn; cameraDistance = 14f * density }
+            .clickable(interactionSource = null, indication = null) { flipped = !flipped },
+    ) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { if (turn > 90f) rotationY = 180f }
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF141414)),
+        ) {
+            if (turn <= 90f) CardFront(c, Modifier.weight(1f)) else CardBack(c, Modifier.weight(1f))
+            SideStrip("FLOE REWIND $label", Color.Black, Color.Transparent, Modifier.width(30.dp).fillMaxHeight(), brush = CardStrip)
+        }
+    }
+}
+
+@Composable
+private fun CardFront(c: Card, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().padding(16.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Cover(c.cover, null, Modifier.fillMaxWidth(0.8f).aspectRatio(1f).border(3.dp, Color.White.copy(alpha = 0.9f), CircleShape), shape = CircleShape)
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            c.name, fontSize = if (c.name.length > 14) 28.sp else 38.sp, lineHeight = if (c.name.length > 14) 28.sp else 36.sp,
+            fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.3f)))
+        Spacer(Modifier.height(8.dp))
+        Row {
+            CardStat("OF YOUR LISTENING", "${c.share}%", Modifier.weight(1f))
+            CardStat("PLAYS", "%,d".format(c.plays), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun CardBack(c: Card, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(c.name, fontSize = 22.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.3f)))
+        Row {
+            CardStat("FIRST LISTEN", c.first?.let { at -> Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().let { "${it.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${it.dayOfMonth}" } } ?: "—", Modifier.weight(1f))
+            CardStat("SONGS PLAYED", "${c.songs}", Modifier.weight(1f))
+        }
+        Row {
+            CardStat("DAYS LISTENED", "${c.days}", Modifier.weight(1f))
+            CardStat("MINUTES", "%,d".format(c.minutes), Modifier.weight(1f))
+        }
+        Spacer(Modifier.weight(1f))
+        c.topSong?.let { song ->
+            Text("TOP SONG", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.6f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(song.coverArt, 44.dp, shape = RoundedCornerShape(2.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(song.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardStat(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+        Text(value, fontSize = 20.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+    }
+}
+
+/** All the top artists on one card: their pictures gathered, and the list. */
+@Composable
+private fun GroupCard(cards: List<Card>) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Head("Your top artists", Modifier.reveal(0), color = Lilac, size = 28.sp)
+        Spacer(Modifier.height(18.dp))
+        Column(
+            Modifier
+                .fillMaxWidth(0.82f)
+                .widthIn(max = 320.dp)
+                .pop(1)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF4A35C8), Color(0xFF2A1F6E))))
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                cards.take(2).forEach { Cover(it.cover, 96.dp, Modifier.border(2.dp, Color.White, CircleShape), shape = CircleShape) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                cards.drop(2).forEach { Cover(it.cover, 60.dp, Modifier.border(2.dp, Color.White, CircleShape), shape = CircleShape) }
+            }
+            Spacer(Modifier.height(16.dp))
+            cards.forEach { c ->
+                Text("${c.rank}  ${c.name}", fontSize = 18.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+// ---- The time machine ----
+
+@Composable
+private fun FirstYear(years: List<Year>) {
+    var shown by remember { mutableStateOf(0) }
+    val y = years[shown.coerceIn(0, years.lastIndex)]
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (shown == 0) "Your first year" else "Back in", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Lilac, modifier = Modifier.reveal(0))
+        Huge("${y.year}", Lilac, Modifier.reveal(0), size = 72.sp)
+        Spacer(Modifier.height(10.dp))
+        Cover(y.cover, 180.dp, Modifier.pop(1).border(3.dp, Color.White.copy(alpha = 0.6f), CircleShape), shape = CircleShape)
+        Spacer(Modifier.height(20.dp))
+        Sub(
+            when {
+                y.minutesNow == 0 -> "${y.artist} was your most played. You two haven't crossed paths since."
+                y.minutesNow < 15 -> "You and ${y.artist} lost touch after this year. You still got ${plural(y.minutesNow, "minute")} in."
+                else -> "${y.artist} was your most played, and still is around: ${hours(y.minutesNow)} this year."
+            },
+            Modifier.reveal(2),
+        )
+        if (years.size > 1) {
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.reveal(3)) {
+                years.take(4).forEachIndexed { i, each ->
+                    Text(
+                        "${each.year}", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = if (i == shown) Color(0xFF221B58) else Color.White,
+                        modifier = Modifier.clip(CircleShape).background(if (i == shown) Lilac else Color.Transparent).clickable { shown = i }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---- The summary card ----
+
+@Composable
+private fun Summary(period: Period, s: StatsResult, plays: List<Play>) {
+    val app = LocalFloe.current
+    val quiet = LocalQuiet.current
+    val songs = remember(s, plays) { songsOf(s.topSongs.take(if (period.kind == Period.Kind.YEAR) 50 else 25), plays) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Your ${period.label} in Music", fontSize = 20.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, modifier = Modifier.reveal(0))
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 340.dp)
+                .pop(1)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF1A1A1A))
+                .padding(14.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.25f).clip(RoundedCornerShape(4.dp)).backdrop(NEON), contentAlignment = Alignment.Center) {
+                Cover(s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, null, Modifier.fillMaxHeight(0.72f).aspectRatio(1f), shape = RoundedCornerShape(2.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row {
+                SummaryList("Top Artists", s.topArtists.take(5).map { it.title }, Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                SummaryList("Top Songs", s.topSongs.take(5).map { it.title }, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row {
+                SummaryValue("Minutes Listened", "%,d".format(s.minutes), Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                SummaryValue("Top Genre", s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Coral, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.weight(1f))
+                Text("FLOE REWIND", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Coral)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.reveal(2).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape).clickable {
+                quiet()
+                app.player.play(songs, source = PlaySource("Floe Rewind", period.label))
+            }.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Play your top songs", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun SummaryList(title: String, items: List<String>, modifier: Modifier) {
+    Column(modifier) {
+        Text(title, fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+        items.forEachIndexed { i, t ->
+            Text("${i + 1} $t", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Coral, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SummaryValue(title: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(title, fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+        Text(value, fontSize = 20.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
+    }
+}
+
+// ---- Words and buttons ----
+
+@Composable
+private fun Head(text: String, modifier: Modifier = Modifier, color: Color? = null, size: TextUnit = 30.sp) = Text(
+    text,
+    fontSize = size,
+    lineHeight = size * 1.08f,
+    fontFamily = TitleFont,
+    fontWeight = FontWeight.ExtraBold,
+    letterSpacing = (-0.3).sp,
+    color = color ?: LocalLook.current.accent,
+    textAlign = TextAlign.Center,
+    maxLines = 3,
+    overflow = TextOverflow.Ellipsis,
+    modifier = modifier,
+)
+
+@Composable
+private fun Sub(text: String, modifier: Modifier = Modifier, size: TextUnit = 15.sp) = Text(
+    text, fontSize = size, lineHeight = size * 1.3f, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = modifier,
+)
+
+/** A big number. */
+@Composable
+private fun Huge(text: String, color: Color, modifier: Modifier = Modifier, size: TextUnit? = null) = Text(
+    text,
+    fontSize = size ?: when { text.length <= 3 -> 120.sp; text.length <= 4 -> 104.sp; text.length <= 6 -> 80.sp; else -> 62.sp },
+    lineHeight = (size ?: 120.sp) * 1.0f,
+    fontFamily = TitleFont,
+    fontWeight = FontWeight.ExtraBold,
+    letterSpacing = (-2).sp,
+    color = color,
+    maxLines = 1,
+    modifier = modifier,
+)
+
+@Composable
+private fun WhitePill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Text(
+    text,
+    fontSize = 14.sp,
+    fontWeight = FontWeight.Bold,
+    color = Color.Black,
+    modifier = modifier.clip(CircleShape).background(Color.White).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+)
+
+@Composable
+private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp)) }
+}
+
+/** The song playing under the pages, with bars bouncing beside it. */
+@Composable
+private fun SongPill(play: Play) {
+    val t = rememberInfiniteTransition(label = "bars")
+    val bars = (0..2).map { k ->
+        t.animateFloat(0.3f, 1f, infiniteRepeatable(tween(380 + k * 130, easing = LinearEasing), RepeatMode.Reverse), label = "bar$k")
+    }
+    Row(
+        Modifier.widthIn(max = 230.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(12.dp)) {
+            bars.forEachIndexed { k, b ->
+                val w = size.width / 5
+                val h = size.height * b.value
+                drawRect(Color.White, topLeft = Offset(k * 2 * w, size.height - h), size = androidx.compose.ui.geometry.Size(w, h))
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("${play.title} • ${play.artist}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ---- Shapes ----
+
+/** A cube turning slowly, its faces in the page's colours. */
+@Composable
+private fun Cube(modifier: Modifier) {
+    val look = LocalLook.current
+    val t = rememberInfiniteTransition(label = "cube")
+    val a = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "turn")
+    Canvas(modifier) {
+        val yaw = a.value
+        val pitch = 0.45f + 0.15f * sin(a.value * 2)
+        val corners = listOf(
+            floatArrayOf(-1f, -1f, -1f), floatArrayOf(1f, -1f, -1f), floatArrayOf(1f, 1f, -1f), floatArrayOf(-1f, 1f, -1f),
+            floatArrayOf(-1f, -1f, 1f), floatArrayOf(1f, -1f, 1f), floatArrayOf(1f, 1f, 1f), floatArrayOf(-1f, 1f, 1f),
+        ).map { (x, y, z) ->
+            val x1 = x * cos(yaw) + z * sin(yaw)
+            val z1 = -x * sin(yaw) + z * cos(yaw)
+            val y2 = y * cos(pitch) - z1 * sin(pitch)
+            val z2 = y * sin(pitch) + z1 * cos(pitch)
+            floatArrayOf(x1, y2, z2)
+        }
+        val faces = listOf(intArrayOf(0, 1, 2, 3), intArrayOf(4, 5, 6, 7), intArrayOf(0, 1, 5, 4), intArrayOf(2, 3, 7, 6), intArrayOf(1, 2, 6, 5), intArrayOf(0, 3, 7, 4))
+        val r = size.minDimension * 0.27f
+        fun at(p: FloatArray) = Offset(center.x + p[0] * r, center.y + p[1] * r)
+        val colors = listOf(look.colors[0], look.colors[1], look.colors[2], Lime, Cyan, Red)
+        faces.mapIndexed { i, face -> i to face }
+            .sortedBy { (_, face) -> face.sumOf { corners[it][2].toDouble() } }
+            .takeLast(3)
+            .forEach { (i, face) ->
+                val pts = face.map { at(corners[it]) }
+                val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close() }
+                drawPath(path, Brush.linearGradient(listOf(colors[i % colors.size], colors[(i + 2) % colors.size]), start = pts[0], end = pts[2]))
+                drawPath(path, Color.White.copy(alpha = 0.35f), style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+                // A softer square inside each face, like a raised panel.
+                val mid = Offset(pts.map { it.x }.average().toFloat(), pts.map { it.y }.average().toFloat())
+                val inner = Path().apply {
+                    pts.forEachIndexed { k, p -> val q = mid + (p - mid) * 0.55f; if (k == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) }
+                    close()
+                }
+                drawPath(inner, Color.White.copy(alpha = 0.18f))
+            }
+    }
+}
+
+/** Covers in a grid, dim, behind the words. */
+@Composable
+private fun Mosaic(covers: List<String?>, modifier: Modifier) {
+    if (covers.isEmpty()) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        for (row in 0 until 5) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (col in 0 until 4) {
+                    val i = row * 4 + col
+                    val dim = 0.12f + Random(i * 17 + 3).nextFloat() * 0.3f
+                    Cover(covers[i % covers.size], 52.dp, Modifier.graphicsLayer { alpha = dim }.reveal(i % 6), shape = RoundedCornerShape(2.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Four-pointed stars twinkling round the top artist's card. */
+@Composable
+private fun Sparkles(modifier: Modifier) {
+    val t = rememberInfiniteTransition(label = "sparkles")
+    val p = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "twinkle")
+    val spots = remember { List(9) { i -> Random(i * 41 + 9).let { r -> floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat()) } } }
+    Canvas(modifier) {
+        spots.forEach { (x, y, z) ->
+            val s = (6f + z * 14f).dp.toPx() * (0.5f + 0.5f * ((sin(p.value + z * 6.28f) + 1f) / 2f))
+            val c = Offset(x * size.width, y * size.height)
+            val star = Path().apply {
+                moveTo(c.x, c.y - s); quadraticBezierTo(c.x, c.y, c.x + s, c.y); quadraticBezierTo(c.x, c.y, c.x, c.y + s)
+                quadraticBezierTo(c.x, c.y, c.x - s, c.y); quadraticBezierTo(c.x, c.y, c.x, c.y - s); close()
+            }
+            drawPath(star, Color(0xFFDDF3FF))
+        }
+    }
+}
+
+// ---- Backgrounds ----
+
+/** The page's background, moving slowly: neon ribbons, ripples, an aurora or rays. */
+@Composable
+private fun Modifier.backdrop(look: Look): Modifier {
+    val t = rememberInfiniteTransition(label = "backdrop")
+    val a = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "drift")
+    val f = t.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "flow")
+    return drawBehind {
+        drawRect(look.base)
+        when (look.backdrop) {
+            Backdrop.RIBBONS -> {
+                ribbon(size.height * 0.1f, -0.22f, size.height * 0.05f, a.value, look.colors)
+                ribbon(size.height * 0.9f, -0.12f, size.height * 0.04f, a.value + 2f, look.colors.reversed())
+            }
+            Backdrop.RIPPLES -> {
+                ripples(Offset(size.width / 2, -size.height * 0.04f), look.colors, f.value)
+                ripples(Offset(size.width / 2, size.height * 1.04f), look.colors, f.value)
+            }
+            Backdrop.AURORA -> {
+                fun blob(x: Float, y: Float, r: Float, c: Color, alpha: Float) {
+                    val at = Offset(x, y)
+                    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), Color.Transparent), center = at, radius = r), radius = r, center = at)
+                }
+                val w = size.width
+                val h = size.height
+                blob(w * (0.5f + 0.2f * cos(a.value)), h * (0.3f + 0.06f * sin(a.value * 2)), w * 1.0f, look.colors[0], 0.75f)
+                blob(w * (0.85f + 0.1f * sin(a.value)), h * (0.78f + 0.06f * cos(a.value)), w * 0.9f, look.colors[1], 0.5f)
+                blob(w * (0.1f + 0.1f * cos(a.value + 1f)), h * 0.6f, w * 0.8f, look.colors[2], 0.6f)
+            }
+            Backdrop.RAYS -> rays(look.colors, f.value)
+        }
+        // Darker at the foot, so the buttons there stay clear.
+        drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
+    }
+}
+
+/** A glowing band across the page, layer on layer from wide and faint to thin and bright. */
+private fun DrawScope.ribbon(y0: Float, slope: Float, amp: Float, phase: Float, colors: List<Color>) {
+    val w = size.width
+    val path = Path()
+    var x = -w * 0.15f
+    var first = true
+    while (x <= w * 1.15f) {
+        val y = y0 + slope * (x - w / 2) + amp * sin(x / w * 2f * PI.toFloat() * 0.8f + phase)
+        if (first) path.moveTo(x, y) else path.lineTo(x, y)
+        first = false
+        x += 10f
+    }
+    val widths = listOf(0.42f, 0.29f, 0.19f, 0.1f, 0.035f)
+    val layers = listOf(colors[0].copy(alpha = 0.3f), colors[1 % colors.size].copy(alpha = 0.55f), colors[2 % colors.size].copy(alpha = 0.8f), colors[3 % colors.size].copy(alpha = 0.9f), Color.White.copy(alpha = 0.65f))
+    widths.forEachIndexed { i, k -> drawPath(path, layers[i], style = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+}
+
+/** Rings spreading out from [centre], flattened, fading towards the middle of the page. */
+private fun DrawScope.ripples(centre: Offset, colors: List<Color>, flow: Float) {
+    val ring = size.width * 0.17f
+    val reach = size.width * 1.35f
+    scale(1.5f, 0.72f, pivot = centre) {
+        for (k in 0..9) {
+            val r = (k + flow) * ring
+            val fade = (1f - r / reach).coerceIn(0f, 1f)
+            if (fade <= 0f) continue
+            val c = colors[k % colors.size]
+            drawCircle(c.copy(alpha = 0.35f * fade), r, centre, style = Stroke(ring * 0.9f))
+            drawCircle(c.copy(alpha = 0.85f * fade), r, centre, style = Stroke(ring * 0.42f))
+            drawCircle(Color.White.copy(alpha = 0.3f * fade), r, centre, style = Stroke(ring * 0.1f))
+        }
+    }
+}
+
+/** Streaks rushing out from the middle, like going back in time. */
+private fun DrawScope.rays(colors: List<Color>, flow: Float) {
+    val c = center
+    val reach = size.maxDimension * 0.75f
+    for (i in 0 until 34) {
+        val r = Random(i * 53 + 11)
+        val angle = r.nextFloat() * 2f * PI.toFloat()
+        val d = (r.nextFloat() + flow * (0.6f + r.nextFloat() * 0.8f)) % 1f
+        val start = d * d * reach
+        val length = (0.04f + 0.22f * d) * reach
+        val from = Offset(c.x + cos(angle) * start, c.y + sin(angle) * start)
+        val to = Offset(c.x + cos(angle) * (start + length), c.y + sin(angle) * (start + length))
+        val color = colors[i % colors.size]
+        drawLine(
+            Brush.linearGradient(listOf(color.copy(alpha = 0f), color.copy(alpha = 0.9f * d), Color.White.copy(alpha = 0.8f * d)), start = from, end = to),
+            from, to, strokeWidth = (2f + 9f * d).dp.toPx(), cap = StrokeCap.Round,
+        )
+    }
+}
+
+// ---- Movement ----
 
 /** Overshoots a little and settles, for things that pop in. */
 private val Overshoot = Easing { t -> val x = t - 1f; x * x * (2.7f * x + 1.7f) + 1f }
@@ -334,10 +1491,10 @@ private fun Modifier.reveal(order: Int): Modifier {
     val active = LocalActive.current
     val p by animateFloatAsState(
         if (active) 1f else 0f,
-        if (active) tween<Float>(650, delayMillis = 120 + order * 130, easing = FastOutSlowInEasing) else snap<Float>(),
+        if (active) tween<Float>(650, delayMillis = 150 + order * 220, easing = FastOutSlowInEasing) else snap<Float>(),
         label = "reveal",
     )
-    return graphicsLayer { alpha = p; translationY = (1f - p) * 36.dp.toPx() }
+    return graphicsLayer { alpha = p; translationY = (1f - p) * 30.dp.toPx() }
 }
 
 /** Grows in from smaller with a little bounce. */
@@ -346,22 +1503,10 @@ private fun Modifier.pop(order: Int = 1): Modifier {
     val active = LocalActive.current
     val p by animateFloatAsState(
         if (active) 1f else 0f,
-        if (active) tween<Float>(700, delayMillis = 120 + order * 130, easing = Overshoot) else snap<Float>(),
+        if (active) tween<Float>(750, delayMillis = 150 + order * 220, easing = Overshoot) else snap<Float>(),
         label = "pop",
     )
-    return graphicsLayer { alpha = p.coerceIn(0f, 1f); scaleX = 0.55f + 0.45f * p; scaleY = 0.55f + 0.45f * p }
-}
-
-/** 0 to 1 once the page comes on screen, for things that grow. */
-@Composable
-private fun grow(delay: Int = 400, length: Int = 1300): Float {
-    val active = LocalActive.current
-    val p by animateFloatAsState(
-        if (active) 1f else 0f,
-        if (active) tween<Float>(length, delayMillis = delay, easing = FastOutSlowInEasing) else snap<Float>(),
-        label = "grow",
-    )
-    return p
+    return graphicsLayer { alpha = p.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * p; scaleY = 0.6f + 0.4f * p }
 }
 
 /** [target], counting up from nothing when the page comes on screen. */
@@ -370,11 +1515,16 @@ private fun countUp(target: Int, delay: Int = 300): Int {
     val active = LocalActive.current
     val v by animateIntAsState(
         if (active) target else 0,
-        if (active) tween<Int>(1700, delayMillis = delay, easing = FastOutSlowInEasing) else snap<Int>(),
+        if (active) tween<Int>(1800, delayMillis = delay, easing = FastOutSlowInEasing) else snap<Int>(),
         label = "count",
     )
     return v
 }
+
+private fun darker(c: Color) = Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.45f, 1f)
+
+private fun dayLabel(d: LocalDate) =
+    "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
 
 private suspend fun share(context: Context, bitmap: Bitmap, name: String) {
     val file = withContext(Dispatchers.IO) {
@@ -388,762 +1538,6 @@ private suspend fun share(context: Context, bitmap: Bitmap, name: String) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Share your Rewind").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-private fun dayLabel(d: LocalDate) =
-    "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
-
-private fun clockLabel(at: Long): String {
-    val t = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-    val h = t.hour % 12
-    return "%d:%02d %s".format(if (h == 0) 12 else h, t.minute, if (t.hour < 12) "am" else "pm")
-}
-
-private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List<Play>): List<Page> = buildList {
-    val year = period.kind == Period.Kind.YEAR
-    val running = System.currentTimeMillis() < period.end
-    val topArtist = s.topArtists.firstOrNull()
-    val topSong = s.topSongs.firstOrNull()
-    val topAlbum = s.topAlbums.firstOrNull()
-    val span = if (year) "year" else "month"
-
-    add(Page("intro", topAlbum?.coverArt) { ink ->
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Vinyl(topAlbum?.coverArt, Modifier.fillMaxWidth(0.72f).widthIn(max = 300.dp).pop(0))
-            Spacer(Modifier.height(32.dp))
-            Big(period.label, ink, size = 52, center = true, modifier = Modifier.reveal(2))
-            Spacer(Modifier.height(12.dp))
-            Line(
-                if (running) "Your $span in music so far." else "Your $span in music.",
-                ink, center = true, modifier = Modifier.reveal(3),
-            )
-            Spacer(Modifier.height(6.dp))
-            Small("Swipe, or just watch. Hold to pause.", ink, center = true, modifier = Modifier.reveal(4))
-        }
-    })
-
-    add(Page("time", s.topGenres.firstOrNull()?.coverArt ?: topAlbum?.coverArt) { ink ->
-        Column {
-            Line("You listened for", ink, modifier = Modifier.reveal(0))
-            Big("%,d".format(countUp(s.minutes)), ink, size = 72, modifier = Modifier.reveal(1))
-            Line("minutes", ink, modifier = Modifier.reveal(2))
-            Spacer(Modifier.height(20.dp))
-            val days = s.minutes / (60 * 24)
-            Small(
-                buildString {
-                    append("${plural(s.plays, "play")} of ${plural(s.songCount, "song")} by ${plural(s.artistCount, "artist")}.")
-                    if (days >= 1) append(" That's ${plural(days, "whole day")} of music.")
-                    else if (s.minutes >= 60) append(" That's ${plural(s.minutes / 60, "hour")}.")
-                },
-                ink, modifier = Modifier.reveal(3),
-            )
-            if (f.activeDays > 1) {
-                Spacer(Modifier.height(8.dp))
-                Small("About ${plural(f.minutesPerActiveDay, "minute")} a day, on ${plural(f.activeDays, "day")} with music.", ink, modifier = Modifier.reveal(4))
-            }
-            f.previousMinutes?.let { before ->
-                val change = ((s.minutes - before) * 100f / before).roundToInt()
-                val last = if (year) "last year" else "last month"
-                val soFar = if (running) " so far" else ""
-                Spacer(Modifier.height(20.dp))
-                Chip(
-                    when {
-                        change > 0 -> "▲ $change% more than $last$soFar"
-                        change < 0 -> "▼ ${-change}% less than $last$soFar"
-                        else -> "Just like $last"
-                    },
-                    ink, Modifier.pop(5),
-                )
-            }
-        }
-    })
-
-    s.first?.let { first ->
-        add(Page("first", first.coverArt) { ink ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Line("It all started with", ink, center = true, modifier = Modifier.reveal(0))
-                Spacer(Modifier.height(24.dp))
-                Cover(first.coverArt, null, Modifier.fillMaxWidth(0.62f).widthIn(max = 260.dp).aspectRatio(1f).pop(1), shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(24.dp))
-                Big(first.title, ink, size = 34, center = true, modifier = Modifier.reveal(2))
-                Small(first.artist, ink, center = true, modifier = Modifier.reveal(3))
-                Spacer(Modifier.height(10.dp))
-                val day = Instant.ofEpochMilli(first.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                Chip("${dayLabel(day)}, ${clockLabel(first.startedAt)}", ink, Modifier.reveal(4))
-            }
-        })
-    }
-
-    if (topArtist != null && s.topArtists.size >= 3) {
-        val options = s.topArtists.take(3).shuffled(Random(period.key.hashCode()))
-        add(Page("quiz", s.topArtists[1].coverArt, waits = true) { ink -> Quiz(options, topArtist, ink) })
-    }
-
-    if (topArtist != null) {
-        add(Page("artist", topArtist.coverArt) { ink ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Line("Your top artist", ink, modifier = Modifier.reveal(0))
-                Spacer(Modifier.height(36.dp))
-                Rings(ink, Modifier.fillMaxWidth(0.62f).widthIn(max = 260.dp).aspectRatio(1f)) {
-                    Cover(topArtist.coverArt, null, Modifier.fillMaxSize().pop(1), shape = CircleShape)
-                }
-                Spacer(Modifier.height(36.dp))
-                Big(topArtist.title, ink, center = true, modifier = Modifier.reveal(2))
-                Small("${plural(countUp(topArtist.plays, 700), "play")} · ${hours(topArtist.minutes)}", ink, center = true, modifier = Modifier.reveal(3))
-                if (topArtist.minutes > 0 && s.minutes > 0) {
-                    Spacer(Modifier.height(10.dp))
-                    Chip("${(topArtist.minutes * 100f / s.minutes).roundToInt()}% of everything you played", ink, Modifier.pop(4))
-                }
-            }
-        })
-        if (s.topArtists.size > 1) add(Page("artists", s.topArtists.getOrNull(1)?.coverArt) { ink -> TopFive("Your top artists", s.topArtists.take(5), ink, round = true) })
-    }
-
-    if (topSong != null) {
-        add(Page("song", topSong.coverArt) { ink ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Line("Your top song", ink, modifier = Modifier.reveal(0))
-                Spacer(Modifier.height(24.dp))
-                Record(topSong.coverArt, Modifier.fillMaxWidth(0.6f).widthIn(max = 250.dp))
-                Spacer(Modifier.height(24.dp))
-                Big(topSong.title, ink, center = true, modifier = Modifier.reveal(2))
-                Small("${topSong.subtitle} · played ${plural(countUp(topSong.plays, 700), "time")}", ink, center = true, modifier = Modifier.reveal(3))
-            }
-        })
-    }
-
-    f.onRepeat?.let { r ->
-        add(Page("repeat", r.song.coverArt) { ink ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Line("On repeat", ink, modifier = Modifier.reveal(0))
-                Spacer(Modifier.height(28.dp))
-                Fanned(r.song.coverArt, Modifier.fillMaxWidth(0.5f).widthIn(max = 210.dp))
-                Spacer(Modifier.height(36.dp))
-                Big("${countUp(r.times, 500)} times", ink, size = 56, center = true, modifier = Modifier.reveal(2))
-                Spacer(Modifier.height(8.dp))
-                Small("You played ${r.song.title} by ${r.song.artist} ${r.times} times on ${dayLabel(r.date)}. Something about it, clearly.", ink, center = true, modifier = Modifier.reveal(3))
-            }
-        })
-    }
-
-    if (topSong != null && s.topSongs.size > 1) add(Page("songs", s.topSongs.getOrNull(1)?.coverArt) { ink -> TopFive("Your top songs", s.topSongs.take(5), ink) })
-
-    if (topAlbum != null && topAlbum.plays >= 2) {
-        add(Page("album", topAlbum.coverArt) { ink ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Line("The album you kept coming back to", ink, center = true, modifier = Modifier.reveal(0))
-                Spacer(Modifier.height(24.dp))
-                val tilt = grow(300, 900)
-                Cover(
-                    topAlbum.coverArt, null,
-                    Modifier.fillMaxWidth(0.66f).widthIn(max = 270.dp).aspectRatio(1f).pop(1).graphicsLayer { rotationZ = -6f * (1f - tilt) + 2f * tilt },
-                    shape = RoundedCornerShape(12.dp),
-                )
-                Spacer(Modifier.height(24.dp))
-                Big(topAlbum.title, ink, center = true, modifier = Modifier.reveal(2))
-                Small("${topAlbum.subtitle} · ${plural(topAlbum.plays, "play")}", ink, center = true, modifier = Modifier.reveal(3))
-            }
-        })
-    }
-
-    f.deepDive?.let { (artist, songs) ->
-        add(Page("deep", artist.coverArt) { ink ->
-            Column {
-                Line("Deep dive", ink, modifier = Modifier.reveal(0))
-                Big("${countUp(songs, 400)} songs", ink, size = 64, modifier = Modifier.reveal(1))
-                Small("by ${artist.title}. You didn't stop at the hits.", ink, modifier = Modifier.reveal(2))
-                Spacer(Modifier.height(28.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // A little stack of record sleeves, one per ten songs, up to six.
-                    repeat((songs / 10 + 1).coerceIn(1, 6)) { k ->
-                        Cover(artist.coverArt, 64.dp, Modifier.padding(end = 0.dp).graphicsLayer { translationX = -k * 28.dp.toPx() }.pop(3 + k), shape = RoundedCornerShape(8.dp))
-                    }
-                }
-            }
-        })
-    }
-
-    if (s.topGenres.isNotEmpty()) {
-        add(Page("genres", s.topGenres.first().coverArt) { ink ->
-            Column {
-                Line("Your sound", ink, modifier = Modifier.reveal(0))
-                Big(s.topGenres.first().title, ink, modifier = Modifier.reveal(1))
-                Spacer(Modifier.height(24.dp))
-                GrowGenres(s.topGenres.take(5), ink)
-            }
-        })
-    }
-
-    add(Page("clock", s.topSongs.getOrNull(2)?.coverArt ?: topSong?.coverArt) { ink ->
-        val (kind, about) = Stats.listenerKind(s.peakHour)
-        Column {
-            Line("You're a", ink, modifier = Modifier.reveal(0))
-            Big(kind, ink, modifier = Modifier.reveal(1))
-            Small("$about Most around ${hourLabel(s.peakHour)}.", ink, modifier = Modifier.reveal(2))
-            Spacer(Modifier.height(24.dp))
-            GrowBars(s.byHour, mapOf(0 to "12a", 6 to "6a", 12 to "12p", 18 to "6p"), ink, highlight = s.peakHour)
-            Spacer(Modifier.height(20.dp))
-            val busiest = s.byPart.indices.maxByOrNull { s.byPart[it] }
-            if (busiest != null && s.byPart[busiest] > 0) {
-                Small(
-                    if (year) "Your biggest month was ${Month.of(busiest + 1).getDisplayName(TextStyle.FULL, Locale.getDefault())}, with ${hours(s.byPart[busiest])}."
-                    else {
-                        val day = Instant.ofEpochMilli(period.start).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(busiest.toLong())
-                        "Your biggest day was ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())} the ${ordinal(day.dayOfMonth)}, with ${hours(s.byPart[busiest])}."
-                    },
-                    ink, modifier = Modifier.reveal(4),
-                )
-            }
-        }
-    })
-
-    if (s.byWeekday.sum() > 0) {
-        add(Page("week", topAlbum?.coverArt) { ink ->
-            val busiest = s.byWeekday.indices.maxByOrNull { s.byWeekday[it] } ?: 0
-            Column {
-                Line("Your day for music", ink, modifier = Modifier.reveal(0))
-                Big(weekdayName(busiest, TextStyle.FULL) + "s", ink, modifier = Modifier.reveal(1))
-                Spacer(Modifier.height(24.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Donut(f.weekendShare, ink, Modifier.size(132.dp).pop(2))
-                    Spacer(Modifier.width(20.dp))
-                    Small(
-                        when {
-                            f.weekendShare >= 0.45f -> "Weekends are when the music really comes on."
-                            f.weekendShare <= 0.2f -> "Mostly a weekday thing: music for getting through it."
-                            else -> "Weekdays and weekends, much the same."
-                        },
-                        ink, modifier = Modifier.weight(1f).reveal(3),
-                    )
-                }
-                Spacer(Modifier.height(24.dp))
-                GrowBars(s.byWeekday, s.byWeekday.indices.associateWith { weekdayName(it).take(2) }, ink, highlight = busiest, height = 72)
-            }
-        })
-    }
-
-    f.session?.let { session ->
-        add(Page("session", s.topSongs.getOrNull(3)?.coverArt ?: topArtist?.coverArt) { ink ->
-            Column {
-                Line("Your longest session", ink, modifier = Modifier.reveal(0))
-                val m = countUp(session.minutes)
-                Big(if (session.minutes >= 60) "${m / 60} hr ${m % 60} min" else "$m min", ink, size = 52, modifier = Modifier.reveal(1))
-                Spacer(Modifier.height(12.dp))
-                Small(
-                    "On ${dayLabel(session.date)}, from around ${hourLabel(session.startHour)}: ${plural(session.songs, "song")} without a break.",
-                    ink, modifier = Modifier.reveal(2),
-                )
-                Spacer(Modifier.height(28.dp))
-                Wave(ink, Modifier.fillMaxWidth().height(56.dp).reveal(3))
-            }
-        })
-    }
-
-    f.lateNight?.let { late ->
-        add(Page("late", late.coverArt) { ink ->
-            Column {
-                Line("Your latest night", ink, modifier = Modifier.reveal(0))
-                Big(clockLabel(late.startedAt), ink, size = 64, modifier = Modifier.reveal(1))
-                Spacer(Modifier.height(20.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(2)) {
-                    Cover(late.coverArt, 56.dp, shape = RoundedCornerShape(8.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(late.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(late.artist, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                val day = Instant.ofEpochMilli(late.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                Small("On ${dayLabel(day)}. Couldn't sleep, or didn't want to?", ink, modifier = Modifier.reveal(3))
-                Spacer(Modifier.height(28.dp))
-                Stars(ink, Modifier.fillMaxWidth().height(90.dp).reveal(4))
-            }
-        })
-    }
-
-    add(Page("style", s.topArtists.getOrNull(2)?.coverArt ?: topArtist?.coverArt) { ink ->
-        val (name, about) = f.listenerStyle
-        Column {
-            Line("Your listening style", ink, modifier = Modifier.reveal(0))
-            Big(name, ink, modifier = Modifier.reveal(1))
-            Small(about, ink, modifier = Modifier.reveal(2))
-            Spacer(Modifier.height(24.dp))
-            Gauge(f.variety, "Loyalist", "Explorer", ink, Modifier.reveal(3))
-            Spacer(Modifier.height(28.dp))
-            val skipPct = (f.skipRate * 100).roundToInt()
-            Small(
-                when {
-                    skipPct <= 5 -> "You skipped just $skipPct% of songs. Patient ears."
-                    skipPct >= 40 -> "You skipped $skipPct% of songs. You know what you want."
-                    else -> "You skipped $skipPct% of the songs that came on."
-                },
-                ink, modifier = Modifier.reveal(4),
-            )
-            f.mostSkipped?.let { (song, times) ->
-                Spacer(Modifier.height(10.dp))
-                Small("The one you couldn't sit through: ${song.title}, skipped ${plural(times, "time")}.", ink, modifier = Modifier.reveal(5))
-            }
-        }
-    })
-
-    if (s.newArtists.isNotEmpty() || s.longestStreak >= 2) {
-        add(Page("new", s.newArtists.firstOrNull()?.coverArt ?: topArtist?.coverArt) { ink ->
-            Column {
-                if (s.newArtists.isNotEmpty()) {
-                    Line("You found", ink, modifier = Modifier.reveal(0))
-                    Big(plural(countUp(s.newArtists.size, 300), "new artist"), ink, modifier = Modifier.reveal(1))
-                    Spacer(Modifier.height(12.dp))
-                    s.newArtists.take(3).forEachIndexed { i, a ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp).reveal(2 + i)) {
-                            Cover(a.coverArt, 44.dp, shape = CircleShape)
-                            Spacer(Modifier.width(12.dp))
-                            Text(a.title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Spacer(Modifier.height(24.dp))
-                }
-                if (s.longestStreak >= 2) {
-                    Line("Your longest streak", ink, modifier = Modifier.reveal(5))
-                    Big(plural(s.longestStreak, "day") + " in a row", ink, modifier = Modifier.reveal(6))
-                    Spacer(Modifier.height(14.dp))
-                    StreakDots(s.longestStreak, ink)
-                }
-            }
-        })
-    }
-
-    add(Page("summary", topArtist?.coverArt, confetti = true) { ink -> Summary(period, s, plays, ink) })
-}
-
-@Composable
-private fun Summary(period: Period, s: StatsResult, plays: List<Play>, ink: Color) {
-    val app = LocalFloe.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
-    val songs = remember(s, plays) { songsOf(s.topSongs.take(if (period.kind == Period.Kind.YEAR) 50 else 25), plays) }
-    Column {
-        Big("That was ${period.label}", ink, modifier = Modifier.reveal(0))
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.reveal(1)) {
-            Column(Modifier.weight(1f)) {
-                Label("Top artists", ink)
-                s.topArtists.take(5).forEachIndexed { i, a -> Entry(i, a.title, ink) }
-            }
-            Column(Modifier.weight(1f)) {
-                Label("Top songs", ink)
-                s.topSongs.take(5).forEachIndexed { i, a -> Entry(i, a.title, ink) }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.reveal(2)) {
-            Column(Modifier.weight(1f)) { Label("Minutes", ink); Text("%,d".format(countUp(s.minutes, 500)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink) }
-            Column(Modifier.weight(1f)) { Label("Top genre", ink); Text(s.topGenres.firstOrNull()?.title ?: "—", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-        Spacer(Modifier.height(28.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.reveal(3)) {
-            Button(
-                onClick = { app.player.play(songs, source = PlaySource("Floe Rewind", period.label)) },
-                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = contentOn(ink)),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Play top songs")
-            }
-            OutlinedButton(
-                enabled = !saving,
-                onClick = {
-                    val api = app.api ?: return@OutlinedButton
-                    saving = true
-                    scope.launch {
-                        runCatching { api.createPlaylist("Floe Rewind · ${period.label}", songs.map { it.id }) }
-                            .onSuccess { id -> app.say("Saved as a playlist"); id?.let(nav::playlist) }
-                            .onFailure { app.say(it.message ?: "Couldn't save it.") }
-                        saving = false
-                    }
-                },
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp), tint = ink)
-                Spacer(Modifier.width(6.dp))
-                Text("Save", color = ink)
-            }
-        }
-    }
-}
-
-/** Guess your top artist from three; the page waits for an answer. */
-@Composable
-private fun Quiz(options: List<Ranked>, answer: Ranked, ink: Color) {
-    val answered = LocalAnswered.current
-    var picked by remember { mutableStateOf<String?>(null) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Line("Quick quiz", ink, center = true, modifier = Modifier.reveal(0))
-        Spacer(Modifier.height(6.dp))
-        Big("Who was your top artist?", ink, size = 34, center = true, modifier = Modifier.reveal(1))
-        Spacer(Modifier.height(32.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            options.forEachIndexed { i, o ->
-                val shown = picked != null
-                val right = o.key == answer.key
-                val scale by animateFloatAsState(if (!shown) 1f else if (right) 1.12f else 0.86f, tween<Float>(450, easing = Overshoot), label = "scale")
-                val fade by animateFloatAsState(if (shown && !right) 0.4f else 1f, label = "fade")
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .pop(2 + i)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = picked == null) { picked = o.key; answered() }
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = fade }
-                            .then(if (shown && right) Modifier.border(3.dp, ink, CircleShape).padding(6.dp) else Modifier),
-                    ) { Cover(o.coverArt, null, Modifier.fillMaxSize(), shape = CircleShape) }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        o.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                        color = ink.copy(alpha = fade), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(28.dp))
-        Text(
-            when (picked) {
-                null -> "Tap one to guess"
-                answer.key -> "Spot on. You know yourself."
-                else -> "Not quite! Swipe to see."
-            },
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink,
-            textAlign = TextAlign.Center, modifier = Modifier.reveal(5),
-        )
-    }
-}
-
-@Composable
-private fun TopFive(title: String, items: List<Ranked>, ink: Color, round: Boolean = false) {
-    Column {
-        Line(title, ink, modifier = Modifier.reveal(0))
-        Spacer(Modifier.height(16.dp))
-        val most = items.maxOfOrNull { it.plays }?.coerceAtLeast(1) ?: 1
-        val g = grow(600, 1200)
-        items.forEachIndexed { i, r ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 7.dp).reveal(1 + i)) {
-                Text("${i + 1}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink, modifier = Modifier.width(32.dp))
-                Cover(r.coverArt, 56.dp, shape = if (round) CircleShape else RoundedCornerShape(8.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOf(r.subtitle, plural(r.plays, "play")).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    // How it measures up to number one.
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
-                        Box(Modifier.fillMaxWidth((r.plays.toFloat() / most * g).coerceIn(0f, 1f)).fillMaxHeight().background(ink.copy(alpha = 0.85f)))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A record with [cover] as its label, turning. */
-@Composable
-private fun Vinyl(cover: String?, modifier: Modifier = Modifier, spinning: Boolean = true) {
-    val t = rememberInfiniteTransition(label = "vinyl")
-    val angle = t.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "turn")
-    Box(
-        modifier
-            .aspectRatio(1f)
-            .drawBehind {
-                val r = size.minDimension / 2
-                drawCircle(Color(0xFF101010), r)
-                for (k in 0..7) drawCircle(Color.White.copy(alpha = 0.05f + (k % 2) * 0.03f), r * (0.5f + k * 0.065f), style = Stroke(1.dp.toPx()))
-                // A sheen that stays put while the record turns under it.
-                drawArc(
-                    Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent), center = center),
-                    startAngle = -70f, sweepAngle = 50f, useCenter = true,
-                )
-                drawArc(
-                    Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.1f), Color.Transparent), center = center),
-                    startAngle = 110f, sweepAngle = 50f, useCenter = true,
-                )
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.fillMaxSize(0.42f).graphicsLayer { if (spinning) rotationZ = angle.value },
-            contentAlignment = Alignment.Center,
-        ) {
-            Cover(cover, null, Modifier.fillMaxSize(), shape = CircleShape)
-            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF101010)))
-        }
-    }
-}
-
-/** The song's sleeve, with its record sliding out to the side. */
-@Composable
-private fun Record(cover: String?, modifier: Modifier) {
-    val slide = grow(500, 1100)
-    Box(modifier.aspectRatio(1f).graphicsLayer { translationX = -size.width * 0.18f * slide }) {
-        Vinyl(cover, Modifier.fillMaxSize().graphicsLayer { translationX = size.width * 0.36f * slide })
-        Cover(cover, null, Modifier.fillMaxSize().pop(1), shape = RoundedCornerShape(6.dp))
-    }
-}
-
-/** Three copies of a cover fanning out, for a song played over and over. */
-@Composable
-private fun Fanned(cover: String?, modifier: Modifier) {
-    val spread = grow(450, 900)
-    Box(modifier.aspectRatio(1f)) {
-        listOf(-1, 1, 0).forEach { k ->
-            Cover(
-                cover, null,
-                Modifier.fillMaxSize().pop(1).graphicsLayer {
-                    rotationZ = k * 12f * spread
-                    translationX = k * size.width * 0.22f * spread
-                    alpha = if (k == 0) 1f else 0.75f
-                },
-                shape = RoundedCornerShape(10.dp),
-            )
-        }
-    }
-}
-
-/** Rings spreading out from behind [content], like sound. */
-@Composable
-private fun Rings(ink: Color, modifier: Modifier, content: @Composable () -> Unit) {
-    val t = rememberInfiniteTransition(label = "rings")
-    val p = t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "spread")
-    Box(
-        modifier.drawBehind {
-            val r = size.minDimension / 2
-            for (k in 0..2) {
-                val f = (p.value + k / 3f) % 1f
-                drawCircle(ink.copy(alpha = 0.4f * (1f - f)), radius = r * (1f + 0.5f * f), style = Stroke(2.dp.toPx()))
-            }
-        },
-    ) { content() }
-}
-
-/** A sound wave rolling along, for a long session. */
-@Composable
-private fun Wave(ink: Color, modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "wave")
-    val phase = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "phase")
-    Canvas(modifier) {
-        val bars = 36
-        val gap = size.width / bars
-        for (i in 0 until bars) {
-            val h = (0.25f + 0.75f * ((sin(i * 0.55f + phase.value) + 1f) / 2f) * ((sin(i * 0.21f - phase.value * 0.5f) + 1.4f) / 2.4f)) * size.height
-            val x = i * gap + gap / 2
-            drawLine(ink.copy(alpha = 0.85f), Offset(x, (size.height - h) / 2), Offset(x, (size.height + h) / 2), strokeWidth = gap * 0.45f, cap = StrokeCap.Round)
-        }
-    }
-}
-
-/** A few stars twinkling, for the late nights. */
-@Composable
-private fun Stars(ink: Color, modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "stars")
-    val p = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "twinkle")
-    val stars = remember { List(22) { Triple(Random(it * 7 + 1).nextFloat(), Random(it * 13 + 5).nextFloat(), Random(it * 29 + 3).nextFloat()) } }
-    Canvas(modifier) {
-        stars.forEachIndexed { i, (x, y, z) ->
-            val a = 0.25f + 0.75f * ((sin(p.value + z * 6.28f) + 1f) / 2f)
-            drawCircle(ink.copy(alpha = a), radius = (1.2f + z * 2.4f).dp.toPx(), center = Offset(x * size.width, y * size.height))
-            if (i % 5 == 0) {
-                val c = Offset(x * size.width, y * size.height)
-                val l = (4f + z * 4f).dp.toPx() * a
-                drawLine(ink.copy(alpha = a * 0.7f), c.copy(x = c.x - l), c.copy(x = c.x + l), 1.dp.toPx())
-                drawLine(ink.copy(alpha = a * 0.7f), c.copy(y = c.y - l), c.copy(y = c.y + l), 1.dp.toPx())
-            }
-        }
-    }
-}
-
-/** How much of a ring [share] fills, with the share in its middle. */
-@Composable
-private fun Donut(share: Float, ink: Color, modifier: Modifier) {
-    val g = grow(500, 1300)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = 14.dp.toPx()
-            val inset = w / 2
-            val arc = Size(size.width - w, size.height - w)
-            drawArc(ink.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
-            drawArc(ink, -90f, 360f * share * g, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${(share * 100 * g).roundToInt()}%", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = ink)
-            Text("weekends", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.75f))
-        }
-    }
-}
-
-/** A line from [left] to [right] with a marker sliding to [value]. */
-@Composable
-private fun Gauge(value: Float, left: String, right: String, ink: Color, modifier: Modifier) {
-    val g = grow(700, 1400)
-    Column(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(28.dp)
-                .drawBehind {
-                    val y = size.height / 2
-                    drawLine(ink.copy(alpha = 0.25f), Offset(0f, y), Offset(size.width, y), 6.dp.toPx(), StrokeCap.Round)
-                    val x = (0.5f + (value.coerceIn(0f, 1f) - 0.5f) * g) * size.width
-                    drawLine(ink, Offset(size.width / 2, y), Offset(x, y), 6.dp.toPx(), StrokeCap.Round)
-                    drawCircle(ink, 12.dp.toPx(), Offset(x.coerceIn(12.dp.toPx(), size.width - 12.dp.toPx()), y))
-                },
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            Text(left, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.75f), modifier = Modifier.weight(1f))
-            Text(right, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.75f))
-        }
-    }
-}
-
-/** A dot per day of the streak, lighting up one after another. */
-@Composable
-private fun StreakDots(days: Int, ink: Color) {
-    val n = days.coerceAtMost(31)
-    val g = grow(900, 1500)
-    Canvas(Modifier.fillMaxWidth().height((((n - 1) / 10 + 1) * 22).dp)) {
-        val step = 22.dp.toPx()
-        for (i in 0 until n) {
-            val lit = g * n > i
-            drawCircle(
-                if (lit) ink else ink.copy(alpha = 0.2f),
-                radius = if (lit) 7.dp.toPx() else 5.dp.toPx(),
-                center = Offset(i % 10 * step + step / 2, i / 10 * step + step / 2),
-            )
-        }
-    }
-}
-
-/** Bars that rise in a wave from left to right. */
-@Composable
-private fun GrowBars(values: List<Int>, labels: Map<Int, String>, ink: Color, highlight: Int? = null, height: Int = 96) {
-    val g = grow(450, 1400)
-    val most = values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val n = values.size.coerceAtLeast(1)
-    Column {
-        Row(Modifier.fillMaxWidth().height(height.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            values.forEachIndexed { i, v ->
-                val local = ((g * 1.6f) - i.toFloat() / n * 0.6f).coerceIn(0f, 1f)
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(((v.toFloat() / most) * local).coerceAtLeast(0.02f))
-                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                        .background(if (highlight == null || highlight == i) ink else ink.copy(alpha = 0.4f)),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            values.indices.forEach { i ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    labels[i]?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f), maxLines = 1, softWrap = false) }
-                }
-            }
-        }
-    }
-}
-
-/** Genre bars that fill one after another. */
-@Composable
-private fun GrowGenres(genres: List<Ranked>, ink: Color) {
-    val g = grow(500, 1500)
-    val most = genres.maxOfOrNull { it.minutes }?.coerceAtLeast(1) ?: 1
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        genres.forEachIndexed { i, genre ->
-            val local = ((g * 1.5f) - i * 0.12f).coerceIn(0f, 1f)
-            Column(Modifier.reveal(2 + i)) {
-                Row {
-                    Text(genre.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(hours(genre.minutes), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.7f))
-                }
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(ink.copy(alpha = 0.15f))) {
-                    Box(Modifier.fillMaxWidth(genre.minutes.toFloat() / most * local).fillMaxHeight().clip(CircleShape).background(ink))
-                }
-            }
-        }
-    }
-}
-
-/** Paper bits falling, for the end. */
-@Composable
-private fun Confetti(tint: Color, modifier: Modifier) {
-    if (!LocalActive.current) return
-    val t = rememberInfiniteTransition(label = "confetti")
-    val time = t.animateFloat(0f, 1f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "fall")
-    val colors = remember(tint) { listOf(Color.White, shifted(tint, 60f), shifted(tint, 180f), shifted(tint, -60f), Color(0xFFFFD54F)) }
-    val bits = remember { List(70) { i -> Random(i * 31 + 7).let { r -> FloatArray(6) { r.nextFloat() } } } }
-    Canvas(modifier) {
-        bits.forEachIndexed { i, b ->
-            val fall = (b[0] + time.value * (0.8f + b[1] * 0.9f)) % 1f
-            val x = b[2] * size.width + sin((time.value * 6f + b[3]) * 6.28f) * 18.dp.toPx()
-            val y = fall * (size.height + 40.dp.toPx()) - 20.dp.toPx()
-            val w = (5f + b[4] * 6f).dp.toPx()
-            rotate(time.value * 720f * (b[5] - 0.5f) + b[3] * 360f, Offset(x, y)) {
-                drawRect(colors[i % colors.size].copy(alpha = 0.85f), topLeft = Offset(x - w / 2, y - w / 4), size = Size(w, w / 2))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Chip(text: String, ink: Color, modifier: Modifier = Modifier) = Text(
-    text,
-    style = MaterialTheme.typography.labelLarge,
-    fontWeight = FontWeight.SemiBold,
-    color = ink,
-    modifier = modifier.clip(CircleShape).background(ink.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 8.dp),
-)
-
-@Composable
-private fun Big(text: String, ink: Color, size: Int = 40, center: Boolean = false, modifier: Modifier = Modifier) = Text(
-    text,
-    fontSize = size.sp,
-    lineHeight = (size * 1.1).sp,
-    fontFamily = TitleFont,
-    fontWeight = TitleWeight,
-    color = ink,
-    maxLines = 3,
-    overflow = TextOverflow.Ellipsis,
-    textAlign = if (center) TextAlign.Center else TextAlign.Start,
-    modifier = modifier,
-)
-
-@Composable
-private fun Line(text: String, ink: Color, center: Boolean = false, modifier: Modifier = Modifier) =
-    Text(text, style = MaterialTheme.typography.titleLarge, color = ink.copy(alpha = 0.85f), textAlign = if (center) TextAlign.Center else TextAlign.Start, modifier = modifier)
-
-@Composable
-private fun Small(text: String, ink: Color, center: Boolean = false, modifier: Modifier = Modifier) =
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = ink.copy(alpha = 0.8f), textAlign = if (center) TextAlign.Center else TextAlign.Start, modifier = modifier)
-
-@Composable
-private fun Label(text: String, ink: Color) =
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = ink.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 4.dp))
-
-@Composable
-private fun Entry(i: Int, text: String, ink: Color) =
-    Text("${i + 1}  $text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 2.dp))
-
-private fun ordinal(n: Int): String {
-    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
-    return "$n$suffix"
 }
 
 /**
