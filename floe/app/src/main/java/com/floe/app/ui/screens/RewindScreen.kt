@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.rotate as turn
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -149,7 +150,7 @@ import kotlin.random.Random
 // about plays under it.
 
 /** The background a page is drawn on. */
-private enum class Backdrop { RIBBONS, RIPPLES, AURORA, RAYS }
+private enum class Backdrop { RIBBONS, RIPPLES, AURORA, RAYS, SWIRL, WAVES, STRIPES, ORBS, PRISM }
 
 /** A page's look: what's drawn behind, its colours, and the colour its headlines take. */
 private class Look(val backdrop: Backdrop, val base: Color, val colors: List<Color>, val accent: Color)
@@ -171,6 +172,16 @@ private val RIPPLE = Look(Backdrop.RIPPLES, Color(0xFF1E1840), listOf(Grass, Sky
 private val VIOLET = Look(Backdrop.AURORA, Color(0xFF231446), listOf(Color(0xFF8E3CF0), Color(0xFFE04CB0), Color(0xFF5B48F0)), Lime)
 private val PACK = Look(Backdrop.AURORA, Color(0xFF1C1838), listOf(Color(0xFF6C4CF0), Color(0xFF4A3AC8), Color(0xFF2E2368)), Lilac)
 private val RAYS = Look(Backdrop.RAYS, Color(0xFF221B58), listOf(Sky, Grass, Violet), Lilac)
+private val SWIRL = Look(Backdrop.SWIRL, Color(0xFF121212), listOf(Cyan, Green, Lime, Red, Violet, Sky), Lime)
+private val SWIRL_CORAL = Look(Backdrop.SWIRL, Color(0xFF141212), listOf(Red, Color(0xFFF2A65A), Cyan, Green, Violet), Coral)
+private val WAVES = Look(Backdrop.WAVES, Color(0xFF191433), listOf(Lilac, Sky, Grass), Lilac)
+private val WAVES_PACK = Look(Backdrop.WAVES, Color(0xFF1C1838), listOf(Violet, Color(0xFFE04CB0), Sky), Lilac)
+private val STRIPES = Look(Backdrop.STRIPES, Color(0xFF161010), listOf(Red, Coral, Color(0xFFF2A65A), Color(0xFF3FBF8F)), Coral)
+private val ORBS = Look(Backdrop.ORBS, Color(0xFF1E1036), listOf(Color(0xFF8E3CF0), Color(0xFFE04CB0), Lime, Color(0xFF5B48F0)), Lime)
+private val ORBS_PACK = Look(Backdrop.ORBS, Color(0xFF1A1640), listOf(Violet, Sky, Color(0xFFE04CB0)), Lilac)
+private val PRISM = Look(Backdrop.PRISM, Color(0xFF141212), listOf(Red, Color(0xFFF2A65A), Lime, Cyan, Violet), Coral)
+private val PRISM_PACK = Look(Backdrop.PRISM, Color(0xFF16142E), listOf(Violet, Sky, Cyan, Color(0xFFE04CB0)), Lilac)
+private val TEAL = Look(Backdrop.ORBS, Color(0xFF0E1C1E), listOf(Cyan, Green, Sky), Lime)
 
 /**
  * One page: its [look], the [song] that plays under it, and what it shows. A page that [waits]
@@ -349,7 +360,7 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
                     Modifier
                         .fillMaxSize()
                         .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
-                        .backdrop(page.look)
+                        .backdrop(page.look, i)
                         .pointerInput(Unit) {
                             detectTapGestures(onLongPress = {}) { at -> if (at.x < size.width * 0.3f) go(-1) else go(1) }
                         },
@@ -492,7 +503,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
             Sub("We kept a tally.", Modifier.reveal(1))
         }
     })
-    add(Page("minutes", 0, NEON, theme(4), shares = true) {
+    add(Page("minutes", 0, SWIRL, theme(4), shares = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Nice", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.reveal(0))
             Spacer(Modifier.height(8.dp))
@@ -525,7 +536,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
             }
         })
         ages.previousAge?.let { before ->
-            add(Page("age-guess", 1, RIPPLE, theme(5), waits = true) { AgeGuess(before, age, span) })
+            add(Page("age-guess", 1, WAVES, theme(5), waits = true) { AgeGuess(before, age, span) })
         }
         add(Page("age", 1, RIPPLE, theme(5), shares = true) {
             val before = ages.previousAge
@@ -555,7 +566,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
     if (s.topGenres.isNotEmpty()) {
         val genreSong = inside.filter { it.genre?.trim()?.lowercase() == s.topGenres.first().key }
             .groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last()
-        if (genreCount >= 3) add(Page("genre-count", 2, CORAL, genreSong) {
+        if (genreCount >= 3) add(Page("genre-count", 2, STRIPES, genreSong) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Head("You jumped between $genreCount genres", Modifier.reveal(0))
                 Spacer(Modifier.height(10.dp))
@@ -583,7 +594,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
             Sub("So, what's your sound status?", Modifier.reveal(2))
         }
     })
-    add(Page("status", 3, VIOLET, theme(6), shares = true) {
+    add(Page("status", 3, ORBS, theme(6), shares = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Your sound status", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Lime, modifier = Modifier.reveal(0))
             Head(status, Modifier.reveal(1), color = Color(0xFFF4F0FF), size = 36.sp)
@@ -608,18 +619,18 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
         })
         for (k in (minOf(3, tops.size) - 1) downTo 1) {
             val r = tops[k]
-            add(Page("song-$k", 4, CORAL, song(r)) { Countdown("#${k + 1}", r, songLine(r, inside, year, top = false)) })
+            add(Page("song-$k", 4, if (k == 1) STRIPES else CORAL, song(r)) { Countdown("#${k + 1}", r, songLine(r, inside, year, top = false)) })
         }
-        add(Page("song-top", 4, CORAL, song(tops[0]), shares = true) { Countdown("Your top song", tops[0], songLine(tops[0], inside, year, top = true)) })
+        add(Page("song-top", 4, PRISM, song(tops[0]), shares = true) { Countdown("Your top song", tops[0], songLine(tops[0], inside, year, top = true)) })
         if (tops.size >= 3) add(Page("songs", 4, CORAL, song(tops[0]), shares = true) { TopSongs(tops.take(5)) })
-        add(Page("playlist", 4, CORAL, song(tops[0])) { PlaylistCard(period, s, plays) })
+        add(Page("playlist", 4, SWIRL_CORAL, song(tops[0])) { PlaylistCard(period, s, plays) })
     }
 
     // 5: top album
     s.topAlbums.firstOrNull()?.takeIf { it.plays >= 2 }?.let { a ->
         val ofAlbum = inside.filter { (it.albumId ?: it.album) == a.key }
         val albumSong = ofAlbum.groupBy { it.songId }.maxByOrNull { it.value.size }?.value?.last()
-        add(Page("album-intro", 5, NEON, albumSong) {
+        add(Page("album-intro", 5, TEAL, albumSong) {
             Head("Speaking of albums, here's the one you played most", Modifier.reveal(0))
         })
         add(Page("album", 5, MOSS, albumSong, shares = true) {
@@ -655,7 +666,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
                 Sub(if (cards.size >= 5) "Your top five are sealed inside." else "Your favourites are sealed inside.", Modifier.reveal(1))
             }
         })
-        add(Page("pack", 6, PACK, theme(2), waits = true) { Pack(cards.size, period.label) })
+        add(Page("pack", 6, PRISM_PACK, theme(2), waits = true) { Pack(cards.size, period.label) })
         cards.drop(1).reversed().forEach { c ->
             add(Page("artist-${c.rank}", 6, PACK, c.topSong, ms = 7500) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -668,7 +679,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
             })
         }
         val top = cards[0]
-        add(Page("artist-top", 6, PACK, top.topSong, shares = true, ms = 8000) {
+        add(Page("artist-top", 6, ORBS_PACK, top.topSong, shares = true, ms = 8000) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Head("Your top artist", Modifier.reveal(0), color = Lilac)
                 Spacer(Modifier.height(6.dp))
@@ -680,7 +691,7 @@ private fun pagesFor(period: Period, s: StatsResult, f: RewindFacts, plays: List
                 }
             }
         })
-        if (cards.size >= 3) add(Page("artists", 6, PACK, top.topSong, shares = true) { GroupCard(cards) })
+        if (cards.size >= 3) add(Page("artists", 6, WAVES_PACK, top.topSong, shares = true) { GroupCard(cards) })
     }
 
     // 7: a time machine, to your first year (Rewinds of a year only)
@@ -1433,43 +1444,179 @@ private fun Sparkles(modifier: Modifier) {
 
 // ---- Backgrounds ----
 
-/** The page's background, moving slowly: neon ribbons, ripples, an aurora or rays. */
+/**
+ * The page's background, moving slowly. [seed] (the page's place) varies where things fall, so
+ * pages with the same look still differ.
+ */
 @Composable
-private fun Modifier.backdrop(look: Look): Modifier {
+private fun Modifier.backdrop(look: Look, seed: Int = 0): Modifier {
     val t = rememberInfiniteTransition(label = "backdrop")
     val a = t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "drift")
     val f = t.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "flow")
+    val variant = Math.floorMod(seed, 4)
     return drawBehind {
         drawRect(look.base)
+        val w = size.width
+        val h = size.height
         when (look.backdrop) {
-            Backdrop.RIBBONS -> {
-                ribbon(size.height * 0.1f, -0.22f, size.height * 0.05f, a.value, look.colors)
-                ribbon(size.height * 0.9f, -0.12f, size.height * 0.04f, a.value + 2f, look.colors.reversed())
+            Backdrop.RIBBONS -> when (variant) {
+                // Top and bottom, as at the start.
+                0 -> {
+                    ribbon(h * 0.1f, -0.22f, h * 0.05f, a.value, look.colors)
+                    ribbon(h * 0.9f, -0.12f, h * 0.04f, a.value + 2f, look.colors.reversed())
+                }
+                // One steep band from the top left, one across the foot.
+                1 -> {
+                    ribbon(h * 0.14f, -0.55f, h * 0.03f, a.value + 1f, look.colors)
+                    ribbon(h * 0.94f, 0.18f, h * 0.05f, a.value + 3f, look.colors.reversed(), thick = 0.8f)
+                }
+                // Three thinner bands, the middle one faint, behind the words.
+                2 -> {
+                    ribbon(h * 0.06f, 0.1f, h * 0.03f, a.value, look.colors, thick = 0.6f)
+                    ribbon(h * 0.5f, -0.35f, h * 0.06f, a.value + 1.5f, look.colors.map { it.copy(alpha = 0.35f) }, thick = 0.45f, glow = 0.35f)
+                    ribbon(h * 0.95f, 0.1f, h * 0.03f, a.value + 3f, look.colors.reversed(), thick = 0.6f)
+                }
+                // A single big band sweeping down the right side.
+                else -> {
+                    ribbon(h * 0.2f, 0.9f, h * 0.03f, a.value + 0.5f, look.colors, thick = 1.15f)
+                    ribbon(h * 0.98f, -0.1f, h * 0.02f, a.value + 2.5f, look.colors.reversed(), thick = 0.5f)
+                }
             }
-            Backdrop.RIPPLES -> {
-                ripples(Offset(size.width / 2, -size.height * 0.04f), look.colors, f.value)
-                ripples(Offset(size.width / 2, size.height * 1.04f), look.colors, f.value)
+            Backdrop.RIPPLES -> when (variant) {
+                1 -> ripples(Offset(-w * 0.1f, h * 0.5f), look.colors, f.value, flatX = 0.72f, flatY = 1.5f)
+                    .also { ripples(Offset(w * 1.1f, h * 0.5f), look.colors, f.value, flatX = 0.72f, flatY = 1.5f) }
+                2 -> ripples(Offset(w * 0.5f, h * 1.08f), look.colors, f.value, flatX = 1.3f, flatY = 1.0f, reachBy = 1.8f)
+                else -> {
+                    ripples(Offset(w / 2, -h * 0.04f), look.colors, f.value)
+                    ripples(Offset(w / 2, h * 1.04f), look.colors, f.value)
+                }
             }
             Backdrop.AURORA -> {
                 fun blob(x: Float, y: Float, r: Float, c: Color, alpha: Float) {
                     val at = Offset(x, y)
                     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), Color.Transparent), center = at, radius = r), radius = r, center = at)
                 }
-                val w = size.width
-                val h = size.height
-                blob(w * (0.5f + 0.2f * cos(a.value)), h * (0.3f + 0.06f * sin(a.value * 2)), w * 1.0f, look.colors[0], 0.75f)
-                blob(w * (0.85f + 0.1f * sin(a.value)), h * (0.78f + 0.06f * cos(a.value)), w * 0.9f, look.colors[1], 0.5f)
-                blob(w * (0.1f + 0.1f * cos(a.value + 1f)), h * 0.6f, w * 0.8f, look.colors[2], 0.6f)
+                val rnd = Random(seed * 7 + 3)
+                val spots = List(3) { Offset(rnd.nextFloat(), rnd.nextFloat()) }
+                blob(w * (spots[0].x * 0.6f + 0.2f + 0.2f * cos(a.value)), h * (spots[0].y * 0.4f + 0.1f + 0.06f * sin(a.value * 2)), w * 1.0f, look.colors[0], 0.75f)
+                blob(w * (spots[1].x * 0.5f + 0.5f + 0.1f * sin(a.value)), h * (spots[1].y * 0.3f + 0.6f + 0.06f * cos(a.value)), w * 0.9f, look.colors[1], 0.5f)
+                blob(w * (spots[2].x * 0.3f + 0.1f * cos(a.value + 1f)), h * (spots[2].y * 0.5f + 0.35f), w * 0.8f, look.colors[2], 0.6f)
             }
-            Backdrop.RAYS -> rays(look.colors, f.value)
+            Backdrop.RAYS -> rays(look.colors, f.value, if (variant % 2 == 0) center else Offset(w / 2, h * 0.92f))
+            Backdrop.SWIRL -> {
+                swirl(if (variant % 2 == 0) Offset(w * 0.85f, -h * 0.06f) else Offset(w * 0.1f, -h * 0.04f), w * 1.25f, look, a.value * 57.3f)
+                swirl(if (variant % 2 == 0) Offset(-w * 0.15f, h * 1.02f) else Offset(w * 0.95f, h * 1.04f), w * 0.85f, look, -a.value * 57.3f * 1.3f)
+            }
+            Backdrop.WAVES -> waves(look.colors, a.value, tilt = if (variant % 2 == 0) 0f else -0.25f)
+            Backdrop.STRIPES -> stripes(look, f.value, angle = if (variant % 2 == 0) -32f else 28f)
+            Backdrop.ORBS -> orbs(look.colors, a.value, seed)
+            Backdrop.PRISM -> prism(look.colors, a.value, fromTop = variant % 2 == 1)
         }
         // Darker at the foot, so the buttons there stay clear.
         drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
     }
 }
 
+/** A disc of colour turning round from [centre], hollowed out so only an iridescent rim shows. */
+private fun DrawScope.swirl(centre: Offset, radius: Float, look: Look, degrees: Float) {
+    val colors = look.colors + look.colors.first()
+    turn(degrees, centre) { drawCircle(Brush.sweepGradient(colors, center = centre), radius, centre) }
+    // Hollow it, softly, and soften its outer edge into the page.
+    drawCircle(
+        Brush.radialGradient(0f to look.base, 0.72f to look.base, 0.84f to look.base.copy(alpha = 0f), center = centre, radius = radius),
+        radius, centre,
+    )
+    drawCircle(
+        Brush.radialGradient(0.88f to Color.Transparent, 1f to look.base, center = centre, radius = radius * 1.04f),
+        radius * 1.04f, centre,
+    )
+}
+
+/** Contour lines flowing across the page, brighter toward the top and the foot. */
+private fun DrawScope.waves(colors: List<Color>, phase: Float, tilt: Float) {
+    val w = size.width
+    val h = size.height
+    val lines = 22
+    for (k in 0 until lines) {
+        val y0 = h * (k + 0.5f) / lines
+        val away = kotlin.math.abs(y0 / h - 0.5f) * 2f
+        val path = Path()
+        var x = -20f
+        path.moveTo(x, y0)
+        while (x <= w + 20f) {
+            x += 12f
+            val y = y0 + tilt * (x - w / 2) + h * 0.025f * sin(x / w * 2f * PI.toFloat() * 1.3f + phase + k * 0.35f) + h * 0.012f * sin(x / w * 9f + phase * 2f)
+            path.lineTo(x, y)
+        }
+        val c = colors[k % colors.size]
+        drawPath(path, c.copy(alpha = 0.12f + 0.7f * away * away), style = Stroke((1.5f + 3f * away).dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Neon bars on a slant, sliding along, dimmed in the middle. */
+private fun DrawScope.stripes(look: Look, flow: Float, angle: Float) {
+    val w = size.width
+    val h = size.height
+    val bar = w * 0.09f
+    turn(angle, center) {
+        val step = bar * 2.2f
+        var i = -14
+        while (i < 26) {
+            val x = i * step + flow * step
+            val c = look.colors[Math.floorMod(i, look.colors.size)]
+            drawRect(Brush.horizontalGradient(listOf(c.copy(alpha = 0.15f), c.copy(alpha = 0.75f), Color.White.copy(alpha = 0.45f), c.copy(alpha = 0.75f), c.copy(alpha = 0.15f)), startX = x, endX = x + bar), topLeft = Offset(x, -h), size = androidx.compose.ui.geometry.Size(bar, h * 3))
+            i++
+        }
+    }
+    drawRect(Brush.radialGradient(0f to look.base.copy(alpha = 0.92f), 0.55f to look.base.copy(alpha = 0.7f), 1f to Color.Transparent, center = center, radius = w * 0.95f))
+}
+
+/** Glowing spheres drifting about, lit from the top left. */
+private fun DrawScope.orbs(colors: List<Color>, phase: Float, seed: Int) {
+    val w = size.width
+    val h = size.height
+    for (i in 0 until 7) {
+        val r = Random(seed * 31 + i * 17 + 5)
+        val radius = w * (0.1f + r.nextFloat() * 0.22f)
+        val c = colors[i % colors.size]
+        val at = Offset(
+            w * (r.nextFloat() * 1.1f - 0.05f) + w * 0.04f * sin(phase + i),
+            h * (if (i % 2 == 0) r.nextFloat() * 0.3f else 0.7f + r.nextFloat() * 0.3f) + h * 0.02f * cos(phase * 1.5f + i),
+        )
+        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.45f), Color.Transparent), center = at, radius = radius * 1.7f), radius * 1.7f, at)
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.75f), 0.22f to c, 0.75f to c.copy(alpha = 0.75f), 1f to c.copy(alpha = 0.2f),
+                center = at + Offset(-radius * 0.35f, -radius * 0.35f), radius = radius * 1.4f,
+            ),
+            radius, at,
+        )
+    }
+}
+
+/** Beams of light fanning out from the foot (or the top), shifting slowly. */
+private fun DrawScope.prism(colors: List<Color>, phase: Float, fromTop: Boolean) {
+    val w = size.width
+    val h = size.height
+    val pivot = if (fromTop) Offset(w / 2, -h * 0.08f) else Offset(w / 2, h * 1.08f)
+    val beam = w * 0.2f
+    val length = h * 1.4f
+    for (i in 0 until 7) {
+        val deg = -63f + i * 21f + 5f * sin(phase + i * 0.9f)
+        val c = colors[i % colors.size]
+        turn(if (fromTop) 180f + deg else deg, pivot) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, c.copy(alpha = 0.45f), Color.White.copy(alpha = 0.22f), c.copy(alpha = 0.45f), Color.Transparent), startX = pivot.x - beam / 2, endX = pivot.x + beam / 2),
+                topLeft = Offset(pivot.x - beam / 2, pivot.y - length),
+                size = androidx.compose.ui.geometry.Size(beam, length),
+            )
+        }
+    }
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), center = pivot, radius = w * 0.6f), w * 0.6f, pivot)
+}
+
 /** A glowing band across the page, layer on layer from wide and faint to thin and bright. */
-private fun DrawScope.ribbon(y0: Float, slope: Float, amp: Float, phase: Float, colors: List<Color>) {
+private fun DrawScope.ribbon(y0: Float, slope: Float, amp: Float, phase: Float, colors: List<Color>, thick: Float = 1f, glow: Float = 1f) {
     val w = size.width
     val path = Path()
     var x = -w * 0.15f
@@ -1481,15 +1628,18 @@ private fun DrawScope.ribbon(y0: Float, slope: Float, amp: Float, phase: Float, 
         x += 10f
     }
     val widths = listOf(0.42f, 0.29f, 0.19f, 0.1f, 0.035f)
-    val layers = listOf(colors[0].copy(alpha = 0.3f), colors[1 % colors.size].copy(alpha = 0.55f), colors[2 % colors.size].copy(alpha = 0.8f), colors[3 % colors.size].copy(alpha = 0.9f), Color.White.copy(alpha = 0.65f))
-    widths.forEachIndexed { i, k -> drawPath(path, layers[i], style = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    val alphas = listOf(0.3f, 0.55f, 0.8f, 0.9f, 0.65f)
+    widths.forEachIndexed { i, k ->
+        val c = if (i == 4) Color.White else colors[i % colors.size]
+        drawPath(path, c.copy(alpha = alphas[i] * glow * c.alpha), style = Stroke(w * k * thick, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
 }
 
 /** Rings spreading out from [centre], flattened, fading towards the middle of the page. */
-private fun DrawScope.ripples(centre: Offset, colors: List<Color>, flow: Float) {
+private fun DrawScope.ripples(centre: Offset, colors: List<Color>, flow: Float, flatX: Float = 1.5f, flatY: Float = 0.72f, reachBy: Float = 1.35f) {
     val ring = size.width * 0.17f
-    val reach = size.width * 1.35f
-    scale(1.5f, 0.72f, pivot = centre) {
+    val reach = size.width * reachBy
+    scale(flatX, flatY, pivot = centre) {
         for (k in 0..9) {
             val r = (k + flow) * ring
             val fade = (1f - r / reach).coerceIn(0f, 1f)
@@ -1503,8 +1653,7 @@ private fun DrawScope.ripples(centre: Offset, colors: List<Color>, flow: Float) 
 }
 
 /** Streaks rushing out from the middle, like going back in time. */
-private fun DrawScope.rays(colors: List<Color>, flow: Float) {
-    val c = center
+private fun DrawScope.rays(colors: List<Color>, flow: Float, c: Offset) {
     val reach = size.maxDimension * 0.75f
     for (i in 0 until 34) {
         val r = Random(i * 53 + 11)
