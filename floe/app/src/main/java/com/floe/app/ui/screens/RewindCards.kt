@@ -36,6 +36,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -125,10 +126,19 @@ internal fun CardPicker(data: CardData, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color(0xFF1F1F1F),
+        // Swiping between cards mustn't pull the sheet away: it closes from its button, back, or outside it.
+        sheetGesturesEnabled = false,
+        dragHandle = null,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Save a card", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp, start = 8.dp, end = 8.dp)) {
+                Text("Save a card", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.align(Alignment.Center))
+                Box(
+                    Modifier.align(Alignment.CenterEnd).size(40.dp).clip(CircleShape).clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
+            }
+            Spacer(Modifier.height(10.dp))
             HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 84.dp), pageSpacing = 14.dp) { i ->
                 val design = designs[i]
                 LaunchedEffect(design) {
