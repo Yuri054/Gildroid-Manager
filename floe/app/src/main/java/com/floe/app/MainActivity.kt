@@ -3,6 +3,7 @@ package com.floe.app
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -567,10 +568,28 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         }
         // The player, over everything, wherever a drag or the route puts it.
         if (sheetShown || sheetOpen) {
+            // As on Spotify: the screen behind darkens as the player comes up, and the player's
+            // top corners round off while it's on the move.
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationY = sheet.hidden.value * size.height }
+                    .drawBehind { drawRect(Color.Black.copy(alpha = 0.6f * (1f - sheet.hidden.value))) },
+            )
+            val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val h = sheet.hidden.value
+                        translationY = h * size.height
+                        clip = h > 0f
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                            topStart = androidx.compose.foundation.shape.CornerSize(corner * (h * 40f).coerceAtMost(1f)),
+                            topEnd = androidx.compose.foundation.shape.CornerSize(corner * (h * 40f).coerceAtMost(1f)),
+                            bottomEnd = androidx.compose.foundation.shape.CornerSize(0f),
+                            bottomStart = androidx.compose.foundation.shape.CornerSize(0f),
+                        )
+                    }
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 if (queueOverPlayer) QueueScreen() else NowPlayingScreen()
