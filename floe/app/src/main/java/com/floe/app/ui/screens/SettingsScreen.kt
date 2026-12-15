@@ -55,6 +55,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.CodeOff
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -214,6 +218,7 @@ fun SettingsScreen() {
     val geminiModel by settings.geminiModel.collectAsState()
     val lyricsOnline by settings.lyricsOnline.collectAsState()
     val keepStats by settings.keepStats.collectAsState()
+    val developer by settings.developer.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
     var cacheChanged by remember { mutableStateOf(false) }
@@ -554,10 +559,59 @@ fun SettingsScreen() {
             )
         },
         SettingsSection("About", Icons.Outlined.Info, "Floe ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.COMMIT}") {
+            // Seven taps on the version open Developer options, as on Android itself.
+            var taps by remember { mutableStateOf(0) }
             ListItem(
                 headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
                 supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
                 leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                modifier = Modifier.clickable(interactionSource = null, indication = null) {
+                    if (developer) { app.say("Developer options are already on"); return@clickable }
+                    taps++
+                    when {
+                        taps >= 7 -> { settings.setDeveloper(true); app.say("Developer options are on") }
+                        taps >= 4 -> app.say("${7 - taps} more to go")
+                    }
+                },
+            )
+        },
+    ) + listOfNotNull(
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address") {
+            val method by settings.shareMethod.collectAsState()
+            val public by settings.publicAddress.collectAsState()
+            ListItem(
+                headlineContent = { Text("Share as") },
+                supportingContent = { Text("${method.label}: ${method.about}") },
+                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "share-method" },
+            )
+            ListItem(
+                headlineContent = { Text("Public address") },
+                supportingContent = {
+                    Text(
+                        if (public.isBlank()) "Not set: links from your server use the address Floe signs in with, which only works for people who can reach it. With Tailscale, run \"tailscale funnel 4533\" on the server and put its https://….ts.net address here"
+                        else "$public. Links from your server open here"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "public-address" },
+            )
+            if (public.isNotBlank()) ListItem(
+                headlineContent = { Text("Check the public address") },
+                supportingContent = { Text("Asks it for your server, as someone else would") },
+                leadingContent = { Icon(Icons.Outlined.NetworkCheck, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    scope.launch { app.say(checkPublicAddress(public)) }
+                },
+            )
+            ListItem(
+                headlineContent = { Text("Turn off developer options") },
+                supportingContent = { Text("Hides this section. Share goes back to Spotify links") },
+                leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
+                    settings.setDeveloper(false)
+                },
             )
         },
     )
@@ -609,6 +663,32 @@ fun SettingsScreen() {
                 used = runCatching { app.musicCache.cacheSpace }.getOrDefault(0L)
                 app.say("Cleared")
             }
+        }
+        "share-method" -> Choice(
+            "Share as", com.floe.app.data.ShareMethod.entries, settings.shareMethod.value, { it.label },
+            note = "Your server's links need EnableSharing = true in Navidrome's settings, and a public address for anyone outside your network.",
+        ) { if (it != null) settings.setShareMethod(it); dialog = null }
+        "public-address" -> {
+            var text by remember { mutableStateOf(settings.publicAddress.value) }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Public address") },
+                text = {
+                    Column {
+                        Text("Where the internet reaches your server, such as https://box.tail1234.ts.net from Tailscale Funnel. Leave empty to use the address Floe signs in with.")
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(text, { text = it }, singleLine = true, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val t = text.trim()
+                        settings.setPublicAddress(if (t.isEmpty()) "" else com.floe.app.api.Server.normalizeUrl(t))
+                        dialog = null
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+            )
         }
         "lastfm-key" -> LastfmKeyDialog(settings.lastfmKey.value, onDone = { dialog = null }) { settings.setLastfmKey(it); app.globalCounts.forget() }
         "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
@@ -895,4 +975,24 @@ private fun SettingsIndex(sections: List<SettingsSection>, tiles: List<QualityTi
             }
         }
     }
+}
+
+/** Whether [address] answers as a Subsonic server would, from outside: what a friend's phone would see. */
+private suspend fun checkPublicAddress(address: String): String = withContext(Dispatchers.IO) {
+    runCatching {
+        val conn = java.net.URL(address.trimEnd('/') + "/rest/ping.view?f=json&v=1.16.1&c=Floe").openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        try {
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            when {
+                "subsonic-response" in body -> "It answers: your server is reachable there"
+                code in 200..299 -> "Something answers there, but not your server"
+                else -> "It answered $code"
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrElse { "It didn't answer (${it.message ?: it.javaClass.simpleName})" }
 }

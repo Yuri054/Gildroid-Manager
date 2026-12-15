@@ -245,4 +245,32 @@ class Settings(context: Context) {
     /** When the server has no lyrics for a song, look on LRCLIB (sends the artist, title, album and length). */
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
     fun setLyricsOnline(on: Boolean) { prefs.edit().putBoolean("lyrics_online", on).apply(); _lyricsOnline.value = on }
+
+    /** Developer options, shown once the version in About is tapped seven times. */
+    private val _developer = MutableStateFlow(prefs.getBoolean("developer", false))
+    val developer: StateFlow<Boolean> = _developer.asStateFlow()
+    fun setDeveloper(on: Boolean) { prefs.edit().putBoolean("developer", on).apply(); _developer.value = on }
+
+    /** How Share sends a song or album. */
+    private val _shareMethod = MutableStateFlow(ShareMethod.of(prefs.getString("share_method", null)))
+    val shareMethod: StateFlow<ShareMethod> = _shareMethod.asStateFlow()
+    fun setShareMethod(m: ShareMethod) { prefs.edit().putString("share_method", m.id).apply(); _shareMethod.value = m }
+
+    /**
+     * The server's address as the internet reaches it (a Tailscale Funnel address, say), for
+     * links from the server: they open there instead of at the address Floe signs in with.
+     */
+    private val _publicAddress = MutableStateFlow(prefs.getString("public_address", "").orEmpty())
+    val publicAddress: StateFlow<String> = _publicAddress.asStateFlow()
+    fun setPublicAddress(url: String) { prefs.edit().putString("public_address", url).apply(); _publicAddress.value = url }
+}
+
+enum class ShareMethod(val id: String, val label: String, val about: String) {
+    SPOTIFY("spotify", "Spotify link", "Finds it on Spotify through Deezer and song.link. Sends the title and artist to them"),
+    SONGLINK("songlink", "song.link page", "A page with every service that has it: Spotify, Apple Music, YouTube and more. Sends the title and artist to Deezer and song.link"),
+    SERVER("server", "Link from your server", "Your server makes a page anyone can play it on, even if it's only on your server. Needs sharing on in Navidrome and a public address, such as Tailscale Funnel's");
+
+    companion object {
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: SPOTIFY
+    }
 }

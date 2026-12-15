@@ -33,6 +33,7 @@ class HidingSubsonic(val inner: Subsonic, private val hidden: () -> Set<String>)
     override suspend fun starred() = inner.starred().let { Starred(it.artists, it.albums.shown(), it.songs.kept()) }
     override suspend fun searchSongs(query: String, count: Int, offset: Int) = inner.searchSongs(query, count, offset).kept()
     override suspend fun randomSongs(size: Int) = inner.randomSongs(size).kept()
+    override suspend fun createShare(id: String, description: String?, publicAddress: String?) = inner.createShare(id, description, publicAddress)
     override suspend fun setStarred(id: String, kind: StarKind, starred: Boolean) = inner.setStarred(id, kind, starred)
     override suspend fun scrobble(id: String, submission: Boolean, time: Long?) = inner.scrobble(id, submission, time)
     override suspend fun createPlaylist(name: String, songIds: List<String>) = inner.createPlaylist(name, songIds)

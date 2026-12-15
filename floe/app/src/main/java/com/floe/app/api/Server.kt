@@ -82,6 +82,22 @@ data class Server(
             return u
         }
 
+        /**
+         * [link] (made by the server at [serverUrl]) moved to [publicAddress]: "http://100.64.0.1:4533/share/abc"
+         * with "https://box.tail1234.ts.net" becomes "https://box.tail1234.ts.net/share/abc".
+         */
+        fun publicLink(link: String, serverUrl: String, publicAddress: String?): String {
+            val public = publicAddress?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeUrl)?.trimEnd('/') ?: return link
+            val base = serverUrl.trimEnd('/')
+            if (link.startsWith(base)) return public + link.removePrefix(base)
+            val path = runCatching { java.net.URI(link) }.getOrNull()?.let { u ->
+                u.rawPath.orEmpty() + (u.rawQuery?.let { "?$it" } ?: "")
+            } ?: return link
+            // The server named itself by another address; keep only what's after the server's own path.
+            val basePath = runCatching { java.net.URI(base).rawPath.orEmpty() }.getOrDefault("").trimEnd('/')
+            return public + if (basePath.isNotEmpty() && path.startsWith(basePath)) path.removePrefix(basePath) else path
+        }
+
         fun md5(s: String): String = hex(MessageDigest.getInstance("MD5").digest(s.toByteArray(Charsets.UTF_8)))
 
         private fun newSalt(): String {

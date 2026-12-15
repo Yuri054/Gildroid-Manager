@@ -204,6 +204,18 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         call("scrobble", "id" to id, "submission" to submission, "time" to time)
     }
 
+    /**
+     * Has the server make a share page for [id] (a song, album or playlist) and returns its link.
+     * With [publicAddress], the link opens there instead of at the address Floe signs in with.
+     * Navidrome needs EnableSharing on; others may not share at all.
+     */
+    open suspend fun createShare(id: String, description: String?, publicAddress: String?): String {
+        val share = call("createShare", "id" to id, "description" to description)
+            .optJSONObject("shares")?.list("share")?.firstOrNull()
+        val url = share?.str("url") ?: throw IOException("The server made no share link")
+        return Server.publicLink(url, server.url, publicAddress)
+    }
+
     open suspend fun createPlaylist(name: String, songIds: List<String>): String? {
         val params = listOf<Pair<String, Any?>>("name" to name) + songIds.map { "songId" to it }
         return call("createPlaylist", params).optJSONObject("playlist")?.str("id").also { onPlaylistsChanged?.invoke() }

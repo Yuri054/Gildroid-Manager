@@ -9,24 +9,24 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * A Spotify link to share: the song (or album) is found on Deezer by its name and artist, then
- * song.link (Odesli) gives its Spotify link. Only the names are sent; nothing of your server.
+ * A link to share: the song (or album) is found on Deezer by its name and artist, then song.link
+ * (Odesli) gives its Spotify link, or its own page. Only the names are sent; nothing of your server.
  */
 object ShareLinks {
-    suspend fun song(title: String, artist: String): String? {
+    suspend fun song(title: String, artist: String, spotify: Boolean = true): String? {
         val bare = LyricsSources.bareTitle(NameTags.clean(title)).ifBlank { title }
         val found = deezer("track", "artist:\"$artist\" track:\"$bare\"", artist, bare)
             ?: deezer("track", "$artist $bare", artist, bare)
             ?: return null
-        return page("https://www.deezer.com/track/$found")
+        return page("https://www.deezer.com/track/$found", spotify)
     }
 
-    suspend fun album(name: String, artist: String): String? {
+    suspend fun album(name: String, artist: String, spotify: Boolean = true): String? {
         val bare = LyricsSources.bareTitle(NameTags.clean(name)).ifBlank { name }
         val found = deezer("album", "artist:\"$artist\" album:\"$bare\"", artist, bare)
             ?: deezer("album", "$artist $bare", artist, bare)
             ?: return null
-        return page("https://www.deezer.com/album/$found")
+        return page("https://www.deezer.com/album/$found", spotify)
     }
 
     /** Deezer's id for the [kind] best matching [artist] and [title]: the same artist, and the title if it can. */
@@ -42,15 +42,16 @@ object ShareLinks {
     }
 
     /**
-     * The Spotify link for [url], from song.link's answer. When Spotify doesn't have it, song.link's
-     * page, which lists where it is; when song.link can't be asked, its address for that page.
+     * The Spotify link for [url] (with [spotify]), from song.link's answer. Otherwise, or when
+     * Spotify doesn't have it, song.link's page, which lists where it is; when song.link can't be
+     * asked, its address for that page.
      */
-    private suspend fun page(url: String): String {
+    private suspend fun page(url: String, spotify: Boolean): String {
         val answer = runCatching {
             get("https://api.song.link/v1-alpha.1/links?songIfSingle=true&url=" + URLEncoder.encode(url, "UTF-8"))?.let(::JSONObject)
         }.getOrNull()
-        val spotify = answer?.optJSONObject("linksByPlatform")?.optJSONObject("spotify")?.optString("url")
-        return spotify?.ifEmpty { null }
+        val onSpotify = if (spotify) answer?.optJSONObject("linksByPlatform")?.optJSONObject("spotify")?.optString("url") else null
+        return onSpotify?.ifEmpty { null }
             ?: answer?.optString("pageUrl")?.ifEmpty { null }
             ?: "https://song.link/$url"
     }

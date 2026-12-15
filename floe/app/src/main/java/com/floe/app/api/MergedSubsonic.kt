@@ -290,6 +290,12 @@ class MergedSubsonic(
         api(id).second.setStarred(ServerLinks.raw(id), kind, starred)
     }
 
+    override suspend fun createShare(id: String, description: String?, publicAddress: String?): String {
+        val (key, api) = api(id)
+        // The public address is the home server's; another server's link stays as it is.
+        return api.createShare(ServerLinks.raw(id), description, publicAddress.takeIf { key.isEmpty() })
+    }
+
     override suspend fun scrobble(id: String, submission: Boolean, time: Long?) {
         api(id).second.scrobble(ServerLinks.raw(id), submission, time)
     }
