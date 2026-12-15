@@ -86,6 +86,42 @@ object PlayCounts {
         }
     }
 
+    /**
+     * The artist's MusicBrainz id, for when the server doesn't have it: ListenBrainz is asked to
+     * match the name with one of their songs, and the credit it finds has to be that artist.
+     */
+    suspend fun findArtist(artist: String, songs: List<Song>): String? = withContext(Dispatchers.IO) {
+        fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        fun bare(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        val want = bare(artist)
+        if (want.isEmpty()) return@withContext null
+        val titles = songs.map { LyricsSources.bareTitle(NameTags.clean(it.title)) }.filter { it.isNotBlank() }.distinct().take(3)
+        var failure: Throwable? = null
+        var answered = false
+        for (title in titles) {
+            val body: String?
+            try {
+                body = get("https://api.listenbrainz.org/1/metadata/lookup/?artist_name=${enc(artist)}&recording_name=${enc(title)}")
+                answered = true
+            } catch (e: IOException) {
+                failure = e
+                continue
+            }
+            if (body == null) continue
+            val o = runCatching { JSONObject(body) }.getOrNull() ?: continue
+            val ids = o.optJSONArray("artist_mbids") ?: continue
+            val id = ids.optString(0)
+            if (id.isNullOrBlank()) continue
+            val credit = bare(o.optString("artist_credit_name"))
+            // "Audioslave" matches "Audioslave", and the first name of a shared credit.
+            if (credit.isNotEmpty() && !credit.startsWith(want) && !want.startsWith(credit)) continue
+            return@withContext id
+        }
+        // Never reached (offline, say): an error, so it isn't kept as a miss.
+        if (!answered && failure != null) throw failure
+        null
+    }
+
     /** ListenBrainz's counts, by the artist's MusicBrainz id. */
     suspend fun listenBrainz(artistMbid: String, songs: List<Song>): GlobalCounts? = withContext(Dispatchers.IO) {
         coroutineScope {
