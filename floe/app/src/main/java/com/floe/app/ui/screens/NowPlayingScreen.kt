@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.Brush
@@ -138,9 +139,20 @@ private fun PlayerScreen() {
     val tint = coverTint(song.coverArt, surface, strength = 1.3f)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val layout = LocalFloeStyle.current.layout
+    val sheet = com.floe.app.ui.components.LocalPlayerSheet.current
     Column(
         Modifier
             .fillMaxSize()
+            // Down, it closes with the finger.
+            .then(
+                sheet?.let { sh ->
+                    Modifier.draggable(
+                        androidx.compose.foundation.gestures.rememberDraggableState { sh.dragBy(it) },
+                        androidx.compose.foundation.gestures.Orientation.Vertical,
+                        onDragStopped = { v -> sh.settle(v) },
+                    )
+                } ?: Modifier,
+            )
             .then(
                 // A theme with a glow lights the player with it too.
                 if (layout.glow == "none") {

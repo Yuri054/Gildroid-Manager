@@ -9,6 +9,9 @@ import com.floe.app.ui.theme.accentColors
 import com.floe.app.ui.theme.LocalFloeStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,6 +112,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val content = if (deep) Color.White else contentOn(background)
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
+    val sheet = LocalPlayerSheet.current
     val isStarred = starred(song.id, song.starred)
     // With a cover accent, the heart and progress line take the song's colour.
     val accent = if (LocalFloeStyle.current.layout.coverAccent) coverAccent(song.coverArt) else null
@@ -139,6 +143,16 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     onHorizontalDrag = { change, amount -> change.consume(); drag += amount },
                 )
             }
+            // Up, it pulls the player open with the finger.
+            .then(
+                sheet?.let { sh ->
+                    Modifier.draggable(
+                        rememberDraggableState { sh.dragBy(it) },
+                        Orientation.Vertical,
+                        onDragStopped = { v -> sh.settle(v) },
+                    )
+                } ?: Modifier,
+            )
             .clickable { nav.nowPlaying() },
     ) {
         CompositionLocalProvider(LocalContentColor provides content) {

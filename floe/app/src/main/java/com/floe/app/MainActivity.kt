@@ -3,6 +3,8 @@ package com.floe.app
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.EnterTransition
@@ -308,7 +310,18 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
 
     BackHandler(enabled = stack.size > 1 || tabTrail.size > 1 || stack[0] != ROUTE_HOME, onBack = ::goBack)
 
-    val route = stack.last()
+    val top = stack.last()
+    // The player is a sheet over the screens, the queue (opened from it) with it; the route
+    // under them is what the screens show.
+    val queueOverPlayer = top == ROUTE_QUEUE && stack.getOrNull(stack.lastIndex - 1) == ROUTE_NOW
+    val sheetOpen = top == ROUTE_NOW || queueOverPlayer
+    val route = stack.subList(0, stack.size - (if (queueOverPlayer) 2 else if (top == ROUTE_NOW) 1 else 0)).lastOrNull { it != ROUTE_NOW } ?: ROUTE_HOME
+    val sheetScope = rememberCoroutineScope()
+    val sheet = remember { com.floe.app.ui.components.PlayerSheet(sheetScope) }
+    sheet.onOpen = { goTo(ROUTE_NOW) }
+    sheet.onClose = { if (stack.last() == ROUTE_NOW) goBack() }
+    LaunchedEffect(sheetOpen) { if (sheet.aimedOpen != sheetOpen) sheet.animateTo(sheetOpen) }
+    val sheetShown by remember { derivedStateOf { sheet.hidden.value < 1f } }
     val full = route == ROUTE_NOW || route.startsWith(ROUTE_REWIND) || route.startsWith(ROUTE_PREVIEW) || route.startsWith(ROUTE_DESIGN)
     // A theme that leads with the avatar has a side menu: tap the avatar or swipe right on a tab.
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -335,11 +348,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     var naming by remember { mutableStateOf(false) }
     CompositionLocalProvider(
         LocalNav provides nav,
+        com.floe.app.ui.components.LocalPlayerSheet provides sheet,
         com.floe.app.ui.components.LocalSideMenu provides if (hasMenu) ({ drawerScope.launch { drawer.open() }; Unit }) else null,
     ) {
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = hasMenu && (drawer.isOpen || depth(route) == 0),
+        gesturesEnabled = hasMenu && !sheetOpen && (drawer.isOpen || depth(route) == 0),
         drawerContent = {
             if (hasMenu) {
                 ModalDrawerSheet(
@@ -355,7 +369,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     ) {
         val layout = LocalFloeStyle.current.layout
         val glow = layout.glow
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().onSizeChanged { sheet.height = it.height.toFloat().coerceAtLeast(1f) }) {
         Scaffold(
             // With a glow, the screens sit on it rather than on a plain background.
             modifier = if (glow == "none") Modifier else Modifier.themeGlow(glow, playerState.current?.coverArt, layout.glowStrength, layout.glowMotion == "drift", playerState.playing),
@@ -493,16 +507,6 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 targetState = route,
                 transitionSpec = {
                     when {
-                        // A scrolling player rises from the bottom over the screen, and sinks away again.
-                        targetState == ROUTE_NOW && layout.player == "scroll" ->
-                            slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } togetherWith ExitTransition.KeepUntilTransitionsFinished
-                        initialState == ROUTE_NOW && layout.player == "scroll" ->
-                            (EnterTransition.None togetherWith slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it })
-                                .apply { targetContentZIndex = -1f }
-                        targetState == ROUTE_NOW ->
-                            slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(250)) togetherWith fadeOut(tween(200))
-                        initialState == ROUTE_NOW ->
-                            fadeIn(tween(250)) togetherWith slideOutVertically(tween(300)) { it / 3 } + fadeOut(tween(250))
                         depth(targetState) == 0 && depth(initialState) == 0 ->
                             fadeIn(tween(200)) togetherWith fadeOut(tween(120))
                         else -> {
@@ -522,7 +526,6 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     CompositionLocalProvider(LocalBottomInset provides if (under) outer.calculateBottomPadding() else 0.dp) {
                     Column(if (r == ROUTE_NOW || r.startsWith(ROUTE_REWIND) || r.startsWith(ROUTE_PREVIEW) || r.startsWith(ROUTE_DESIGN)) Modifier.fillMaxSize() else pad.fillMaxSize()) {
                         when {
-                            r == ROUTE_NOW -> NowPlayingScreen()
                             r == ROUTE_QUEUE -> QueueScreen()
                             r == ROUTE_SETTINGS -> SettingsScreen()
                             r == ROUTE_STARRED -> StarredSongsScreen()
@@ -561,6 +564,17 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 iconCentre = createAt,
                 onDismiss = { creating.targetState = false },
             )
+        }
+        // The player, over everything, wherever a drag or the route puts it.
+        if (sheetShown || sheetOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = sheet.hidden.value * size.height }
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                if (queueOverPlayer) QueueScreen() else NowPlayingScreen()
+            }
         }
         if (naming) com.floe.app.ui.screens.NewPlaylistDialog(onDone = { naming = false })
         // Losing and finding the server: a pill drops in at the top.

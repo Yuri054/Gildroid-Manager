@@ -108,6 +108,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.floe.app.ui.components.LocalPlayerSheet
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -172,37 +173,35 @@ internal fun ScrollPlayer() {
     val floor = MaterialTheme.colorScheme.surface
     val lyrics = rememberLyrics(song)
 
-    // Pulling down at the top drags the player down; far enough, or fast enough, closes it.
-    val scope = rememberCoroutineScope()
-    var pulled by remember { mutableFloatStateOf(0f) }
-    val closeAt = with(density) { 140.dp.toPx() }
+    // Pulling down at the top drags the player down with the finger; far enough, or fast
+    // enough, closes it, and pushing back up opens it again.
+    val sheet = LocalPlayerSheet.current
     val scroll = remember { androidx.compose.foundation.ScrollState(0) }
-    val pull = remember(scroll) {
+    val pull = remember(scroll, sheet) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (pulled > 0f && available.y < 0f) {
-                    val used = maxOf(available.y, -pulled)
-                    pulled += used
+                if (sheet != null && sheet.pulledDown && available.y < 0f) {
+                    val used = maxOf(available.y, -sheet.pulledPx)
+                    sheet.dragBy(used)
                     return Offset(0f, used)
                 }
                 return Offset.Zero
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (available.y > 0f && source == NestedScrollSource.UserInput) {
-                    pulled += available.y * 0.6f
+                if (sheet != null && available.y > 0f && source == NestedScrollSource.UserInput) {
+                    sheet.dragBy(available.y)
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pulled <= 0f) return Velocity.Zero
-                if (pulled > closeAt || available.y > 2_500f) {
-                    nav.back()
-                } else {
-                    scope.launch { animate(pulled, 0f, animationSpec = spring(stiffness = 500f)) { v, _ -> pulled = v } }
+                if (sheet == null || !sheet.pulledDown) {
+                    sheet?.settle(0f)
+                    return Velocity.Zero
                 }
+                sheet.settle(available.y)
                 return available
             }
         }
@@ -211,7 +210,6 @@ internal fun ScrollPlayer() {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = pulled }
             .background(Brush.verticalGradient(listOf(stage, lerp(stage, floor, 0.55f), floor))),
     ) {
         val screen = maxHeight
