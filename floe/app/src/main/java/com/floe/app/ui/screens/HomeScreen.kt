@@ -171,6 +171,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     // With a chips header, Home can show everything, just albums, or just playlists.
     var filter by rememberSaveable { mutableStateOf(HomeFilter.ALL) }
     val hidden by app.library.hidden.collectAsState()
+    // Releases you've marked as wanted from an artist's full discography.
+    val wanted by app.wanted.albums.collectAsState()
+    var openWorld by remember { mutableStateOf<com.floe.app.api.WorldAlbum?>(null) }
+    openWorld?.let { com.floe.app.ui.components.WorldAlbumSheet(it) { openWorld = null } }
     val albums = filter != HomeFilter.PLAYLISTS
     val lists = filter != HomeFilter.ALBUMS
     Column(modifier.fillMaxSize()) {
@@ -265,6 +269,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }
+                        }
+                    }
+                    if (albums && wanted.isNotEmpty()) {
+                        shelf("wanted", "Albums you want") {
+                            items(wanted, key = { "w-" + it.id }) { w ->
+                                com.floe.app.ui.components.WorldAlbumCard(w, width = shelfCardWidth()) { openWorld = w }
+                            }
                         }
                     }
                     if (albums) {

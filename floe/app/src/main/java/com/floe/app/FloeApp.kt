@@ -155,6 +155,7 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Album covers and artist photos you've picked in place of the server's. */
     val albumsSeen by lazy { com.floe.app.data.AlbumsSeen(this) }
+    val wanted by lazy { com.floe.app.data.Wanted(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
     val artwork by lazy { com.floe.app.data.ArtworkStore(File(filesDir, "artwork.json")) }
 

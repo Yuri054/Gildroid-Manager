@@ -834,6 +834,20 @@ fun ArtistScreen(id: String) {
         val counts = extras.value?.counts
         val artist = page.detail.artist
         val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
+        // With full discographies on: what Deezer has of theirs that your server doesn't, greyed.
+        val worldOn by app.settings.worldDiscography.collectAsState()
+        val world by androidx.compose.runtime.produceState<List<com.floe.app.api.WorldAlbum>?>(null, artist.name, worldOn) {
+            value = if (!worldOn) null else runCatching { com.floe.app.api.WorldSearch.discography(artist.name) }.getOrNull()
+        }
+        val hiddenNow by app.library.hidden.collectAsState()
+        val missing = remember(world, albums, hiddenNow) {
+            // Hidden albums are yours too: they don't come back here as missing.
+            val have = (albums.map { it.name } + hiddenNow.values.map { it.name }).map { com.floe.app.api.PlayCounts.key(it) }.toSet()
+            world.orEmpty().filter { com.floe.app.api.PlayCounts.key(it.title).let { k -> k.isNotEmpty() && k !in have } }
+        }
+        var moreMissing by rememberSaveable(id) { mutableStateOf(false) }
+        var openWorld by remember { mutableStateOf<com.floe.app.api.WorldAlbum?>(null) }
+        openWorld?.let { com.floe.app.ui.components.WorldAlbumSheet(it) { openWorld = null } }
         val isStarred = starred(artist.id, artist.starred)
         val source = PlaySource("Artist", artist.name)
         val find = LocalFloeStyle.current.layout.listHeader == "find"
@@ -1083,8 +1097,18 @@ fun ArtistScreen(id: String) {
                         Cover(a.coverArt, 72.dp, shape = MaterialTheme.shapes.small)
                     }
                 }
-            } else {
+            } else if (missing.isEmpty()) {
                 item { Empty("No albums", "This artist has no albums on the server.") }
+            }
+            if (missing.isNotEmpty()) {
+                item(key = "missing-h") { PageHeading("Not in your library") }
+                val shownMissing = if (moreMissing) missing else missing.take(6)
+                items(shownMissing, key = { "w-" + it.id }) { w ->
+                    com.floe.app.ui.components.WorldAlbumRow(w, cover = if (find) 88.dp else 72.dp) { openWorld = w }
+                }
+                if (missing.size > 6) item(key = "missing-more") {
+                    SeeButton(if (moreMissing) "See less" else "See all ${missing.size}") { moreMissing = !moreMissing }
+                }
             }
             if (page.similar.isNotEmpty()) {
                 shelf("similar", if (find) "Fans also like" else "Similar artists") {

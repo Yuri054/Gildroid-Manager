@@ -69,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -374,6 +375,14 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
                 modifier = Modifier.clickable { settings.setSearchWorld(!world) },
+            )
+            val discography by settings.worldDiscography.collectAsState()
+            ListItem(
+                headlineContent = { Text("Full discographies") },
+                supportingContent = { Text("Artist pages also show, greyed, the releases your server doesn't have, from Deezer. Tap one to preview its songs, find it on Bandcamp, or add it to Albums you want on Home. Sends the artist's name to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.LibraryMusic, contentDescription = null) },
+                trailingContent = { Switch(checked = discography, onCheckedChange = settings::setWorldDiscography) },
+                modifier = Modifier.clickable { settings.setWorldDiscography(!discography) },
             )
         },
         SettingsSection("Play counts", Icons.Outlined.Public, "Last.fm • ListenBrainz") {

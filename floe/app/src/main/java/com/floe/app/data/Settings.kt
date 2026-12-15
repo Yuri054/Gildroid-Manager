@@ -236,6 +236,11 @@ class Settings(context: Context) {
     val searchWorld: StateFlow<Boolean> = _searchWorld.asStateFlow()
     fun setSearchWorld(on: Boolean) { prefs.edit().putBoolean("search_world", on).apply(); _searchWorld.value = on }
 
+    /** Artist pages also list, greyed, the releases your server doesn't have (from Deezer). */
+    private val _worldDiscography = MutableStateFlow(prefs.getBoolean("world_discography", false))
+    val worldDiscography: StateFlow<Boolean> = _worldDiscography.asStateFlow()
+    fun setWorldDiscography(on: Boolean) { prefs.edit().putBoolean("world_discography", on).apply(); _worldDiscography.value = on }
+
     private val _lyricsOnline = MutableStateFlow(prefs.getBoolean("lyrics_online", true))
     /** When the server has no lyrics for a song, look on LRCLIB (sends the artist, title, album and length). */
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
