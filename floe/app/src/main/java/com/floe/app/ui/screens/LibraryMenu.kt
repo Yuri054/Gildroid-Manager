@@ -81,7 +81,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.plural
 import kotlinx.coroutines.launch
 
-internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist") }
+internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist"), BOOK("audiobook") }
 
 /** One thing in Your Library, whatever it is. */
 internal class LibraryItem(
@@ -205,13 +205,15 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
     val hidden by app.library.hidden.collectAsState()
 
     suspend fun load(): List<Song>? {
+        // An audiobook's chapters come from the Internet Archive, not the server.
+        if (item.type == LibraryType.BOOK) return runCatching { com.floe.app.api.Audiobooks.songs(com.floe.app.api.Audiobooks.book(item.id)) }.getOrNull()
         val api = app.api ?: return null
         return runCatching {
             when (item.type) {
                 LibraryType.PLAYLIST -> api.playlist(item.id).songs
                 LibraryType.ALBUM -> api.album(item.id).songs
                 LibraryType.LIKED -> api.starred().songs
-                LibraryType.ARTIST -> null
+                LibraryType.ARTIST, LibraryType.BOOK -> null
             }
         }.getOrNull()
     }
@@ -289,7 +291,8 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                     }
                 }
                 if (item.type != LibraryType.ARTIST) {
-                    SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(MenuPage.ADD_ELSEWHERE) }
+                    // Your server's playlists can't hold an audiobook's chapters.
+                    if (item.type != LibraryType.BOOK) SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(MenuPage.ADD_ELSEWHERE) }
                     SheetRow(Icons.AutoMirrored.Outlined.PlaylistPlay, "Play next") {
                         withSongs { s -> app.player.playNext(s); app.say("${plural(s.size, "song")} play next") }
                     }
@@ -333,6 +336,11 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                             }
                         }
                         SheetRow(Icons.Outlined.Person, "Go to artist") { close(item.open) }
+                    }
+                    LibraryType.BOOK -> {
+                        SheetRow(Icons.Outlined.RemoveCircleOutline, "Remove from Your Library") {
+                            close { app.savedBooks.remove(item.id); app.library.pin(item.key, false) }
+                        }
                     }
                     else -> {}
                 }

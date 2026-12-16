@@ -311,6 +311,11 @@ class Settings(context: Context) {
     val audiobooks: StateFlow<Boolean> = _audiobooks.asStateFlow()
     fun setAudiobooks(on: Boolean) { prefs.edit().putBoolean("audiobooks", on).apply(); _audiobooks.value = on }
 
+    private val _bookSpeed = MutableStateFlow(prefs.getFloat("bookSpeed", 1f))
+    /** How fast audiobooks play. Music always plays at normal speed. */
+    val bookSpeed: StateFlow<Float> = _bookSpeed.asStateFlow()
+    fun setBookSpeed(speed: Float) { prefs.edit().putFloat("bookSpeed", speed).apply(); _bookSpeed.value = speed }
+
     private val _libraryGrid = MutableStateFlow(prefs.getBoolean("library_grid", false))
     /** Your Library as a grid of covers rather than a list (its Library layout sheet). */
     val libraryGrid: StateFlow<Boolean> = _libraryGrid.asStateFlow()

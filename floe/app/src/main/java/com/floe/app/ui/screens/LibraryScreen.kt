@@ -125,7 +125,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), HIDDEN("Hidden") }
+private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), AUDIOBOOKS("Audiobooks"), HIDDEN("Hidden") }
 
 private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
 
@@ -225,9 +225,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 }
             }
             val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty()
+            val anyBooks = app.savedBooks.books.collectAsState().value.isNotEmpty()
             Kind.entries.forEach { k ->
-                // Hidden shows only once something is.
-                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden || kind == k)) {
+                // Hidden shows only once something is, and Audiobooks once one's saved.
+                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden || kind == k) && (k != Kind.AUDIOBOOKS || anyBooks || kind == k)) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
                         Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
@@ -398,6 +399,7 @@ private fun Everything(
     val pins by app.library.pins.collectAsState()
     val stars by app.stars.collectAsState()
     val hidden by app.library.hidden.collectAsState()
+    val savedBooks by app.savedBooks.books.collectAsState()
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -442,6 +444,15 @@ private fun Everything(
                 }
                 starred?.artists?.filter { stars[it.id] != false }?.forEach { a ->
                     add(LibraryItem("ar-${a.id}", LibraryType.ARTIST, a.id, a.name, "Artist", a.coverArt, a.starredAt, PlaySource("Artist", a.name)) { nav.artist(a.id) })
+                }
+                // Audiobooks you've saved, kept on the phone.
+                savedBooks.forEach { s ->
+                    val b = s.book
+                    add(LibraryItem(
+                        "bk-${b.id}", LibraryType.BOOK, b.id, b.title,
+                        listOf("Audiobook", b.author).filter { it.isNotEmpty() }.joinToString(dot),
+                        b.cover, java.time.Instant.ofEpochMilli(s.at).toString(), PlaySource("Audiobook", b.title),
+                    ) { nav.book(b.id) })
                 }
             }
             // Albums you've hidden are under the Hidden filter instead.
@@ -677,6 +688,7 @@ private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
     Kind.PLAYLISTS -> type == LibraryType.PLAYLIST
     Kind.ALBUMS -> type == LibraryType.ALBUM
     Kind.ARTISTS -> type == LibraryType.ARTIST
+    Kind.AUDIOBOOKS -> type == LibraryType.BOOK
     Kind.HIDDEN -> false
 }
 

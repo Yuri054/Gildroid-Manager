@@ -24,8 +24,18 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     (route books/<popular|subject|search:words>), BookScreen (route book/<id>; Play/Resume,
     Start from the beginning, chapters). nav.album("book:…") opens the book. Setting
     "Free audiobooks" (Beyond your server, Audiobooks), on by default. From the user's
-    2026-12-16 recording of Spotify's audiobooks; not yet: saving books to Your Library,
-    downloads, playback speed, sleep at chapter end.
+    2026-12-16 recording of Spotify's audiobooks. Also:
+    - Save to Your Library: `data/SavedBooks.kt` (prefs "saved-books", `app.savedBooks`);
+      PlusCheck on BookScreen; Library gets `LibraryType.BOOK` (key "bk-<id>") and an
+      "Audiobooks" chip shown once a book is saved; its menu removes/pins it (no playlist add).
+    - Downloads: DownloadButton("book:<id>", chapters) on BookScreen. `Downloads.fetch` takes
+      book ids from the Archive at kbps 0 (size guessed at 64 kbps), key "<id>@0", which
+      `Items.playable` now uses as the book cache key.
+    - Speed: `settings.bookSpeed` (0.5–3.5x); `PlaybackService.onMediaItemTransition` sets
+      it for book chapters and 1x for music; `player.setBookSpeed` applies it live.
+      `SpeedButton` / `SpeedSheet` (NowPlayingScreen.kt) take shuffle's place in both players.
+    - Sleep: "End of chapter" / "At the end of this chapter" / "Stops after this chapter"
+      when a book is playing (same `sleepAtEndOfSong`).
 - **Shipped in 1.6.19**:
   - Artist page "Not in your library" drops releases Deezer filed under the artist by name
     alone: no fans, on a label none of the artist's followed releases uses (Erang: "Unbound"

@@ -321,6 +321,24 @@ fun BookScreen(id: String) {
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                        // Add to Your Library and download, under the play button.
+                        val saved by app.savedBooks.books.collectAsState()
+                        val isSaved = saved.any { it.book.id == id }
+                        val songs = remember(detail) { Audiobooks.songs(detail) }
+                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.IconButton(onClick = {
+                                if (isSaved) { app.savedBooks.remove(id); app.say("Removed from Your Library") }
+                                else { app.savedBooks.add(book); app.say("Added to Your Library") }
+                            }) {
+                                com.floe.app.ui.components.PlusCheck(
+                                    isSaved,
+                                    size = 25.dp,
+                                    contentDescription = if (isSaved) "Remove from Your Library" else "Add to Your Library",
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            com.floe.app.ui.components.DownloadButton("book:$id", songs)
+                        }
                         if (place != null && current == null) {
                             Text(
                                 if (place.finished) "Finished" else "Chapter ${place.chapter + 1} of ${detail.chapters.size}",

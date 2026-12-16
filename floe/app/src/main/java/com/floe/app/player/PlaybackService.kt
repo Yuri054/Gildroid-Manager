@@ -265,6 +265,9 @@ class PlaybackService : MediaLibraryService() {
             val player = session?.player ?: return
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
+            // Audiobooks play at their chosen speed; music always at normal speed.
+            val speed = if (com.floe.app.api.Audiobooks.isBook(song.id)) app.settings.bookSpeed.value else 1f
+            if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
             // A song skipped just after passing the mark is still sent, before the next starts.
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
             logListen(finished = true)

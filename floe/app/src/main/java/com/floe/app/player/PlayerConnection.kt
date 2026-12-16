@@ -193,6 +193,12 @@ class PlayerConnection(
 
     fun setShuffle(on: Boolean) = withPlayer { it.shuffleModeEnabled = on }
 
+    /** Plays audiobooks at [speed] from now on, starting with the chapter that's playing. */
+    fun setBookSpeed(app: com.floe.app.FloeApp, speed: Float) {
+        app.settings.setBookSpeed(speed)
+        if (com.floe.app.api.Audiobooks.isBook(state.value.current?.id)) withPlayer { it.setPlaybackSpeed(speed) }
+    }
+
     fun cycleRepeat() = withPlayer { c ->
         c.repeatMode = when (c.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL

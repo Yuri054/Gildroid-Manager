@@ -137,8 +137,11 @@ class Downloads(private val app: FloeApp) {
     private fun fetch(id: String, seconds: Int) {
         val wanted = _lists.value.values.any { id in it }
         if (!wanted || id in _songs.value) { _progress.update { it - id }; return }
-        val server = app.settings.server.value ?: run { _progress.update { it - id }; return }
-        val kbps = app.settings.downloadBitrate.value
+        val book = com.floe.app.api.Audiobooks.isBook(id)
+        val server = app.settings.server.value
+        if (server == null && !book) { _progress.update { it - id }; return }
+        // An audiobook's chapter comes from the Internet Archive as it is, near 64 kbps.
+        val kbps = if (book) 0 else app.settings.downloadBitrate.value
         val k = key(id, kbps)
         val upstream = DefaultHttpDataSource.Factory()
             .setUserAgent("Floe/${BuildConfig.VERSION_NAME}")
@@ -146,9 +149,10 @@ class Downloads(private val app: FloeApp) {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
         val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).createDataSource()
-        val spec = DataSpec.Builder().setUri(server.streamUrl(id, kbps)).setKey(k).build()
+        val url = if (book) com.floe.app.api.Audiobooks.streamUrl(id) else server!!.streamUrl(id, kbps)
+        val spec = DataSpec.Builder().setUri(url).setKey(k).build()
         // A converted song may not say how long it is; its length and quality tell near enough.
-        val guess = if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
+        val guess = if (book && seconds > 0) seconds * 64 * 125L else if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
         var last = 0f
         try {
             // A converted song is sent with its size guessed ahead, so the server often ends it

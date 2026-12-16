@@ -164,6 +164,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val wanted by lazy { com.floe.app.data.Wanted(this) }
     /** Where you are in each free audiobook. */
     val books by lazy { com.floe.app.data.BookProgress(this) }
+    val savedBooks by lazy { com.floe.app.data.SavedBooks(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */

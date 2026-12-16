@@ -290,7 +290,8 @@ private fun ScrollPlayerBody() {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 17.dp), contentAlignment = Alignment.Center) {
                         val outer = maxWidth / 2 - 12.dp
                         val inner = outer * 0.526f
-                        ShuffleButton(state.shuffle, Modifier.offset(x = -outer)) { app.player.setShuffle(!state.shuffle) }
+                        if (com.floe.app.api.Audiobooks.isBook(song?.id)) SpeedButton(Modifier.offset(x = -outer))
+                        else ShuffleButton(state.shuffle, Modifier.offset(x = -outer)) { app.player.setShuffle(!state.shuffle) }
                         IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
                             Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
                         }

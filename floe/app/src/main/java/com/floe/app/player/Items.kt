@@ -88,11 +88,12 @@ object Items {
      */
     fun playable(item: MediaItem, server: Server, bitrate: Int): MediaItem {
         val song = song(item)
-        // An audiobook's chapter streams from the Internet Archive, as it is.
+        // An audiobook's chapter streams from the Internet Archive, as it is, cached as a
+        // download keeps it so a downloaded chapter plays from the phone.
         if (com.floe.app.api.Audiobooks.isBook(song.id)) {
             return of(song, server).buildUpon()
                 .setUri(com.floe.app.api.Audiobooks.streamUrl(song.id))
-                .setCustomCacheKey(song.id)
+                .setCustomCacheKey("${song.id}@0")
                 .build()
         }
         return of(song, server).buildUpon()
