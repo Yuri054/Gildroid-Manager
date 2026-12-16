@@ -264,6 +264,24 @@ object FloeIcons {
             }
         }.build()
     }
+    /** Two beamed quavers in outline, hollow heads, as on Spotify's "in Music" tile. */
+    val TwoNotes: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("TwoNotes", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.6f, 17.6f); lineTo(8.6f, 5.6f); lineTo(20.4f, 3.4f); lineTo(20.4f, 15.6f)
+            }
+            listOf(5.9f to 17.8f, 17.7f to 15.8f).forEach { (cx, cy) ->
+                path(stroke = ink, strokeLineWidth = 1.8f) {
+                    moveTo(cx - 2.7f, cy)
+                    arcTo(2.7f, 2.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, cx + 2.7f, cy)
+                    arcTo(2.7f, 2.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, cx - 2.7f, cy)
+                    close()
+                }
+            }
+        }.build()
+    }
+
     val Home: ImageVector by lazy { house("Home", false) }
     val HomeFilled: ImageVector by lazy { house("HomeFilled", true) }
     val Search: ImageVector by lazy { lens("Search", false) }

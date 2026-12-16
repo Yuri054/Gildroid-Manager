@@ -198,16 +198,15 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         if (layout.chipsHeader) {
             Row(
                 // Measured against Spotify: a lower bar, a 32dp picture 12dp from the first chip.
-                // No padding on the right: the chips run to the screen's edge and fade there, as Spotify's.
+                // Measured against Spotify's: the chips run to the screen's right edge (12dp past the
+                // last at the end), and fade out over 13dp from the picture's edge as they scroll
+                // under it, rather than being cut off.
                 Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(Modifier.padding(end = 4.dp)) { Avatar(size = 32.dp) }
-                // The chips scroll under the picture when there are more than fit, as Spotify's do,
-                // fading out at either end rather than cut off.
+                Avatar(size = 32.dp)
                 Row(
-                    Modifier.weight(1f).fillMaxHeight().fadingEdges(chipScroll).horizontalScroll(chipScroll).padding(end = 16.dp),
+                    Modifier.weight(1f).fillMaxHeight().fadingEdges(chipScroll, start = 13.dp, end = 0.dp).horizontalScroll(chipScroll).padding(start = 12.dp, end = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -464,26 +464,27 @@ fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = n
 val LocalBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
- * Fades a horizontally scrolling row out at its edges, as Spotify's chip rows do, rather than
- * cutting it off sharply: each side fades over [fade] once there's more of the row that way,
- * the fade growing in over the first [fade] of scrolling so nothing jumps.
+ * Fades a horizontally scrolling row out at its edges rather than cutting it off sharply: the
+ * start over [start] and the end over [end] (0 for none), each only once there's more of the
+ * row that way, growing in over the first stretch of scrolling so nothing jumps.
  */
-fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState, fade: Dp = 24.dp): Modifier = this
+fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState, start: Dp = 24.dp, end: Dp = 24.dp): Modifier = this
     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        val f = fade.toPx()
-        val start = (scroll.value / f).coerceIn(0f, 1f)
-        val end = ((scroll.maxValue - scroll.value) / f).coerceIn(0f, 1f)
-        if (start > 0f) drawRect(
-            Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - start), 1f to Color.Black, startX = 0f, endX = f),
-            size = androidx.compose.ui.geometry.Size(f, size.height),
+        val fs = start.toPx()
+        val fe = end.toPx()
+        val a = if (fs > 0f) (scroll.value / fs).coerceIn(0f, 1f) else 0f
+        val b = if (fe > 0f) ((scroll.maxValue - scroll.value) / fe).coerceIn(0f, 1f) else 0f
+        if (a > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - a), 1f to Color.Black, startX = 0f, endX = fs),
+            size = androidx.compose.ui.geometry.Size(fs, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
         )
-        if (end > 0f) drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - end), startX = size.width - f, endX = size.width),
-            topLeft = androidx.compose.ui.geometry.Offset(size.width - f, 0f),
-            size = androidx.compose.ui.geometry.Size(f, size.height),
+        if (b > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - b), startX = size.width - fe, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - fe, 0f),
+            size = androidx.compose.ui.geometry.Size(fe, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
         )
     }
