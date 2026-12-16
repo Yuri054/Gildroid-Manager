@@ -23,6 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import com.floe.app.ui.theme.LocalFloeStyle
 import com.floe.app.ui.components.Avatar
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import com.floe.app.ui.theme.hasGradient
 import com.floe.app.ui.theme.accentColors
 import androidx.compose.foundation.layout.Arrangement
@@ -196,14 +200,35 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         if (layout.chipsHeader) {
             Row(
                 // Measured against Spotify: a lower bar, a 32dp picture 12dp from the first chip.
-                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.padding(end = 4.dp)) { Avatar(size = 32.dp) }
-                // The chips scroll under the picture when there are more than fit, as Spotify's do.
+                // The chips scroll under the picture when there are more than fit, as Spotify's do,
+                // running on to the screen's edge, and fade out where they meet the picture or
+                // the edge rather than being cut off (Spotify's fade over about 10dp).
                 Row(
-                    Modifier.weight(1f).horizontalScroll(chipScroll),
+                    Modifier
+                        .weight(1f)
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val fade = 10.dp.toPx()
+                            if (chipScroll.value > 0) drawRect(
+                                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                                size = androidx.compose.ui.geometry.Size(fade, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                            if (chipScroll.value < chipScroll.maxValue) drawRect(
+                                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                                topLeft = Offset(size.width - fade, 0f),
+                                size = androidx.compose.ui.geometry.Size(fade, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        }
+                        .horizontalScroll(chipScroll)
+                        .padding(end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
