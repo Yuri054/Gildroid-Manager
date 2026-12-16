@@ -32,6 +32,7 @@ fun sizeLabel(mb: Int) = when {
 const val HOME = "home"
 
 class Settings(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("floe", Context.MODE_PRIVATE)
 
     private val _server = MutableStateFlow(readServer())
@@ -213,11 +214,11 @@ class Settings(context: Context) {
         prefs.edit().putString("app_icon", id).apply()
         _appIcon.value = id
         // One launcher entry at a time; the other is switched off. The launcher may take a moment.
-        val pm = context.packageManager
+        val pm = app.packageManager
         listOf("snow" to "com.floe.app.IconSnow", "polar" to "com.floe.app.IconPolar").forEach { (key, cls) ->
             runCatching {
                 pm.setComponentEnabledSetting(
-                    android.content.ComponentName(context.packageName, cls),
+                    android.content.ComponentName(app.packageName, cls),
                     if (key == id) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                     else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     android.content.pm.PackageManager.DONT_KILL_APP,
