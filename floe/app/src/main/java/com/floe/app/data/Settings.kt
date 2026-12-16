@@ -291,6 +291,14 @@ class Settings(context: Context) {
     val canvas: StateFlow<Boolean> = _canvas.asStateFlow()
     fun setCanvas(on: Boolean) { prefs.edit().putBoolean("canvas", on).apply(); _canvas.value = on }
 
+    private val _homeHighlight = MutableStateFlow(prefs.getBoolean("home_highlight", false))
+    /**
+     * Whether Home colours the album, playlist or artist that's playing in the accent. Off by
+     * default, as Spotify's Home doesn't; Your Library and the song lists still show it.
+     */
+    val homeHighlight: StateFlow<Boolean> = _homeHighlight.asStateFlow()
+    fun setHomeHighlight(on: Boolean) { prefs.edit().putBoolean("home_highlight", on).apply(); _homeHighlight.value = on }
+
     private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
     /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()

@@ -159,9 +159,13 @@ fun Pill(label: String, selected: Boolean, compact: Boolean = false, onClick: ()
     }
 }
 
+/** Whether [isSource] may say yes here: Home turns it off unless "Highlight what's playing" is on. */
+val LocalShowPlaying = androidx.compose.runtime.compositionLocalOf { true }
+
 /** Whether what's playing was started from [kind] [name] (an album, a playlist), playing or paused. */
 @Composable
 fun isSource(kind: String, name: String): Boolean {
+    if (!LocalShowPlaying.current) return false
     val state by LocalFloe.current.player.state.collectAsState()
     val s = state.source
     return s != null && s.kind == kind && s.name == name

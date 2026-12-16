@@ -10,6 +10,14 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
+- **On the branch, not released yet** (not compile-checked; check before releasing):
+  - Setting "Highlight what's playing on Home" (Look, What shows), off by default: Home no
+    longer colours the playing album/playlist/artist, as Spotify's doesn't
+    (`Settings.homeHighlight`, `LocalShowPlaying` in `Common.kt`, read by `isSource`).
+  - Settings regrouped: Account, Servers (now with "Look at the server again"), Streaming,
+    Look (sub-headings Theme / What shows / Player / Seasonal), Lyrics, Beyond your server
+    (was Search + Play counts), Stats (was Listening stats + Your collection), Vibe mix,
+    Storage, About (`SettingsScreen.kt`, `SubHeading`).
 
 ## How the user works
 

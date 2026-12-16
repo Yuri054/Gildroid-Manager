@@ -194,6 +194,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         val target = if (i <= 0) 0 else chipAt[shown[i - 1]] ?: 0
         chipScroll.animateScrollTo(target.coerceAtMost(chipScroll.maxValue), androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
+    // Spotify's Home doesn't colour what's playing; Floe's does only if you turn it on.
+    val highlight by app.settings.homeHighlight.collectAsState()
+    androidx.compose.runtime.CompositionLocalProvider(com.floe.app.ui.components.LocalShowPlaying provides highlight) {
     Column(modifier.fillMaxSize()) {
         if (layout.chipsHeader) {
             Row(
@@ -348,6 +351,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             }
         }
         }
+    }
     }
 }
 
