@@ -542,7 +542,7 @@ fun SettingsScreen() {
             }
             // A theme with a green accent (Encore) can wear Floe's ice blue instead, the logo's colour.
             val greenTheme = remember(appTheme) {
-                listOf(true, false).any { d -> appTheme.look(d)["primary"]?.let(com.floe.app.ui.theme::isGreen) == true }
+                listOf(true, false).any { d -> appTheme.look(d)["primary"]?.let { com.floe.app.ui.theme.isGreen(it) } == true }
             }
             if (greenTheme) {
                 val floeBlue by settings.floeBlue.collectAsState()
