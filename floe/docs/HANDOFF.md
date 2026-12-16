@@ -5,13 +5,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- Released: **Floe 1.7.0** (versionCode 75), tag `floe-v1.7.0`. Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
+- Released: **Floe 1.7.1** (versionCode 76), tag `floe-v1.7.1`. Before: 1.7.0 (versionCode 75). Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 - Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md`.
-- **On the branch, not released yet:**
+- **Shipped in 1.7.1** (versionCode 76):
   - Settings › Playback (new section, as Spotify's Playback page): "Track transitions" with
     Gapless playback (prefs "gapless", on), then "Listening controls" with Autoplay and the
     Equalizer (moved from Streaming). Gapless on makes converted streams and downloads
