@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +91,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How long each song's preview plays before it starts over. */
 private const val CLIP_MS = 30_000L
@@ -106,7 +108,7 @@ private class PreviewFeed(val title: String, val artist: Artist, val songs: List
 }
 
 /** One song's clip, loading or ready in a player of its own; [length] is how long it plays before starting over. */
-private class Clip(val player: ExoPlayer, val length: Long)
+private class Clip(val player: ExoPlayer, var length: Long)
 
 /**
  * A full-screen feed of songs, one per screen: swipe up for the next. Each plays a 30-second
@@ -186,6 +188,7 @@ private fun Feed(feed: PreviewFeed) {
     // The song on screen and its neighbours each load in a player of their own, so a swipe
     // starts the next clip at once instead of waiting for it.
     val clips = remember { mutableMapOf<Int, Clip>() }
+    val lookups = rememberCoroutineScope()
     var onScreen by remember { mutableStateOf<Clip?>(null) }
     val listener = remember {
         object : Player.Listener {
@@ -232,10 +235,22 @@ private fun Feed(feed: PreviewFeed) {
             .build()
         player.addListener(listener)
         player.volume = if (muted) 0f else 1f
-        player.setMediaItem(MediaItem.fromUri(url))
         player.playWhenReady = false
-        player.prepare()
-        return Clip(player, if (length > 0) minOf(CLIP_MS, length - start) else CLIP_MS).also { clips[page] = it }
+        val clip = Clip(player, if (length > 0) minOf(CLIP_MS, length - start) else CLIP_MS).also { clips[page] = it }
+        if (app.settings.deezerPreviews.value) {
+            // Deezer's ready-made clip where it has the same song (a developer option), else the server's.
+            lookups.launch {
+                val deezer = com.floe.app.api.DeezerPreview.find(song.artist, song.title, song.duration)
+                if (clips[page] !== clip) return@launch
+                if (deezer != null) clip.length = minOf(CLIP_MS, com.floe.app.api.DeezerPreview.LENGTH_MS)
+                player.setMediaItem(MediaItem.fromUri(deezer ?: url))
+                player.prepare()
+            }
+        } else {
+            player.setMediaItem(MediaItem.fromUri(url))
+            player.prepare()
+        }
+        return clip
     }
 
     // The previews take over from whatever was playing.

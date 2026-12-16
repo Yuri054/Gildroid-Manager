@@ -7,7 +7,14 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 - Released: **Floe 1.7.2** (versionCode 77), tag `floe-v1.7.2`. Before: 1.7.1 (versionCode 76); launch tests could not run (Docker Hub refused the Navidrome image again). Before: 1.7.0 (versionCode 75). Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
-- **Shipped in 1.7.2** (versionCode 77); nothing unreleased:
+- **Unreleased (on the branch, not compile-checked):** developer option "Deezer previews"
+  (prefs "deezer_previews", off; turned off with developer options). `api/DeezerPreview.kt`
+  looks a song up on Deezer by artist and title (3 s timeouts, matched on artist, title without
+  brackets or " - ..." and length within 4 s; kept 20 min as links expire) and the clip players
+  in ArtistPreviewScreen (previews and Discover something new) and RewindScreen play its
+  30-second MP3, else the server's stream as before. User asked for it as a developer option
+  (2026-12-16) because it's probably faster; not measured.
+- **Shipped in 1.7.2** (versionCode 77):
   - Lyrics crash fixed (ScrollPlayer LiveLines: `drop(start).take(4)`, not subList; the outgoing
     song's index could pass the new song's line count during AnimatedContent).
   - **Opus duration fixed.** 1.7.1's gapless Opus broke converted songs: Navidrome sends a

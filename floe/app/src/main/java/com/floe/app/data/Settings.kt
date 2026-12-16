@@ -396,6 +396,11 @@ class Settings(context: Context) {
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()
     fun setPremiumTab(on: Boolean) { prefs.edit().putBoolean("premium_tab", on).apply(); _premiumTab.value = on }
 
+    private val _deezerPreviews = MutableStateFlow(prefs.getBoolean("deezer_previews", false))
+    /** Whether previews and Rewind play Deezer's 30-second clip where it has the song (a developer option; see [com.floe.app.api.DeezerPreview]). */
+    val deezerPreviews: StateFlow<Boolean> = _deezerPreviews.asStateFlow()
+    fun setDeezerPreviews(on: Boolean) { prefs.edit().putBoolean("deezer_previews", on).apply(); _deezerPreviews.value = on }
+
     private val _floeGenres = MutableStateFlow(prefs.getBoolean("floe_genres", false))
     /** Whether genres Floe set for albums are shown in place of their tags' (a developer option; see [com.floe.app.api.FloeGenres]). */
     val floeGenres: StateFlow<Boolean> = _floeGenres.asStateFlow()

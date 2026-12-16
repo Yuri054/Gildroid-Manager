@@ -728,7 +728,7 @@ fun SettingsScreen() {
             )
         },
     ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Premium tab") {
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Deezer previews • Premium tab") {
             val method by settings.shareMethod.collectAsState()
             val public by settings.publicAddress.collectAsState()
             ListItem(
@@ -825,6 +825,14 @@ fun SettingsScreen() {
                     app.say("Floe genres removed")
                 },
             )
+            val deezerPreviews by settings.deezerPreviews.collectAsState()
+            ListItem(
+                headlineContent = { Text("Deezer previews") },
+                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
+                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
+            )
             val premiumTab by settings.premiumTab.collectAsState()
             ListItem(
                 headlineContent = { Text("Premium tab") },
@@ -835,12 +843,13 @@ fun SettingsScreen() {
             )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
-                supportingContent = { Text("Hides this section. Share goes back to Spotify links, and genres to your tags'") },
+                supportingContent = { Text("Hides this section. Share goes back to Spotify links, genres to your tags', and previews to your server") },
                 leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
                 modifier = Modifier.clickable {
                     settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
                     if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
                     settings.setPremiumTab(false)
+                    settings.setDeezerPreviews(false)
                     settings.setDeveloper(false)
                 },
             )
