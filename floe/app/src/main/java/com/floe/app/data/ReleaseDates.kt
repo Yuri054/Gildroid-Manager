@@ -20,14 +20,19 @@ import java.time.ZoneOffset
 /**
  * Release dates for albums the server gives none for, as Bandcamp's Subsonic server doesn't.
  * First the album's own Bandcamp page (name.bandcamp.com/album/title, as Bandcamp makes its
- * addresses), whose date is the one the artist gave it; else the artist's list on Deezer,
- * matched by title. Kept on the phone, "yyyy-MM-dd"; what isn't found is asked again after a week.
+ * addresses), whose date is the one the artist gave it; else when MusicBrainz says it first
+ * came out; else the artist's list on Deezer (which often dates a re-upload), matched by title. Kept on the phone, "yyyy-MM-dd"; what isn't found is asked again after a week.
  * Only the artist's name and the album's title are sent.
  */
 class ReleaseDates(context: Context) {
     private val prefs = context.getSharedPreferences("release-dates", Context.MODE_PRIVATE)
     private val known = HashMap<String, String?>()
     private val deezerLists = HashMap<String, Map<String, String>?>()
+    private val mbLists = HashMap<String, Map<String, String>>()
+
+    /** MusicBrainz's first release dates for the artist's releases, asked once per artist. */
+    private suspend fun musicBrainz(artist: String): Map<String, String> =
+        mbLists[MusicBrainz.plain(artist)] ?: MusicBrainz.releaseDates(artist).also { mbLists[MusicBrainz.plain(artist)] = it }
     private val lock = Mutex()
 
     /** Whether [album] needs a date looked up: the server gave neither a date nor a year. */
@@ -47,12 +52,14 @@ class ReleaseDates(context: Context) {
             if (System.currentTimeMillis() - at < WEEK) return null
         }
         return lock.withLock {
-            val found = withContext(Dispatchers.IO) {
-                runCatching { bandcamp(album.artist, album.name) }.getOrNull()
-                    ?: runCatching { deezer(album.artist, album.name) }.getOrNull()
-            }
+            var unsure = false
+            val title = PlayCounts.key(album.name)
+            val found = withContext(Dispatchers.IO) { runCatching { bandcamp(album.artist, album.name) }.getOrNull() }
+                ?: runCatching { musicBrainz(album.artist)[title] }.onFailure { unsure = true }.getOrNull()
+                ?: withContext(Dispatchers.IO) { runCatching { deezer(album.artist, album.name) }.getOrNull() }
             known[k] = found
-            prefs.edit().putString(k, (found ?: "") + "|" + System.currentTimeMillis()).apply()
+            // A miss while MusicBrainz was busy is asked again next time, not a week later.
+            if (found != null || !unsure) prefs.edit().putString(k, (found ?: "") + "|" + System.currentTimeMillis()).apply()
             found
         }
     }

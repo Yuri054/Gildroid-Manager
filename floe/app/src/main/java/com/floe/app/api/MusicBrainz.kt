@@ -140,6 +140,43 @@ object MusicBrainz {
         )
     }
 
+    /**
+     * When each of [artist]'s releases first came out, by title (as PlayCounts.key makes it):
+     * "yyyy-MM-dd", or shorter when that's all MusicBrainz knows. Only releases credited to that
+     * name. MusicBrainz is often busy, so each page is asked up to three times; it throws if
+     * it never answers.
+     */
+    suspend fun releaseDates(artist: String): Map<String, String> {
+        val want = plain(artist)
+        if (want.isEmpty()) return emptyMap()
+        val q = URLEncoder.encode("artist:\"$artist\"", "UTF-8")
+        val dates = HashMap<String, String>()
+        var offset = 0
+        while (offset < 300) {
+            var body: String? = null
+            for (attempt in 0 until 3) {
+                body = runCatching { get("https://musicbrainz.org/ws/2/release-group/?query=$q&fmt=json&limit=100&offset=$offset") }
+                    .getOrElse { e -> if (attempt == 2) throw e; delay(2_000L * (attempt + 1)); null }
+                if (body != null) break
+            }
+            val o = JSONObject(body ?: break)
+            val groups = o.optJSONArray("release-groups") ?: break
+            for (i in 0 until groups.length()) {
+                val g = groups.getJSONObject(i)
+                val credit = g.optJSONArray("artist-credit")?.optJSONObject(0)?.optString("name").orEmpty()
+                if (plain(credit) != want) continue
+                val date = g.optString("first-release-date").takeIf { it.length >= 4 && it != "null" } ?: continue
+                val key = PlayCounts.key(g.optString("title"))
+                // The earliest, and the fullest of equals.
+                val had = dates[key]
+                if (had == null || date.take(had.length) < had.take(date.length) || (date.startsWith(had) && date.length > had.length)) dates[key] = date
+            }
+            offset += 100
+            if (offset >= o.optInt("count")) break
+        }
+        return dates
+    }
+
     private suspend fun get(address: String): String = gate.withLock {
         val wait = last + 1_100 - System.currentTimeMillis()
         if (wait > 0) delay(wait)
