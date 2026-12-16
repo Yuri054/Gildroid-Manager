@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Drift, flat</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.4 system-ui,sans-serif;padding:32px;width:1330px}
+h1{font-size:22px;margin:0 0 4px} p{margin:0 0 24px;color:#9aa7b4}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.card{background:#161b22;border-radius:18px;padding:20px}
+.card h2{font-size:16px;margin:12px 0 2px}.card span{color:#9aa7b4;font-size:13px}
+.sw{display:flex;gap:8px;margin-top:8px}.sw i{width:22px;height:22px;border-radius:6px;display:block;border:1px solid #30363d}
+.sizes{display:flex;gap:12px;align-items:center;margin-top:12px}
+.light{background:#f4f7fa;border-radius:10px;padding:7px;display:flex;gap:9px;align-items:center}
+.word{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:800;font-size:26px;letter-spacing:-1px}
+</style></head><body>
+<h1>Drift, flat</h1><p>Two colours each: the disc and the floes. No gradients, so it stays sharp at any size and prints cleanly.</p>
+<div class="grid" id="g"></div>
+<script>
+const drift=(bg,fg)=>`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="${bg}"/><g transform="rotate(-9 50 50)" fill="${fg}"><rect x="27" y="29" width="34" height="11" rx="5.5"/><rect x="20" y="45" width="58" height="11" rx="5.5"/><rect x="33" y="61" width="44" height="11" rx="5.5"/></g></svg>`;
+const opts=[
+["Glacier blue","Ice blue disc, deep navy floes. Closest to round 1.","#6FD3FA","#08223D"],
+["Night ice","Navy disc, ice-blue floes. Icy and calm on dark screens.","#0B2540","#8BE0FF"],
+["Snow","Ice blue disc, white floes. The lightest, airiest version.","#3FA9F5","#FFFFFF"],
+["Deep frost","Navy disc, white floes. The most contrast.","#0B2540","#F2FBFF"],
+["Arctic","Pale frost disc, ocean-blue floes.","#D6F4FF","#1662C4"],
+["Teal floe","Glacial teal disc, navy floes. A greener ice.","#5FE0D6","#08223D"],
+["Polar night","Near-black disc, ice-blue floes. Sits like Spotify's green on black.","#111418","#7FDBFF"],
+["Iceberg","Ocean-blue disc, frost floes.","#1E6FD9","#D9F6FF"]];
+document.getElementById('g').innerHTML=opts.map(([n,a,bg,fg])=>{const m=(s)=>drift(bg,fg).replace('<svg ',`<svg width="${s}" height="${s}" `);return `<div class="card">${m(120)}<h2>${n}</h2><span>${a}</span><div class="sw"><i style="background:${bg}"></i><i style="background:${fg}"></i></div>
+<div class="sizes">${m(48)}${m(24)}<div class="light">${m(40)}${m(22)}</div></div><div class="word">${m(36)}Floe</div></div>`}).join('');
+</script></body></html>
