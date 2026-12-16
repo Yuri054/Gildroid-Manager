@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AllInclusive
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.runtime.key
@@ -132,6 +133,20 @@ fun SettingsScreen() {
     val settings = app.settings
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // New release notifications: Android 13 and later ask first.
+    fun setReleaseAlerts(on: Boolean) {
+        settings.setReleaseAlerts(on)
+        com.floe.app.data.ReleaseWorker.schedule(context, on)
+    }
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        setReleaseAlerts(granted)
+        if (!granted) app.say("Floe needs permission to send notifications for this")
+    }
+    fun toggleReleaseAlerts(on: Boolean) {
+        val needsAsking = on && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (needsAsking) askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) else setReleaseAlerts(on)
+    }
     // Listening history to a file you pick, and back.
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -494,7 +509,7 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
             )
         },
-        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • Full discographies • Online play counts • Free audiobooks") {
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks") {
             SubHeading("Search")
             val world by settings.searchWorld.collectAsState()
             ListItem(
@@ -503,6 +518,15 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = world, onCheckedChange = settings::setSearchWorld) },
                 modifier = Modifier.clickable { settings.setSearchWorld(!world) },
+            )
+            SubHeading("What's New")
+            val releaseAlerts by settings.releaseAlerts.collectAsState()
+            ListItem(
+                headlineContent = { Text("New release notifications") },
+                supportingContent = { Text("Once a day, Floe looks for new releases from the artists you follow and tells you about them. Needs Music beyond your server for ones your server doesn't have; sends the artists' names to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.NotificationsNone, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = releaseAlerts, onCheckedChange = ::toggleReleaseAlerts) },
+                modifier = Modifier.clickable { toggleReleaseAlerts(!releaseAlerts) },
             )
             SubHeading("Audiobooks")
             val audiobooks by settings.audiobooks.collectAsState()

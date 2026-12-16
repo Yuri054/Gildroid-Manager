@@ -99,6 +99,8 @@ interface Nav {
     fun book(id: String)
     /** A list of free audiobooks: "popular", a subject's name, or "search:<words>". */
     fun books(key: String)
+    /** What's New: releases from the artists you follow. */
+    fun whatsNew()
     fun nowPlaying()
     fun queue()
     fun settings()

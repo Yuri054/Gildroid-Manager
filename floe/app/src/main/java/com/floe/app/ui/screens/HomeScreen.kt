@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -205,6 +206,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     // Spotify's Home doesn't colour what's playing; Floe's does only if you turn it on.
     val highlight by app.settings.homeHighlight.collectAsState()
     val booksOn by app.settings.audiobooks.collectAsState()
+    // New releases from artists you follow, looked for once a day.
+    val newReleases by app.newReleases.releases.collectAsState()
+    LaunchedEffect(Unit) { app.newReleases.refreshIfDue() }
     // Turning audiobooks off while on their chip goes back to All.
     if (!booksOn && filter == HomeFilter.AUDIOBOOKS) filter = HomeFilter.ALL
     androidx.compose.runtime.CompositionLocalProvider(com.floe.app.ui.components.LocalShowPlaying provides highlight) {
@@ -248,6 +252,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 fontWeight = TitleWeight,
                 modifier = Modifier.weight(1f),
             )
+            BarButton(Icons.Outlined.NotificationsNone, "What's New", onClick = nav::whatsNew)
             if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
         // Changing chip fades the page out, then the new one in, as Spotify's does.
@@ -336,6 +341,15 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     if (albums) albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
+                    if (albums && newReleases.isNotEmpty()) {
+                        shelf("new-releases", "New releases for you", nav::whatsNew) {
+                            items(newReleases.take(10), key = { "nr-" + it.key }) { r ->
+                                NewReleaseCard(r, width = shelfCardWidth()) {
+                                    if (r.albumId != null) nav.album(r.albumId) else r.world?.let { openWorld = it }
+                                }
+                            }
+                        }
+                    }
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }

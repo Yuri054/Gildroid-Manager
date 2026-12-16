@@ -167,6 +167,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     val savedBooks by lazy { com.floe.app.data.SavedBooks(this) }
     /** Release dates for albums whose server gives none (Bandcamp's). */
     val releaseDates by lazy { com.floe.app.data.ReleaseDates(this) }
+    /** What's New: releases from the artists you follow. */
+    val newReleases by lazy { com.floe.app.data.NewReleases(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */
@@ -324,6 +326,8 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
+        // The daily look for new releases, if you've asked to hear of them.
+        if (settings.releaseAlerts.value) runCatching { com.floe.app.data.ReleaseWorker.schedule(this, true) }
         // Likes kept on the phone win over what their servers say, from the start.
         _stars.value = localLikes.overrides()
         scope.launch {

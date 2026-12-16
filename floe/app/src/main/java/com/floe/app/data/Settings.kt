@@ -336,6 +336,11 @@ class Settings(context: Context) {
     val libraryShuffle: StateFlow<Boolean> = _libraryShuffle.asStateFlow()
     fun setLibraryShuffle(on: Boolean) { prefs.edit().putBoolean("library_shuffle", on).apply(); _libraryShuffle.value = on }
 
+    private val _releaseAlerts = MutableStateFlow(prefs.getBoolean("release_alerts", false))
+    /** Whether a notification says when an artist you follow puts something out. */
+    val releaseAlerts: StateFlow<Boolean> = _releaseAlerts.asStateFlow()
+    fun setReleaseAlerts(on: Boolean) { prefs.edit().putBoolean("release_alerts", on).apply(); _releaseAlerts.value = on }
+
     private val _autoplay = MutableStateFlow(prefs.getBoolean("autoplay", true))
     /** Whether an album, playlist or Liked songs that runs out goes on with similar music. */
     val autoplay: StateFlow<Boolean> = _autoplay.asStateFlow()

@@ -22,13 +22,15 @@ data class WorldAlbum(
     /** "Album", "EP", "Single" or "Compilation". */
     val type: String,
     val coverUrl: String?,
+    /** Its full release date ("2026-11-28"), where Deezer gives one. */
+    val released: String = "",
 ) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("artist", artist).put("year", year).put("type", type).put("cover", coverUrl ?: "")
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("artist", artist).put("year", year).put("type", type).put("cover", coverUrl ?: "").put("released", released)
 
     companion object {
         fun from(o: JSONObject) = WorldAlbum(
             o.optString("id"), o.optString("title"), o.optString("artist"), o.optString("year"), o.optString("type"),
-            o.optString("cover").ifEmpty { null },
+            o.optString("cover").ifEmpty { null }, o.optString("released"),
         )
     }
 }
@@ -126,6 +128,7 @@ object WorldSearch {
                 year = a.optString("release_date").take(4),
                 type = type,
                 coverUrl = a.optString("cover_big").ifEmpty { a.optString("cover_medium") }.ifEmpty { null },
+                released = a.optString("release_date"),
             )
         }.sortedByDescending { it.year }
     }

@@ -133,6 +133,7 @@ import com.floe.app.ui.components.themeGlow
 class MainActivity : ComponentActivity() {
     /** Set when the notification asks for the full player. */
     private var openPlayer by mutableStateOf(false)
+    private var openWhatsNew by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // See-through system bars, with no scrim behind the phone's buttons: the tab bar's fade
@@ -145,7 +146,10 @@ class MainActivity : ComponentActivity() {
         requestHighestRefreshRate()
         val app = application as FloeApp
         val settings = app.settings
-        if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
+        if (savedInstanceState == null) {
+            openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
+            openWhatsNew = intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)
+        }
 
         // After a crash, show only the report, without starting anything that might
         // crash again, so it can always be copied. "Continue" starts the app normally.
@@ -173,7 +177,7 @@ class MainActivity : ComponentActivity() {
             FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = com.floe.app.ui.theme.accentBlue(accent)) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
-                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
@@ -191,6 +195,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
+        if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
     }
 
     /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */
@@ -239,6 +244,7 @@ private const val ROUTE_TOP_SONGS = "topsongs/"
 private const val ROUTE_PREMIUM = "premium"
 private const val ROUTE_BOOK = "book/"
 private const val ROUTE_BOOKS = "books/"
+private const val ROUTE_WHATS_NEW = "whats-new"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -251,7 +257,7 @@ private enum class Tab(
 }
 
 @Composable
-private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit) {
+private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}) {
     val stack = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
@@ -314,6 +320,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id)) else goTo(ROUTE_ALBUM + id)
             override fun book(id: String) = goTo(ROUTE_BOOK + id)
             override fun books(key: String) = goTo(ROUTE_BOOKS + key)
+            override fun whatsNew() = goTo(ROUTE_WHATS_NEW)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
@@ -337,6 +344,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun settings() = goTo(ROUTE_SETTINGS)
             override fun back() = goBack()
         }
+    }
+    LaunchedEffect(openWhatsNew) {
+        if (openWhatsNew) { goTo(ROUTE_WHATS_NEW); onWhatsNewOpened() }
     }
     LaunchedEffect(openPlayer, playerState.current != null) {
         if (openPlayer && playerState.current != null) {
@@ -623,6 +633,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
+                            r == ROUTE_WHATS_NEW -> com.floe.app.ui.screens.WhatsNewScreen()
                             r.startsWith(ROUTE_BOOKS) -> com.floe.app.ui.screens.BooksScreen(r.removePrefix(ROUTE_BOOKS))
                             r.startsWith(ROUTE_BOOK) -> com.floe.app.ui.screens.BookScreen(r.removePrefix(ROUTE_BOOK))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
