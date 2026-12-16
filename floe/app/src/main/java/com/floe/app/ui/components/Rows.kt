@@ -333,14 +333,10 @@ fun SongSheet(
         // pulling it up stretches it to its full length (or near the top); pulling down shrinks it
         // back, then lets the sheet go. A short menu just opens at its own height.
         val stretch = if (encore) rememberSheetStretch() else null
-        // Scrolls rather than being cut short when there's more than fits.
-        Column(
-            (stretch?.let { Modifier.then(it.modifier) } ?: Modifier).verticalScroll(rememberScrollState()),
-        ) {
-        Column(
-            (stretch?.let { s -> Modifier.onSizeChanged { s.natural = it.height.toFloat() } } ?: Modifier)
-                .navigationBarsPadding().padding(bottom = 8.dp),
-        ) {
+        // As Spotify's: the song's card and the line under it stay put at the top; only the list
+        // under them scrolls, rather than the card being pushed up off the sheet.
+        Column(stretch?.modifier ?: Modifier) {
+        Column(stretch?.let { s -> Modifier.onSizeChanged { s.head = it.height.toFloat() } } ?: Modifier) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = if (encore) 10.dp else 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(coverArt, if (encore) 48.dp else 52.dp, shape = MaterialTheme.shapes.small)
                 Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
@@ -361,6 +357,13 @@ fun SongSheet(
                 if (extra) SongDetails(single)
             }
             HorizontalDivider(Modifier.padding(top = 8.dp, bottom = if (encore) 0.dp else 8.dp))
+        }
+        // Scrolls rather than being cut short when there's more than fits.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(
+            (stretch?.let { s -> Modifier.onSizeChanged { s.body = it.height.toFloat() } } ?: Modifier)
+                .navigationBarsPadding().padding(bottom = 8.dp),
+        ) {
             val playNext = {
                 close { app.player.playNext(songs); app.say(if (songs.size == 1) "Plays next" else "${plural(songs.size, "song")} play next") }
             }
@@ -451,6 +454,7 @@ fun SongSheet(
             }
         }
         }
+        }
     }
     if (addTo) {
         AddToPlaylistDialog(songs, onDone = { addTo = false; onDismiss() })
@@ -539,7 +543,10 @@ private fun ListDownloadItem(key: String, songs: List<Song>, close: (() -> Unit)
  * laid out; [modifier] holds it at the opening height and lets a drag stretch or shrink it.
  */
 internal class SheetStretch {
-    var natural by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** The pinned card at the top, and the list under it, as laid out. */
+    var head by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var body by androidx.compose.runtime.mutableFloatStateOf(-1f)
+    val natural get() = if (body < 0f) 0f else head + body
     var height by androidx.compose.runtime.mutableFloatStateOf(-1f)
     var modifier: Modifier = Modifier
 }
@@ -554,7 +561,9 @@ internal fun rememberSheetStretch(): SheetStretch {
     val chrome = with(density) { 22.dp.toPx() }
     val partial = screen * 0.6f - chrome
     val stretch = remember { SheetStretch().also { it.height = partial } }
-    val most = screen - statusTop - with(density) { 8.dp.toPx() } - chrome
+    // Pulled all the way up, Spotify's stops 33dp under the status bar, over the player's title
+    // (206px down a 2340px screen, 2026-12-16 recording); its list scrolls from there.
+    val most = screen - statusTop - with(density) { 33.dp.toPx() } - chrome
     val natural = stretch.natural
     val top = if (natural > 0f) minOf(natural, most) else partial
     val high by androidx.compose.runtime.rememberUpdatedState(top)
