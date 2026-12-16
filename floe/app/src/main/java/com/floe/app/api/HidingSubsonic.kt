@@ -43,8 +43,19 @@ class HidingSubsonic(val inner: Subsonic, private val hidden: () -> Set<String>)
         for (id in h) {
             val names = hiddenGenres[id] ?: runCatching {
                 val detail = inner.album(id)
-                (listOf(detail.album.genre, detail.album.tagGenre) + detail.songs.flatMap { listOf(it.genre, it.tagGenre) })
-                    .mapNotNull { it?.trim()?.lowercase()?.takeIf(String::isNotEmpty) }.toSet()
+                val found = (listOf(detail.album.genre, detail.album.tagGenre) + detail.songs.flatMap { listOf(it.genre, it.tagGenre) })
+                    .toMutableList()
+                // Every genre the server lists, not just the first: OpenSubsonic servers such as
+                // Navidrome give an album and its songs a "genres" list when they're tagged with several.
+                runCatching {
+                    val o = inner.call("getAlbum", "id" to id).getJSONObject("album")
+                    fun JSONObject.genreNames() = optJSONArray("genres")?.let { a ->
+                        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") }
+                    }.orEmpty()
+                    found += o.genreNames()
+                    o.optJSONArray("song")?.let { songs -> for (i in 0 until songs.length()) songs.optJSONObject(i)?.let { found += it.genreNames() } }
+                }
+                found.mapNotNull { it?.trim()?.lowercase()?.takeIf(String::isNotEmpty) }.toSet()
             }.getOrNull()?.also { hiddenGenres[id] = it } ?: continue
             touched += names
         }
