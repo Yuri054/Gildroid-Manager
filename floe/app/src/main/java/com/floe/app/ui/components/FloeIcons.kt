@@ -46,27 +46,37 @@ object FloeIcons {
     }
 
     /**
-     * Headphones in outline, as Spotify draws them: a band over the top coming down the sides,
-     * and two hollow cups slanting in at the bottom.
+     * Headphones in outline, as Spotify draws them (measured from its mini player, 2026-12-16):
+     * a band that's a full half circle, its ends dropping a little further straight into the
+     * cups, and two hollow cups with flat tops whose sides lean in about 21° to a round foot.
+     * About 21x20 of the 24 units, the stroke 1.85.
      */
     val Headphones: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
         ImageVector.Builder("Headphones", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
-                moveTo(3.5f, 15f); lineTo(3.5f, 12.5f)
-                arcTo(8.5f, 8.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.5f, 12.5f)
-                lineTo(20.5f, 15f)
+            val line = 1.85f
+            val r = 9.66f
+            val mid = 11.55f // the band's centre
+            val top = 12.8f // the cups' tops
+            path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f - r, top); lineTo(12f - r, mid)
+                arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f + r, mid)
+                lineTo(12f + r, top)
             }
-            listOf(6.17f to -39.8f, 17.83f to 39.8f).forEach { (cx, turn) ->
-                group(rotate = turn, pivotX = cx, pivotY = 17f) {
-                    path(stroke = ink, strokeLineWidth = 1.7f) {
-                        val r = 1.6f
-                        moveTo(cx - r, 17f - 2.6f); lineTo(cx - r, 17f + 2.6f)
-                        arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = false, cx + r, 17f + 2.6f)
-                        lineTo(cx + r, 17f - 2.6f)
-                        arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = false, cx - r, 17f - 2.6f)
-                        close()
-                    }
+            val w = 3.95f // a cup's width, centre line to centre line
+            val h = 5.3f // its sides, before the round foot
+            val lean = h * 0.384f // tan 21°
+            listOf(1f, -1f).forEach { side ->
+                // Outer side first: the band's end, then across the flat top, down the inner side,
+                // round the foot and back up.
+                val outer = 12f - side * r
+                val inner = outer + side * w
+                path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round) {
+                    moveTo(outer, top)
+                    lineTo(inner, top)
+                    lineTo(inner + side * lean, top + h)
+                    arcTo(w / 2f, w / 2f, 0f, isMoreThanHalf = false, isPositiveArc = side > 0, outer + side * lean, top + h)
+                    close()
                 }
             }
         }.build()

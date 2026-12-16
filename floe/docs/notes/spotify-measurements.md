@@ -71,3 +71,12 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
 - With pins on: the sort row reads "Pins" (bold, layout button stays at the right); the
   pins in their layout; then a sort line "Recents" and the rest in the main layout. Grid is
   3 across; Compact 4 across, covers about 76dp, name and line under each.
+
+## Mini player headphones (2026-12-16 screenshot)
+
+- Spotify's glyph: 68x65 px (22.7x21.7dp), stroke about 6px (2dp). Band a full half circle
+  (centre line radius 31px) whose ends run straight down about 1.3dp into flat-topped cups;
+  cup sides lean in about 21° to a round foot, the cups about 20px across at the top.
+  Floe's old glyph was 60x54 px with cups tilted 40°. In units of Floe's 24-unit icon at the
+  mini player's size (3.21 px a unit): band radius 9.66 at y 11.55, cup tops y 12.8, cup
+  width 3.95, sides 5.3 long, stroke 1.85.

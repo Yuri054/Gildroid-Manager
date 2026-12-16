@@ -20,6 +20,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   - Pages forget their scroll once you leave them: the SaveableStateHolder drops the state of
     every route no longer on the back stack (`visited` in `FloeUi`). Before, an album opened
     again days later came back scrolled to where you'd left it.
+  - Headphones icon (mini player, Connect) redrawn from Spotify's: half-circle band, flat-
+    topped cups leaning 21°, stroke 1.85, about 21x20 of 24 units (`FloeIcons.Headphones`).
 - **Shipped in 1.6.18**:
   - Setting "Highlight what's playing on Home" (Look, What shows), off by default: Home no
     longer colours the playing album/playlist/artist, as Spotify's doesn't
