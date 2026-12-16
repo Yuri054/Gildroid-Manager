@@ -497,7 +497,7 @@ fun SettingsScreen() {
                 },
             )
         },
-        SettingsSection("Look", Icons.Outlined.Style, "Theme • Light or dark • Extra details") {
+        SettingsSection("Look", Icons.Outlined.Style, "Theme • Light or dark • Extra details • Christmas") {
             ListItem(
                 headlineContent = { Text("Theme") },
                 supportingContent = { Text(appTheme.name) },
@@ -586,6 +586,14 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
                 modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
+            )
+            val christmas by settings.christmas.collectAsState()
+            ListItem(
+                headlineContent = { Text("Christmas") },
+                supportingContent = { Text("Snow drifts down over Floe and fairy lights twinkle along the top") },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = christmas, onCheckedChange = settings::setChristmas) },
+                modifier = Modifier.clickable { settings.setChristmas(!christmas) },
             )
             ListItem(
                 headlineContent = { Text("Import a theme") },

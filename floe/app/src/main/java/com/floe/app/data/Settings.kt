@@ -281,6 +281,11 @@ class Settings(context: Context) {
     val developer: StateFlow<Boolean> = _developer.asStateFlow()
     fun setDeveloper(on: Boolean) { prefs.edit().putBoolean("developer", on).apply(); _developer.value = on }
 
+    private val _christmas = MutableStateFlow(prefs.getBoolean("christmas", false))
+    /** Snow and fairy lights over the app. */
+    val christmas: StateFlow<Boolean> = _christmas.asStateFlow()
+    fun setChristmas(on: Boolean) { prefs.edit().putBoolean("christmas", on).apply(); _christmas.value = on }
+
     private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
     /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()
