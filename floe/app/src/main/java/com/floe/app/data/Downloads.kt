@@ -151,13 +151,28 @@ class Downloads(private val app: FloeApp) {
         val guess = if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
         var last = 0f
         try {
-            CacheWriter(source, spec, null) { length, cached, _ ->
-                val total = if (length > 0) length else guess
-                if (total > 0) {
-                    val p = (cached.toFloat() / total).coerceIn(0f, 0.99f)
-                    if (p - last >= 0.02f) { last = p; _progress.update { if (id in it) it + (id to p) else it } }
+            // A converted song is sent with its size guessed ahead, so the server often ends it
+            // short of what it said, and the download stops with an error though every byte came.
+            // Asking again from where it got to finds nothing more and finishes it, so it's asked
+            // again straight away (and a dropped connection gets another go) before calling it a failure.
+            var tries = 0
+            while (true) {
+                try {
+                    CacheWriter(source, spec, null) { length, cached, _ ->
+                        val total = if (length > 0) length else guess
+                        if (total > 0) {
+                            val p = (cached.toFloat() / total).coerceIn(0f, 0.99f)
+                            if (p - last >= 0.02f) { last = p; _progress.update { if (id in it) it + (id to p) else it } }
+                        }
+                    }.cache()
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (++tries >= 3) throw e
+                    Thread.sleep(500L * tries)
                 }
-            }.cache()
+            }
             if (_lists.value.values.any { id in it }) {
                 _songs.update { it + (id to kbps) }
                 saveSongs()
