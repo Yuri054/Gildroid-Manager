@@ -712,8 +712,8 @@ private fun ArtistCard(artistId: String) {
     LaunchedEffect(artistId) {
         val api = app.api ?: return@LaunchedEffect
         val a = runCatching { api.artist(artistId).artist }.getOrNull() ?: return@LaunchedEffect
-        val serverBio = runCatching { api.artistInfo(artistId, 0) }.getOrNull()?.biography
-        val bio = runCatching { app.bios.of(a.name, serverBio) }.getOrNull()
+        val info = runCatching { api.artistInfo(artistId, 0) }.getOrNull()
+        val bio = runCatching { app.bios.of(a.name, info?.biography, info?.musicBrainzId) }.getOrNull()
         shown = a to bio
     }
     AnimatedVisibility(

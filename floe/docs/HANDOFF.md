@@ -24,6 +24,11 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   - The signed-in server can be renamed (Settings.homeName; tap any server row to rename,
     pencil removed so names don't wrap); artist About page says "on <server name>" when
     you have more than one server (`ServersSettings.kt`, `AboutArtistScreen.kt`).
+  - Bios use MusicBrainz (by the server's musicBrainzId, else an exact-name search): its
+    Wikidata link gives the right Wikipedia article (your language, English, else any) and
+    its Bandcamp link the right page, ahead of the name guesses; last resort, a line of its
+    facts ("… group from Stockholm, Sweden, formed in …"), credited "From MusicBrainz"
+    (`MusicBrainz.artist`, `Bios.find`).
 
 ## How the user works
 

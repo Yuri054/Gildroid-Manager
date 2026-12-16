@@ -1282,7 +1282,7 @@ private fun AboutCard(
                     FollowButton(following, onFollow)
                 }
                 // The server's, else one found on Last.fm, Wikipedia or Bandcamp.
-                val bioLoad = com.floe.app.data.rememberBioLoad(artist.name, info?.biography, ready = info != null)
+                val bioLoad = com.floe.app.data.rememberBioLoad(artist.name, info?.biography, ready = info != null, mbid = info?.musicBrainzId)
                 val bio = bioLoad.bio?.text
                 if (bio != null) {
                     Spacer(Modifier.height(12.dp))

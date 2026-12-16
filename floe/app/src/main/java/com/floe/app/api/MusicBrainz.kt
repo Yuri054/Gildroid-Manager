@@ -25,6 +25,21 @@ data class WorldSong(
     val lookup get() = "$title $artist"
 }
 
+/** An artist's facts and links on MusicBrainz: Wikidata's id (Q…), their Wikipedia and Bandcamp pages. */
+data class MbArtist(
+    val id: String,
+    val name: String,
+    val type: String?,
+    val area: String?,
+    val country: String?,
+    val begin: String?,
+    val end: String?,
+    val note: String?,
+    val wikidata: String?,
+    val wikipedia: String?,
+    val bandcamp: String?,
+)
+
 /**
  * Songs beyond your server, from MusicBrainz (an open music database: no account or key, and
  * only what you search for is sent). It asks for at most one request a second, which this keeps.
@@ -84,6 +99,45 @@ object MusicBrainz {
             val theirs = plain(s.artist)
             plain(s.title) == title && artist.isNotEmpty() && theirs.isNotEmpty() && (theirs.contains(artist) || artist.contains(theirs))
         }
+    }
+
+    /**
+     * An artist as MusicBrainz knows them: by [mbid] if the server gave one, else the best
+     * search match whose name is [name] (letters and digits compared). Null if there's none.
+     */
+    suspend fun artist(name: String, mbid: String? = null): MbArtist? {
+        val id = mbid?.takeIf { it.isNotBlank() } ?: run {
+            val want = plain(name)
+            val found = JSONObject(get("https://musicbrainz.org/ws/2/artist/?query=${URLEncoder.encode("artist:\"$name\"", "UTF-8")}&fmt=json&limit=5"))
+                .optJSONArray("artists") ?: return null
+            (0 until found.length()).map { found.getJSONObject(it) }
+                .firstOrNull { it.optInt("score") >= 90 && plain(it.optString("name")) == want }
+                ?.optString("id")?.takeIf { it.isNotEmpty() }
+        } ?: return null
+        val o = JSONObject(get("https://musicbrainz.org/ws/2/artist/$id?inc=url-rels&fmt=json"))
+        val links = HashMap<String, String>()
+        o.optJSONArray("relations")?.let { rels ->
+            for (i in 0 until rels.length()) {
+                val r = rels.getJSONObject(i)
+                if (r.optBoolean("ended")) continue
+                val url = r.optJSONObject("url")?.optString("resource").orEmpty()
+                if (url.isNotEmpty()) links.putIfAbsent(r.optString("type"), url)
+            }
+        }
+        val life = o.optJSONObject("life-span")
+        return MbArtist(
+            id = id,
+            name = o.optString("name"),
+            type = o.optString("type").takeIf { it.isNotBlank() && it != "null" },
+            area = (o.optJSONObject("begin-area") ?: o.optJSONObject("area"))?.optString("name")?.takeIf { it.isNotBlank() },
+            country = o.optJSONObject("area")?.optString("name")?.takeIf { it.isNotBlank() },
+            begin = life?.optString("begin")?.takeIf { it.isNotBlank() && it != "null" },
+            end = life?.optString("end")?.takeIf { it.isNotBlank() && it != "null" },
+            note = o.optString("disambiguation").takeIf { it.isNotBlank() },
+            wikidata = links["wikidata"]?.substringAfterLast('/')?.takeIf { it.startsWith("Q") },
+            wikipedia = links["wikipedia"],
+            bandcamp = links["bandcamp"],
+        )
     }
 
     private suspend fun get(address: String): String = gate.withLock {

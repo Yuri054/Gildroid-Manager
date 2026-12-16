@@ -126,7 +126,7 @@ private fun About(data: AboutData, plays: List<Play>?) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
         // The server's biography, else one found on Last.fm, Wikipedia or Bandcamp.
-        val load = com.floe.app.data.rememberBioLoad(artist.name, data.info?.biography)
+        val load = com.floe.app.data.rememberBioLoad(artist.name, data.info?.biography, mbid = data.info?.musicBrainzId)
         val bio = load.bio
         Text(
             bio?.text ?: if (load.done) "No biography found for ${artist.name}." else "Looking for a biography…",
