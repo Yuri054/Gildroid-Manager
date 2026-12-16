@@ -71,7 +71,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -296,14 +295,14 @@ fun SettingsScreen() {
                 headlineContent = { Text("Report what you play") },
                 supportingContent = { Text("For the server's play counts and Recently played, and Last.fm if it's set up there") },
                 leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
-                trailingContent = { Switch(checked = scrobble, onCheckedChange = settings::setScrobble) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = scrobble, onCheckedChange = settings::setScrobble) },
                 modifier = Modifier.clickable { settings.setScrobble(!scrobble) },
             )
             ListItem(
                 headlineContent = { Text("Let other devices play here") },
                 supportingContent = { Text("Floe on your other phones, computers and TVs can find this one on the Wi-Fi and play on it, when they're signed in to your server as you") },
                 leadingContent = { Icon(com.floe.app.ui.components.FloeIcons.Devices, contentDescription = null) },
-                trailingContent = { Switch(checked = connectReceive, onCheckedChange = settings::setConnectReceive) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = connectReceive, onCheckedChange = settings::setConnectReceive) },
                 modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
             )
         },
@@ -312,7 +311,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Find lyrics online") },
                 supportingContent = { Text("When the server has no timed lyrics, look on LRCLIB (and lyrics.ovh for words without times). Sends the song's artist, title, album and length") },
                 leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
-                trailingContent = { Switch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
                 modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
             )
             // Lyrics gathered onto the phone, so Search can find songs by their words.
@@ -357,7 +356,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Keep listening stats") },
                 supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
                 leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
-                trailingContent = { Switch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
                 modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
             )
             ListItem(
@@ -385,7 +384,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Music beyond your server") },
                 supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { Switch(checked = world, onCheckedChange = settings::setSearchWorld) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = world, onCheckedChange = settings::setSearchWorld) },
                 modifier = Modifier.clickable { settings.setSearchWorld(!world) },
             )
             val discography by settings.worldDiscography.collectAsState()
@@ -393,7 +392,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Full discographies") },
                 supportingContent = { Text("Artist pages also show, greyed, the releases your server doesn't have, from Deezer. Tap one to preview its songs, find it on Bandcamp, or add it to Albums you want on Home. Sends the artist's name to Deezer") },
                 leadingContent = { Icon(Icons.Outlined.LibraryMusic, contentDescription = null) },
-                trailingContent = { Switch(checked = discography, onCheckedChange = settings::setWorldDiscography) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = discography, onCheckedChange = settings::setWorldDiscography) },
                 modifier = Modifier.clickable { settings.setWorldDiscography(!discography) },
             )
         },
@@ -409,7 +408,7 @@ fun SettingsScreen() {
                     )
                 },
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { Switch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
                 modifier = Modifier.clickable { settings.setGlobalCounts(!globalCounts) },
             )
             if (globalCounts) ListItem(
@@ -441,20 +440,8 @@ fun SettingsScreen() {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         },
-        SettingsSection("Storage", Icons.Outlined.SdStorage, "Keep played music • Save all covers") {
-            ListItem(
-                headlineContent = { Text("Keep played music on the phone") },
-                supportingContent = {
-                    Text(
-                        (if (cacheMb == CACHE_ALL) "As much as fits, leaving 1 GB free" else "Up to ${cacheLabel(cacheMb)}") +
-                            ", so songs play again without the network" +
-                            (if (used >= 0) ". Using ${sizeLabel((used / (1024 * 1024)).toInt().coerceAtLeast(0))} now" else "") +
-                            (if (cacheChanged) ". The new size applies next time Floe starts" else ""),
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "cache" },
-            )
+        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
+            StorageManager()
             ListItem(
                 headlineContent = { Text("Save all covers") },
                 supportingContent = {
@@ -473,7 +460,7 @@ fun SettingsScreen() {
                 },
                 leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
                 trailingContent = {
-                    Switch(checked = saveCovers, onCheckedChange = { on ->
+                    com.floe.app.ui.components.FloeSwitch(checked = saveCovers, onCheckedChange = { on ->
                         settings.setSaveCovers(on)
                         if (on) app.covers.start() else app.covers.stop()
                     })
@@ -509,11 +496,6 @@ fun SettingsScreen() {
                     app.say("Your library will look again next time it opens")
                 },
             )
-            ListItem(
-                headlineContent = { Text("Clear what's kept") },
-                supportingContent = { Text("Frees the space; songs and covers come from the server again when they're needed") },
-                modifier = Modifier.clickable { dialog = "clear" },
-            )
         },
         SettingsSection("Look", Icons.Outlined.Style, "Theme • Light or dark • Extra details") {
             ListItem(
@@ -540,7 +522,7 @@ fun SettingsScreen() {
                 ListItem(
                     headlineContent = { Text("Colours from your wallpaper") },
                     leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
-                    trailingContent = { Switch(checked = dynamic, onCheckedChange = settings::setDynamicColor) },
+                    trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = dynamic, onCheckedChange = settings::setDynamicColor) },
                     modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
                 )
             }
@@ -602,7 +584,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Extra details") },
                 supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
                 leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                trailingContent = { Switch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
                 modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
             )
             ListItem(
@@ -680,7 +662,7 @@ fun SettingsScreen() {
                 },
                 leadingContent = { Icon(Icons.Outlined.Sell, contentDescription = null) },
                 trailingContent = {
-                    androidx.compose.material3.Switch(floeGenres, { on ->
+                    com.floe.app.ui.components.FloeSwitch(floeGenres, { on ->
                         settings.setFloeGenres(on)
                         app.refreshApi()
                         app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")

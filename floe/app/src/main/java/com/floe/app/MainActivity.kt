@@ -638,7 +638,7 @@ private fun CrashScreen(report: String, onContinue: () -> Unit) {
             Modifier.fillMaxWidth().padding(top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
         ) {
-            OutlinedButton(onClick = onContinue) { Text("Continue") }
+            com.floe.app.ui.components.PillButton(onClick = onContinue) { Text("Continue") }
             Button(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text("Copy report") }
         }
     }

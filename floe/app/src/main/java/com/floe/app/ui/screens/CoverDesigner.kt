@@ -308,14 +308,14 @@ private fun Designer(playlistId: String, name: String, coverArt: String?) {
                     else update(title.id, style)
                 }
                 CoverPanel.TEXT -> PanelBody("Add text and make it yours with colours, styles and effects.") {
-                    OutlinedButton(onClick = { add(CoverLayer(newId(), CoverKind.TEXT, text = "Text", y = 0.35f, size = 0.08f)) }) {
+                    com.floe.app.ui.components.PillButton(onClick = { add(CoverLayer(newId(), CoverKind.TEXT, text = "Text", y = 0.35f, size = 0.08f)) }) {
                         Text("Add text", color = Color.White)
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 CoverPanel.IMAGE -> PanelBody("Add pictures from your phone. Pinch to size them, turn with two fingers.") {
-                    OutlinedButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    com.floe.app.ui.components.PillButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         Text("Add image", color = Color.White)
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))

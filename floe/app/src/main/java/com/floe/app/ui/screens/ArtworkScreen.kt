@@ -140,7 +140,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
                         )
                     }
                     if (hasPick) {
-                        OutlinedButton(onClick = { app.artwork.reset(owner); app.say("Back to the server's") }) { Text("Use the server's") }
+                        com.floe.app.ui.components.PillButton(onClick = { app.artwork.reset(owner); app.say("Back to the server's") }) { Text("Use the server's") }
                     }
                 }
                 OutlinedTextField(

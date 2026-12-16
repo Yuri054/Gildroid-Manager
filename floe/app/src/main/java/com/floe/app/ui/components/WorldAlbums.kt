@@ -154,13 +154,13 @@ fun WorldAlbumSheet(album: WorldAlbum, onDismiss: () -> Unit) {
                     }
                 }
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { app.wanted.toggle(album) }) {
+                    com.floe.app.ui.components.PillButton(onClick = { app.wanted.toggle(album) }) {
                         Icon(if (wanted) Icons.Rounded.BookmarkAdded else Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp),
                             tint = if (wanted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.width(6.dp))
                         Text(if (wanted) "Wanted" else "Want")
                     }
-                    OutlinedButton(onClick = {
+                    com.floe.app.ui.components.PillButton(onClick = {
                         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(WorldSearch.bandcampSearch(album)))) }
                     }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
