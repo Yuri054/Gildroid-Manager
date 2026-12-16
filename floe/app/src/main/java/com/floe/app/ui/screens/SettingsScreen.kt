@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AllInclusive
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Equalizer
@@ -298,7 +299,7 @@ fun SettingsScreen() {
                 },
             )
         },
-        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Autoplay • Report what you play • Play from other devices") {
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Equalizer • Autoplay • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
                 supportingContent = { Text(bitrateLabel(wifi)) },
@@ -318,6 +319,13 @@ fun SettingsScreen() {
                 },
                 leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
                 modifier = Modifier.clickable { dialog = "download" },
+            )
+            val eqOn by settings.eqOn.collectAsState()
+            ListItem(
+                headlineContent = { Text("Equalizer") },
+                supportingContent = { Text(if (eqOn) "On" else "Off") },
+                leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = nav::equalizer),
             )
             ListItem(
                 headlineContent = { Text("Autoplay") },

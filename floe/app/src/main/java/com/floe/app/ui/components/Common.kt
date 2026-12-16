@@ -101,6 +101,7 @@ interface Nav {
     fun books(key: String)
     /** What's New: releases from the artists you follow. */
     fun whatsNew()
+    fun equalizer()
     fun nowPlaying()
     fun queue()
     fun settings()

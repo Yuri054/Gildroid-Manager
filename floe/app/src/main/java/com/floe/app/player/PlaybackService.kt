@@ -118,6 +118,8 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        // The equalizer, on the player's sound.
+        Eq.attach(player.audioSessionId, app.settings)
 
         val open = PendingIntent.getActivity(
             this, 0,
@@ -288,6 +290,10 @@ class PlaybackService : MediaLibraryService() {
             if (playWhenReady) scrobbles.songId?.let(::nowPlaying)
         }
 
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            Eq.attach(audioSessionId, app.settings)
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             // An album or playlist that's played to its end goes back to its first song, paused.
             if (state == Player.STATE_ENDED) handler.post { session?.player?.takeIf { it.playbackState == Player.STATE_ENDED }?.let(::backToFirst) }
@@ -379,6 +385,7 @@ class PlaybackService : MediaLibraryService() {
             release()
         }
         session = null
+        Eq.release()
         scope.cancel()
         super.onDestroy()
     }

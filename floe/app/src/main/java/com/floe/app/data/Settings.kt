@@ -336,6 +336,25 @@ class Settings(context: Context) {
     val libraryShuffle: StateFlow<Boolean> = _libraryShuffle.asStateFlow()
     fun setLibraryShuffle(on: Boolean) { prefs.edit().putBoolean("library_shuffle", on).apply(); _libraryShuffle.value = on }
 
+    private val _eqOn = MutableStateFlow(prefs.getBoolean("eq_on", false))
+    /** Whether the equalizer is on ([com.floe.app.player.Eq]). */
+    val eqOn: StateFlow<Boolean> = _eqOn.asStateFlow()
+    fun setEqOn(on: Boolean) { prefs.edit().putBoolean("eq_on", on).apply(); _eqOn.value = on }
+
+    private val _eqLevels = MutableStateFlow(
+        prefs.getString("eq_levels", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() },
+    )
+    /** Each band's level, in millibels, lowest band first. */
+    val eqLevels: StateFlow<List<Int>> = _eqLevels.asStateFlow()
+
+    private val _eqPreset = MutableStateFlow(prefs.getInt("eq_preset", -1))
+    /** The phone's preset the levels came from, or -1 for your own. */
+    val eqPreset: StateFlow<Int> = _eqPreset.asStateFlow()
+    fun setEq(levels: List<Int>, preset: Int) {
+        prefs.edit().putString("eq_levels", levels.joinToString(",")).putInt("eq_preset", preset).apply()
+        _eqLevels.value = levels; _eqPreset.value = preset
+    }
+
     private val _releaseAlerts = MutableStateFlow(prefs.getBoolean("release_alerts", false))
     /** Whether a notification says when an artist you follow puts something out. */
     val releaseAlerts: StateFlow<Boolean> = _releaseAlerts.asStateFlow()
