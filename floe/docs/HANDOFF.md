@@ -10,6 +10,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
+- Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md`.
 - **On the branch, not released yet** (next release is 1.7.0, versionCode 75, per the user):
   - Library layout sheet: "Audiobooks filter" and "Hidden filter" switches (settings booksChip,
     hiddenChip; prefs library_books_chip / library_hidden_chip, on by default) hide those pills;
