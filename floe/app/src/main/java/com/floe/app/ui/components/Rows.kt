@@ -2,6 +2,8 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.animateFloat
@@ -525,7 +527,7 @@ internal fun rememberSheetStretch(): SheetStretch {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val view = androidx.compose.ui.platform.LocalView.current
     val screen = remember(view) { (view.rootView.height.takeIf { it > 0 } ?: view.resources.displayMetrics.heightPixels).toFloat() }
-    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density).toFloat()
+    val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
     // Measured against Spotify: the sheet's top 40% of the way down; the handle above the content takes 22dp.
     val chrome = with(density) { 22.dp.toPx() }
     val partial = screen * 0.6f - chrome
