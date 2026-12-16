@@ -618,7 +618,7 @@ fun SettingsScreen() {
             )
         },
     ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres") {
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Premium tab") {
             val method by settings.shareMethod.collectAsState()
             val public by settings.publicAddress.collectAsState()
             ListItem(
@@ -715,6 +715,14 @@ fun SettingsScreen() {
                     app.say("Floe genres removed")
                 },
             )
+            val premiumTab by settings.premiumTab.collectAsState()
+            ListItem(
+                headlineContent = { Text("Premium tab") },
+                supportingContent = { Text("A joke: a Premium tab of absurdly priced plans and deals. Nothing is sold and nothing is sent") },
+                leadingContent = { Icon(Icons.Outlined.Style, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(premiumTab, settings::setPremiumTab) },
+                modifier = Modifier.clickable { settings.setPremiumTab(!premiumTab) },
+            )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
                 supportingContent = { Text("Hides this section. Share goes back to Spotify links, and genres to your tags'") },
@@ -722,6 +730,7 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable {
                     settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
                     if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
+                    settings.setPremiumTab(false)
                     settings.setDeveloper(false)
                 },
             )

@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -231,6 +232,7 @@ private const val ROUTE_ARTWORK = "artwork/"
 private const val ROUTE_STATS = "stats"
 private const val ROUTE_COLLECTION = "collection"
 private const val ROUTE_REWIND = "rewind/"
+private const val ROUTE_PREMIUM = "premium"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -275,6 +277,14 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             stack.size > 1 -> stack.removeAt(stack.lastIndex)
             tabTrail.size > 1 -> { tabTrail.removeAt(tabTrail.lastIndex); stack[0] = tabTrail.last() }
             else -> { stack[0] = ROUTE_HOME; tabTrail.clear(); tabTrail.add(ROUTE_HOME) }
+        }
+    }
+    // Turning the joke Premium tab off while on it goes Home.
+    val premiumOn by app.settings.premiumTab.collectAsStateWithLifecycle()
+    LaunchedEffect(premiumOn) {
+        if (!premiumOn && ROUTE_PREMIUM in stack) {
+            stack.clear(); stack.add(ROUTE_HOME)
+            tabTrail.remove(ROUTE_PREMIUM)
         }
     }
     val nav = remember {
@@ -395,10 +405,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         if (app.connectOpen.collectAsState().value) com.floe.app.ui.components.ConnectSheet(onDismiss = { app.showConnect(false) })
+                        val premium = app.settings.premiumTab.collectAsState().value
+                        val tabIcon = if (premium) 24.dp else 26.dp
+                        val labelAt = if (premium) Modifier.paddingFromBaseline(top = 19.dp) else Modifier
                         if (fade) {
                             // A compact bar of plain icons and small labels, on the fade.
                             // Measured against Spotify: a shorter bar, its labels close above the system bar.
-                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
+                            // With the Premium tab, five tabs spaced as Spotify's five (measured from a screenshot):
+                            // a taller bar, 24dp icons from 8dp below its top, labels' baselines 19dp under them.
+                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(if (premium) 64.dp else 52.dp)) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
                                     val tint by androidx.compose.animation.animateColorAsState(
@@ -420,9 +435,10 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
+                                            .padding(top = if (premium) 8.dp else 0.dp)
                                             .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(tab.route) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Bottom,
+                                        verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
                                     ) {
                                         // Search, as on Spotify: chosen, a dot fills the bold lens, springing out from its middle.
                                         val dot by androidx.compose.animation.core.animateFloatAsState(
@@ -431,25 +447,41 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                             else androidx.compose.animation.core.tween(140),
                                             label = "search-dot",
                                         )
-                                        Box(Modifier.size(26.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+                                        Box(Modifier.size(tabIcon).graphicsLayer { scaleX = scale; scaleY = scale }) {
                                             androidx.compose.animation.Crossfade(targetState = selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
                                                 Icon(
                                                     if (on) tab.lineSelectedIcon else tab.lineIcon,
                                                     contentDescription = null,
                                                     tint = tint,
-                                                    modifier = Modifier.size(26.dp),
+                                                    modifier = Modifier.size(tabIcon),
                                                 )
                                             }
                                             if (tab == Tab.SEARCH && dot > 0f) {
-                                                androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+                                                androidx.compose.foundation.Canvas(Modifier.size(tabIcon)) {
                                                     // The lens's middle and the dot's size, in the icon's 24-unit grid.
                                                     val unit = size.width / 24f
                                                     drawCircle(tint, radius = 4.3f * unit * dot, center = androidx.compose.ui.geometry.Offset(10.5f * unit, 10.5f * unit))
                                                 }
                                             }
                                         }
-                                        Spacer(Modifier.height(1.dp))
-                                        Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                        if (!premium) Spacer(Modifier.height(1.dp))
+                                        Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
+                                    }
+                                }
+                                if (premium) {
+                                    // Premium, Floe's mark where Spotify has theirs; a joke page of absurd plans.
+                                    val selected = stack[0] == ROUTE_PREMIUM
+                                    val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    Column(
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .padding(top = 8.dp)
+                                            .selectable(selected = selected, role = Role.Tab) { selectTab(ROUTE_PREMIUM) },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(tabIcon))
+                                        Text("Premium", color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
                                     }
                                 }
                                 // Create: opens its menu, where the plus turns into a close button.
@@ -457,14 +489,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .padding(top = if (premium) 8.dp else 0.dp)
                                         .clickable(role = Role.Button) { creating.targetState = !creating.targetState },
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Bottom,
+                                    verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
                                 ) {
                                     // While the menu's open, its close button draws this plus, turning.
-                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp).then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
-                                    Spacer(Modifier.height(1.dp))
-                                    Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.graphicsLayer { alpha = 1f - createTurn })
+                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(tabIcon).then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
+                                    if (!premium) Spacer(Modifier.height(1.dp))
+                                    Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = labelAt.graphicsLayer { alpha = 1f - createTurn })
                                 }
                             }
                         } else run {
@@ -493,6 +526,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         } else NavigationBarItemDefaults.colors(),
                                     )
                                 }
+                                if (premium) NavigationBarItem(
+                                    selected = stack[0] == ROUTE_PREMIUM,
+                                    onClick = { selectTab(ROUTE_PREMIUM) },
+                                    icon = { Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                                    label = { Text("Premium") },
+                                )
                                 NavigationBarItem(
                                     selected = false,
                                     onClick = { creating.targetState = !creating.targetState },
@@ -545,6 +584,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_PREVIEW) -> com.floe.app.ui.screens.ArtistPreviewScreen(r.removePrefix(ROUTE_PREVIEW))
                             r.startsWith(ROUTE_ABOUT) -> com.floe.app.ui.screens.AboutArtistScreen(r.removePrefix(ROUTE_ABOUT))
                             r.startsWith(ROUTE_PLAYLIST) -> PlaylistScreen(r.removePrefix(ROUTE_PLAYLIST))
+                            r == ROUTE_PREMIUM -> com.floe.app.ui.screens.PremiumScreen()
                             r == ROUTE_LIBRARY -> LibraryScreen()
                             r == ROUTE_SEARCH -> SearchScreen()
                             else -> HomeScreen()
@@ -605,7 +645,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
 }
 
 private fun depth(route: String): Int = when (route) {
-    ROUTE_HOME, ROUTE_LIBRARY, ROUTE_SEARCH -> 0
+    ROUTE_HOME, ROUTE_LIBRARY, ROUTE_SEARCH, ROUTE_PREMIUM -> 0
     else -> 1
 }
 

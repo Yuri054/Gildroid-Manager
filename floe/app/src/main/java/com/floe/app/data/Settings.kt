@@ -281,6 +281,11 @@ class Settings(context: Context) {
     val developer: StateFlow<Boolean> = _developer.asStateFlow()
     fun setDeveloper(on: Boolean) { prefs.edit().putBoolean("developer", on).apply(); _developer.value = on }
 
+    private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
+    /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
+    val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()
+    fun setPremiumTab(on: Boolean) { prefs.edit().putBoolean("premium_tab", on).apply(); _premiumTab.value = on }
+
     private val _floeGenres = MutableStateFlow(prefs.getBoolean("floe_genres", false))
     /** Whether genres Floe set for albums are shown in place of their tags' (a developer option; see [com.floe.app.api.FloeGenres]). */
     val floeGenres: StateFlow<Boolean> = _floeGenres.asStateFlow()
