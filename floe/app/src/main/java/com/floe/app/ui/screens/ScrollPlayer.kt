@@ -314,11 +314,15 @@ private fun ScrollPlayerBody() {
                             Modifier.weight(1f).offset(x = (-14).dp).clip(CircleShape).clickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val phones = output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES
                             Icon(
                                 outputIcon(output),
                                 contentDescription = "Playing on ${output.name}. Choose where it plays",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(25.dp),
+                                // Spotify draws its headphones smaller here than in the mini
+                                // player: 58 px across against 68 (2026-12-16 screenshots). The
+                                // smaller box keeps its centre and the name where they were.
+                                modifier = if (phones) Modifier.padding(start = 2.75.dp, end = 1.75.dp).offset(y = (-0.8).dp).size(20.5.dp) else Modifier.size(25.dp),
                             )
                             if (!output.isPhone) {
                                 Spacer(Modifier.width(5.dp))

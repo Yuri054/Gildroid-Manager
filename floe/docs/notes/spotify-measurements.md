@@ -80,3 +80,8 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
   Floe's old glyph was 60x54 px with cups tilted 40°. In units of Floe's 24-unit icon at the
   mini player's size (3.21 px a unit): band radius 9.66 at y 11.55, cup tops y 12.8, cup
   width 4.3 across, sides 5.3 long, stroke 1.85; corners rounded 0.9, band and outer sides one line.
+- Correction: the screenshots are 3 px a dp, so at the mini player's 24dp Spotify's glyph is
+  22.7x21.7 units, centred at y 11.8; the drawing above is scaled 1.07 to that in a group.
+- Full player's device row: Spotify's headphones are smaller, 58x53 px (19.3x17.7dp), centre
+  at x 92.5 px, y 1988 px (Floe's old: 61x57 at 91, 1992). Floe draws them at 20.5dp there,
+  padded so the centre and the device name stay put.

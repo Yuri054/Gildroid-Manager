@@ -49,11 +49,14 @@ object FloeIcons {
      * Headphones in outline, as Spotify draws them (measured from its mini player, 2026-12-16):
      * a band that's a full half circle, its ends dropping a little further straight into the
      * cups, and two hollow cups with flat tops whose sides lean in about 21° to a round foot.
-     * About 21x20 of the 24 units, the stroke 1.85.
+     * About 22.7x21.7 of the 24 units, the stroke about 2.
      */
     val Headphones: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
         ImageVector.Builder("Headphones", 24.dp, 24.dp, 24f, 24f).apply {
+            // Drawn below at 21.2x20.2 units, centred at (12, 11.07); scaled to Spotify's 22.7x21.7
+            // and moved to sit at 11.8, as measured at 24dp in its mini player (3 px a unit).
+            group(scaleX = 1.07f, scaleY = 1.07f, pivotX = 12f, pivotY = 11.07f, translationY = 0.73f) {
             val line = 1.85f
             val r = 9.66f
             val mid = 11.55f // the band's centre
@@ -90,6 +93,7 @@ object FloeIcons {
                     lineTo(inner + side * lean, top + h)
                     arcTo(w / 2f, w / 2f, 0f, isMoreThanHalf = false, isPositiveArc = side > 0, outer + side * lean, top + h)
                 }
+            }
             }
         }.build()
     }
