@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -323,12 +324,21 @@ internal fun ScrollPlayer() {
                     }
                 }
             }
-            // As Spotify's: the card only shows once there are lyrics to show, unfolding then;
-            // a song with none never has one.
+            // As Spotify's: the card only shows once there are lyrics to show, opening out and
+            // easing the cards below down; a song with none has no card, and they ease up into
+            // its place. Moving on from a song whose card showed, it stays (loading) until the
+            // next song's answer is in, so it doesn't close and reopen between two songs that
+            // both have lyrics.
+            var lyricsShown by remember { mutableStateOf(lyrics.loaded && lyrics.lines.isNotEmpty()) }
+            LaunchedEffect(lyrics.loaded, lyrics.lines.isNotEmpty()) {
+                if (lyrics.loaded) lyricsShown = lyrics.lines.isNotEmpty()
+            }
             AnimatedVisibility(
-                visible = lyrics.loaded && lyrics.lines.isNotEmpty(),
-                enter = fadeIn(tween(250)) + androidx.compose.animation.expandVertically(tween(300)),
-                exit = fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(300)),
+                visible = lyricsShown,
+                enter = fadeIn(tween(CARD_MS, delayMillis = CARD_MS / 3)) +
+                    androidx.compose.animation.expandVertically(tween(CARD_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+                exit = fadeOut(tween(CARD_MS / 2)) +
+                    androidx.compose.animation.shrinkVertically(tween(CARD_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top),
             ) {
                 LyricsCard(lyrics, lift(stage), onOpen = { lyricsOpen = true })
             }
@@ -349,6 +359,9 @@ internal fun ScrollPlayer() {
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
     if (sleepDialog) SleepDialog(sleep, onDismiss = { sleepDialog = false })
 }
+
+/** How long the player's cards take to open, close and change size. */
+private const val CARD_MS = 380
 
 /** Under a background video, past its foot: the cover's colour, deep, as the plain player's foot. */
 private fun canvasFloor(stage: Color, floor: Color): Color = lerp(floor, shade(stage, 0.6f, 0.25f), 0.6f)
@@ -616,6 +629,7 @@ private fun LyricsCard(load: LyricsLoad, colour: Color, onOpen: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
+            .animateContentSize(tween(CARD_MS, easing = FastOutSlowInEasing))
             .clickable(enabled = lines.isNotEmpty(), onClick = onOpen)
             .padding(16.dp),
     ) {
@@ -690,15 +704,31 @@ private fun LiveLines(lines: List<LyricLine>) {
 @Composable
 private fun ArtistCard(artistId: String) {
     val app = LocalFloe.current
+    // The last artist stays until the next one is in, so the card changes over rather than
+    // vanishing and coming back; it eases in the first time.
+    // Its name, picture and bio are all looked up first and then change together, so the new
+    // artist never shows under the last one's bio.
+    var shown by remember { mutableStateOf<Pair<Artist, com.floe.app.data.Bio?>?>(null) }
+    LaunchedEffect(artistId) {
+        val api = app.api ?: return@LaunchedEffect
+        val a = runCatching { api.artist(artistId).artist }.getOrNull() ?: return@LaunchedEffect
+        val serverBio = runCatching { api.artistInfo(artistId, 0) }.getOrNull()?.biography
+        val bio = runCatching { app.bios.of(a.name, serverBio) }.getOrNull()
+        shown = a to bio
+    }
+    AnimatedVisibility(
+        visible = shown != null,
+        enter = fadeIn(tween(CARD_MS, delayMillis = CARD_MS / 3)) +
+            androidx.compose.animation.expandVertically(tween(CARD_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+    ) {
+        shown?.let { (a, bio) -> ArtistCardBody(a, bio) }
+    }
+}
+
+@Composable
+private fun ArtistCardBody(a: Artist, bio: com.floe.app.data.Bio?) {
+    val app = LocalFloe.current
     val nav = LocalNav.current
-    val artist by produceState<Artist?>(null, artistId) {
-        value = runCatching { app.api?.artist(artistId)?.artist }.getOrNull()
-    }
-    val info by produceState<com.floe.app.api.ArtistInfo?>(null, artistId) {
-        value = runCatching { app.api?.artistInfo(artistId, 0) }.getOrNull()
-    }
-    val a = artist ?: return
-    val bio = com.floe.app.data.rememberBio(a.name, info?.biography)
     val following = com.floe.app.ui.components.starred(a.id, a.starred)
     val scheme = MaterialTheme.colorScheme
     // Measured against Spotify's: 16dp in from the sides, a 220dp picture with "About the
@@ -710,6 +740,8 @@ private fun ArtistCard(artistId: String) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.surfaceContainerHigh)
+            // A bio arriving (or a shorter one replacing it) eases the card's height.
+            .animateContentSize(tween(CARD_MS, easing = FastOutSlowInEasing))
             .clickable { nav.aboutArtist(a.id) },
     ) {
         Box(Modifier.fillMaxWidth().height(220.dp)) {
