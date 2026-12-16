@@ -34,6 +34,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     - Speed: `settings.bookSpeed` (0.5–3.5x); `PlaybackService.onMediaItemTransition` sets
       it for book chapters and 1x for music; `player.setBookSpeed` applies it live.
       `SpeedButton` / `SpeedSheet` (NowPlayingScreen.kt) take shuffle's place in both players.
+    - Search's top tiles: Audiobooks (navy) takes Recently played's place while the setting
+      is on, as in Spotify; it opens books/all (BackBar + AudiobooksHome).
     - Sleep: "End of chapter" / "At the end of this chapter" / "Stops after this chapter"
       when a book is playing (same `sleepAtEndOfSong`).
 - **Shipped in 1.6.19**:

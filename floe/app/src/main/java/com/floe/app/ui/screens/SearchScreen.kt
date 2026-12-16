@@ -733,7 +733,9 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     val top = buildList {
         add(BrowseTile("newest", "Recently added", TILE_PINK, firstCover(AlbumList.NEWEST)) { nav.albums(AlbumList.NEWEST.type) })
         add(BrowseTile("frequent", "Most played", TILE_GREEN, firstCover(AlbumList.FREQUENT)) { nav.albums(AlbumList.FREQUENT.type) })
-        add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
+        // Spotify puts Audiobooks here; Recently played stays on Home and in Your Library.
+        if (booksOn) add(BrowseTile("audiobooks", "Audiobooks", TILE_NAVY, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("all") })
+        else add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
         add(BrowseTile("liked", "Liked songs", TILE_VIOLET, firstCover(AlbumList.STARRED)) { nav.starredSongs() })
         if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
     }

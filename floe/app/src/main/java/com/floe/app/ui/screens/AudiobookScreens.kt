@@ -105,6 +105,14 @@ fun playBook(app: FloeApp, detail: BookDetail, chapter: Int? = null) {
 /** A list of books: the charts, a subject's, or those matching what you searched for. */
 @Composable
 fun BooksScreen(key: String) {
+    // Search's Audiobooks tile: the same shelves as Home's Audiobooks chip, on a page of their own.
+    if (key == "all") {
+        Column(Modifier.fillMaxSize()) {
+            BackBar("Audiobooks", centred = true)
+            AudiobooksHome(Modifier.weight(1f))
+        }
+        return
+    }
     val nav = LocalNav.current
     val books = remember(key) { mutableStateListOf<Book>() }
     var page by rememberSaveable(key) { mutableStateOf(1) }
