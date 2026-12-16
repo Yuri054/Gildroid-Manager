@@ -1,6 +1,7 @@
 package com.floe.app.api
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -28,6 +29,12 @@ object LyricsSources {
     const val SERVER = "your server"
     const val LRCLIB = "LRCLIB"
     const val LYRICS_OVH = "lyrics.ovh"
+
+    /**
+     * Where lookups run side by side. Not tied to the one asking: a lookup no longer needed is
+     * left to finish (or time out) on its own, rather than holding up the answer.
+     */
+    private val io = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
     /** Sent to LRCLIB, which asks apps to name themselves. */
     var userAgent = "Floe (Android music player)"
@@ -136,36 +143,52 @@ object LyricsSources {
             if (song.album.isNotBlank()) append("&album_name=${enc(song.album)}")
             if (song.duration > 0) append("&duration=${song.duration}")
         }
-        get(exact)?.let { runCatching { consider(JSONObject(it)) }.getOrNull() }?.let { return@withContext it }
-        // Then searches, by each way of naming it, and lastly by its words in any field.
+        // The exact match and every search go out at once: a song LRCLIB doesn't have is then
+        // known about as soon as the slowest answers, rather than after each in turn. The exact
+        // match still wins, then the searches in order: by each way of naming the song, and
+        // lastly by its words in any field.
         val searches = lookups(song.artist, song.title).map { (a, t) -> "https://lrclib.net/api/search?artist_name=${enc(a)}&track_name=${enc(t)}" } +
             lookups(song.artist, song.title).last().let { (a, t) -> "https://lrclib.net/api/search?q=${enc("$a $t")}" }
-        for (address in searches) {
-            val found = runCatching { get(address) }.getOrNull() ?: continue
-            val arr = runCatching { org.json.JSONArray(found) }.getOrNull() ?: continue
-            val candidates = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter(near)
-                .sortedWith(compareBy({ if (it.str("syncedLyrics") != null) 0 else 1 }, { if (song.duration > 0) kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) else 0.0 }))
-            for (c in candidates) consider(c)?.let { return@withContext it }
+        run {
+            val exactAsk = io.async { runCatching { get(exact) }.getOrNull() }
+            val asks = searches.map { address -> io.async { runCatching { get(address) }.getOrNull() } }
+            exactAsk.await()?.let { runCatching { consider(JSONObject(it)) }.getOrNull() }?.let { asks.forEach { a -> a.cancel() }; return@withContext it }
+            for (ask in asks) {
+                val found = ask.await() ?: continue
+                val arr = runCatching { org.json.JSONArray(found) }.getOrNull() ?: continue
+                val candidates = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter(near)
+                    .sortedWith(compareBy({ if (it.str("syncedLyrics") != null) 0 else 1 }, { if (song.duration > 0) kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) else 0.0 }))
+                for (c in candidates) consider(c)?.let { asks.forEach { a -> a.cancel() }; return@withContext it }
+            }
+            plainFound
         }
-        plainFound
     }
 
     /** lyrics.ovh, plain words only: a last try when LRCLIB has nothing. */
     suspend fun fromLyricsOvh(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-        for ((a, t) in lookups(song.artist, song.title)) {
-            val body = runCatching { get("https://api.lyrics.ovh/v1/${enc(a)}/${enc(t)}") }.getOrNull() ?: continue
-            val text = runCatching { JSONObject(body).optString("lyrics") }.getOrNull().orEmpty()
-            if (text.isNotBlank()) return@withContext Lyrics(plain(text), LYRICS_OVH)
+        // Every way of naming it at once; the first that has words, in order, wins.
+        run {
+            val asks = lookups(song.artist, song.title).map { (a, t) ->
+                io.async {
+                    val body = runCatching { get("https://api.lyrics.ovh/v1/${enc(a)}/${enc(t)}") }.getOrNull()
+                    body?.let { runCatching { JSONObject(it).optString("lyrics") }.getOrNull() }.orEmpty()
+                }
+            }
+            for (ask in asks) {
+                val text = ask.await()
+                if (text.isNotBlank()) { asks.forEach { it.cancel() }; return@withContext Lyrics(plain(text), LYRICS_OVH) }
+            }
+            null
         }
-        null
     }
 
     /** The body, or null for "not found". */
     private fun get(address: String): String? {
         val conn = URL(address).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 15_000
+        // Short enough that a source that's down doesn't hold the lyrics card up for long.
+        conn.connectTimeout = 6_000
+        conn.readTimeout = 8_000
         conn.setRequestProperty("User-Agent", userAgent)
         conn.setRequestProperty("Accept", "application/json")
         try {

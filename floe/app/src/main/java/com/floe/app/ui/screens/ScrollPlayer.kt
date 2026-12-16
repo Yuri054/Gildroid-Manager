@@ -321,7 +321,15 @@ internal fun ScrollPlayer() {
                     }
                 }
             }
-            LyricsCard(lyrics, lift(stage), onOpen = { lyricsOpen = true })
+            // As Spotify's: a song with no lyrics has no card. It shows (loading) while they're
+            // looked for, and folds away if none turn up.
+            AnimatedVisibility(
+                visible = !lyrics.loaded || lyrics.lines.isNotEmpty(),
+                enter = fadeIn(tween(250)) + androidx.compose.animation.expandVertically(tween(300)),
+                exit = fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(300)),
+            ) {
+                LyricsCard(lyrics, lift(stage), onOpen = { lyricsOpen = true })
+            }
             song.artistId?.let { ArtistCard(it) }
             Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
@@ -384,10 +392,20 @@ private class LyricsLoad(val loaded: Boolean, val lyrics: Lyrics?) {
 private fun rememberLyrics(song: Song): LyricsLoad {
     val app = LocalFloe.current
     val online by app.settings.lyricsOnline.collectAsState()
-    val load by produceState(LyricsLoad(false, null), song.id, online) {
+    // Known already (looked up before, or ahead of time while the last song played): shown at
+    // once, with no loading bars, and a song with none never shows the card at all.
+    val known = remember(song.id, online) { app.lyrics.known(song) }
+    val load by produceState(known?.let { LyricsLoad(true, it.lyrics) } ?: LyricsLoad(false, null), song.id, online) {
+        if (known != null) { value = LyricsLoad(true, known.lyrics); return@produceState }
         value = LyricsLoad(false, null)
         value = LyricsLoad(true, runCatching { app.lyrics.of(song) }.getOrNull())
     }
+    // The next song's lyrics are looked up while this one plays, so they're ready when it starts.
+    val state by app.player.state.collectAsState()
+    val next = state.order.ifEmpty { state.queue.indices.toList() }.let { order ->
+        order.getOrNull(order.indexOf(state.index) + 1)?.let { state.queue.getOrNull(it) }
+    }
+    LaunchedEffect(next?.id, online) { next?.let { app.lyrics.prefetch(it) } }
     return load
 }
 
