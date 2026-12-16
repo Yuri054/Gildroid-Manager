@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -338,22 +337,9 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
             )
         },
-        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Gapless playback • Autoplay • Equalizer") {
-            // As Spotify's Playback page: track transitions, then listening controls.
-            SubHeading("Track transitions")
-            val gapless by settings.gapless.collectAsState()
-            ListItem(
-                headlineContent = { Text("Gapless playback") },
-                supportingContent = {
-                    Text(
-                        "Removes any gaps or pauses that may occur in between tracks. Songs your server converts come as Opus" +
-                            if (android.os.Build.VERSION.SDK_INT >= 29) "" else " (needs Android 10, so this phone still gets MP3)",
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.LinearScale, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = gapless, onCheckedChange = settings::setGapless) },
-                modifier = Modifier.clickable { settings.setGapless(!gapless) },
-            )
+        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Autoplay • Equalizer") {
+            // As Spotify's Playback page. Songs streamed as they are already run gaplessly; songs
+            // your server converts can't (see HANDOFF), so there's no gapless switch.
             SubHeading("Listening controls")
             ListItem(
                 headlineContent = { Text("Autoplay") },

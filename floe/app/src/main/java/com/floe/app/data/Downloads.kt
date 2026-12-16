@@ -63,6 +63,7 @@ class Downloads(private val app: FloeApp) {
         }
         // What was still to come when Floe last stopped carries on, and again when the server's back.
         resume()
+        dropOpus()
         app.scope.launch {
             com.floe.app.api.Reach.offline.collect { if (!it) resume() }
         }
@@ -71,6 +72,32 @@ class Downloads(private val app: FloeApp) {
     private fun resume() {
         val lengths = readLengths()
         _lists.value.values.flatten().distinct().filter { it !in _songs.value }.forEach { enqueue(it, lengths[it] ?: 0) }
+    }
+
+    /**
+     * Floe 1.7.1 had converted songs sent as Opus, and the player misjudged how long those
+     * were (a six-minute song ending at a minute), so songs downloaded that way are fetched
+     * again as MP3. Looked for once.
+     */
+    private fun dropOpus() {
+        if (prefs.getBoolean("opus_checked", false)) return
+        app.scope.launch(Dispatchers.IO) {
+            val lengths = readLengths()
+            val bad = _songs.value.filter { (id, kbps) ->
+                kbps > 0 && runCatching {
+                    val span = cache.getCachedSpans(key(id, kbps)).firstOrNull { it.position == 0L && it.isCached }
+                    val head = ByteArray(4)
+                    span?.file?.inputStream()?.use { it.read(head) } == 4 && String(head, Charsets.ISO_8859_1) == "OggS"
+                }.getOrDefault(false)
+            }
+            if (bad.isNotEmpty()) {
+                bad.forEach { (id, kbps) -> runCatching { cache.removeResource(key(id, kbps)) } }
+                _songs.update { it - bad.keys }
+                saveSongs()
+                bad.keys.forEach { enqueue(it, lengths[it] ?: 0) }
+            }
+            prefs.edit().putBoolean("opus_checked", true).apply()
+        }
     }
 
     /** The quality [id] is kept at, or null when it isn't downloaded. */

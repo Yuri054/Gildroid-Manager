@@ -355,14 +355,6 @@ class Settings(context: Context) {
         _eqLevels.value = levels; _eqPreset.value = preset
     }
 
-    private val _gapless = MutableStateFlow(prefs.getBoolean("gapless", true))
-    /**
-     * Gapless playback: songs run straight into each other. Files streamed as they are already
-     * do; with this on, songs the server converts come as Opus (Android 10 and later), which
-     * says how much silence the encoder added so the player can cut it, rather than MP3.
-     */
-    val gapless: StateFlow<Boolean> = _gapless.asStateFlow()
-    fun setGapless(on: Boolean) { prefs.edit().putBoolean("gapless", on).apply(); _gapless.value = on }
 
     private val _daylist = MutableStateFlow(prefs.getBoolean("home_daylist", true))
     /** Whether Home shows the daylist and its mixes ("Soundtrack your ..."). */

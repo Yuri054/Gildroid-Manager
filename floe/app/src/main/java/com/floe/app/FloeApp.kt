@@ -328,10 +328,13 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
-        // Gapless playback: converted songs come as Opus where the phone plays it.
-        scope.launch {
-            settings.gapless.collect { on ->
-                com.floe.app.api.Server.convertTo = if (on && android.os.Build.VERSION.SDK_INT >= 29) "opus" else "mp3"
+        // Floe 1.7.1 kept converted songs as Opus as they played, and the player misjudged how
+        // long those were (a six-minute song ending at a minute). Converted songs are MP3 again,
+        // and what was kept of them goes, once; songs kept as they are ("@0") stay.
+        if (!getSharedPreferences("floe", MODE_PRIVATE).getBoolean("opus_purged", false)) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { musicCache.keys.toList().filter { it.substringAfterLast('@') != "0" }.forEach { musicCache.removeResource(it) } }
+                getSharedPreferences("floe", MODE_PRIVATE).edit().putBoolean("opus_purged", true).apply()
             }
         }
         // The daily look for new releases, if you've asked to hear of them.
