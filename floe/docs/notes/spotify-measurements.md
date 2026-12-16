@@ -79,4 +79,4 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
   cup sides lean in about 21° to a round foot, the cups about 20px across at the top.
   Floe's old glyph was 60x54 px with cups tilted 40°. In units of Floe's 24-unit icon at the
   mini player's size (3.21 px a unit): band radius 9.66 at y 11.55, cup tops y 12.8, cup
-  width 3.95, sides 5.3 long, stroke 1.85.
+  width 4.3 across, sides 5.3 long, stroke 1.85; corners rounded 0.9, band and outer sides one line.

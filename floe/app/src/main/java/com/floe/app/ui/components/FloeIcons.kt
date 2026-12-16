@@ -58,25 +58,37 @@ object FloeIcons {
             val r = 9.66f
             val mid = 11.55f // the band's centre
             val top = 12.8f // the cups' tops
-            path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12f - r, top); lineTo(12f - r, mid)
-                arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f + r, mid)
-                lineTo(12f + r, top)
-            }
-            val w = 3.95f // a cup's width, centre line to centre line
+            val w = 4.3f // a cup's width across, centre line to centre line
             val h = 5.3f // its sides, before the round foot
             val lean = h * 0.384f // tan 21°
+            val bend = 0.9f // how far each corner rounds off
+            // Along a cup's sides, [bend] down from the top.
+            val dx = bend * 0.358f // sin 21°
+            val dy = bend * 0.934f // cos 21°
+            // The band and the cups' outer sides in one line, so the joins are smooth curves:
+            // up the left cup's side, round into the band, over, and down the right cup's side.
+            path(stroke = ink, strokeLineWidth = line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                val left = 12f - r
+                val right = 12f + r
+                moveTo(left + lean, top + h)
+                lineTo(left + dx, top + dy)
+                quadTo(left, top, left, top - bend)
+                lineTo(left, mid)
+                arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = true, right, mid)
+                lineTo(right, top - bend)
+                quadTo(right, top, right - dx, top + dy)
+                lineTo(right - lean, top + h)
+            }
+            // Each cup's flat top, rounding into its inner side, and the round foot.
             listOf(1f, -1f).forEach { side ->
-                // Outer side first: the band's end, then across the flat top, down the inner side,
-                // round the foot and back up.
                 val outer = 12f - side * r
                 val inner = outer + side * w
-                path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round) {
+                path(stroke = ink, strokeLineWidth = line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                     moveTo(outer, top)
-                    lineTo(inner, top)
+                    lineTo(inner - side * bend, top)
+                    quadTo(inner, top, inner + side * dx, top + dy)
                     lineTo(inner + side * lean, top + h)
                     arcTo(w / 2f, w / 2f, 0f, isMoreThanHalf = false, isPositiveArc = side > 0, outer + side * lean, top + h)
-                    close()
                 }
             }
         }.build()
