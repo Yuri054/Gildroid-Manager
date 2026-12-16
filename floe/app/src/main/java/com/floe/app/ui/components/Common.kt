@@ -130,8 +130,8 @@ fun tabTitleStyle(): androidx.compose.ui.text.TextStyle =
 @Composable
 fun shelfTitleStyle(): androidx.compose.ui.text.TextStyle =
     if (LocalFloeStyle.current.layout.initialAvatar) {
-        // Measured against Spotify: about 21sp, bold.
-        MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp)
+        // Measured against Spotify (2026-12-16 recording): 19.5sp, bold; "Your playlists" 115dp across.
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 19.5.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp)
     } else {
         MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
@@ -148,7 +148,8 @@ fun Pill(label: String, selected: Boolean, compact: Boolean = false, onClick: ()
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (selected) scheme.primary else if (encore && !compact) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (encore) (if (compact) 10.dp else 16.dp) else 14.dp, vertical = 7.dp),
+            // Home's chips are 32dp tall on Spotify.
+            .padding(horizontal = if (encore) (if (compact) 10.dp else 16.dp) else 14.dp, vertical = if (encore && !compact) 6.dp else 7.dp),
     ) {
         Text(
             label,

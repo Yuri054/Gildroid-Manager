@@ -40,6 +40,15 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
 - Choosing a chip scrolls the row so the chip before it starts the row (350ms).
 - Pages fade through: out 150ms, in 250ms after 150ms.
 
+## Home shelves (2026-12-16 recording)
+- Covers 144dp square (cards 160dp with 8dp padding), 16dp apart, 16dp from the left edge.
+- Headings 19.5sp bold ("Your playlists" 115dp across); 9dp from a heading's descenders to the
+  covers; 58dp from a shelf's last text line to the next heading's cap top; 36dp from the last
+  quick tile to the first heading.
+- Card text: name 13sp bold, grey lines 13sp, 20sp line pitch; name's cap top 16dp under the
+  cover. Jump back in labels each card ("Album", "Artist", "Playlist") in grey above the name.
+- Quick tiles: 48dp tall, 8dp apart (56dp pitch), as Floe's already were. Chips 32dp tall.
+
 ## Earlier (see git history for detail)
 - Mini player scrolling title: line ends 12dp before the buttons, 12dp fade.
 - Premium bar (five tabs): 52dp tall, items 6.5dp from the top, labels at 14.5dp baseline,

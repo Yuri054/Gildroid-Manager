@@ -523,23 +523,27 @@ fun SheetUnderNavBar() {
 @Composable
 fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) = SavedInSheet(songs, onDone)
 
-/** An album as a square cover with its name and artist under it. */
+/**
+ * An album as a square cover with its name and artist under it; in a shelf of all sorts
+ * ([labelled]), "Album" in grey above the name, as on Spotify's Jump back in.
+ */
 @Composable
-fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null) {
+fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null, labelled: Boolean = false) {
     val nav = LocalNav.current
     Column((if (width != null) modifier.width(width) else modifier).card(onClick = { nav.album(album.id) })) {
         Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
+        if (labelled) Text("Album", style = cardLineStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Text(
             album.name,
-            style = MaterialTheme.typography.titleSmall,
+            style = cardTitleStyle(),
             color = if (isSource("Album", album.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             album.artist,
-            style = MaterialTheme.typography.bodySmall,
+            style = cardLineStyle(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

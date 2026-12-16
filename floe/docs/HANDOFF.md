@@ -29,6 +29,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     chips fade out under the picture and run to the screen edge (`RewindTab.kt`,
     `HomeScreen.kt`, `Modifier.fadingEdges` in `Common.kt`, `FloeIcons.TwoNotes`).
     Blur (`BlurEffect`) only shows on Android 12+; older phones get the layered strokes.
+  - Home shelves re-measured against Spotify: 144dp covers, 19.5sp headings, 13sp card text,
+    Spotify's spacing between shelves, "Album" label in Jump back in, 32dp chips
+    (`Shelves.kt` `shelf`, `shelfCardWidth`, `cardTitleStyle`/`cardLineStyle`; `Common.kt`).
   - Release these with the next "Build and release" (would be 1.6.17, versionCode 70).
 
 ## How the user works

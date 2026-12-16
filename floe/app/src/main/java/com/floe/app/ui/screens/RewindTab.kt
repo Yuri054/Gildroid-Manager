@@ -222,7 +222,7 @@ fun RewindChip(selected: Boolean, onClick: () -> Unit) {
                 }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
             "Rewind",

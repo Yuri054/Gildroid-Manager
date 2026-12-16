@@ -311,7 +311,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         shelf("recent", "Jump back in", { nav.albums(AlbumList.RECENT.type) }) {
                             items(mixed, key = { it.key }) { p ->
                                 when (p) {
-                                    is Pick.OfAlbum -> AlbumCard(p.album, width = shelfCardWidth())
+                                    is Pick.OfAlbum -> AlbumCard(p.album, width = shelfCardWidth(), labelled = true)
                                     is Pick.OfArtist -> ArtistCard(p.artist, width = shelfCardWidth(), mixed = true)
                                 }
                             }
