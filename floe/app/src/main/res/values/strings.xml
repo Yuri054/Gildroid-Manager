@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">Floe</string>
-    <string name="floe_widget_description">What's playing, with play, pause and skip</string>
+    <string name="floe_widget_description">What\'s playing, with play, pause and skip</string>
 </resources>
