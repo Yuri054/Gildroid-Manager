@@ -280,7 +280,8 @@ private fun FadingMarquee(text: androidx.compose.ui.text.AnnotatedString, style:
     val density = LocalDensity.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val colour = LocalContentColor.current
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Measured against Spotify: the line, and its right-hand fade, stop 12dp short of the buttons.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(end = 12.dp)) {
         val room = constraints.maxWidth
         val styled = style.merge(androidx.compose.ui.text.TextStyle(color = colour))
         val layout = remember(text, styled) { measurer.measure(text, styled, maxLines = 1, softWrap = false) }
