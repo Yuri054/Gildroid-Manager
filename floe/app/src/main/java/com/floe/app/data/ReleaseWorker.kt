@@ -23,15 +23,27 @@ import com.floe.app.MainActivity
 import com.floe.app.R
 import java.util.concurrent.TimeUnit
 
-/** Once a day, with the setting on: looks for new releases and says what's come out. */
+/** Once a day, with either setting on: looks for new releases and new podcast episodes and says what's come out. */
 class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? FloeApp ?: return Result.success()
-        if (!app.settings.releaseAlerts.value) return Result.success()
-        val fresh = runCatching { app.newReleases.refresh() }.getOrElse { return Result.retry() }
-        fresh.take(5).forEach { notify(app, it) }
-        if (fresh.size > 5) notify(app, null, more = fresh.size)
-        return Result.success()
+        var failed = false
+        if (app.settings.episodeAlerts.value && app.settings.podcasts.value) {
+            runCatching { app.podcasts.episodesToAnnounce() }
+                .onSuccess { eps ->
+                    eps.distinctBy { it.first.id }.take(5).forEach { (show, ep) -> notifyEpisode(app, show, ep, eps.count { it.first.id == show.id }) }
+                }
+                .onFailure { failed = true }
+        }
+        if (app.settings.releaseAlerts.value) {
+            runCatching { app.newReleases.refresh() }
+                .onSuccess { fresh ->
+                    fresh.take(5).forEach { notify(app, it) }
+                    if (fresh.size > 5) notify(app, null, more = fresh.size)
+                }
+                .onFailure { failed = true }
+        }
+        return if (failed) Result.retry() else Result.success()
     }
 
     companion object {
@@ -39,6 +51,15 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val CHANNEL = "new-releases"
         /** What MainActivity's intent carries to open What's New. */
         const val OPEN = "open-whats-new"
+        /** What MainActivity's intent carries to open a podcast's page: the show's id. */
+        const val OPEN_PODCAST = "open-podcast"
+        private const val EPISODES = "new-episodes"
+
+        /** Starts or stops the daily look as the settings say: on while either kind of alert is. */
+        fun reschedule(app: FloeApp) {
+            val s = app.settings
+            schedule(app, s.releaseAlerts.value || (s.episodeAlerts.value && s.podcasts.value))
+        }
 
         /** Starts or stops the daily look, as the setting says. */
         fun schedule(context: Context, on: Boolean) {
@@ -48,6 +69,32 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        }
+
+        private fun notifyEpisode(context: Context, show: com.floe.app.api.Show, ep: com.floe.app.api.Episode, count: Int) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            if (Build.VERSION.SDK_INT >= 26) {
+                context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(EPISODES, "New episodes", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = "When a podcast you follow puts out an episode"
+                    },
+                )
+            }
+            val open = PendingIntent.getActivity(
+                context, show.id.hashCode(),
+                Intent(context, MainActivity::class.java).putExtra(OPEN_PODCAST, show.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val n = NotificationCompat.Builder(context, EPISODES)
+                .setSmallIcon(R.drawable.ic_floe_mark)
+                .setContentTitle("New episode of ${show.title}")
+                .setContentText(if (count > 1) "${ep.title} and ${count - 1} more" else ep.title)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            runCatching { NotificationManagerCompat.from(context).notify("ep-${show.id}".hashCode(), n) }
         }
 
         private fun notify(context: Context, release: NewRelease?, more: Int = 0) {

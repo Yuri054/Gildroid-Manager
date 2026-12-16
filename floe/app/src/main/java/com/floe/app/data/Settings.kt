@@ -388,6 +388,21 @@ class Settings(context: Context) {
     val releaseAlerts: StateFlow<Boolean> = _releaseAlerts.asStateFlow()
     fun setReleaseAlerts(on: Boolean) { prefs.edit().putBoolean("release_alerts", on).apply(); _releaseAlerts.value = on }
 
+    private val _episodeAlerts = MutableStateFlow(prefs.getBoolean("episode_alerts", false))
+    /** Whether a notification says when a podcast you follow puts out an episode. */
+    val episodeAlerts: StateFlow<Boolean> = _episodeAlerts.asStateFlow()
+    fun setEpisodeAlerts(on: Boolean) { prefs.edit().putBoolean("episode_alerts", on).apply(); _episodeAlerts.value = on }
+
+    private val _podcasts = MutableStateFlow(prefs.getBoolean("podcasts", true))
+    /** Podcasts: Home's Podcasts chip, Search's Podcasts tile and followed shows in Your Library. */
+    val podcasts: StateFlow<Boolean> = _podcasts.asStateFlow()
+    fun setPodcasts(on: Boolean) { prefs.edit().putBoolean("podcasts", on).apply(); _podcasts.value = on }
+
+    private val _podcastsChip = MutableStateFlow(prefs.getBoolean("library_podcasts_chip", true))
+    /** Whether Your Library shows its Podcasts chip (once you follow a show). */
+    val podcastsChip: StateFlow<Boolean> = _podcastsChip.asStateFlow()
+    fun setPodcastsChip(on: Boolean) { prefs.edit().putBoolean("library_podcasts_chip", on).apply(); _podcastsChip.value = on }
+
     private val _autoplay = MutableStateFlow(prefs.getBoolean("autoplay", true))
     /** Whether an album, playlist or Liked songs that runs out goes on with similar music. */
     val autoplay: StateFlow<Boolean> = _autoplay.asStateFlow()

@@ -268,7 +268,7 @@ class PlaybackService : MediaLibraryService() {
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
             // Audiobooks play at their chosen speed; music always at normal speed.
-            val speed = if (com.floe.app.api.Audiobooks.isBook(song.id)) app.settings.bookSpeed.value else 1f
+            val speed = if (com.floe.app.api.Audiobooks.isSpoken(song.id)) app.settings.bookSpeed.value else 1f
             if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
             // A song skipped just after passing the mark is still sent, before the next starts.
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
@@ -328,7 +328,7 @@ class PlaybackService : MediaLibraryService() {
     private fun logListen(finished: Boolean = false) {
         val song = logSong ?: return
         // Audiobooks stay out of your listening stats.
-        if (com.floe.app.api.Audiobooks.isBook(song.id)) return
+        if (com.floe.app.api.Audiobooks.isSpoken(song.id)) return
         val session = logSession
         val listened = scrobbles.playedMs()
         if (app.settings.keepStats.value && listened >= 2_000 && !fromUntastedPlaylist()) {
@@ -342,13 +342,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun nowPlaying(id: String) {
-        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isBook(id)) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = false) } }
     }
 
     private fun submit(id: String, startedAt: Long) {
-        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isBook(id)) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api: Subsonic = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = true, time = startedAt) } }
     }
@@ -367,6 +367,12 @@ class PlaybackService : MediaLibraryService() {
                 val last = !player.hasNextMediaItem()
                 val ended = last && player.playbackState == Player.STATE_ENDED
                 app.books.note(now, if (ended) 0 else player.currentPosition, ended)
+            }
+            // In a podcast's episode, likewise; one played to its end counts as heard.
+            if (com.floe.app.api.Podcasts.isEpisode(now.id)) {
+                val ended = player.playbackState == Player.STATE_ENDED
+                val length = player.duration.takeIf { it > 0 } ?: (now.duration * 1000L)
+                app.podcasts.note(now, if (ended) length else player.currentPosition, length)
             }
         }
         val queue = SavedQueue(songs, player.currentMediaItemIndex.coerceIn(0, count - 1), player.currentPosition)

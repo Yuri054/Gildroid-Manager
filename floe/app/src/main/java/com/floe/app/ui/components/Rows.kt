@@ -416,12 +416,12 @@ fun SongSheet(
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
-                if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
-                if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
-                if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
                 if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
@@ -435,12 +435,12 @@ fun SongSheet(
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                         close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
-                    if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                    if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
-                    if (!com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
-                    if (!com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 }
                 if (album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
                     close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }

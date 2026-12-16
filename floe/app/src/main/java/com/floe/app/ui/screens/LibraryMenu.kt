@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Reorder
@@ -82,7 +83,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.plural
 import kotlinx.coroutines.launch
 
-internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist"), BOOK("audiobook"), FOLDER("folder") }
+internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist"), BOOK("audiobook"), FOLDER("folder"), PODCAST("podcast") }
 
 /** One thing in Your Library, whatever it is. */
 internal class LibraryItem(
@@ -214,12 +215,12 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 LibraryType.PLAYLIST -> api.playlist(item.id).songs
                 LibraryType.ALBUM -> api.album(item.id).songs
                 LibraryType.LIKED -> api.starred().songs
-                LibraryType.ARTIST, LibraryType.BOOK, LibraryType.FOLDER -> null
+                LibraryType.ARTIST, LibraryType.BOOK, LibraryType.FOLDER, LibraryType.PODCAST -> null
             }
         }.getOrNull()
     }
     LaunchedEffect(item.key) {
-        if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER) songs = load()
+        if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER && item.type != LibraryType.PODCAST) songs = load()
         loaded = true
     }
 
@@ -300,7 +301,7 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                     }
                 }
                 if (item.type == LibraryType.PLAYLIST) SheetRow(Icons.Outlined.Folder, "Move to folder") { open(MenuPage.MOVE) }
-                if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER) {
+                if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER && item.type != LibraryType.PODCAST) {
                     // Your server's playlists can't hold an audiobook's chapters.
                     if (item.type != LibraryType.BOOK) SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(MenuPage.ADD_ELSEWHERE) }
                     SheetRow(Icons.AutoMirrored.Outlined.PlaylistPlay, "Play next") {
@@ -351,6 +352,12 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                         SheetRow(Icons.Outlined.RemoveCircleOutline, "Remove from Your Library") {
                             close { app.savedBooks.remove(item.id); app.library.pin(item.key, false) }
                         }
+                    }
+                    LibraryType.PODCAST -> {
+                        SheetRow(Icons.Outlined.RemoveCircleOutline, "Unfollow") {
+                            close { app.podcasts.unfollow(item.id); app.library.pin(item.key, false) }
+                        }
+                        SheetRow(Icons.Outlined.Podcasts, "Go to show") { close(item.open) }
                     }
                     else -> {}
                 }

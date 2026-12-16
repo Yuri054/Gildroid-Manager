@@ -200,7 +200,7 @@ private fun PlayerScreen() {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            if (showLyrics && !com.floe.app.api.Audiobooks.isBook(song?.id)) {
+            if (showLyrics && !com.floe.app.api.Audiobooks.isSpoken(song?.id)) {
                 LyricsPane(song)
             } else {
                 Cover(
@@ -260,7 +260,7 @@ private fun PlayerScreen() {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (com.floe.app.api.Audiobooks.isBook(state.current?.id)) {
+            if (com.floe.app.api.Audiobooks.isSpoken(state.current?.id)) {
                 SpeedButton()
             } else IconButton(onClick = app.player::cycleShuffle) {
                 Icon(
@@ -315,7 +315,7 @@ private fun PlayerScreen() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // An audiobook has neither lyrics nor a queue to show: its chapters are on its page.
-            val book = com.floe.app.api.Audiobooks.isBook(song?.id)
+            val book = com.floe.app.api.Audiobooks.isSpoken(song?.id)
             if (book) Unit
             else if (showLyrics) {
                 FilledTonalIconButton(onClick = { showLyrics = false }) { Icon(FloeIcons.Lyrics, contentDescription = "Hide the lyrics") }
@@ -462,8 +462,12 @@ internal fun SyncedLines(
 internal fun sleepLabel(sleep: SleepTimer?): String {
     if (sleep == null) return "Sleep timer"
     if (sleep.endOfSong) {
-        val book = com.floe.app.api.Audiobooks.isBook(LocalFloe.current.player.state.collectAsState().value.current?.id)
-        return if (book) "Stops after this chapter" else "Stops after this song"
+        val id = LocalFloe.current.player.state.collectAsState().value.current?.id
+        return when {
+            com.floe.app.api.Podcasts.isEpisode(id) -> "Stops after this episode"
+            com.floe.app.api.Audiobooks.isBook(id) -> "Stops after this chapter"
+            else -> "Stops after this song"
+        }
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(sleep) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
@@ -635,9 +639,17 @@ internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
                         modifier = Modifier.clickable { app.player.sleepIn(m); onDismiss() },
                     )
                 }
-                val book = com.floe.app.api.Audiobooks.isBook(app.player.state.value.current?.id ?: "")
+                val id = app.player.state.value.current?.id
                 ListItem(
-                    headlineContent = { Text(if (book) "At the end of this chapter" else "At the end of this song") },
+                    headlineContent = {
+                        Text(
+                            when {
+                                com.floe.app.api.Podcasts.isEpisode(id) -> "At the end of this episode"
+                                com.floe.app.api.Audiobooks.isBook(id) -> "At the end of this chapter"
+                                else -> "At the end of this song"
+                            },
+                        )
+                    },
                     modifier = Modifier.clickable { app.player.sleepAtEndOfSong(); onDismiss() },
                 )
             }
@@ -694,7 +706,7 @@ private fun SleepSheet(current: SleepTimer?, onDismiss: () -> Unit) {
                 "30 minutes" to { app.player.sleepIn(30) },
                 "45 minutes" to { app.player.sleepIn(45) },
                 "1 hour" to { app.player.sleepIn(60) },
-                (if (com.floe.app.api.Audiobooks.isBook(app.player.state.value.current?.id ?: "")) "End of chapter" else "End of track") to { app.player.sleepAtEndOfSong() },
+                (app.player.state.value.current?.id.let { if (com.floe.app.api.Podcasts.isEpisode(it)) "End of episode" else if (com.floe.app.api.Audiobooks.isBook(it)) "End of chapter" else "End of track" }) to { app.player.sleepAtEndOfSong() },
             ) + listOfNotNull(if (current != null) "Turn off timer" to { app.player.cancelSleep() } else null)
             choices.forEach { (label, act) ->
                 Box(

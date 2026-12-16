@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.LinearScale
@@ -140,16 +141,25 @@ fun SettingsScreen() {
     // New release notifications: Android 13 and later ask first.
     fun setReleaseAlerts(on: Boolean) {
         settings.setReleaseAlerts(on)
-        com.floe.app.data.ReleaseWorker.schedule(context, on)
+        com.floe.app.data.ReleaseWorker.reschedule(app)
     }
+    fun setEpisodeAlerts(on: Boolean) {
+        settings.setEpisodeAlerts(on)
+        com.floe.app.data.ReleaseWorker.reschedule(app)
+    }
+    // Which switch asked for permission: true for new episodes, false for new releases.
+    var askingForEpisodes by remember { mutableStateOf(false) }
     val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        setReleaseAlerts(granted)
+        if (askingForEpisodes) setEpisodeAlerts(granted) else setReleaseAlerts(granted)
         if (!granted) app.say("Floe needs permission to send notifications for this")
     }
+    fun needsAsking(on: Boolean) = on && android.os.Build.VERSION.SDK_INT >= 33 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
     fun toggleReleaseAlerts(on: Boolean) {
-        val needsAsking = on && android.os.Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (needsAsking) askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) else setReleaseAlerts(on)
+        if (needsAsking(on)) { askingForEpisodes = false; askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else setReleaseAlerts(on)
+    }
+    fun toggleEpisodeAlerts(on: Boolean) {
+        if (needsAsking(on)) { askingForEpisodes = true; askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else setEpisodeAlerts(on)
     }
     // Listening history to a file you pick, and back.
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -547,7 +557,7 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
             )
         },
-        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks") {
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks • Podcasts") {
             SubHeading("Search")
             val world by settings.searchWorld.collectAsState()
             ListItem(
@@ -575,6 +585,25 @@ fun SettingsScreen() {
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = audiobooks, onCheckedChange = settings::setAudiobooks) },
                 modifier = Modifier.clickable { settings.setAudiobooks(!audiobooks) },
             )
+            SubHeading("Podcasts")
+            val podcasts by settings.podcasts.collectAsState()
+            ListItem(
+                headlineContent = { Text("Podcasts") },
+                supportingContent = { Text("A Podcasts chip on Home, Podcasts in Search and the shows you follow in Your Library. Shows come from Apple Podcasts' directory and play straight from their own feeds. Sends what you search for to Apple") },
+                leadingContent = { Icon(Icons.Outlined.Podcasts, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = podcasts, onCheckedChange = { settings.setPodcasts(it); com.floe.app.data.ReleaseWorker.reschedule(app) }) },
+                modifier = Modifier.clickable { settings.setPodcasts(!podcasts); com.floe.app.data.ReleaseWorker.reschedule(app) },
+            )
+            if (podcasts) {
+                val episodeAlerts by settings.episodeAlerts.collectAsState()
+                ListItem(
+                    headlineContent = { Text("New episode notifications") },
+                    supportingContent = { Text("Once a day, Floe checks the shows you follow and tells you about new episodes") },
+                    leadingContent = { Icon(Icons.Outlined.NotificationsNone, contentDescription = null) },
+                    trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = episodeAlerts, onCheckedChange = ::toggleEpisodeAlerts) },
+                    modifier = Modifier.clickable { toggleEpisodeAlerts(!episodeAlerts) },
+                )
+            }
             SubHeading("Artist pages")
             val discography by settings.worldDiscography.collectAsState()
             ListItem(

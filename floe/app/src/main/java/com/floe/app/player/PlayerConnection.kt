@@ -287,7 +287,7 @@ class PlayerConnection(
         val radio = source.kind == "Radio"
         val endless = radio || app.settings.autoplay.value &&
             (source.kind == "Album" || source.kind == "Playlist" || source.name == "Liked songs")
-        if (!endless || com.floe.app.api.Reach.offline.value || com.floe.app.api.Audiobooks.isBook(current.id)) return
+        if (!endless || com.floe.app.api.Reach.offline.value || com.floe.app.api.Audiobooks.isSpoken(current.id)) return
         val at = s.order.indexOf(s.index)
         if (at < 0 || s.order.size - 1 - at > (if (c.shuffleModeEnabled) 0 else 1)) return
         val api = app.api ?: return
@@ -318,7 +318,7 @@ class PlayerConnection(
     /** Plays audiobooks at [speed] from now on, starting with the chapter that's playing. */
     fun setBookSpeed(app: com.floe.app.FloeApp, speed: Float) {
         app.settings.setBookSpeed(speed)
-        if (com.floe.app.api.Audiobooks.isBook(state.value.current?.id)) withPlayer { it.setPlaybackSpeed(speed) }
+        if (com.floe.app.api.Audiobooks.isSpoken(state.value.current?.id)) withPlayer { it.setPlaybackSpeed(speed) }
     }
 
     fun cycleRepeat() = withPlayer { c ->

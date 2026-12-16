@@ -104,6 +104,10 @@ interface Nav {
     fun equalizer()
     /** A folder of playlists in Your Library, kept on the phone. */
     fun folder(id: String)
+    /** A podcast's page, by its id ([com.floe.app.api.Show.id]). */
+    fun podcast(id: String)
+    /** Podcasts to find: search and the charts. */
+    fun podcasts()
     fun nowPlaying()
     fun queue()
     fun settings()

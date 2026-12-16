@@ -711,6 +711,7 @@ private val TILE_LILAC = Color(0xFF9C7FC7)
 private val TILE_ORANGE = Color(0xFFE8730A)
 private val TILE_RED = Color(0xFFE91429)
 private val TILE_BLUE = Color(0xFF0D72EA)
+private val TILE_TEAL = Color(0xFF27856A)
 
 private class BrowseTile(val key: String, val title: String, val colour: Color, val cover: suspend () -> String?, val onClick: () -> Unit)
 
@@ -729,6 +730,7 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     var allGenres by rememberSaveable { mutableStateOf(false) }
     var allBooks by rememberSaveable { mutableStateOf(false) }
     val booksOn by app.settings.audiobooks.collectAsState()
+    val podcastsOn by app.settings.podcasts.collectAsState()
     fun firstCover(list: AlbumList, at: Int = 0): suspend () -> String? = { app.api?.albumList(list, size = at + 1)?.getOrNull(at)?.coverArt }
     val top = buildList {
         add(BrowseTile("newest", "Recently added", TILE_PINK, firstCover(AlbumList.NEWEST)) { nav.albums(AlbumList.NEWEST.type) })
@@ -736,6 +738,11 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         // Spotify puts Audiobooks here; Recently played stays on Home and in Your Library.
         if (booksOn) add(BrowseTile("audiobooks", "Audiobooks", TILE_NAVY, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("all") })
         else add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
+        // Spotify's Podcasts tile: shows you follow and the charts, from Apple's directory.
+        if (podcastsOn) add(BrowseTile("podcasts", "Podcasts", TILE_TEAL, {
+            app.podcasts.followed.value.firstOrNull()?.show?.artwork
+                ?: com.floe.app.api.Podcasts.top(java.util.Locale.getDefault().country.ifEmpty { "US" }).firstOrNull()?.artwork
+        }) { nav.podcasts() })
         add(BrowseTile("liked", "Liked songs", TILE_VIOLET, firstCover(AlbumList.STARRED)) { nav.starredSongs() })
         if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
     }

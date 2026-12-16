@@ -96,6 +96,13 @@ object Items {
                 .setCustomCacheKey("${song.id}@0")
                 .build()
         }
+        // A podcast's episode streams from its own address, kept as a download keeps it.
+        if (com.floe.app.api.Podcasts.isEpisode(song.id)) {
+            return of(song, server).buildUpon()
+                .setUri(com.floe.app.api.Podcasts.streamUrl(song.id))
+                .setCustomCacheKey("${song.id}@0")
+                .build()
+        }
         return of(song, server).buildUpon()
             .setUri(server.streamUrl(song.id, bitrate))
             .setCustomCacheKey("${song.id}@$bitrate")

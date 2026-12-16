@@ -128,7 +128,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), AUDIOBOOKS("Audiobooks"), HIDDEN("Hidden") }
+private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), PODCASTS("Podcasts"), AUDIOBOOKS("Audiobooks"), HIDDEN("Hidden") }
 
 private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
 
@@ -232,11 +232,12 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             // Each shows once there's something under it, and only while Library layout has it on.
             val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty() && app.settings.hiddenChip.collectAsState().value
             val anyBooks = app.savedBooks.books.collectAsState().value.isNotEmpty() && app.settings.booksChip.collectAsState().value
-            LaunchedEffect(anyHidden, anyBooks) {
-                if ((kind == Kind.HIDDEN && !anyHidden) || (kind == Kind.AUDIOBOOKS && !anyBooks)) kind = null
+            val anyShows = app.podcasts.followed.collectAsState().value.isNotEmpty() && app.settings.podcasts.collectAsState().value && app.settings.podcastsChip.collectAsState().value
+            LaunchedEffect(anyHidden, anyBooks, anyShows) {
+                if ((kind == Kind.HIDDEN && !anyHidden) || (kind == Kind.AUDIOBOOKS && !anyBooks) || (kind == Kind.PODCASTS && !anyShows)) kind = null
             }
             Kind.entries.forEach { k ->
-                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden) && (k != Kind.AUDIOBOOKS || anyBooks)) {
+                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden) && (k != Kind.AUDIOBOOKS || anyBooks) && (k != Kind.PODCASTS || anyShows)) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
                         Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
@@ -417,6 +418,8 @@ private fun Everything(
     val stars by app.stars.collectAsState()
     val hidden by app.library.hidden.collectAsState()
     val savedBooks by app.savedBooks.books.collectAsState()
+    val followedShows by app.podcasts.followed.collectAsState()
+    val podcastsOn by app.settings.podcasts.collectAsState()
     val folders by app.folders.state.collectAsState()
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -489,6 +492,15 @@ private fun Everything(
                         listOf("Audiobook", b.author).filter { it.isNotEmpty() }.joinToString(dot),
                         b.cover, java.time.Instant.ofEpochMilli(s.at).toString(), PlaySource("Audiobook", b.title),
                     ) { nav.book(b.id) })
+                }
+                // Podcasts you follow, as on Spotify.
+                if (podcastsOn) followedShows.forEach { f ->
+                    val sh = f.show
+                    add(LibraryItem(
+                        "pc-${sh.id}", LibraryType.PODCAST, sh.id, sh.title,
+                        listOf("Podcast", sh.author).filter { it.isNotEmpty() }.joinToString(dot),
+                        sh.artwork, java.time.Instant.ofEpochMilli(f.at).toString(), null,
+                    ) { nav.podcast(sh.id) })
                 }
             }
             // Albums you've hidden are under the Hidden filter instead.
@@ -730,6 +742,7 @@ private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
     Kind.ALBUMS -> type == LibraryType.ALBUM
     Kind.ARTISTS -> type == LibraryType.ARTIST
     Kind.AUDIOBOOKS -> type == LibraryType.BOOK
+    Kind.PODCASTS -> type == LibraryType.PODCAST
     Kind.HIDDEN -> false
 }
 
@@ -994,6 +1007,7 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
     val pinsOn by settings.pinsSection.collectAsState()
     val pinsLayout by settings.pinsLayout.collectAsState()
     val booksChip by settings.booksChip.collectAsState()
+    val podcastsChip by settings.podcastsChip.collectAsState()
     val hiddenChip by settings.hiddenChip.collectAsState()
     val shuffleOn by settings.libraryShuffle.collectAsState()
     androidx.compose.material3.ModalBottomSheet(
@@ -1033,6 +1047,7 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
             modifier = Modifier.padding(top = 16.dp),
         )
         LayoutSwitch("Audiobooks filter", "Show the Audiobooks pill once you've saved a book", booksChip, settings::setBooksChip)
+        LayoutSwitch("Podcasts filter", "Show the Podcasts pill once you follow a show", podcastsChip, settings::setPodcastsChip)
         LayoutSwitch("Hidden filter", "Show the Hidden pill once you've hidden an album", hiddenChip, settings::setHiddenChip)
         LayoutSwitch("Shuffle button", "Shuffle all your music from beside the layout button", shuffleOn, settings::setLibraryShuffle)
         Spacer(Modifier.height(24.dp))

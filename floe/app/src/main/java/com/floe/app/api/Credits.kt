@@ -64,7 +64,7 @@ object Credits {
 
     /** [song]'s credits, or [SongCredits.NONE]. Asks MusicBrainz the first time; null when it couldn't answer just now. */
     suspend fun of(song: Song): SongCredits? {
-        if (Audiobooks.isBook(song.id)) return SongCredits.NONE
+        if (Audiobooks.isSpoken(song.id)) return SongCredits.NONE
         val fromTags = fromTags(song)
         val key = songKey(song)
         memory[key]?.let { return merge(it, fromTags) }

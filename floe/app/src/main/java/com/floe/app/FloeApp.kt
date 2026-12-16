@@ -174,6 +174,9 @@ class FloeApp : Application(), ImageLoaderFactory {
     val books by lazy { com.floe.app.data.BookProgress(this) }
     val savedBooks by lazy { com.floe.app.data.SavedBooks(this) }
 
+    /** Podcasts you follow and where you are in their episodes, kept on the phone. */
+    val podcasts by lazy { com.floe.app.data.PodcastStore(this) }
+
     /** Folders for your playlists, kept on the phone. */
     val folders by lazy { com.floe.app.data.PlaylistFolders(this) }
     /** Release dates for albums whose server gives none (Bandcamp's). */
@@ -254,7 +257,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Likes or unlikes [id]; give [song] where it's to hand, so lists can show it straight away. */
     fun setStarred(id: String, kind: StarKind, starred: Boolean, song: com.floe.app.api.Song? = null) {
         // An audiobook's chapters aren't on your server to like.
-        if (com.floe.app.api.Audiobooks.isBook(id)) return
+        if (com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api = api ?: return
         _stars.update { it + (id to starred) }
         if (kind == StarKind.SONG) _likedNow.update { now ->
@@ -361,7 +364,7 @@ class FloeApp : Application(), ImageLoaderFactory {
             }
         }
         // The daily look for new releases, if you've asked to hear of them.
-        if (settings.releaseAlerts.value) runCatching { com.floe.app.data.ReleaseWorker.schedule(this, true) }
+        runCatching { com.floe.app.data.ReleaseWorker.reschedule(this) }
         // Likes kept on the phone win over what their servers say, from the start.
         _stars.value = localLikes.overrides()
         scope.launch {

@@ -293,7 +293,7 @@ private fun ScrollPlayerBody() {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 17.dp), contentAlignment = Alignment.Center) {
                         val outer = maxWidth / 2 - 12.dp
                         val inner = outer * 0.526f
-                        if (com.floe.app.api.Audiobooks.isBook(song?.id)) SpeedButton(Modifier.offset(x = -outer))
+                        if (com.floe.app.api.Audiobooks.isSpoken(song?.id)) SpeedButton(Modifier.offset(x = -outer))
                         else ShuffleButton(state.shuffle, Modifier.offset(x = -outer), smart = state.smart, onClick = app.player::cycleShuffle)
                         IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
                             Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
@@ -335,7 +335,7 @@ private fun ScrollPlayerBody() {
                         }
                         // Straight to the song's lyrics, beside the queue, where Spotify has its share button.
                         // An audiobook has neither: no lyrics, and its chapters are on its page.
-                        if (!com.floe.app.api.Audiobooks.isBook(song?.id)) {
+                        if (!com.floe.app.api.Audiobooks.isSpoken(song?.id)) {
                             IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
                                 Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
                             }
@@ -366,7 +366,7 @@ private fun ScrollPlayerBody() {
             }
             song.artistId?.let { ArtistCard(it) }
             // Credits, after About the artist as on Spotify; it eases in once they're known.
-            if (!com.floe.app.api.Audiobooks.isBook(song.id)) {
+            if (!com.floe.app.api.Audiobooks.isSpoken(song.id)) {
                 val credits = com.floe.app.ui.components.rememberCredits(song)
                 AnimatedVisibility(
                     visible = credits != null,

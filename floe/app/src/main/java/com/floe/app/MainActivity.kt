@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
     /** Set when the notification asks for the full player. */
     private var openPlayer by mutableStateOf(false)
     private var openWhatsNew by mutableStateOf(false)
+    private var openPodcast by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // See-through system bars, with no scrim behind the phone's buttons: the tab bar's fade
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
             openWhatsNew = intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)
+            openPodcast = intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)
         }
 
         // After a crash, show only the report, without starting anything that might
@@ -177,7 +179,7 @@ class MainActivity : ComponentActivity() {
             FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = com.floe.app.ui.theme.accentBlue(accent)) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
-                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false })
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
@@ -196,6 +198,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
         if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
+        intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)?.let { openPodcast = it }
     }
 
     /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */
@@ -247,6 +250,8 @@ private const val ROUTE_BOOKS = "books/"
 private const val ROUTE_WHATS_NEW = "whats-new"
 private const val ROUTE_EQUALIZER = "equalizer"
 private const val ROUTE_FOLDER = "folder/"
+private const val ROUTE_PODCAST = "podcast/"
+private const val ROUTE_PODCASTS = "podcasts"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -259,7 +264,7 @@ private enum class Tab(
 }
 
 @Composable
-private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}) {
+private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}, openPodcast: String? = null, onPodcastOpened: () -> Unit = {}) {
     val stack = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
@@ -319,12 +324,16 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         object : Nav {
             // An audiobook's chapters name the book as their album: that opens the book.
             override fun album(id: String) =
-                if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id)) else goTo(ROUTE_ALBUM + id)
+                if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id))
+                else if (com.floe.app.api.Podcasts.isEpisode(id)) goTo(ROUTE_PODCAST + com.floe.app.api.Podcasts.showOf(id))
+                else goTo(ROUTE_ALBUM + id)
             override fun book(id: String) = goTo(ROUTE_BOOK + id)
             override fun books(key: String) = goTo(ROUTE_BOOKS + key)
             override fun whatsNew() = goTo(ROUTE_WHATS_NEW)
             override fun equalizer() = goTo(ROUTE_EQUALIZER)
             override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
+            override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
+            override fun podcasts() = goTo(ROUTE_PODCASTS)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
@@ -351,6 +360,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     }
     LaunchedEffect(openWhatsNew) {
         if (openWhatsNew) { goTo(ROUTE_WHATS_NEW); onWhatsNewOpened() }
+    }
+    LaunchedEffect(openPodcast) {
+        openPodcast?.let { goTo(ROUTE_PODCAST + it); onPodcastOpened() }
     }
     LaunchedEffect(openPlayer, playerState.current != null) {
         if (openPlayer && playerState.current != null) {
@@ -640,6 +652,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_WHATS_NEW -> com.floe.app.ui.screens.WhatsNewScreen()
                             r == ROUTE_EQUALIZER -> com.floe.app.ui.screens.EqualizerScreen()
                             r.startsWith(ROUTE_FOLDER) -> com.floe.app.ui.screens.FolderScreen(r.removePrefix(ROUTE_FOLDER))
+                            r == ROUTE_PODCASTS -> com.floe.app.ui.screens.PodcastsScreen()
+                            r.startsWith(ROUTE_PODCAST) -> com.floe.app.ui.screens.PodcastScreen(r.removePrefix(ROUTE_PODCAST))
                             r.startsWith(ROUTE_BOOKS) -> com.floe.app.ui.screens.BooksScreen(r.removePrefix(ROUTE_BOOKS))
                             r.startsWith(ROUTE_BOOK) -> com.floe.app.ui.screens.BookScreen(r.removePrefix(ROUTE_BOOK))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
