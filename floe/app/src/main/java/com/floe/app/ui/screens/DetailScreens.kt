@@ -87,7 +87,6 @@ import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -589,15 +588,10 @@ private fun Actions(
         Spacer(Modifier.weight(1f))
         if (toggle) {
             // Shuffle is a switch, as in the player: on, Play starts somewhere random and keeps shuffling.
-            // Toggling: the arrows dip and spring back as their colour fades over, and the dot
+            // Toggling: the arrows dip and spring back as their new colour flows through, and the dot
             // pops in under them (or shrinks away).
             val press = remember { androidx.compose.animation.core.Animatable(1f) }
             val scope = rememberCoroutineScope()
-            val tint by androidx.compose.animation.animateColorAsState(
-                if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                androidx.compose.animation.core.tween(220),
-                label = "shuffle-tint",
-            )
             val dot by androidx.compose.animation.core.animateFloatAsState(
                 if (shuffleOn) 1f else 0f,
                 if (shuffleOn) androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f) else androidx.compose.animation.core.tween(150),
@@ -613,11 +607,12 @@ private fun Actions(
                 // Measured against Spotify: the arrows 22dp across in a 1.7dp line, and while on, a
                 // dot 5dp under them.
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        com.floe.app.ui.components.FloeIcons.Shuffle,
+                    com.floe.app.ui.components.FlowingShuffleIcon(
+                        on = shuffleOn,
+                        onColor = MaterialTheme.colorScheme.primary,
+                        offColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
                         modifier = Modifier.size(28.dp).graphicsLayer { scaleX = press.value; scaleY = press.value },
-                        tint = tint,
                     )
                     if (dot > 0.01f) Box(
                         Modifier.align(Alignment.BottomCenter).offset(y = 5.dp).size(4.dp)
@@ -627,7 +622,7 @@ private fun Actions(
                 }
             }
         } else IconButton(onClick = { play(true) }, enabled = enabled) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.width(if (toggle) 2.dp else 8.dp))
         val dock = LocalDockedPlay.current

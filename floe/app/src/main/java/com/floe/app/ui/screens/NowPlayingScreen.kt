@@ -60,7 +60,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Favorite
@@ -263,10 +262,13 @@ private fun PlayerScreen() {
             if (com.floe.app.api.Audiobooks.isSpoken(state.current?.id)) {
                 SpeedButton()
             } else IconButton(onClick = app.player::cycleShuffle) {
-                Icon(
-                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else Icons.Rounded.Shuffle,
+                com.floe.app.ui.components.FlowingShuffleIcon(
+                    on = state.shuffle,
+                    onColor = MaterialTheme.colorScheme.primary,
+                    offColor = quiet,
                     contentDescription = if (state.smart) "Smart Shuffle is on" else if (state.shuffle) "Shuffle is on" else "Shuffle is off",
-                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else quiet,
+                    image = if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             IconButton(onClick = app.player::previous, modifier = Modifier.size(60.dp)) {

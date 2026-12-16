@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -313,7 +312,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         // Fixed tiles first, then recent albums (or new ones before anything's played).
                         val tiles = buildList {
                             add(Tile("Liked songs", Icons.Rounded.Favorite, null, PlaySource("Your library", "Liked songs")) { playStarred(app) })
-                            if (shuffleHere) add(Tile("Shuffle all", Icons.Rounded.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
+                            if (shuffleHere) add(Tile("Shuffle all", com.floe.app.ui.components.FloeIcons.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
                             quick.forEach { a -> add(Tile(a.name, null, a.coverArt, PlaySource("Album", a.name)) { nav.album(a.id) }) }
                         }
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

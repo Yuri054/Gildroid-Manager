@@ -225,42 +225,35 @@ object FloeIcons {
     }
 
     /**
-     * Shuffle in thin lines: two paths that cross in an S, the one underneath broken where they
-     * meet, each ending in an open arrowhead.
+     * Shuffle as Spotify draws it (measured from its player, 2026-12-16): two lines that leave
+     * the left flat and sweep across in an S, the one running down broken where it passes under,
+     * each ending in an open arrowhead. 1.78 units thick, 27 dp in the player.
      */
     val Shuffle: ImageVector by lazy {
-        val ink = SolidColor(Color.Black)
-        ImageVector.Builder("Shuffle", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                // Top left to bottom right, over the other.
-                moveTo(2.5f, 7f); lineTo(6f, 7f)
-                curveTo(10f, 7f, 12f, 17f, 17f, 17f); lineTo(21f, 17f)
-                // Bottom left to top right, broken where it passes under.
-                moveTo(2.5f, 17f); lineTo(6f, 17f)
-                curveTo(7.52f, 17f, 8.75f, 15.56f, 9.97f, 13.77f)
-                moveTo(12.33f, 10.23f)
-                curveTo(13.63f, 8.44f, 15.1f, 7f, 17f, 7f); lineTo(21f, 7f)
-                // Arrowheads.
-                moveTo(18.3f, 4.3f); lineTo(21f, 7f); lineTo(18.3f, 9.7f)
-                moveTo(18.3f, 14.3f); lineTo(21f, 17f); lineTo(18.3f, 19.7f)
-            }
-        }.build()
+        ImageVector.Builder("Shuffle", 24.dp, 24.dp, 24f, 24f).apply { shuffleLines(SolidColor(Color.Black)) }.build()
     }
 
-    /** Smart Shuffle: [Shuffle] with a sparkle above its top left end. */
+    private fun ImageVector.Builder.shuffleLines(ink: SolidColor) {
+        path(stroke = ink, strokeLineWidth = 1.78f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            // Bottom left to top right, whole.
+            moveTo(2.667f, 18.222f)
+            curveTo(8.741f, 18.222f, 12.296f, 6.667f, 17.037f, 6.667f); lineTo(21.037f, 6.667f)
+            // Top left to bottom right, broken where it passes under.
+            moveTo(2.667f, 5.778f)
+            curveTo(4.991f, 5.778f, 6.946f, 7.47f, 8.741f, 9.559f)
+            moveTo(12.889f, 14.724f)
+            curveTo(14.231f, 16.239f, 15.578f, 17.333f, 17.037f, 17.333f); lineTo(21.037f, 17.333f)
+            // Arrowheads.
+            moveTo(18.37f, 3.852f); lineTo(21.037f, 6.667f); lineTo(18.37f, 9.481f)
+            moveTo(18.37f, 14.519f); lineTo(21.037f, 17.333f); lineTo(18.37f, 20.148f)
+        }
+    }
+
+    /** Smart Shuffle: [Shuffle], a little flatter, with a sparkle above its top left end. */
     val SmartShuffle: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
         ImageVector.Builder("SmartShuffle", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(2.5f, 9f); lineTo(6f, 9f)
-                curveTo(10f, 9f, 12f, 18f, 17f, 18f); lineTo(21f, 18f)
-                moveTo(2.5f, 18f); lineTo(6f, 18f)
-                curveTo(7.52f, 18f, 8.75f, 16.7f, 9.97f, 15.1f)
-                moveTo(12.33f, 11.9f)
-                curveTo(13.63f, 10.3f, 15.1f, 9f, 17f, 9f); lineTo(21f, 9f)
-                moveTo(18.3f, 6.3f); lineTo(21f, 9f); lineTo(18.3f, 11.7f)
-                moveTo(18.3f, 15.3f); lineTo(21f, 18f); lineTo(18.3f, 20.7f)
-            }
+            group(scaleY = 0.85f, pivotY = 20f) { shuffleLines(ink) }
             sparkle(ink, 5.5f, 3.6f, 3f)
         }.build()
     }

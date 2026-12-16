@@ -71,7 +71,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SpeakerGroup
@@ -598,18 +597,22 @@ private fun TitleRow(song: Song) {
 private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, smart: Boolean = false, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier) {
         Box(contentAlignment = Alignment.Center) {
-            val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "shuffle")
-            Icon(
-                if (smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+            com.floe.app.ui.components.FlowingShuffleIcon(
+                on = on,
+                onColor = MaterialTheme.colorScheme.primary,
+                offColor = MaterialTheme.colorScheme.onSurface,
                 contentDescription = if (smart) "Smart Shuffle is on" else if (on) "Shuffle is on" else "Shuffle is off",
-                tint = tint, modifier = Modifier.size(27.dp),
+                image = if (smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                // Spotify's arrows sit half a dp above the row's middle.
+                modifier = Modifier.offset(y = (-0.5).dp).size(27.dp),
             )
-            // The little dot under it when it's on, hanging below so the arrows stay level with play.
+            // The little dot under it when it's on, hanging below so the arrows stay level with play:
+            // 3.5 dp, its middle 15 dp below theirs, as Spotify's.
             val dot by animateFloatAsState(if (on) 1f else 0f, label = "dot")
             Box(
                 Modifier
-                    .offset(y = 14.5.dp)
-                    .size(4.dp)
+                    .offset(y = 15.dp)
+                    .size(3.5.dp)
                     .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot }
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
@@ -977,7 +980,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.shuffle) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
@@ -1026,7 +1029,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetToggle(
                     if (state.smart) "Smart Shuffle" else "Shuffle",
-                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else Icons.Rounded.Shuffle,
+                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
                     state.shuffle,
                     app.player::cycleShuffle,
                 )
