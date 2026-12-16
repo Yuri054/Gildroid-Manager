@@ -18,6 +18,12 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     Look (sub-headings Theme / What shows / Player / Seasonal), Lyrics, Beyond your server
     (was Search + Play counts), Stats (was Listening stats + Your collection), Vibe mix,
     Storage, About (`SettingsScreen.kt`, `SubHeading`).
+  - Bios: a "none found" is only kept when every source answered (errors no longer cache
+    "none" for 3 days); Bandcamp tries name.bandcamp.com first (checked by og:site_name),
+    then search; cache moved to prefs "bios2" so old "none"s are retried (`Bios.kt`).
+  - The signed-in server can be renamed (Settings.homeName; tap any server row to rename,
+    pencil removed so names don't wrap); artist About page says "on <server name>" when
+    you have more than one server (`ServersSettings.kt`, `AboutArtistScreen.kt`).
 
 ## How the user works
 

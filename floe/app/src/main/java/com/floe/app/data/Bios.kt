@@ -26,7 +26,9 @@ class Bio(val text: String, val source: String)
  * What's found (or that nothing is) is kept on the phone for a while.
  */
 class Bios(private val app: FloeApp) {
-    private val prefs = app.getSharedPreferences("bios", Context.MODE_PRIVATE)
+    // "bios2": a fresh start, so "none found"s kept by 1.6.17 (some only because a site didn't
+    // answer) are looked up again.
+    private val prefs = app.getSharedPreferences("bios2", Context.MODE_PRIVATE)
     private val memory = HashMap<String, Bio?>()
     /** Where lookups run, apart from whoever asked: one not needed any more just finishes on its own. */
     private val io = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
@@ -38,8 +40,12 @@ class Bios(private val app: FloeApp) {
         val key = name.trim().lowercase()
         synchronized(memory) { if (memory.containsKey(key)) return memory[key] }
         stored(key)?.let { synchronized(memory) { memory[key] = it.bio }; return it.bio }
-        val found = runCatching { find(name, app.settings.lastfmKey.value) }.getOrNull()
+        val trouble = java.util.concurrent.atomic.AtomicBoolean(false)
+        val found = runCatching { find(name, app.settings.lastfmKey.value, trouble) }.getOrNull()
         synchronized(memory) { memory[key] = found }
+        // "None" is only kept when every place answered: a site that didn't (no signal, say)
+        // gets asked again next time rather than three days later.
+        if (found == null && trouble.get()) return null
         prefs.edit().putString(key, JSONObject().apply {
             put("at", System.currentTimeMillis())
             found?.let { put("text", it.text); put("source", it.source) }
@@ -59,10 +65,11 @@ class Bios(private val app: FloeApp) {
         } else if (age < 3L * DAY) Stored(null) else null
     }.getOrNull()
 
-    private suspend fun find(name: String, lastfmKey: String): Bio? = run {
-        val lastfm = io.async { if (lastfmKey.isNotBlank()) runCatching { lastfm(name, lastfmKey) }.getOrNull() else null }
-        val wiki = io.async { runCatching { wikipedia(name) }.getOrNull() }
-        val bandcamp = io.async { runCatching { bandcamp(name) }.getOrNull() }
+    private suspend fun find(name: String, lastfmKey: String, trouble: java.util.concurrent.atomic.AtomicBoolean): Bio? = run {
+        fun <T> Result<T>.noted(): T? = onFailure { trouble.set(true) }.getOrNull()
+        val lastfm = io.async { if (lastfmKey.isNotBlank()) runCatching { lastfm(name, lastfmKey) }.noted() else null }
+        val wiki = io.async { runCatching { wikipedia(name, trouble) }.noted() }
+        val bandcamp = io.async { runCatching { bandcamp(name) }.noted() }
         lastfm.await()?.let { Bio(it, "Last.fm") }
             ?: wiki.await()?.let { Bio(it, "Wikipedia") }
             ?: bandcamp.await()?.let { Bio(it, "Bandcamp") }
@@ -78,7 +85,7 @@ class Bios(private val app: FloeApp) {
      * Wikipedia's opening paragraph about them: their page as a band, a musician and so on,
      * else the page of their bare name, but only one Wikipedia describes as making music.
      */
-    private suspend fun wikipedia(name: String): String? {
+    private suspend fun wikipedia(name: String, trouble: java.util.concurrent.atomic.AtomicBoolean): String? {
         val titles = listOf("$name (band)", "$name (musician)", "$name (singer)", "$name (rapper)", "$name (group)", "$name (producer)", "$name (DJ)", "$name (composer)", name)
         val asks = titles.map { t ->
             io.async {
@@ -90,7 +97,7 @@ class Bios(private val app: FloeApp) {
                     val about = o.optString("description") + " " + o.optString("extract").take(300)
                     if (!MUSIC.containsMatchIn(about)) return@runCatching null
                     o.optString("extract").trim().ifEmpty { null }
-                }.getOrNull()
+                }.onFailure { if (it !is kotlinx.coroutines.CancellationException) trouble.set(true) }.getOrNull()
             }
         }
         // In order: the most specific page first.
@@ -98,16 +105,36 @@ class Bios(private val app: FloeApp) {
         return null
     }
 
-    /** The bio on their Bandcamp page, found by searching Bandcamp for artists by that name. */
+    /**
+     * The bio on their Bandcamp page. First their page at the usual address (the name in
+     * lower case, letters and digits only: voxvulgaris.bandcamp.com), checked to be theirs by
+     * the name it gives; else Bandcamp's search for artists by that name.
+     */
     private suspend fun bandcamp(name: String): String? = withContext(Dispatchers.IO) {
-        val search = get("https://bandcamp.com/search?item_type=b&q=" + enc(name), browser = true) ?: return@withContext null
         val want = plain(name)
+        val guess = want.takeIf { it.isNotEmpty() && it.all { c -> c in 'a'..'z' || c in '0'..'9' } }?.let { "https://$it.bandcamp.com/" }
+        // A wrong guess just isn't theirs (or isn't there); only the search's failing counts as trouble.
+        val direct = guess?.let { url ->
+            runCatching { get(url, browser = true) }.getOrNull()?.takeIf { page -> siteName(page)?.let { n -> plain(n) } == want }
+        }
+        direct?.let { page -> bioOf(page)?.let { return@withContext it } }
+        val search = get("https://bandcamp.com/search?item_type=b&q=" + enc(name), browser = true) ?: return@withContext null
         val page = Regex("""<div class="heading">\s*<a href="([^"?]+)[^"]*"[^>]*>\s*([^<]+?)\s*</a>""").findAll(search)
-            .firstOrNull { plain(android.text.Html.fromHtml(it.groupValues[2], android.text.Html.FROM_HTML_MODE_COMPACT).toString()) == want }
+            .firstOrNull { plain(html(it.groupValues[2])) == want }
             ?.groupValues?.get(1) ?: return@withContext null
+        if (direct != null && page.trimEnd('/') == guess?.trimEnd('/')) return@withContext null
         val body = get(page, browser = true) ?: return@withContext null
-        val bio = Regex("""id="bio-text"[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1) ?: return@withContext null
-        clean(html(bio))
+        bioOf(body)
+    }
+
+    /** The artist's name a Bandcamp page gives (og:site_name). */
+    private fun siteName(page: String): String? =
+        Regex("""<meta\s+property="og:site_name"\s+content="([^"]*)"""").find(page)?.groupValues?.get(1)?.let { n -> html(n) }
+
+    /** The bio on a Bandcamp page, its "…" for the collapsed part left out. */
+    private fun bioOf(page: String): String? {
+        val bio = Regex("""id="bio-text"[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).find(page)?.groupValues?.get(1) ?: return null
+        return clean(html(bio.replace(Regex("""<span class="peekaboo-ellipsis"[^>]*>.*?</span>""", RegexOption.DOT_MATCHES_ALL), "")))
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

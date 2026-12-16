@@ -29,6 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +101,17 @@ private fun About(data: AboutData, plays: List<Play>?) {
     fun browse(url: String) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
+    // Where their music is: "your server" with just one, else the name of the server it's on
+    // (as you named it in Settings, Servers), or "your servers" if it's on more than one.
+    val others by app.settings.otherServers.collectAsState()
+    val homeName by app.settings.homeName.collectAsState()
+    val place = remember(albums, artist.id, others, homeName) {
+        if (others.isEmpty()) "your server" else {
+            val keys = (albums.map { it.id }.ifEmpty { listOf(artist.id) })
+                .map { com.floe.app.api.ServerLinks.keyOf(it).ifEmpty { com.floe.app.data.HOME } }.distinct()
+            if (keys.size == 1) serverName(app.settings, keys[0]) ?: "your server" else "your servers"
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -108,7 +121,7 @@ private fun About(data: AboutData, plays: List<Play>?) {
         Spacer(Modifier.height(24.dp))
         // The big number: how often you've played them, or how much of them is on the server.
         val (number, label) = if (theirs.isNotEmpty()) "%,d".format(theirs.size) to (if (theirs.size == 1) "time you've played them" else "times you've played them")
-        else "%,d".format(songs) to (if (songs == 1) "song on your server" else "songs on your server")
+        else "%,d".format(songs) to (if (songs == 1) "song on $place" else "songs on $place")
         Text(number, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
@@ -134,7 +147,7 @@ private fun About(data: AboutData, plays: List<Play>?) {
             val years = albums.mapNotNull { it.year }.filter { it > 0 }
             add(
                 Icons.Outlined.Album to buildString {
-                    append("Has ${plural(albums.size, "album")} and ${plural(songs, "song")} on your server")
+                    append("Has ${plural(albums.size, "album")} and ${plural(songs, "song")} on $place")
                     if (years.isNotEmpty()) {
                         val from = years.min()
                         val to = years.max()
@@ -145,7 +158,7 @@ private fun About(data: AboutData, plays: List<Play>?) {
             )
             albums.mapNotNull { it.genre?.trim()?.takeIf(String::isNotEmpty) }
                 .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-                ?.let { add(Icons.Outlined.Category to "Mostly $it, going by the albums on your server.") }
+                ?.let { add(Icons.Outlined.Category to "Mostly $it, going by the albums on $place.") }
             if (starred) add(Icons.Outlined.FavoriteBorder to "You follow them, so they're in Your Library.")
             if (theirs.isNotEmpty()) {
                 val minutes = (theirs.sumOf { it.listenedMs } / 60_000).toInt()

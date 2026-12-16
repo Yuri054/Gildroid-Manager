@@ -149,7 +149,14 @@ class Settings(context: Context) {
     /** Whether the playlists on server [key] show in Floe. */
     fun setServerPlaylists(key: String, on: Boolean) = saveOthers(_others.value.map { if (it.key == key) it.copy(playlists = on) else it })
 
-    fun renameServer(key: String, name: String) = saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
+    fun renameServer(key: String, name: String) {
+        if (key == HOME) { prefs.edit().putString("home_server_name", name.trim()).apply(); _homeName.value = name.trim(); return }
+        saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
+    }
+
+    private val _homeName = MutableStateFlow(prefs.getString("home_server_name", "").orEmpty())
+    /** What you've named the server you signed in to; empty for its address. */
+    val homeName: StateFlow<String> = _homeName.asStateFlow()
 
     private val _displayName = MutableStateFlow(prefs.getString("display_name", "").orEmpty())
     /** The name shown for you in Floe, set on this phone only; empty to use the server username. */
