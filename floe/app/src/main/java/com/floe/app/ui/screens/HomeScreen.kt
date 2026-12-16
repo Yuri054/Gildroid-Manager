@@ -4,6 +4,8 @@ package com.floe.app.ui.screens
 
 import com.floe.app.ui.components.isSource
 import com.floe.app.ui.components.Pill
+import com.floe.app.ui.components.fadingEdges
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.floe.app.ui.components.LikedCover
 import com.floe.app.ui.components.LocalBottomInset
 import androidx.compose.runtime.setValue
@@ -196,14 +198,16 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         if (layout.chipsHeader) {
             Row(
                 // Measured against Spotify: a lower bar, a 32dp picture 12dp from the first chip.
-                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 16.dp),
+                // No padding on the right: the chips run to the screen's edge and fade there, as Spotify's.
+                Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.padding(end = 4.dp)) { Avatar(size = 32.dp) }
-                // The chips scroll under the picture when there are more than fit, as Spotify's do.
+                // The chips scroll under the picture when there are more than fit, as Spotify's do,
+                // fading out at either end rather than cut off.
                 Row(
-                    Modifier.weight(1f).horizontalScroll(chipScroll),
+                    Modifier.weight(1f).fillMaxHeight().fadingEdges(chipScroll).horizontalScroll(chipScroll).padding(end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

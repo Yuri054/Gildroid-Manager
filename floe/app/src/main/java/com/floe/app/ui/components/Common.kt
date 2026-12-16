@@ -39,6 +39,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -458,3 +462,28 @@ fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = n
  * padding so its last items can still be scrolled clear.
  */
 val LocalBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/**
+ * Fades a horizontally scrolling row out at its edges, as Spotify's chip rows do, rather than
+ * cutting it off sharply: each side fades over [fade] once there's more of the row that way,
+ * the fade growing in over the first [fade] of scrolling so nothing jumps.
+ */
+fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState, fade: Dp = 24.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = fade.toPx()
+        val start = (scroll.value / f).coerceIn(0f, 1f)
+        val end = ((scroll.maxValue - scroll.value) / f).coerceIn(0f, 1f)
+        if (start > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - start), 1f to Color.Black, startX = 0f, endX = f),
+            size = androidx.compose.ui.geometry.Size(f, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        if (end > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - end), startX = size.width - f, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - f, 0f),
+            size = androidx.compose.ui.geometry.Size(f, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }

@@ -95,6 +95,7 @@ import com.floe.app.ui.components.shelf
 import com.floe.app.ui.components.shelfCardWidth
 import com.floe.app.ui.components.shelfTitleStyle
 import com.floe.app.ui.components.plural
+import com.floe.app.ui.components.fadingEdges
 import com.floe.app.ui.theme.TitleFont
 import java.time.Instant
 import java.time.LocalDate
@@ -230,7 +231,7 @@ fun RewindTab(year: Int, modifier: Modifier = Modifier) {
                 data.months.firstOrNull()?.let { m ->
                     add(Shortcut("${monthOf(m)} Rewind", { IconTileArt(Icons.Outlined.CalendarMonth, Color(0xFFF2C14E), side) }) { nav.rewind(m.key) })
                 }
-                add(Shortcut("Your Top Songs $year", { TopSongsArt(year, Modifier.size(side), small = true) }) { nav.topSongs("$year") })
+                add(Shortcut("Your Top Songs $year", { TopSongsArt(year, Modifier.size(side)) }) { nav.topSongs("$year") })
                 add(Shortcut("Your Discoveries", { IconTileArt(Icons.Outlined.Explore, Color(0xFF86E6A0), side) }) { nav.topSongs("$year/discoveries") })
                 add(Shortcut("$year in Music", { IconTileArt(Icons.Outlined.MusicNote, Color(0xFFA99CF5), side) }) { nav.stats() })
                 add(Shortcut("Your Timeline", { IconTileArt(Icons.Outlined.Timeline, Color(0xFFF08A8A), side) }) { nav.topSongs("$year/timeline") })
@@ -398,35 +399,45 @@ private fun YearTileArt(year: Int, side: androidx.compose.ui.unit.Dp) {
     }
 }
 
-/** The Top Songs cover: "Your Top Songs" over the year, huge, on a band of colour. */
+/**
+ * The Top Songs cover: "Your Top Songs" over the year, huge, on a band of colour. Everything is
+ * sized from the cover's width (not fixed sp), so the year's four digits fit, tilt and all, at
+ * any size and whatever the phone's font size.
+ */
 @Composable
-fun TopSongsArt(year: Int, modifier: Modifier, small: Boolean = false) {
-    Box(
+fun TopSongsArt(year: Int, modifier: Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
             .clipToBounds()
             .background(Brush.linearGradient(listOf(Color(0xFFE8445A), Color(0xFF6A4DF2), Color(0xFF3FA2F0)))),
     ) {
-        val scale = if (small) 0.33f else 1f
+        val w = maxWidth
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        // In units of the cover's width; with the tilt the year spans about 0.84 of it.
+        fun size(of: Float) = with(density) { (w * of).toSp() }
         Text(
             "Your Top\nSongs",
-            fontSize = (22 * scale).sp,
-            lineHeight = (21 * scale).sp,
+            fontSize = size(0.15f),
+            lineHeight = size(0.145f),
             fontFamily = TitleFont,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFFFFD9DE),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = (14 * scale).dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = w * 0.1f),
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            softWrap = false,
         )
         Text(
             "$year",
-            fontSize = (64 * scale).sp,
-            lineHeight = (64 * scale).sp,
+            fontSize = size(0.33f),
+            lineHeight = size(0.33f),
             fontFamily = TitleFont,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-3 * scale).sp,
+            letterSpacing = size(-0.012f),
             color = Color(0xFF1A1830),
             maxLines = 1,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (6 * scale).dp).graphicsLayer { rotationZ = -6f },
+            softWrap = false,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = w * 0.08f).graphicsLayer { rotationZ = -6f },
         )
     }
 }
@@ -628,7 +639,7 @@ fun TopSongsScreen(key: String) {
                         .statusBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, top = 120.dp),
                 ) {
-                    TopSongsArt(year, Modifier.size(64.dp).clip(RoundedCornerShape(2.dp)), small = true)
+                    TopSongsArt(year, Modifier.size(64.dp).clip(RoundedCornerShape(2.dp)))
                     Spacer(Modifier.height(16.dp))
                     Text(title, fontSize = 40.sp, lineHeight = 42.sp, fontFamily = TitleFont, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = Color.White)
                     Spacer(Modifier.height(16.dp))
@@ -665,8 +676,9 @@ fun TopSongsScreen(key: String) {
                 }
             }
             item(key = "chips") {
+                val chipScroll = rememberScrollState()
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().fadingEdges(chipScroll).horizontalScroll(chipScroll).padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SongsView.entries.forEach { v ->
