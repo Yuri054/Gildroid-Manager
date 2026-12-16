@@ -13,6 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
@@ -25,7 +30,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A plus in a ring that becomes a filled tick, and back. Turning on, the accent floods the ring
+ * A plus in a ring that becomes a filled circle with a tick cut out of it, and back. Turning on, the accent floods the ring
  * from its centre while the plus turns a quarter into an X and the X folds into a tick, with a
  * small swell; turning off, the fill drains back into the centre, leaving a ring, as the tick
  * unfolds into the plus. Shown already on or off, it just sits there.
@@ -38,14 +43,16 @@ fun PlusCheck(
     contentDescription: String? = null,
     ring: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     fill: Color = MaterialTheme.colorScheme.primary,
-    mark: Color = MaterialTheme.colorScheme.onPrimary,
+    // No longer drawn: the tick is cut out of the fill. Kept so callers that pass it still compile.
+    @Suppress("UNUSED_PARAMETER") mark: Color = MaterialTheme.colorScheme.onPrimary,
 ) {
     val progress = remember { Animatable(if (on) 1f else 0f) }
     LaunchedEffect(on) {
         progress.animateTo(if (on) 1f else 0f, tween(if (on) 380 else 420, easing = FastOutSlowInEasing))
     }
     Canvas(
-        modifier.size(size).then(
+        // Its own layer, so the tick can be cut out of the fill and show what's behind.
+        modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier,
         ),
     ) {
@@ -76,12 +83,20 @@ fun PlusCheck(
             val end = Offset(0.43f * r, -0.27f * r)
             val c = center
             val stroke = r * 0.175f
-            val colour = lerp(ring, mark, p)
+            // Spotify's tick isn't drawn on the fill but cut out of it, so whatever is behind the
+            // button shows through, and its corner comes to a point. Turning on, the plus (in
+            // the ring's colour) gives way to the cut as the fill comes in.
             val one = blend(turned(-a, 0f), start) to blend(turned(a, 0f), joint)
             val two = blend(turned(0f, -a), end) to blend(turned(0f, a), joint)
-            listOf(one, two).forEach { (from, to) ->
-                drawLine(colour, c + from, c + to, strokeWidth = stroke, cap = StrokeCap.Round)
+            val line = Path().apply {
+                moveTo(c.x + one.first.x, c.y + one.first.y); lineTo(c.x + one.second.x, c.y + one.second.y)
+                // Once folded, one line with a sharp corner; before, two.
+                if (fold >= 1f) lineTo(c.x + two.first.x, c.y + two.first.y)
+                else { moveTo(c.x + two.first.x, c.y + two.first.y); lineTo(c.x + two.second.x, c.y + two.second.y) }
             }
+            val pen = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Miter)
+            if (p > 0f) drawPath(line, Color.Black, alpha = p, style = pen, blendMode = BlendMode.DstOut)
+            if (p < 1f) drawPath(line, ring, alpha = 1f - p, style = pen)
         }
     }
 }
