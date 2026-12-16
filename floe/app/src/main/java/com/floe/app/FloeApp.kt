@@ -117,6 +117,11 @@ class FloeApp : Application(), ImageLoaderFactory {
         )
     }
 
+    /** Empties what was kept as they played of songs the server converts; songs kept as they are ("@0") stay. */
+    private fun dropConverted() {
+        runCatching { musicCache.keys.toList().filter { it.substringAfterLast('@') != "0" }.forEach { musicCache.removeResource(it) } }
+    }
+
     /** Songs downloaded to keep on the phone. */
     val downloads by lazy { com.floe.app.data.Downloads(this) }
 
@@ -328,13 +333,25 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
-        // Floe 1.7.1 kept converted songs as Opus as they played, and the player misjudged how
-        // long those were (a six-minute song ending at a minute). Converted songs are MP3 again,
-        // and what was kept of them goes, once; songs kept as they are ("@0") stay.
+        // Floe 1.7.1 kept converted songs as Opus with a guessed length as they played, and the
+        // player misjudged how long those were (a six-minute song ending at a minute), so what
+        // was kept of converted songs goes, once; songs kept as they are ("@0") stay.
         if (!getSharedPreferences("floe", MODE_PRIVATE).getBoolean("opus_purged", false)) {
             scope.launch(Dispatchers.IO) {
-                runCatching { musicCache.keys.toList().filter { it.substringAfterLast('@') != "0" }.forEach { musicCache.removeResource(it) } }
+                dropConverted()
                 getSharedPreferences("floe", MODE_PRIVATE).edit().putBoolean("opus_purged", true).apply()
+            }
+        }
+        // Gapless playback: converted songs come as Opus where the phone plays it. Turned on or
+        // off, what was kept of converted songs goes, so half a song in one format isn't finished in the other.
+        scope.launch {
+            var first = true
+            settings.gapless.collect { on ->
+                val to = if (on && android.os.Build.VERSION.SDK_INT >= 29) "opus" else "mp3"
+                val changed = !first && to != com.floe.app.api.Server.convertTo
+                com.floe.app.api.Server.convertTo = to
+                first = false
+                if (changed) launch(Dispatchers.IO) { dropConverted(); downloads.dropUnfinished() }
             }
         }
         // The daily look for new releases, if you've asked to hear of them.

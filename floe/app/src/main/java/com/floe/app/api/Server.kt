@@ -33,7 +33,7 @@ data class Server(
 
     /**
      * A song's audio. [maxBitRate] 0 streams the file as it is; otherwise the server
-     * converts it to MP3 at no more than that many kbps, and estimates its length so the
+     * converts it to [convertTo] (MP3, or Opus for gapless playback) at no more than that many kbps, and estimates its length so the
      * player can seek in it (a converted stream otherwise has none).
      */
     fun streamUrl(id: String, maxBitRate: Int): String {
@@ -44,7 +44,14 @@ data class Server(
 
     private fun plainStreamUrl(id: String, maxBitRate: Int): String = buildString {
         append(url).append("/rest/stream?").append(authQuery()).append("&id=").append(enc(id))
-        if (maxBitRate > 0) append("&maxBitRate=").append(maxBitRate).append("&format=mp3").append("&estimateContentLength=true")
+        if (maxBitRate > 0) {
+            append("&maxBitRate=").append(maxBitRate).append("&format=").append(convertTo)
+            // A guessed length lets the player skip through MP3. Ogg Opus it misleads: the player
+            // works out how long the song is by reading near the "end", which the server can't
+            // send of a song it's converting, so a six-minute song came out as a minute. Without
+            // one, Opus can't be skipped through until it's loaded, and its length comes from the library.
+            if (convertTo == "mp3") append("&estimateContentLength=true")
+        }
         else append("&format=raw")
     }
 
@@ -55,6 +62,12 @@ data class Server(
     }
 
     companion object {
+        /**
+         * What the server converts songs to: "opus" with gapless playback on (Android 10 and
+         * later play it), else "mp3". Set from Settings by FloeApp.
+         */
+        @Volatile var convertTo: String = "mp3"
+
         const val API_VERSION = "1.16.1"
         const val CLIENT = "Floe"
 

@@ -75,9 +75,9 @@ class Downloads(private val app: FloeApp) {
     }
 
     /**
-     * Floe 1.7.1 had converted songs sent as Opus, and the player misjudged how long those
-     * were (a six-minute song ending at a minute), so songs downloaded that way are fetched
-     * again as MP3. Looked for once.
+     * Floe 1.7.1 had converted songs sent as Opus with a guessed length, and the player misjudged
+     * how long those were (a six-minute song ending at a minute), so songs downloaded that way
+     * are fetched again. Looked for once.
      */
     private fun dropOpus() {
         if (prefs.getBoolean("opus_checked", false)) return
@@ -97,6 +97,18 @@ class Downloads(private val app: FloeApp) {
                 bad.keys.forEach { enqueue(it, lengths[it] ?: 0) }
             }
             prefs.edit().putBoolean("opus_checked", true).apply()
+        }
+    }
+
+    /**
+     * Throws away what came of converted songs still downloading, when what the server converts
+     * to changes, so a song isn't finished in another format; they start again.
+     */
+    fun dropUnfinished() {
+        val done = _songs.value
+        runCatching {
+            cache.keys.toList().filter { k -> k.substringAfterLast('@') != "0" && k.substringBeforeLast('@') !in done }
+                .forEach { cache.removeResource(it) }
         }
     }
 

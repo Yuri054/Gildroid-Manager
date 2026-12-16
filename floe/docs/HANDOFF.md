@@ -10,16 +10,20 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - **Unreleased (on the branch, for 1.7.2):**
   - Lyrics crash fixed (ScrollPlayer LiveLines: `drop(start).take(4)`, not subList; the outgoing
     song's index could pass the new song's line count during AnimatedContent).
-  - **Opus taken back out.** 1.7.1's gapless Opus broke converted songs: Navidrome sends a
-    converted stream with an estimated Content-Length and ignores Range, and ExoPlayer's Ogg
-    extractor reads the duration from a seek near the "end", so a 6-minute song showed 1:05
-    and ended there (user, 2026-12-16). Converted streams are `format=mp3` again
-    (`Server.convertTo` gone); the gapless switch and prefs "gapless" are gone (files streamed
-    as they are were already gapless; converted MP3 has no encoder-delay info, so tiny gaps
-    stay). Once, FloeApp empties converted (not "@0") keys from `musicCache` (prefs
-    "opus_purged"), and Downloads drops and re-fetches downloads whose first bytes are "OggS"
-    (`dropOpus`, prefs "opus_checked" in "downloads"). Don't try Opus again without a server
-    that honors Range or sends the real length.
+  - **Opus duration fixed.** 1.7.1's gapless Opus broke converted songs: Navidrome sends a
+    converted stream with an estimated Content-Length (`estimateContentLength=true`) and
+    ignores Range, and ExoPlayer's Ogg extractor reads the duration from a seek near the
+    "end", so a 6-minute song showed 1:05 and ended there (user, 2026-12-16). Now Opus is asked
+    for WITHOUT estimateContentLength (MP3 keeps it): no length means OggExtractor uses an
+    unseekable seeker, the duration falls back to the library's (`PlayerConnection.durationMs`),
+    and `seekTo` is ignored (it checks `isCurrentMediaItemSeekable`) until the song is fully
+    cached, when the cache knows the real length. The switch's text says so. Untested on a
+    phone: ask the user to check length and skipping. Toggling gapless empties converted
+    (not "@0") keys from `musicCache` and unfinished converted downloads
+    (`FloeApp.dropConverted`, `Downloads.dropUnfinished`). Once, FloeApp empties converted keys
+    (prefs "opus_purged"), and Downloads drops and re-fetches downloads whose first bytes are
+    "OggS" (`dropOpus`, prefs "opus_checked" in "downloads"), since 1.7.1's were made with a
+    guessed length. If this fails too, fall back to MP3 only (commit 745072b did that).
 - 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
@@ -27,8 +31,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - **Shipped in 1.7.1** (versionCode 76):
   - Settings › Playback (new section, as Spotify's Playback page): "Track transitions" with
     Gapless playback (prefs "gapless", on), then "Listening controls" with Autoplay and the
-    Equalizer (moved from Streaming). Gapless on made converted streams Opus: taken out
-    after 1.7.1, see Unreleased.
+    Equalizer (moved from Streaming). Gapless on makes converted streams Opus on
+    Android 10+ (`Server.convertTo`, set in FloeApp); see Unreleased for the duration fix.
   - Daylist toggle (Settings › Look › What shows, prefs "home_daylist", on). The daylist is now
     a shelf as Spotify's "Soundtrack your Wednesday afternoon" (user's screenshot 2026-12-16):
     `MixCard`s with only a line under the picture (11dp below); the daylist's picture is a glow
