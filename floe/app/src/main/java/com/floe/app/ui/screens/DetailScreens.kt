@@ -292,8 +292,13 @@ private fun MovingPage(
             } else pinnedIndex[0] >= 0 && state.firstVisibleItemIndex > pinnedIndex[0]
         }
     }
-    val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
-    val barColour = androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
+    val barColour = if (coverArt != null && com.floe.app.ui.theme.LocalFloeStyle.current.layout.listHeader == "find") {
+        // Encore: the header's own deep colour, a shade darker, as Spotify's bar.
+        androidx.compose.ui.graphics.lerp(com.floe.app.ui.components.coverHeaderTop(coverArt), MaterialTheme.colorScheme.surface, 0.15f)
+    } else {
+        val tint = if (coverArt != null) coverTint(coverArt, MaterialTheme.colorScheme.surface, strength = 1.2f) else MaterialTheme.colorScheme.tertiaryContainer
+        androidx.compose.ui.graphics.lerp(tint, MaterialTheme.colorScheme.surface, 0.5f)
+    }
     val surface = MaterialTheme.colorScheme.surface
     val barBrush = remember(barWash, barColour, surface) {
         if (barWash == null) androidx.compose.ui.graphics.SolidColor(barColour)

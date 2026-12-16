@@ -44,10 +44,10 @@ private val colors = LruCache<String, Int>(600)
  * no colour to speak of (black, white and grey ones).
  */
 @Composable
-fun rememberCoverColor(coverArt: String?, accent: Boolean = false): Color? {
+fun rememberCoverColor(coverArt: String?, accent: Boolean = false, header: Boolean = false): Color? {
     val app = LocalFloe.current
     val context = LocalContext.current
-    val key = coverArt?.let { if (accent) "accent:$it" else it }
+    val key = coverArt?.let { if (header) "header:$it" else if (accent) "accent:$it" else it }
     // NO_COLOUR marks a cover already looked at that has none.
     var color by remember(key) { mutableStateOf(key?.let { colors.get(it) }) }
     LaunchedEffect(key) {
@@ -61,7 +61,7 @@ fun rememberCoverColor(coverArt: String?, accent: Boolean = false): Color? {
         val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
         val rgb = withContext(Dispatchers.Default) {
             val p = Palette.from(bitmap).maximumColorCount(16).generate()
-            if (accent) {
+            if (header) headerRgb(p) else if (accent) {
                 listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.dominantSwatch, p.mutedSwatch)
                     .firstOrNull { colourful(it.rgb) }?.rgb ?: NO_COLOUR
             } else {
@@ -75,6 +75,28 @@ fun rememberCoverColor(coverArt: String?, accent: Boolean = false): Color? {
 }
 
 private const val NO_COLOUR = 0
+
+/**
+ * A header's colour, as Spotify picks it: the hue that most of the cover's colour is in, made
+ * rich and deep (near-full saturation at a lightness of 0.28), so a dull red-brown cover still
+ * gives a red header. Covers with hardly any colour stay grey.
+ */
+private fun headerRgb(p: Palette): Int? {
+    val swatches = p.swatches.filter { it.hsl[2] in 0.08f..0.92f }
+    if (swatches.isEmpty()) return null
+    val total = swatches.sumOf { it.population }.toFloat()
+    // Each colour counts by how much of the cover it covers and how colourful it looks (its
+    // chroma: near-black and near-white shades count for little however saturated on paper).
+    fun chroma(w: Palette.Swatch) = w.hsl[1] * (1f - kotlin.math.abs(2f * w.hsl[2] - 1f))
+    val hued = swatches.filter { chroma(it) >= 0.08f && it.population >= total * 0.02f }
+    val pick = hued.maxByOrNull { it.population * chroma(it) * chroma(it) }
+    if (pick == null) {
+        val d = p.dominantSwatch ?: return null
+        return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(d.hsl[0], d.hsl[1].coerceAtMost(0.15f), 0.25f))
+    }
+    val saturation = (pick.hsl[1] * 2.6f).coerceAtMost(0.98f)
+    return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(pick.hsl[0], saturation, 0.28f))
+}
 
 /** Whether a colour has a hue worth showing: not near grey, black or white. */
 private fun colourful(rgb: Int): Boolean {
@@ -137,10 +159,25 @@ fun contentOn(background: Color): Color = if (background.luminance() < 0.42f) Co
 @Composable
 fun Modifier.coverGradient(coverArt: String?): Modifier {
     val surface = MaterialTheme.colorScheme.surface
-    val tint = coverTint(coverArt, surface, strength = 1.2f)
-    // Encore's header colour is quieter: about 40% of the way back to the page.
-    val top = if (LocalFloeStyle.current.layout.listHeader == "find") androidx.compose.ui.graphics.lerp(tint, surface, 0.42f) else tint
+    val top = coverHeaderTop(coverArt)
+    if (LocalFloeStyle.current.layout.listHeader == "find") {
+        // Encore, measured against Spotify: the colour fades a little slower than evenly.
+        return this.background(Brush.verticalGradient(0f to top, 0.45f to lerp(top, surface, 0.4f), 1f to surface))
+    }
     return this.background(Brush.verticalGradient(listOf(top, surface)))
+}
+
+/**
+ * The colour at the top of a cover's header. Encore takes the cover's main hue made deep and
+ * rich, as Spotify does ([headerRgb]); the other layouts its main colour softened into the page.
+ */
+@Composable
+fun coverHeaderTop(coverArt: String?): Color {
+    val surface = MaterialTheme.colorScheme.surface
+    if (LocalFloeStyle.current.layout.listHeader != "find") return coverTint(coverArt, surface, strength = 1.2f)
+    val colour = rememberCoverColor(coverArt, header = true)
+    val top by animateColorAsState(colour ?: surface, tween(500), label = "header colour")
+    return top
 }
 
 /**
