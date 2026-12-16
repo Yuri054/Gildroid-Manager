@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -179,8 +183,15 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     openWorld?.let { com.floe.app.ui.components.WorldAlbumSheet(it) { openWorld = null } }
     // Home's Rewind tab, once there's a year to look back on.
     val rewindYear = if (layout.chipsHeader) rememberRewindYear() else null
-    val albums = filter != HomeFilter.PLAYLISTS
-    val lists = filter != HomeFilter.ALBUMS
+    // As Spotify's: choosing a chip slides the row along so the one before it starts the row.
+    val chipScroll = rememberScrollState()
+    val chipAt = remember { androidx.compose.runtime.mutableStateMapOf<HomeFilter, Int>() }
+    LaunchedEffect(filter) {
+        val shown = HomeFilter.entries.filter { it in chipAt }
+        val i = shown.indexOf(filter)
+        val target = if (i <= 0) 0 else chipAt[shown[i - 1]] ?: 0
+        chipScroll.animateScrollTo(target.coerceAtMost(chipScroll.maxValue), androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
     Column(modifier.fillMaxSize()) {
         if (layout.chipsHeader) {
             Row(
@@ -192,14 +203,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 Box(Modifier.padding(end = 4.dp)) { Avatar(size = 32.dp) }
                 // The chips scroll under the picture when there are more than fit, as Spotify's do.
                 Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    Modifier.weight(1f).horizontalScroll(chipScroll),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HomeFilter.entries.forEach { f ->
-                        when {
-                            f != HomeFilter.REWIND -> Pill(f.label, selected = filter == f) { filter = f }
-                            rewindYear != null -> RewindChip(selected = filter == f) { filter = f }
+                        if (f != HomeFilter.REWIND || rewindYear != null) Box(Modifier.onPlaced { chipAt[f] = it.positionInParent().x.toInt() }) {
+                            if (f == HomeFilter.REWIND) RewindChip(selected = filter == f) { filter = f }
+                            else Pill(f.label, selected = filter == f) { filter = f }
                         }
                     }
                 }
@@ -222,11 +233,23 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             )
             if (!layout.initialAvatar) BarButton(Icons.Outlined.Settings, "Settings", onClick = nav::settings)
         }
-        if (filter == HomeFilter.REWIND && rewindYear != null) {
-            RewindTab(rewindYear, Modifier.weight(1f))
-            return@Column
+        // Changing chip fades the page out, then the new one in, as Spotify's does.
+        androidx.compose.animation.AnimatedContent(
+            targetState = filter,
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(250, delayMillis = 150)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
+            },
+            modifier = Modifier.weight(1f),
+            label = "home-page",
+        ) { page ->
+        val albums = page != HomeFilter.PLAYLISTS
+        val lists = page != HomeFilter.ALBUMS
+        if (page == HomeFilter.REWIND && rewindYear != null) {
+            RewindTab(rewindYear, Modifier.fillMaxSize())
+            return@AnimatedContent
         }
-        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.weight(1f)) {
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.fillMaxSize()) {
             Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { loaded ->
                 // Albums you've hidden stay off Home.
                 val d = remember(loaded, hidden) {
@@ -263,7 +286,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     // With a side menu, Rewind lives there instead.
-                    if (filter == HomeFilter.ALL && !sideMenu) item(key = "rewind") {
+                    if (page == HomeFilter.ALL && !sideMenu) item(key = "rewind") {
                         // In Rewind season, Spotify's big card; the rest of the year, the banner.
                         val month = java.time.LocalDate.now().monthValue
                         if (rewindYear != null && (month == 12 || month == 1)) {
@@ -320,6 +343,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     item { Spacer(Modifier.height(8.dp)) }
                 }
             }
+        }
         }
     }
 }
