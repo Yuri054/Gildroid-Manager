@@ -191,7 +191,7 @@ fun ConnectButton(
     androidx.compose.material3.IconButton(onClick = { app.showConnect() }, modifier = modifier) {
         Icon(
             if (showDevice && !output.isPhone) {
-                if (output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES) androidx.compose.material.icons.Icons.Outlined.Headphones
+                if (output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES) com.floe.app.ui.components.FloeIcons.Headphones
                 else com.floe.app.ui.screens.outputIcon(output)
             } else FloeIcons.Devices,
             contentDescription = "Connect to a device",

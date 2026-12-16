@@ -406,14 +406,14 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         if (app.connectOpen.collectAsState().value) com.floe.app.ui.components.ConnectSheet(onDismiss = { app.showConnect(false) })
                         val premium = app.settings.premiumTab.collectAsState().value
-                        val tabIcon = if (premium) 24.dp else 26.dp
-                        val labelAt = if (premium) Modifier.paddingFromBaseline(top = 19.dp) else Modifier
+                        val tabIcon = 26.dp
+                        val labelAt = if (premium) Modifier.paddingFromBaseline(top = 14.5.dp) else Modifier
                         if (fade) {
                             // A compact bar of plain icons and small labels, on the fade.
                             // Measured against Spotify: a shorter bar, its labels close above the system bar.
-                            // With the Premium tab, five tabs spaced as Spotify's five (measured from a screenshot):
-                            // a taller bar, 24dp icons from 8dp below its top, labels' baselines 19dp under them.
-                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(if (premium) 64.dp else 52.dp)) {
+                            // With the Premium tab, five tabs spaced as Spotify's five (measured from a screenshot at
+                            // 3px a dp): icons 6.5dp below the bar's top, labels' baselines 14.5dp under them.
+                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
                                     val tint by androidx.compose.animation.animateColorAsState(
@@ -435,7 +435,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .padding(top = if (premium) 8.dp else 0.dp)
+                                            .padding(top = if (premium) 6.5.dp else 0.dp)
                                             .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(tab.route) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
@@ -476,11 +476,13 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .padding(top = 8.dp)
+                                            .padding(top = 6.5.dp)
                                             .selectable(selected = selected, role = Role.Tab) { selectTab(ROUTE_PREMIUM) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
-                                        Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(tabIcon))
+                                        Box(Modifier.size(tabIcon), contentAlignment = Alignment.Center) {
+                                            Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                                        }
                                         Text("Premium", color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
                                     }
                                 }
@@ -489,7 +491,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .padding(top = if (premium) 8.dp else 0.dp)
+                                        .padding(top = if (premium) 6.5.dp else 0.dp)
                                         .clickable(role = Role.Button) { creating.targetState = !creating.targetState },
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,

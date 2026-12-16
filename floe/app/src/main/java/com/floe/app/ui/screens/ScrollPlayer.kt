@@ -787,7 +787,7 @@ private fun RowScope.SheetToggle(label: String, icon: ImageVector, on: Boolean, 
 /** The icon for where the music is coming out. */
 internal fun outputIcon(output: com.floe.app.player.OutputDevice): ImageVector = when (output.kind) {
     com.floe.app.player.OutputDevice.Kind.PHONE -> Icons.Rounded.SpeakerGroup
-    com.floe.app.player.OutputDevice.Kind.HEADPHONES -> Icons.Rounded.Headphones
+    com.floe.app.player.OutputDevice.Kind.HEADPHONES -> com.floe.app.ui.components.FloeIcons.Headphones
     com.floe.app.player.OutputDevice.Kind.CAR -> Icons.Rounded.DirectionsCar
     com.floe.app.player.OutputDevice.Kind.SPEAKER -> Icons.Rounded.Speaker
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -30,8 +31,9 @@ object FloeIcons {
         fun x(v: Float) = if (ahead) v else 21f - v
         return ImageVector.Builder(name, 21.dp, 24.dp, 21f, 24f).apply {
             // Filled and stroked with round joins, which softens the corners.
+            // Measured against Spotify's: a broad triangle whose point runs into the bar.
             path(fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(x(1f), 1.2f); lineTo(x(15.2f), 12f); lineTo(x(1f), 22.8f); close()
+                moveTo(x(1f), 1.2f); lineTo(x(19.6f), 12f); lineTo(x(1f), 22.8f); close()
             }
             path(fill = ink) {
                 moveTo(x(17.7f), 0.6f); lineTo(x(20.4f), 0.6f)
@@ -39,6 +41,61 @@ object FloeIcons {
                 quadTo(x(21f), 23.4f, x(20.4f), 23.4f); lineTo(x(17.7f), 23.4f)
                 quadTo(x(17.1f), 23.4f, x(17.1f), 22.8f); lineTo(x(17.1f), 1.2f)
                 quadTo(x(17.1f), 0.6f, x(17.7f), 0.6f); close()
+            }
+        }.build()
+    }
+
+    /**
+     * Headphones in outline, as Spotify draws them: a band over the top coming down the sides,
+     * and two hollow cups slanting in at the bottom.
+     */
+    val Headphones: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("Headphones", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+                moveTo(3.5f, 15f); lineTo(3.5f, 12.5f)
+                arcTo(8.5f, 8.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.5f, 12.5f)
+                lineTo(20.5f, 15f)
+            }
+            listOf(6.17f to -39.8f, 17.83f to 39.8f).forEach { (cx, turn) ->
+                group(rotate = turn, pivotX = cx, pivotY = 17f) {
+                    path(stroke = ink, strokeLineWidth = 1.7f) {
+                        val r = 1.6f
+                        moveTo(cx - r, 17f - 2.6f); lineTo(cx - r, 17f + 2.6f)
+                        arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = false, cx + r, 17f + 2.6f)
+                        lineTo(cx + r, 17f - 2.6f)
+                        arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = false, cx - r, 17f - 2.6f)
+                        close()
+                    }
+                }
+            }
+        }.build()
+    }
+
+    /** Share, as Spotify's: three rings joined by two lines, one ring on the left, two on the right. */
+    val Share: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("Share", 24.dp, 24.dp, 24f, 24f).apply {
+            val left = 5.4f to 12f
+            val top = 18.2f to 5.6f
+            val bottom = 18.2f to 18.3f
+            val r = 2.9f
+            listOf(left, top, bottom).forEach { (x, y) ->
+                path(stroke = ink, strokeLineWidth = 1.4f) {
+                    moveTo(x - r, y)
+                    arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = true, x + r, y)
+                    arcTo(r, r, 0f, isMoreThanHalf = false, isPositiveArc = true, x - r, y)
+                    close()
+                }
+            }
+            // The lines run between the rings' edges.
+            path(stroke = ink, strokeLineWidth = 1.5f) {
+                listOf(top, bottom).forEach { (x, y) ->
+                    val dx = x - left.first; val dy = y - left.second
+                    val d = kotlin.math.sqrt(dx * dx + dy * dy)
+                    moveTo(left.first + dx / d * r, left.second + dy / d * r)
+                    lineTo(x - dx / d * r, y - dy / d * r)
+                }
             }
         }.build()
     }

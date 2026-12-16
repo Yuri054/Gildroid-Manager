@@ -703,6 +703,11 @@ fun AlbumScreen(id: String) {
                         }) { com.floe.app.ui.components.PlusCheck(isStarred, size = 22.dp, contentDescription = if (isStarred) "Remove from Your Library" else "Add to Your Library") }
                         // Measured against Spotify: the download ring's centre 48dp after the plus's.
                         com.floe.app.ui.components.DownloadButton("album:${album.id}", songs)
+                        // Then Share, as on Spotify, another 48dp along.
+                        val shareContext = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(onClick = { com.floe.app.ui.components.shareAlbum(app, shareContext, album) }) {
+                            Icon(com.floe.app.ui.components.FloeIcons.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     } else {
                         StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred) }
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
@@ -1219,7 +1224,7 @@ private fun PopularRow(song: Song, place: Int, plays: Long?, modifier: Modifier 
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (liked) com.floe.app.ui.components.PlusCheck(true, size = 18.dp, contentDescription = "Liked")
+        if (liked) com.floe.app.ui.components.PlusCheck(true, size = 16.dp, contentDescription = "Liked")
         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true) }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })

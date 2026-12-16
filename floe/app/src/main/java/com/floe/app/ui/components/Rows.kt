@@ -240,7 +240,7 @@ fun SavedTick(title: String, onClick: () -> Unit) {
         Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PlusCheck(true, size = 18.dp, contentDescription = "Saved: change where $title is saved")
+        PlusCheck(true, size = 16.dp, contentDescription = "Saved: change where $title is saved")
     }
 }
 
