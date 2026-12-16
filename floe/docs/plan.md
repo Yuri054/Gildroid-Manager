@@ -78,7 +78,7 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 2: things that look outward
 
-**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+**Status (2026-12-16): on the branch, compile-checked by a branch push run.** What differs from the plan below:
 - What's New (`data/NewReleases.kt`, `WhatsNewScreen.kt`): in the side menu (Bolt icon, with a
   count of unseen releases), a bell in the classic Home header, and a "New releases for you"
   shelf on Home after Recently added. "New" is the past week, "Earlier" the rest of 8 weeks.
@@ -128,7 +128,7 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 3: smaller pieces
 
-**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+**Status (2026-12-16): on the branch, compile-checked by a branch push run.** What differs from the plan below:
 - Hide song (`data/PlaylistPrefs.kt`): in every playlist's song menu (yours or not); a hidden
   song is greyed, tapping it says how to show it, and Play/Shuffle leave it out.
 - Exclude from your taste profile (playlist menu): plays from it stay out of the stats log, so
