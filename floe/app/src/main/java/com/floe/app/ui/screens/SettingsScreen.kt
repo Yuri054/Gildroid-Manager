@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.runtime.key
@@ -217,6 +218,7 @@ fun SettingsScreen() {
     }
     val cacheMb by settings.cacheMb.collectAsState()
     val scrobble by settings.scrobble.collectAsState()
+    val autoplay by settings.autoplay.collectAsState()
     val connectReceive by settings.connectReceive.collectAsState()
     val theme by settings.themeMode.collectAsState()
     val dynamic by settings.dynamicColor.collectAsState()
@@ -281,7 +283,7 @@ fun SettingsScreen() {
                 },
             )
         },
-        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Report what you play • Play from other devices") {
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Autoplay • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
                 supportingContent = { Text(bitrateLabel(wifi)) },
@@ -301,6 +303,13 @@ fun SettingsScreen() {
                 },
                 leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
                 modifier = Modifier.clickable { dialog = "download" },
+            )
+            ListItem(
+                headlineContent = { Text("Autoplay") },
+                supportingContent = { Text("When an album, playlist or Liked songs ends, keep going with similar music") },
+                leadingContent = { Icon(Icons.Outlined.AllInclusive, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoplay, onCheckedChange = settings::setAutoplay) },
+                modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
             )
             ListItem(
                 headlineContent = { Text("Report what you play") },

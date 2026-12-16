@@ -336,6 +336,11 @@ class Settings(context: Context) {
     val libraryShuffle: StateFlow<Boolean> = _libraryShuffle.asStateFlow()
     fun setLibraryShuffle(on: Boolean) { prefs.edit().putBoolean("library_shuffle", on).apply(); _libraryShuffle.value = on }
 
+    private val _autoplay = MutableStateFlow(prefs.getBoolean("autoplay", true))
+    /** Whether an album, playlist or Liked songs that runs out goes on with similar music. */
+    val autoplay: StateFlow<Boolean> = _autoplay.asStateFlow()
+    fun setAutoplay(on: Boolean) { prefs.edit().putBoolean("autoplay", on).apply(); _autoplay.value = on }
+
     private val _hiddenChip = MutableStateFlow(prefs.getBoolean("library_hidden_chip", true))
     /** Whether Your Library shows its Hidden chip (once an album is hidden). */
     val hiddenChip: StateFlow<Boolean> = _hiddenChip.asStateFlow()

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Encore's song-menu icons: thin, even outlines on a 24-unit grid, in the content colour. */
-enum class MenuGlyph { MINUS_CIRCLE, ADD_TO_QUEUE, QUEUE, ALBUM, ARTIST, PLAY_NEXT, SEARCH, PLUS, SORT, GRID }
+enum class MenuGlyph { MINUS_CIRCLE, ADD_TO_QUEUE, QUEUE, ALBUM, ARTIST, PLAY_NEXT, SEARCH, PLUS, SORT, GRID, RADIO }
 
 @Composable
 fun MenuGlyphIcon(glyph: MenuGlyph, size: Dp = 24.dp) {
@@ -77,6 +77,17 @@ fun MenuGlyphIcon(glyph: MenuGlyph, size: Dp = 24.dp) {
                 chevron(6.5f, 1.8f)
                 line(1.2f, 12f, 22.8f, 12f, 2f, StrokeCap.Round)
                 chevron(17.5f, 22.2f)
+            }
+            MenuGlyph.RADIO -> {
+                // A dot sending out two waves each side.
+                drawCircle(colour, 2.1f * u, p(12f, 12f))
+                for ((r, w) in listOf(5.2f to 1.6f, 9.4f to 1.6f)) for (start in listOf(-45f, 135f)) {
+                    drawArc(
+                        colour, start, 90f, useCenter = false,
+                        topLeft = p(12f - r, 12f - r), size = Size(2 * r * u, 2 * r * u),
+                        style = Stroke(w * u, cap = StrokeCap.Round),
+                    )
+                }
             }
             MenuGlyph.GRID -> {
                 val side = 9.2f * u

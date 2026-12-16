@@ -94,6 +94,8 @@ class HidingSubsonic(val inner: Subsonic, private val hidden: () -> Set<String>)
         return out.kept().take(count)
     }
     override suspend fun topSongs(artistName: String, count: Int) = inner.topSongs(artistName, count).kept()
+    override suspend fun similarSongs(id: String, count: Int) = inner.similarSongs(id, count).kept()
+    override suspend fun similarSongs2(id: String, count: Int) = inner.similarSongs2(id, count).kept()
     override suspend fun artistInfo(id: String, count: Int) = inner.artistInfo(id, count)
     override suspend fun similarArtists(id: String, count: Int) = inner.similarArtists(id, count)
     override suspend fun artists() = inner.artists()

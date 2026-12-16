@@ -262,10 +262,10 @@ private fun PlayerScreen() {
         ) {
             if (com.floe.app.api.Audiobooks.isBook(state.current?.id)) {
                 SpeedButton()
-            } else IconButton(onClick = { app.player.setShuffle(!state.shuffle) }) {
+            } else IconButton(onClick = app.player::cycleShuffle) {
                 Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = if (state.shuffle) "Shuffle is on" else "Shuffle is off",
+                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else Icons.Rounded.Shuffle,
+                    contentDescription = if (state.smart) "Smart Shuffle is on" else if (state.shuffle) "Shuffle is on" else "Shuffle is off",
                     tint = if (state.shuffle) MaterialTheme.colorScheme.primary else quiet,
                 )
             }

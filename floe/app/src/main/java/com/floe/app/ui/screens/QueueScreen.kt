@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -73,7 +74,7 @@ fun QueueScreen() {
         }
         Text(
             "${plural(state.queue.size, "song")} · ${formatLength(state.queue.sumOf { it.duration })}" +
-                if (state.shuffle) " · shuffled" else "",
+                if (state.smart) " · Smart Shuffle" else if (state.shuffle) " · shuffled" else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -91,6 +92,7 @@ fun QueueScreen() {
                     onDown = { app.player.move(i, i + 1) },
                     onNext = { app.player.move(i, if (i < state.index) state.index else state.index + 1) },
                     onRemove = { app.player.remove(i) },
+                    smart = song.id in state.smartIds,
                 )
             }
         }
@@ -110,6 +112,8 @@ internal fun QueueRow(
     onDown: () -> Unit,
     onNext: () -> Unit,
     onRemove: () -> Unit,
+    /** Whether Smart Shuffle added it, marked with a sparkle. */
+    smart: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     val alpha = if (played) 0.6f else 1f
@@ -132,13 +136,24 @@ internal fun QueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                listOf(song.artist, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (smart) {
+                    Icon(
+                        com.floe.app.ui.components.FloeIcons.Sparkle,
+                        contentDescription = "Added by Smart Shuffle",
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    listOf(song.artist, if (song.duration > 0) formatTime(song.duration * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true) }

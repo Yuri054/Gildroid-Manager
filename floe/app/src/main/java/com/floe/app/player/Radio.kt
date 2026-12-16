@@ -1,0 +1,139 @@
+package com.floe.app.player
+
+import com.floe.app.FloeApp
+import com.floe.app.api.Album
+import com.floe.app.api.Artist
+import com.floe.app.api.Playlist
+import com.floe.app.api.Song
+import com.floe.app.api.Subsonic
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Radio: endless music like a song, album, artist or playlist, from your own server.
+ *
+ * It asks the server for similar songs first (Navidrome answers from Last.fm when its agent is on),
+ * then the top songs of similar artists, then the seed's genre, and last random songs, so there's
+ * always something. About a third comes from the seed's own artists, no artist plays twice in a
+ * row, and nothing heard in the last hour comes back.
+ */
+object Radio {
+    /** What a radio is like: its [name] ("<name> Radio"), the songs and artists it starts from. */
+    class Seed(
+        val name: String,
+        val songIds: List<String> = emptyList(),
+        val albumId: String? = null,
+        val artists: List<Pair<String?, String>> = emptyList(),
+        val genres: List<String> = emptyList(),
+        /** Songs to start with, before what's like them. */
+        val first: List<Song> = emptyList(),
+    )
+
+    fun of(song: Song) = Seed(
+        song.title, songIds = listOf(song.id), artists = listOf(song.artistId to song.artist),
+        genres = listOfNotNull(song.genre), first = listOf(song),
+    )
+
+    fun of(album: Album, songs: List<Song> = emptyList()) = Seed(
+        album.name, albumId = album.id, artists = listOf(album.artistId to album.artist),
+        genres = listOfNotNull(album.genre) + songs.mapNotNull { it.genre }.distinct().take(2),
+        first = songs.shuffled().take(1),
+    )
+
+    fun of(artist: Artist) = Seed(artist.name, artists = listOf(artist.id to artist.name))
+
+    fun of(playlist: Playlist, songs: List<Song>) = of(playlist.name, songs)
+
+    /** From a handful of [songs], as a playlist's radio, and autoplay, start. */
+    fun of(name: String, songs: List<Song>): Seed {
+        val some = songs.shuffled().take(4)
+        return Seed(
+            name, songIds = some.map { it.id },
+            artists = songs.groupingBy { it.artistId to it.artist }.eachCount().entries.sortedByDescending { it.value }.take(4).map { it.key },
+            genres = songs.mapNotNull { it.genre }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key },
+        )
+    }
+
+    // What's been heard lately, so a radio doesn't bring it straight back.
+    private val heard = LinkedHashMap<String, Long>()
+    private const val HOUR = 60 * 60_000L
+
+    @Synchronized fun heard(id: String) {
+        val now = System.currentTimeMillis()
+        heard.remove(id); heard[id] = now
+        val old = heard.entries.iterator()
+        while (old.hasNext()) { if (now - old.next().value > HOUR) old.remove() else break }
+    }
+
+    @Synchronized private fun recent(): Set<String> = heard.keys.toHashSet()
+
+    /** Plays [seed]'s radio, saying so if the server has nothing for it. */
+    fun play(app: FloeApp, seed: Seed) {
+        val api = app.api ?: return
+        app.scope.launch {
+            val songs = seed.first + runCatching { songs(api, seed, seed.first.mapTo(HashSet()) { it.id }) }.getOrDefault(emptyList())
+            if (songs.isEmpty()) app.say("Couldn't find music for ${seed.name} Radio")
+            else app.player.play(songs, source = PlaySource("Radio", "${seed.name} Radio"))
+        }
+    }
+
+    /** About [count] songs like [seed], none of [exclude], in the order they should play. */
+    suspend fun songs(api: Subsonic, seed: Seed, exclude: Set<String> = emptySet(), count: Int = 25): List<Song> = coroutineScope {
+        val skip = exclude + recent()
+        val own = seed.artists.mapNotNullTo(HashSet()) { it.first } + seed.artists.map { it.second.lowercase() }
+        fun Song.isOwn() = (artistId != null && artistId in own) || artist.lowercase() in own
+        val found = LinkedHashMap<String, Song>()
+        fun take(songs: List<Song>) = songs.forEach { if (it.id !in skip && it.id !in found) found[it.id] = it }
+        fun enough() = found.values.count { !it.isOwn() } >= count
+
+        // What the server says is like it.
+        val similar = buildList {
+            seed.songIds.forEach { id -> add(async { runCatching { api.similarSongs(id, 40) }.getOrDefault(emptyList()) }) }
+            seed.albumId?.let { id -> add(async { runCatching { api.similarSongs(id, 50) }.getOrDefault(emptyList()) }) }
+            if (seed.songIds.isEmpty() && seed.albumId == null) seed.artists.mapNotNull { it.first }.forEach { id ->
+                add(async { runCatching { api.similarSongs2(id, 50) }.getOrDefault(emptyList()) })
+            }
+        }.awaitAll()
+        similar.forEach { take(it.shuffled()) }
+        // The seed's own artists' best-known songs, for their share.
+        seed.artists.map { (_, name) -> async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) } }
+            .awaitAll().forEach { take(it.shuffled()) }
+        // Artists like them, and their best-known songs.
+        if (!enough()) {
+            val like = seed.artists.mapNotNull { it.first }.map { id -> async { runCatching { api.similarArtists(id, 8) }.getOrDefault(emptyList()) } }
+                .awaitAll().flatten().distinctBy { it.id }.filter { it.id !in own }.shuffled().take(8)
+            like.map { a -> async { runCatching { api.topSongs(a.name, 5) }.getOrDefault(emptyList()) } }.awaitAll().forEach(::take)
+        }
+        // The same genre.
+        for (g in seed.genres) {
+            if (enough()) break
+            take(runCatching { api.songsByGenre(g, 100) }.getOrDefault(emptyList()).shuffled())
+        }
+        // Anything.
+        if (!enough()) take(runCatching { api.randomSongs(100) }.getOrDefault(emptyList()))
+
+        // About one in three from the seed's own artists.
+        val mine = found.values.filter { it.isOwn() }.shuffled().toMutableList()
+        val others = found.values.filter { !it.isOwn() }.shuffled().toMutableList()
+        val mixed = ArrayList<Song>(count)
+        while (mixed.size < count && (mine.isNotEmpty() || others.isNotEmpty())) {
+            val fromMine = mine.isNotEmpty() && (others.isEmpty() || mixed.size % 3 == 2)
+            mixed += if (fromMine) mine.removeAt(0) else others.removeAt(0)
+        }
+        spread(mixed)
+    }
+
+    /** [songs] with no artist twice in a row, where that can be done. */
+    private fun spread(songs: List<Song>): List<Song> {
+        val left = songs.toMutableList()
+        val out = ArrayList<Song>(songs.size)
+        while (left.isNotEmpty()) {
+            val last = out.lastOrNull()?.artist
+            val i = left.indexOfFirst { it.artist != last }.takeIf { it >= 0 } ?: 0
+            out += left.removeAt(i)
+        }
+        return out
+    }
+}

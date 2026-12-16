@@ -33,6 +33,11 @@ data class PlayerState(
     val source: PlaySource? = null,
     /** The queue's places in the order they play, which shuffle changes. */
     val order: List<Int> = emptyList(),
+    /** Smart Shuffle: shuffle, with songs like these mixed in ([smartIds]). */
+    val smart: Boolean = false,
+    val smartIds: Set<String> = emptySet(),
+    /** Songs autoplay added once the album or playlist ran out. */
+    val autoplay: Set<String> = emptySet(),
 ) {
     val current: Song? get() = queue.getOrNull(index)
 }
@@ -123,6 +128,8 @@ class PlayerConnection(
             at = queue.indexOfFirst { it.id == starting }.let { if (it < 0) { from = 0; 0 } else it }
         }
         setSource(source)
+        _state.update { it.copy(smart = false, smartIds = emptySet(), autoplay = emptySet()) }
+        triedFor = null
         withPlayer { c ->
             c.shuffleModeEnabled = shuffle
             val first = if (shuffle) queue.indices.random() else at
@@ -191,7 +198,100 @@ class PlayerConnection(
 
     fun stopAndClear() = withPlayer { c -> c.stop(); c.clearMediaItems() }
 
-    fun setShuffle(on: Boolean) = withPlayer { it.shuffleModeEnabled = on }
+    fun setShuffle(on: Boolean) {
+        if (!on && _state.value.smart) stopSmart()
+        withPlayer { it.shuffleModeEnabled = on }
+    }
+
+    /** Whether Smart Shuffle can be turned on for what's playing: playlists and Liked songs. */
+    fun canSmartShuffle(source: PlaySource? = _state.value.source): Boolean =
+        source != null && (source.kind == "Playlist" || source.name == "Liked songs")
+
+    /** The shuffle button: off, shuffle, then Smart Shuffle where it can be, then off again. */
+    fun cycleShuffle() {
+        val s = _state.value
+        when {
+            !s.shuffle -> setShuffle(true)
+            !s.smart && canSmartShuffle(s.source) -> startSmart()
+            else -> setShuffle(false)
+        }
+    }
+
+    /** Mixes songs like the playlist's into what's left of it, a few songs apart. */
+    private fun startSmart() {
+        val app = context.applicationContext as? com.floe.app.FloeApp ?: return
+        val api = app.api ?: return
+        val s = _state.value
+        val source = s.source ?: return
+        _state.update { it.copy(smart = true) }
+        scope.launch {
+            val left = s.order.drop(s.order.indexOf(s.index) + 1).size
+            val more = runCatching {
+                Radio.songs(api, Radio.of(source.name, s.queue), s.queue.mapTo(HashSet()) { it.id }, (left / 3).coerceIn(5, 30))
+            }.getOrDefault(emptyList())
+            if (more.isEmpty()) app.say("Couldn't find songs like these for Smart Shuffle")
+            withPlayer { c ->
+                val now = _state.value
+                if (!now.smart || now.source != source || !c.shuffleModeEnabled || more.isEmpty()) return@withPlayer
+                _state.update { it.copy(smartIds = it.smartIds + more.map(Song::id)) }
+                // Shuffle puts each new song somewhere random among the rest.
+                c.addMediaItems(items(more))
+            }
+        }
+    }
+
+    /** Takes Smart Shuffle's songs back out of the queue, but the one that's on. */
+    private fun stopSmart() {
+        val ids = _state.value.smartIds
+        _state.update { it.copy(smart = false, smartIds = emptySet()) }
+        if (ids.isEmpty()) return
+        withPlayer { c ->
+            for (i in c.mediaItemCount - 1 downTo 0) {
+                if (i != c.currentMediaItemIndex && Items.song(c.getMediaItemAt(i)).id in ids) c.removeMediaItem(i)
+            }
+        }
+    }
+
+    // Autoplay: the song it last tried to go on from, so a miss isn't asked again and again.
+    private var triedFor: String? = null
+
+    /** Near the end of an album, playlist, Liked songs or a radio, adds similar music after it. */
+    private fun autoplay(c: MediaController) {
+        val s = _state.value
+        val current = s.current ?: return
+        if (triedFor == current.id || c.repeatMode != Player.REPEAT_MODE_OFF) return
+        val app = context.applicationContext as? com.floe.app.FloeApp ?: return
+        val source = s.source ?: return
+        val radio = source.kind == "Radio"
+        val endless = radio || app.settings.autoplay.value &&
+            (source.kind == "Album" || source.kind == "Playlist" || source.name == "Liked songs")
+        if (!endless || com.floe.app.api.Reach.offline.value || com.floe.app.api.Audiobooks.isBook(current.id)) return
+        val at = s.order.indexOf(s.index)
+        if (at < 0 || s.order.size - 1 - at > (if (c.shuffleModeEnabled) 0 else 1)) return
+        val api = app.api ?: return
+        triedFor = current.id
+        val lately = s.order.take(at + 1).takeLast(8).mapNotNull { s.queue.getOrNull(it) }
+        scope.launch {
+            val more = runCatching {
+                Radio.songs(api, Radio.of(source.name, lately), s.queue.mapTo(HashSet()) { it.id }, 20)
+            }.getOrDefault(emptyList())
+            if (more.isEmpty()) return@launch
+            withPlayer { p ->
+                if (_state.value.source != source || p.mediaItemCount == 0) return@withPlayer
+                if (p.shuffleModeEnabled) {
+                    // Shuffle would scatter them among what's been heard: what's played goes, and
+                    // the rest plays in order.
+                    val i = p.currentMediaItemIndex
+                    if (i + 1 < p.mediaItemCount) p.removeMediaItems(i + 1, p.mediaItemCount)
+                    if (i > 0) p.removeMediaItems(0, i)
+                    p.shuffleModeEnabled = false
+                    _state.update { it.copy(smart = false, smartIds = emptySet()) }
+                }
+                if (!radio) _state.update { it.copy(autoplay = it.autoplay + more.map(Song::id)) }
+                p.addMediaItems(items(more))
+            }
+        }
+    }
 
     /** Plays audiobooks at [speed] from now on, starting with the chapter that's playing. */
     fun setBookSpeed(app: com.floe.app.FloeApp, speed: Float) {
@@ -251,9 +351,11 @@ class PlayerConnection(
                 c,
                 queueChanged = events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED),
             )
+            autoplay(c)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            mediaItem?.let { Radio.heard(Items.song(it).id) }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && _sleep.value?.endOfSong == true) {
                 controller?.pause()
                 _sleep.value = null

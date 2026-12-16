@@ -244,6 +244,16 @@ class MergedSubsonic(
         return ArtistInfo(info.biography, info.lastFmUrl, info.musicBrainzId, info.similar.map { it.tag(k) })
     }
 
+    override suspend fun similarSongs(id: String, count: Int): List<Song> {
+        val (k, a) = api(id)
+        return a.similarSongs(ServerLinks.raw(id), count).map { it.tag(k) }
+    }
+
+    override suspend fun similarSongs2(id: String, count: Int): List<Song> {
+        val (k, a) = api(id)
+        return a.similarSongs2(ServerLinks.raw(id), count).map { it.tag(k) }
+    }
+
     override suspend fun similarArtists(id: String, count: Int): List<Artist> {
         val (k, a) = api(id)
         return a.similarArtists(ServerLinks.raw(id), count).map { it.tag(k) }

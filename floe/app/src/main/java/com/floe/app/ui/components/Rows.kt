@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
@@ -388,6 +389,9 @@ fun SongSheet(
                 ListDownloadItem("album:${album.id}", songs, ::close)
                 album.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
+                SheetItem("Go to album radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) {
+                    close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
+                }
                 SheetItem("Add to playlist", { PlusCheck(false, size = 22.dp, contentDescription = null) }, addToPlaylist)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
@@ -404,6 +408,7 @@ fun SongSheet(
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
+                if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
@@ -420,9 +425,13 @@ fun SongSheet(
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                         close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
+                    if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
+                }
+                if (album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
+                    close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
                 }
                 extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)

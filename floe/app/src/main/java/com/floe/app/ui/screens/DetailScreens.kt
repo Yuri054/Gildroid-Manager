@@ -82,6 +82,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
@@ -941,6 +942,11 @@ fun ArtistScreen(id: String) {
                 else IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
                     DropdownMenuItem(
+                        text = { Text("Go to artist radio") },
+                        leadingIcon = { com.floe.app.ui.components.MenuGlyphIcon(com.floe.app.ui.components.MenuGlyph.RADIO) },
+                        onClick = { photoMenu = false; com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(artist)) },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Change the photo") },
                         leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
                         onClick = { photoMenu = false; nav.artwork("artist", artist.id) },
@@ -1506,7 +1512,11 @@ fun PlaylistScreen(id: String) {
             SongSheet(
                 songs, title = playlist.name, subtitle = plural(songs.size, "song"), coverArt = playlist.coverArt,
                 onDismiss = { menu = false },
-                extraActions = if (mine) listOfNotNull(
+                extraActions = listOf(
+                    SheetAction("Go to playlist radio", Icons.Outlined.Radio) {
+                        com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(playlist, detail.songs))
+                    },
+                ) + if (mine) listOfNotNull(
                     SheetAction("Create cover art", Icons.Outlined.Palette) { nav.coverDesigner(playlist.id) },
                     if (app.artwork.has("playlist:${playlist.id}")) SheetAction("Use the server's cover", Icons.Outlined.Image) {
                         app.artwork.reset("playlist:${playlist.id}")

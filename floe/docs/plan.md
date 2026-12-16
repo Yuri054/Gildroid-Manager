@@ -12,6 +12,18 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 1: radio, autoplay, Smart Shuffle (one engine, three features)
 
+**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+- "Heard in the last hour" is kept in memory (`Radio.heard`, fed by PlayerConnection), not read
+  from the play log; it starts empty when the app restarts.
+- Artist radio is in the artist page's menu only, not a button on the page.
+- Autoplay lives in `PlayerConnection.autoplay()` (on every player event), not PlaybackService:
+  it adds 20 songs when one song is left (none, when shuffled). With shuffle on it drops what's
+  been played and turns shuffle off first, since shuffle would scatter new songs among the
+  played ones. Radio queues always extend; the setting is in Settings → Streaming.
+- Smart Shuffle is on the players' shuffle buttons and the queue sheet's toggle, not the album
+  and playlist page buttons (they start playback, so they stay plain). No "add to this
+  playlist" on the sparkle rows yet. Turning it off takes the added songs back out.
+
 ### 1. The engine: `player/Radio.kt` (new)
 
 `Radio.from(seed)` returns songs like a seed, in order, without repeats:
@@ -121,14 +133,6 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 - Share a song, or a few lines of its lyrics, as an image: cover, title, artist (and the lines)
   on the cover's colour, sized for stories; through Android's share sheet.
-
-### 12. Chromecast
-
-- Cast to Google Cast speakers and TVs from the device picker. The Cast device streams the
-  song from your server's address, so the server must be reachable from the speaker (not just
-  the phone) and the server address can't be a VPN-only one.
-- **How:** Media3's Cast extension and the Cast SDK (Google Play services).
-- Last, because it's the most work and depends on the user's network.
 
 ---
 

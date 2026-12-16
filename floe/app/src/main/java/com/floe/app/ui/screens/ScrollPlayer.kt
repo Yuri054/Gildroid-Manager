@@ -48,7 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -291,7 +291,7 @@ private fun ScrollPlayerBody() {
                         val outer = maxWidth / 2 - 12.dp
                         val inner = outer * 0.526f
                         if (com.floe.app.api.Audiobooks.isBook(song?.id)) SpeedButton(Modifier.offset(x = -outer))
-                        else ShuffleButton(state.shuffle, Modifier.offset(x = -outer)) { app.player.setShuffle(!state.shuffle) }
+                        else ShuffleButton(state.shuffle, Modifier.offset(x = -outer), smart = state.smart, onClick = app.player::cycleShuffle)
                         IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
                             Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
                         }
@@ -572,11 +572,15 @@ private fun TitleRow(song: Song) {
 }
 
 @Composable
-private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, smart: Boolean = false, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier) {
         Box(contentAlignment = Alignment.Center) {
             val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "shuffle")
-            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint, modifier = Modifier.size(27.dp))
+            Icon(
+                if (smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                contentDescription = if (smart) "Smart Shuffle is on" else if (on) "Shuffle is on" else "Shuffle is off",
+                tint = tint, modifier = Modifier.size(27.dp),
+            )
             // The little dot under it when it's on, hanging below so the arrows stay level with play.
             val dot by animateFloatAsState(if (on) 1f else 0f, label = "dot")
             Box(
@@ -923,9 +927,17 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
             }
+            // What autoplay added comes under its own heading, after the album or playlist.
+            val firstAuto = upcoming.indexOfFirst { state.queue.getOrNull(it)?.id in state.autoplay }
             LazyColumn(Modifier.weight(1f)) {
-                items(upcoming, key = { i -> "${i}-${state.queue.getOrNull(i)?.id}" }) { i ->
-                    val s = state.queue.getOrNull(i) ?: return@items
+                itemsIndexed(upcoming, key = { _, i -> "${i}-${state.queue.getOrNull(i)?.id}" }) { n, i ->
+                    val s = state.queue.getOrNull(i) ?: return@itemsIndexed
+                    if (n == firstAuto) Text(
+                        "Autoplay: similar music",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
                     Box(Modifier.animateItem()) {
                         QueueRow(
                             s,
@@ -938,6 +950,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                             onDown = { app.player.move(i, i + 1) },
                             onNext = { app.player.move(i, if (i < state.index) state.index else state.index + 1) },
                             onRemove = { app.player.remove(i) },
+                            smart = s.id in state.smartIds,
                         )
                     }
                 }
@@ -951,7 +964,12 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                 }
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetToggle("Shuffle", Icons.Rounded.Shuffle, state.shuffle) { app.player.setShuffle(!state.shuffle) }
+                SheetToggle(
+                    if (state.smart) "Smart Shuffle" else "Shuffle",
+                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else Icons.Rounded.Shuffle,
+                    state.shuffle,
+                    app.player::cycleShuffle,
+                )
                 SheetToggle(
                     "Repeat",
                     if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,

@@ -247,6 +247,40 @@ object FloeIcons {
         }.build()
     }
 
+    /** Smart Shuffle: [Shuffle] with a sparkle above its top left end. */
+    val SmartShuffle: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("SmartShuffle", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.5f, 9f); lineTo(6f, 9f)
+                curveTo(10f, 9f, 12f, 18f, 17f, 18f); lineTo(21f, 18f)
+                moveTo(2.5f, 18f); lineTo(6f, 18f)
+                curveTo(7.52f, 18f, 8.75f, 16.7f, 9.97f, 15.1f)
+                moveTo(12.33f, 11.9f)
+                curveTo(13.63f, 10.3f, 15.1f, 9f, 17f, 9f); lineTo(21f, 9f)
+                moveTo(18.3f, 6.3f); lineTo(21f, 9f); lineTo(18.3f, 11.7f)
+                moveTo(18.3f, 15.3f); lineTo(21f, 18f); lineTo(18.3f, 20.7f)
+            }
+            sparkle(ink, 5.5f, 3.6f, 3f)
+        }.build()
+    }
+
+    /** A four-pointed sparkle, for songs Smart Shuffle added. */
+    val Sparkle: ImageVector by lazy {
+        ImageVector.Builder("Sparkle", 24.dp, 24.dp, 24f, 24f).apply { sparkle(SolidColor(Color.Black), 12f, 12f, 9f) }.build()
+    }
+
+    private fun ImageVector.Builder.sparkle(ink: SolidColor, cx: Float, cy: Float, r: Float) {
+        path(fill = ink) {
+            moveTo(cx, cy - r)
+            quadTo(cx + r * 0.12f, cy - r * 0.12f, cx + r, cy)
+            quadTo(cx + r * 0.12f, cy + r * 0.12f, cx, cy + r)
+            quadTo(cx - r * 0.12f, cy + r * 0.12f, cx - r, cy)
+            quadTo(cx - r * 0.12f, cy - r * 0.12f, cx, cy - r)
+            close()
+        }
+    }
+
     /** Floe Connect: a phone, and a speaker beside it with its cone and tweeter. */
     val Devices: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
