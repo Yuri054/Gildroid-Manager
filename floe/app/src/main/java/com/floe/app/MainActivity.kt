@@ -260,11 +260,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     LaunchedEffect(tabRoot) { Tab.entries.forEach { if (it.route != tabRoot) stateHolder.removeState(it.route) } }
     // And leaving a page any other way (Back, or a tab tapped) forgets it too: open that album or
     // playlist again later and it starts at the top. Only what's still behind you on the way back
-    // keeps its place.
+    // keeps its place. Liked Songs is the exception: it always keeps its place.
     val visited = remember { mutableSetOf<String>() }
     val onStack = stack.toList()
     LaunchedEffect(onStack) {
-        visited.filter { it !in onStack }.forEach { stateHolder.removeState(it); visited.remove(it) }
+        visited.filter { it !in onStack && it != ROUTE_STARRED }.forEach { stateHolder.removeState(it); visited.remove(it) }
     }
     val snackbar = remember { SnackbarHostState() }
     val playerState by app.player.state.collectAsStateWithLifecycle()
