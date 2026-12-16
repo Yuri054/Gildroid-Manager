@@ -12,7 +12,7 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 1: radio, autoplay, Smart Shuffle (one engine, three features)
 
-**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+**Status (2026-12-16): on the branch, compile-checked by a branch push run.** What differs from the plan below:
 - "Heard in the last hour" is the stats log (`PlayLog.songsSince`, when Keep stats is on) plus
   what this run of the app played (`Radio.heard`).
 - Artist radio is in the artist page's menu only, not a button on the page.

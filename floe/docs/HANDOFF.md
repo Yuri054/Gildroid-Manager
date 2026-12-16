@@ -16,7 +16,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     hiddenChip; prefs library_books_chip / library_hidden_chip, on by default) hide those pills;
     a chosen pill that goes away resets to everything. The sheet now scrolls.
     "Shuffle button" switch (libraryShuffle, prefs library_shuffle) hides Shuffle all by the layout button.
-  - Phase 1 of `docs/plan.md` (not compiled yet; see its status note): `player/Radio.kt`
+  - Phase 1 of `docs/plan.md` (compile-checked on the branch 2026-12-16; see its status note): `player/Radio.kt`
     (similar songs → similar artists' top songs → genre → random; a third own artist, no artist
     twice in a row). "Go to song/album/playlist/artist radio" in the menus (MenuGlyph.RADIO),
     source PlaySource("Radio", "<name> Radio"). Autoplay setting (prefs "autoplay", on) and
