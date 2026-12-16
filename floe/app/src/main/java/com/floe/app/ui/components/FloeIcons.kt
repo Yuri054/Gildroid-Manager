@@ -281,35 +281,44 @@ object FloeIcons {
         }
     }
 
-    /** Floe Connect: a phone, and a speaker beside it with its cone and tweeter. */
+    /**
+     * Floe Connect: a phone, and a speaker beside it with its cone and tweeter. Drawn from
+     * Spotify's player (2026-12-16 screenshot, 3 px a unit): 20 x 16.7 units across, centred,
+     * strokes 1.67; the phone's right side is hidden behind the speaker, its button a square
+     * below it, level with the speaker's foot.
+     */
     val Devices: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
+        val line = 1.67f
         ImageVector.Builder("Devices", 24.dp, 24.dp, 24f, 24f).apply {
-            // The phone, left, its right side hidden behind the speaker.
-            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round) {
-                moveTo(8.5f, 4f); lineTo(4.5f, 4f)
-                quadTo(2.5f, 4f, 2.5f, 6f); lineTo(2.5f, 18f)
-                quadTo(2.5f, 20f, 4.5f, 20f); lineTo(8.5f, 20f)
-                moveTo(5f, 17f); lineTo(6f, 17f)
+            // The phone: its top, left side and bottom, the ends cut square.
+            path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Butt) {
+                moveTo(7.83f, 4.5f); lineTo(3.43f, 4.5f)
+                quadTo(2.83f, 4.5f, 2.83f, 5.1f); lineTo(2.83f, 14.73f)
+                quadTo(2.83f, 15.33f, 3.43f, 15.33f); lineTo(7.83f, 15.33f)
+            }
+            // Its button, below it.
+            path(fill = ink) {
+                moveTo(5.33f, 18.67f); lineTo(7.83f, 18.67f); lineTo(7.83f, 20.33f); lineTo(5.33f, 20.33f); close()
             }
             // The speaker.
-            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12.5f, 2.5f); lineTo(19.5f, 2.5f)
-                quadTo(21.5f, 2.5f, 21.5f, 4.5f); lineTo(21.5f, 19.5f)
-                quadTo(21.5f, 21.5f, 19.5f, 21.5f); lineTo(12.5f, 21.5f)
-                quadTo(10.5f, 21.5f, 10.5f, 19.5f); lineTo(10.5f, 4.5f)
-                quadTo(10.5f, 2.5f, 12.5f, 2.5f); close()
+            path(stroke = ink, strokeLineWidth = line, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11.9f, 4.5f); lineTo(20.44f, 4.5f)
+                quadTo(21.17f, 4.5f, 21.17f, 5.23f); lineTo(21.17f, 18.77f)
+                quadTo(21.17f, 19.5f, 20.44f, 19.5f); lineTo(11.9f, 19.5f)
+                quadTo(11.17f, 19.5f, 11.17f, 18.77f); lineTo(11.17f, 5.23f)
+                quadTo(11.17f, 4.5f, 11.9f, 4.5f); close()
                 // The cone.
-                moveTo(16f, 11.3f)
-                arcTo(3.7f, 3.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 18.7f)
-                arcTo(3.7f, 3.7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 11.3f)
+                moveTo(16.17f, 12f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16.17f, 16f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16.17f, 12f)
                 close()
             }
             // The tweeter.
             path(fill = ink) {
-                moveTo(16f, 5.4f)
-                arcTo(1.3f, 1.3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 8f)
-                arcTo(1.3f, 1.3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 5.4f)
+                moveTo(16.17f, 7.07f)
+                arcTo(0.93f, 0.93f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16.17f, 8.93f)
+                arcTo(0.93f, 0.93f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16.17f, 7.07f)
                 close()
             }
         }.build()

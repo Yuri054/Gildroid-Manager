@@ -320,13 +320,21 @@ private fun ScrollPlayerBody() {
                         ) {
                             val phones = output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES
                             Icon(
-                                outputIcon(output),
+                                // On the phone's own speaker Spotify shows its Connect icon, in white;
+                                // green, with the device's icon and name, only once it plays elsewhere.
+                                if (output.isPhone) com.floe.app.ui.components.FloeIcons.Devices else outputIcon(output),
                                 contentDescription = "Playing on ${output.name}. Choose where it plays",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = if (output.isPhone) androidx.compose.material3.LocalContentColor.current else MaterialTheme.colorScheme.primary,
                                 // Spotify draws its headphones smaller here than in the mini
                                 // player: 58 px across against 68 (2026-12-16 screenshots). The
                                 // smaller box keeps its centre and the name where they were.
-                                modifier = if (phones) Modifier.padding(start = 2.75.dp, end = 1.75.dp).offset(y = (-0.8).dp).size(20.5.dp) else Modifier.size(25.dp),
+                                // Its Connect icon is centred 31 dp in and 0.7 dp higher than
+                                // Floe's old 25 dp speakers.
+                                modifier = when {
+                                    phones -> Modifier.padding(start = 2.75.dp, end = 1.75.dp).offset(y = (-0.8).dp).size(20.5.dp)
+                                    output.isPhone -> Modifier.padding(start = 1.dp).offset(y = (-0.67).dp).size(24.dp)
+                                    else -> Modifier.size(25.dp)
+                                },
                             )
                             if (!output.isPhone) {
                                 Spacer(Modifier.width(5.dp))
