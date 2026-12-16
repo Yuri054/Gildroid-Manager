@@ -367,6 +367,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         val albumCovers = filesDir.resolve("album-covers.txt")
         runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }
         com.floe.app.api.Renames.load(filesDir.resolve("renames.json"))
+        com.floe.app.api.Credits.load(filesDir.resolve("credits"))
         com.floe.app.api.FloeGenres.load(filesDir.resolve("floe-genres.json"), settings.floeGenres.value)
         scope.launch(Dispatchers.IO) {
             // Open the cover cache now, so the first screen doesn't wait while it reads its index.

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
@@ -306,6 +307,7 @@ fun SongSheet(
     var addTo by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
+    var credits by remember { mutableStateOf(false) }
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
@@ -370,6 +372,11 @@ fun SongSheet(
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; addTo = true }
                 Unit
             }
+            // Credits, likewise, rise in the menu's place.
+            val viewCredits = {
+                scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; credits = true }
+                Unit
+            }
             // Renaming, likewise, takes the menu's place.
             val rename = {
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; renaming = true }
@@ -414,6 +421,7 @@ fun SongSheet(
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
                 if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
                 if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
@@ -432,6 +440,7 @@ fun SongSheet(
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
                     if (!com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                    if (!com.floe.app.api.Audiobooks.isBook(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 }
                 if (album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
                     close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
@@ -446,6 +455,7 @@ fun SongSheet(
     if (addTo) {
         AddToPlaylistDialog(songs, onDone = { addTo = false; onDismiss() })
     }
+    if (credits && single != null) CreditsSheet(single, onDismiss = { credits = false; onDismiss() })
     if (renaming && single != null) {
         val shown = com.floe.app.api.Renames.song(single.id, single.title)
         RenameDialog("Rename song", shown, com.floe.app.api.Renames.songRenamed(single.id), onDismiss = { renaming = false; onDismiss() }) { name ->

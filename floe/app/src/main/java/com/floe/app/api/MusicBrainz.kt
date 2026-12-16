@@ -177,7 +177,7 @@ object MusicBrainz {
         return dates
     }
 
-    private suspend fun get(address: String): String = gate.withLock {
+    internal suspend fun get(address: String): String = gate.withLock {
         val wait = last + 1_100 - System.currentTimeMillis()
         if (wait > 0) delay(wait)
         try {

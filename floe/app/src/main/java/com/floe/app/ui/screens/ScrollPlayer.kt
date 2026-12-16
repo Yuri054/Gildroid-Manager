@@ -173,6 +173,7 @@ private fun ScrollPlayerBody() {
     var menu by remember { mutableStateOf(false) }
     var sleepDialog by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
+    var creditsOpen by remember { mutableStateOf(false) }
     // Each time the player opens it starts at the top, not where it was left.
     var lyricsOpen by remember { mutableStateOf(false) }
 
@@ -364,6 +365,17 @@ private fun ScrollPlayerBody() {
                 LyricsCard(lyrics, lift(stage), onOpen = { lyricsOpen = true })
             }
             song.artistId?.let { ArtistCard(it) }
+            // Credits, after About the artist as on Spotify; it eases in once they're known.
+            if (!com.floe.app.api.Audiobooks.isBook(song.id)) {
+                val credits = com.floe.app.ui.components.rememberCredits(song)
+                AnimatedVisibility(
+                    visible = credits != null,
+                    enter = fadeIn(tween(CARD_MS, delayMillis = CARD_MS / 3)) +
+                        androidx.compose.animation.expandVertically(tween(CARD_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+                ) {
+                    credits?.let { com.floe.app.ui.components.CreditsCard(song, it, onShowAll = { creditsOpen = true }) }
+                }
+            }
             Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
 
@@ -376,6 +388,7 @@ private fun ScrollPlayerBody() {
         }
     }
 
+    if (creditsOpen) com.floe.app.ui.components.CreditsSheet(song, onDismiss = { creditsOpen = false })
     if (queueOpen) QueueSheet(onDismiss = { queueOpen = false }, onTimer = { sleepDialog = true })
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
     if (sleepDialog) SleepDialog(sleep, onDismiss = { sleepDialog = false })
