@@ -16,15 +16,27 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
   #F2C14E, blue #86B4F5; selected, filled with drifting gold/violet/blue blobs on #A79CF5,
   dark bold text.
 - Shortcut grid: 2 columns, 8dp gaps, tiles as Home's; tile art dark #181818 with a coloured rim.
-- Big card: 204dp tall, 12dp corners, base #201E21; title lavender #9C9CF0 (wide face, centre
-  63dp down), subtitle #A49CEC 15sp (centre 95dp), white "Let's go" pill 77x32dp, 23dp off the
-  foot. Ripples of violet #6A4DF2, blue #5B7DF6, green #9CC85A, gold #F2E28C from top and foot;
-  rim glows in the chip colours and turns. 24dp under the grid.
+- Big card (re-measured 2026-12-16 from the Wrapped tab): 204dp tall, 12dp corners, neutral base
+  #1E1E1E under a fine grain. Title #A0A0F8, ultra-wide heavy face (cap ~13dp, ~277dp across),
+  centre 66dp down; subtitle #A0A0E8 ~14sp, centre 95dp; "Let's go" 78x32dp, 24dp off the foot.
+  Ripples are soft (blurred) arcs only near the middle, not edge to edge: a group above the title
+  (rings centred ~52dp down, radii from ~22dp, ~17dp apart) and one below (centred ~108dp, radii
+  from ~13dp). Each ring is violet at its ends (#5B42D0), then blue #6B7FE0, cyan #8FD3E8, and
+  green #8DB52A / cream #F2E8A8 where it crosses the middle; they span ~±133dp at the foot.
+  Rim ~2dp, glowing, turning: violet #3E3778, sky #88C8EC, teal, gold #E6B75D, cyan #A2DFE2,
+  olive #577011.
+- Shortcut tiles' art: near-black #141414 with grain, blurred wavy tongues of colour lapping in
+  from the edges, an outlined icon in the middle (~46% of the tile): lavender #A0A0F0, coral
+  #F09088, lime #C8E870. "Your Wrapped": small ripples above and below a slanted year banded
+  gold/green/pale/blue. Top Songs: coral #F4A097 words on dark #212121 with red corner glows,
+  cyan/green/blue wash from the foot behind a tall slanted dark (#262626) year.
 - Made for you cards 143dp square, 16dp apart, grey two-line captions.
 - Top Songs page: note cards #282828, text #B4B4B4 14sp, 8dp corners; "N listens" in #F8988F
   bold; chips 32dp, selected white with black text.
 
 ## Home chips (2026-12-16)
+- The chips start at the picture's edge and fade out over 13dp there as they scroll under it;
+  they run to the screen's right edge (12dp after the last chip at the end), no fade there.
 - Choosing a chip scrolls the row so the chip before it starts the row (350ms).
 - Pages fade through: out 150ms, in 250ms after 150ms.
 

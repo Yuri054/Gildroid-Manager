@@ -24,6 +24,11 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     (a month; "none" three days). Used by the player card, the artist page's About card and
     the About page (which credits the source).
   - Cards ease open, shut and resize (380ms, FastOutSlowIn).
+  - Rewind tab redrawn after Spotify's Wrapped tab (soft ripples, grain, turning rim, tile
+    art with colour lapping in from the edges, Top Songs cover's year sized to fit); Home's
+    chips fade out under the picture and run to the screen edge (`RewindTab.kt`,
+    `HomeScreen.kt`, `Modifier.fadingEdges` in `Common.kt`, `FloeIcons.TwoNotes`).
+    Blur (`BlurEffect`) only shows on Android 12+; older phones get the layered strokes.
   - Release these with the next "Build and release" (would be 1.6.17, versionCode 70).
 
 ## How the user works
