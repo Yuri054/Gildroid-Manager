@@ -237,7 +237,7 @@ internal suspend fun renderCard(context: Context, app: FloeApp, design: CardDesi
 private suspend fun loadCover(context: Context, app: FloeApp, coverArt: String?): Bitmap? {
     coverArt ?: return null
     val server = app.settings.server.value ?: return null
-    val urls = listOfNotNull(app.artwork.overrides.value[coverArt], server.coverUrl(coverArt, 600))
+    val urls = listOfNotNull(app.artwork.of(coverArt), server.coverUrl(coverArt, 600))
     for (url in urls) {
         val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
         val bitmap = runCatching { (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap }.getOrNull()

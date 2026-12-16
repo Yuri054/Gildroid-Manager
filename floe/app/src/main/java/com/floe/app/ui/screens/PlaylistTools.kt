@@ -616,7 +616,7 @@ internal fun NameDetailsSheet(
         }
     }
     val overrides by app.artwork.overrides.collectAsState()
-    val hasOwnCover = ids.any { it in overrides }
+    val hasOwnCover = com.floe.app.data.ArtworkStore.picked(overrides, ids)
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),

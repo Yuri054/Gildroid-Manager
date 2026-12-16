@@ -94,7 +94,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
     val keyboard = LocalSoftwareKeyboardController.current
     val owner = "$kind:$id"
     val overrides by app.artwork.overrides.collectAsState()
-    val hasPick = target.ids.any { it in overrides }
+    val hasPick = com.floe.app.data.ArtworkStore.picked(overrides, target.ids)
     var query by rememberSaveable { mutableStateOf(target.query) }
     var searchFor by rememberSaveable { mutableStateOf(target.query) }
     var attempt by remember { mutableIntStateOf(0) }

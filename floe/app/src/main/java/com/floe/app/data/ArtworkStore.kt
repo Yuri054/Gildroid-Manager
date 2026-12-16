@@ -13,6 +13,26 @@ import java.io.File
  * (an album's own and its songs'), so it can be undone as one.
  */
 class ArtworkStore(private val file: File) {
+    companion object {
+        /**
+         * [id] without the "when it last changed" Navidrome adds to it ("pl-abc_67a1f2c0" is
+         * "pl-abc"): it changes whenever the playlist (or album) does, which mustn't lose its cover.
+         */
+        fun base(id: String): String = id.replace(STAMP, "")
+        private val STAMP = Regex("_[0-9a-fA-F]{6,}$")
+
+        /** The picked picture in [overrides] for [coverArt], by its id as it is or as it was before it last changed. */
+        fun pick(overrides: Map<String, String>, coverArt: String?): String? =
+            coverArt?.let { overrides[it] ?: overrides[base(it)] }
+
+        /** Whether one of [ids] has a picked picture in [overrides]. */
+        fun picked(overrides: Map<String, String>, ids: Collection<String>): Boolean = ids.any { pick(overrides, it) != null }
+
+        /** [map] with each id also under its [base], so a later stamp still finds it. */
+        private fun withBases(map: Map<String, String>): Map<String, String> =
+            map + map.mapNotNull { (k, v) -> base(k).takeIf { it != k && it !in map }?.let { it to v } }
+    }
+
     private val _overrides = MutableStateFlow<Map<String, String>>(emptyMap())
     /** coverArt id to picture address. */
     val overrides: StateFlow<Map<String, String>> = _overrides.asStateFlow()
@@ -21,7 +41,7 @@ class ArtworkStore(private val file: File) {
     init { load() }
 
     /** The picture for [coverArt], if you've picked one. */
-    fun of(coverArt: String?): String? = coverArt?.let { _overrides.value[it] }
+    fun of(coverArt: String?): String? = pick(_overrides.value, coverArt)
 
     /** Whether [owner] ("album:<id>" or "artist:<id>") has a picked picture. */
     fun has(owner: String): Boolean = owner in owners
@@ -32,13 +52,13 @@ class ArtworkStore(private val file: File) {
         owners[owner]?.forEach { map.remove(it) }
         ids.forEach { map[it] = url }
         owners = owners + (owner to ids)
-        _overrides.value = map
+        _overrides.value = withBases(map)
         save()
     }
 
     fun reset(owner: String) {
         val ids = owners[owner] ?: return
-        _overrides.value = _overrides.value - ids.toSet()
+        _overrides.value = _overrides.value - ids.toSet() - ids.map(::base).toSet()
         owners = owners - owner
         save()
     }
@@ -64,7 +84,7 @@ class ArtworkStore(private val file: File) {
             ids.forEach { map[it] = url }
         }
         owners = own
-        _overrides.value = map
+        _overrides.value = withBases(map)
     }
 
     private fun save() {

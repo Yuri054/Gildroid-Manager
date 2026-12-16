@@ -246,7 +246,7 @@ fun Cover(
     // (and Save all covers has fetched the ones that show).
     val ask = coverSize(px)
     val overrides by app.artwork.overrides.collectAsState()
-    val picked = coverArt?.let { overrides[it] }
+    val picked = com.floe.app.data.ArtworkStore.pick(overrides, coverArt)
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
