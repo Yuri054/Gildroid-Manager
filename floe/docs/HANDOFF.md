@@ -10,6 +10,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
+- **On the branch, not released yet**:
+  - Album header line shows the full release date as Spotify does ("Album • Oct 4, 1990"),
+    from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
 - **Shipped in 1.6.20** (versionCode 73):
   - Free audiobooks (LibriVox recordings on the Internet Archive; public domain, no key).
     `api/Audiobooks.kt`: archive.org advancedsearch (collection:librivoxaudio, English,
