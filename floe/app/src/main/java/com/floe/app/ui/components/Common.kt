@@ -251,6 +251,29 @@ fun releaseText(date: String?, year: Int?): String? {
 }
 
 /**
+ * Release dates found for those of [albums] the server gives none for (see ReleaseDates), by
+ * album id: those found before at once, the rest as they come.
+ */
+@Composable
+fun rememberFoundDates(albums: List<com.floe.app.api.Album>): Map<String, String> {
+    val app = LocalFloe.current
+    val lacking = androidx.compose.runtime.remember(albums) { albums.filter(app.releaseDates::lacks) }
+    val start = androidx.compose.runtime.remember(lacking) { lacking.mapNotNull { a -> app.releaseDates.cached(a)?.let { a.id to it } }.toMap() }
+    val found = androidx.compose.runtime.produceState(start, lacking) {
+        val m = start.toMutableMap()
+        for (a in lacking) {
+            if (a.id in m) continue
+            app.releaseDates.of(a)?.let { m[a.id] = it; value = m.toMap() }
+        }
+    }
+    return found.value
+}
+
+/** This album with the date [found] for it, when its server gave none. */
+fun com.floe.app.api.Album.datedWith(found: Map<String, String>): com.floe.app.api.Album =
+    if (releaseDate == null && year == null) found[id]?.let { copy(releaseDate = it, year = it.take(4).toIntOrNull()) } ?: this else this
+
+/**
  * The release date for an album's header, short as Spotify writes it ("Oct 4, 1990" in English,
  * in the phone's own way elsewhere); the month and year, or the year, when that's all there is.
  */

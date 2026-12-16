@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.datedWith
 import androidx.activity.compose.BackHandler
 import com.floe.app.ui.components.songPress
 import com.floe.app.ui.components.AddToPlaylistDialog
@@ -677,7 +678,10 @@ fun AlbumScreen(id: String) {
     val hiddenAlbums by app.library.hidden.collectAsState()
     PageLoaded(loader) { page ->
         com.floe.app.api.Renames.version.collectAsState().value
-        val album = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
+        val named = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
+        // A Bandcamp album comes without a date: one found elsewhere stands in.
+        val found = com.floe.app.ui.components.rememberFoundDates(listOf(named))
+        val album = named.datedWith(found)
         val songs = page.songs
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
@@ -868,7 +872,10 @@ fun ArtistScreen(id: String) {
         val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
         val counts = extras.value?.counts
         val artist = page.detail.artist
-        val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
+        // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
+        val found = com.floe.app.ui.components.rememberFoundDates(page.detail.albums)
+        val albums = page.detail.albums.map { it.datedWith(found) }
+            .sortedWith(compareByDescending<Album> { it.releaseDate ?: it.year?.toString() ?: "" }.thenBy { it.name })
         // With full discographies on: what Deezer has of theirs that your server doesn't, greyed.
         val worldOn by app.settings.worldDiscography.collectAsState()
         val world by androidx.compose.runtime.produceState<List<com.floe.app.api.WorldAlbum>?>(null, artist.name, worldOn) {

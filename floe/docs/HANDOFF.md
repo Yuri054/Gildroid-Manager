@@ -13,6 +13,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - **On the branch, not released yet**:
   - Album header line shows the full release date as Spotify does ("Album • Oct 4, 1990"),
     from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
+  - Albums with no date or year from their server (Bandcamp's Subsonic server gives none) get
+    one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates", misses retried
+    after a week): the album's Bandcamp page guessed as <artist letters>.bandcamp.com/album/<slug>
+    (JSON-LD datePublished, else "released Month d, yyyy"), else Deezer's artist albums matched
+    by PlayCounts.key (earliest date per title). Not testable from the container (bandcamp.com
+    not allowed); Deezer checked on Erang. `rememberFoundDates` + `Album.datedWith` (Common.kt)
+    fill them in on the album page, the artist page (sorted by date now) and Releases.
 - **Shipped in 1.6.20** (versionCode 73):
   - Free audiobooks (LibriVox recordings on the Internet Archive; public domain, no key).
     `api/Audiobooks.kt`: archive.org advancedsearch (collection:librivoxaudio, English,

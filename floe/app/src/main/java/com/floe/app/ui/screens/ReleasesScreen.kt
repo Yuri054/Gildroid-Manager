@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.datedWith
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -84,8 +85,10 @@ fun ReleasesScreen(artistId: String) {
     Column(Modifier.fillMaxSize()) {
         BackBar("Releases", centred = true)
         Loaded(loader, Modifier.weight(1f)) { detail ->
-            val groups = remember(detail) {
-                detail.albums
+            // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
+            val found = com.floe.app.ui.components.rememberFoundDates(detail.albums)
+            val groups = remember(detail, found) {
+                detail.albums.map { it.datedWith(found) }
                     .sortedWith(compareByDescending<Album> { it.releaseDate ?: it.year?.toString() ?: "" }.thenBy { it.name.lowercase() })
                     .groupBy(::kindOf)
             }
