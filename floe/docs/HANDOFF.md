@@ -14,6 +14,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   - Artist page "Not in your library" drops releases Deezer filed under the artist by name
     alone: no fans, on a label none of the artist's followed releases uses (Erang: "Unbound"
     and "유리 숲의 오후", label "erang", vs Katabaz Records). `WorldSearch.strangers`.
+  - Tapping the Home tab goes back to the All chip, as on Spotify (`LocalHomeTaps`, counted
+    in `selectTab` in `MainActivity.kt`).
 - **Shipped in 1.6.18**:
   - Setting "Highlight what's playing on Home" (Look, What shows), off by default: Home no
     longer colours the playing album/playlist/artist, as Spotify's doesn't

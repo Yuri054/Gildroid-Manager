@@ -178,6 +178,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     val layout = LocalFloeStyle.current.layout
     // With a chips header, Home can show everything, just albums, or just playlists.
     var filter by rememberSaveable { mutableStateOf(HomeFilter.ALL) }
+    // Tapping the Home tab, from Home or anywhere, goes back to All, as on Spotify. Only a tap
+    // made after Home appeared counts, so coming back to Home some other way keeps the chip.
+    val homeTaps = com.floe.app.ui.components.LocalHomeTaps.current
+    var tapsSeen by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(homeTaps) }
+    if (homeTaps != tapsSeen) {
+        tapsSeen = homeTaps
+        filter = HomeFilter.ALL
+    }
     val hidden by app.library.hidden.collectAsState()
     // Releases you've marked as wanted from an artist's full discography.
     val wanted by app.wanted.albums.collectAsState()
