@@ -174,8 +174,8 @@ Dropped: mixed playlists (beat-matched transitions) and a Wear OS app.
 
 ---
 
-## Suggested releases
+## Release
 
-- **1.8:** credits, folders and translation (phase 2, the smaller pieces, first).
-- **1.9:** podcasts (phase 1).
+- **1.8:** everything above in one release, at the user's ask (2026-12-16): podcasts, credits,
+  folders and translation. Build in any order; compile-check once before releasing.
 - **Later:** the DJ and syncing.

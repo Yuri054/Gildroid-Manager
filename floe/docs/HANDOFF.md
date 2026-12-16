@@ -34,7 +34,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
-- Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md` (done). What's left after it (podcasts, folders, credits, translation...): `docs/plan2.md`, not started.
+- Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md` (done). What's left after it (podcasts, folders, credits, translation...): `docs/plan2.md`, not started; all of it goes out together as 1.8.
 - **Shipped in 1.7.1** (versionCode 76):
   - Settings › Playback (new section, as Spotify's Playback page): "Track transitions" with
     Gapless playback (prefs "gapless", on), then "Listening controls" with Autoplay and the
