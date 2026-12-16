@@ -497,17 +497,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         Text("Premium", color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
                                     }
                                 }
-                                // Create: opens its menu, where the plus turns into a close button. It
-                                // shrinks while pressed and springs back as the other tabs do; the
-                                // shrink is inside the part measured for the menu, so it doesn't move it.
-                                val createPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val createPressed by createPress.collectIsPressedAsState()
-                                val createScale by androidx.compose.animation.core.animateFloatAsState(
-                                    if (createPressed) 0.86f else 1f,
-                                    if (createPressed) androidx.compose.animation.core.tween(90)
-                                    else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 700f),
-                                    label = "create-press",
-                                )
+                                // Create: opens its menu, where the plus turns into a close button.
                                 Column(
                                     Modifier
                                         .weight(1f)
@@ -515,7 +505,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         .padding(top = if (premium) 6.5.dp else 0.dp)
                                         // No highlight block, as the other tabs.
                                         .clickable(
-                                            interactionSource = createPress,
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                             indication = null,
                                             role = Role.Button,
                                         ) { creating.targetState = !creating.targetState },
@@ -523,7 +513,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
                                 ) {
                                     // While the menu's open, its close button draws this plus, turning.
-                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(tabIcon).then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f; scaleX = createScale; scaleY = createScale })
+                                    Icon(FloeIcons.Create, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(tabIcon).then(trackCreate).graphicsLayer { alpha = if (createTurn > 0f) 0f else 1f })
                                     if (!premium) Spacer(Modifier.height(1.dp))
                                     Text("Create", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = labelAt.graphicsLayer { alpha = 1f - createTurn })
                                 }
