@@ -258,6 +258,14 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     // starts at the top, with no search typed in.
     val tabRoot = stack.firstOrNull()
     LaunchedEffect(tabRoot) { Tab.entries.forEach { if (it.route != tabRoot) stateHolder.removeState(it.route) } }
+    // And leaving a page any other way (Back, or a tab tapped) forgets it too: open that album or
+    // playlist again later and it starts at the top. Only what's still behind you on the way back
+    // keeps its place.
+    val visited = remember { mutableSetOf<String>() }
+    val onStack = stack.toList()
+    LaunchedEffect(onStack) {
+        visited.filter { it !in onStack }.forEach { stateHolder.removeState(it); visited.remove(it) }
+    }
     val snackbar = remember { SnackbarHostState() }
     val playerState by app.player.state.collectAsStateWithLifecycle()
 
@@ -588,6 +596,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 },
                 label = "screens",
             ) { r ->
+                visited += r
                 stateHolder.SaveableStateProvider(r) {
                     // With a fading tab bar, screens run underneath it and the mini player, and
                     // their lists leave room at the end instead.
