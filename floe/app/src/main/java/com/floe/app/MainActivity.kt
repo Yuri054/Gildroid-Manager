@@ -474,15 +474,24 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                     // Premium, Floe's mark where Spotify has theirs; a joke page of absurd plans.
                                     val selected = stack[0] == ROUTE_PREMIUM
                                     val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    // As the other tabs: no highlight block, the icon shrinks while pressed.
+                                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val pressed by press.collectIsPressedAsState()
+                                    val scale by androidx.compose.animation.core.animateFloatAsState(
+                                        if (pressed) 0.86f else 1f,
+                                        if (pressed) androidx.compose.animation.core.tween(90)
+                                        else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 700f),
+                                        label = "premium-press",
+                                    )
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .padding(top = 6.5.dp)
-                                            .selectable(selected = selected, role = Role.Tab) { selectTab(ROUTE_PREMIUM) },
+                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(ROUTE_PREMIUM) },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
-                                        Box(Modifier.size(tabIcon), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(tabIcon).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                                             Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                                         }
                                         Text("Premium", color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
@@ -494,7 +503,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .padding(top = if (premium) 6.5.dp else 0.dp)
-                                        .clickable(role = Role.Button) { creating.targetState = !creating.targetState },
+                                        // No highlight block, as the other tabs.
+                                        .clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                        ) { creating.targetState = !creating.targetState },
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
                                 ) {
