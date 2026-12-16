@@ -63,72 +63,119 @@ resuming after the phone restarts, the daily look with notifications on.
 
 ---
 
-## Phase 2: smaller everyday pieces
+## Phase 2: credits, folders, translation
 
-### 4. Playlist folders
+Laid out from the user's Spotify screenshots of 2026-12-16 (described below; measure them
+again when building, as usual: the full-size ones are 923 px wide, about 2.25 px per dp).
 
-- **What:** in Library, "Create folder" (the plus menu, as Spotify), then "Move to folder"
-  in a playlist's menu. A folder is a row with a folder glyph; opening it shows its
-  playlists; folders can hold folders.
-- **How:** kept on the phone (`data/PlaylistFolders.kt`: folder id, name, parent, playlist
-  ids). Playlists not in any folder show at the top level as now. Pins can pin a folder.
-- **Risk:** other devices won't see them until syncing (item 8) exists.
+### 4. Song credits
 
-### 5. Song credits
+**As Spotify shows them:**
+- **In the scrolling player**, a "Credits" card after the About the artist card (and where
+  Spotify has its concert card): dark grey, rounded; "Credits" bold left, "Show all" green right.
+  Rows: the main artist with "Main Artist" under the name and a "Follow" outline pill on the
+  right; then the next two people, each with all their roles on one grey line joined by " • "
+  ("Writer • Producer • Bass Guitar • Backing Vocals").
+- **Show all** opens a sheet: drag handle; the song's title (bold) and artist centred; a divider;
+  then sections with big bold headings, each person a name with their roles in grey under it:
+  - **Artist:** the main artist, "Main Artist", Follow.
+  - **Composition & Lyrics:** Writer, Composer, Lyricist.
+  - **Production & Engineering:** Producer, Mixing Engineer, Mastering Engineer, Recording
+    Engineer, Engineer, Assistant Engineer.
+  - **Performers:** instruments and voice ("Rhythm Guitar • Lead Vocals", "Drums").
+  - **Sources:** the record label.
+  - People sorted by name within a section; a person in several roles in a section is one row.
+  - Spotify ends with a "Report error" pill. Floe's says "Fix on MusicBrainz" and opens the
+    recording's MusicBrainz page, since that's where the credits come from.
+- A name that matches an artist on your server opens their page; Follow uses Floe's followed
+  artists (the ones What's New watches). Also "View credits" in the song menu, opening the sheet.
 
-- **What:** "View credits" in the song menu, as Spotify's sheet: Performed by, Written by,
-  Produced by, each name tappable when the artist is on your server.
-- **How:** first the song's own tags where the server gives them (OpenSubsonic `contributors`;
-  check which Navidrome version sends them); then MusicBrainz: find the recording by artist, title
-  and length, ask for `artist-rels` and `work-rels` (writers sit on the work). Kept on the
-  phone once found.
-- **Risk:** MusicBrainz asks for one request a second; queue lookups. Little-known music often
-  has no credits: say "No credits known" rather than show an empty sheet.
+**Where the credits come from:**
+- The server first, where it sends them (OpenSubsonic `contributors`; check which Navidrome
+  version sends them from tags).
+- Otherwise MusicBrainz (`api/Credits.kt`): find the recording by artist, title and length (the
+  album's MusicBrainz id narrows it when the server has one), then ask for
+  `artist-rels+work-rels+work-level-rels+releases+labels`. Map: `producer`; `mix` → Mixing
+  Engineer; `mastering`; `recording` → Recording Engineer; `engineer` (with the "assistant"
+  attribute → Assistant Engineer); `instrument` and `vocal` with their attributes ("guitar"
+  → Guitar, "lead vocals" → Lead Vocals); on the work, `composer`, `lyricist`, `writer`.
+  Where the recording has no production credits, take the release's (albums are often credited
+  as a whole). Sources: the release's label.
+- One MusicBrainz request a second, queued; kept on the phone once found, and "nothing" kept
+  for a week so it isn't asked again every play.
+- No credits found: the card shows only the main artist and no Show all, as Spotify does with
+  sparse songs.
+
+### 5. Playlist folders
+
+**As Spotify has them:**
+- **In Library**, a folder is a tile like a playlist's: a grey square with a thin folder outline
+  in the middle, its name, and "1 playlist" / "3 playlists" under it. In list layout, the same as
+  a row.
+- **Making one:** Library's "+" opens a sheet with two rows, each a round grey icon, bold title
+  and grey line: "Playlist — Create a playlist with songs" and "Folder — Organize your
+  playlists". Inside a folder the same "+" makes the new playlist or folder inside it.
+- **A folder's page:** back arrow, the name big and bold, then ⋮, + and ▶ on the right of the
+  top bar (▶ plays every playlist in it in order). Under it the usual "Recents" sort and the
+  grid/list toggle, then its playlists and folders.
+- **Its ⋮ menu:** the folder (tile, name, "1 playlist") as the sheet's header, then "Move to
+  folder", "Rename folder", "Delete folder" (outline icons). Deleting a folder keeps its
+  playlists: they move up a level.
+- **A playlist's menu** gets "Move to folder", which opens a list of folders (plus "Library",
+  for the top level, and "New folder").
+- Pins still pin a playlist kept in a folder, and a folder can be pinned.
+
+**How:** `data/PlaylistFolders.kt`, kept on the phone: folders (id, name, parent, when made),
+and which folder each playlist is in. Library leaves out playlists that are in a folder and
+shows the folder instead; search and the Playlists pill still find them. Nav route
+`folder/<id>`. A playlist deleted on the server just drops out of its folder.
+Other devices won't see folders until syncing exists (later).
 
 ### 6. Lyrics translation
 
-- **What:** a "Translate" button on the lyrics screen when the lyrics aren't in your phone's
-  language, as Spotify: each line's translation in smaller grey text under it, synced lines too.
-- **How:** with your Gemini key (already used by Vibe mixes): send the lines, ask for a
-  line-for-line translation as JSON, keep it on the phone with the lyrics. Language detection
-  from Android's `TextClassifier` or a quick Gemini question. Without a key, the button says so.
-- **Risk:** the line count must match; if it doesn't, retry once, then show it unsynced.
+**As Spotify has it:**
+- On the lyrics screen (full lyrics, and the scrolling player's lyrics card), a white pill at the
+  bottom left above the seek bar: the translate glyph (文A) and the language ("English").
+  Shown only when the lyrics are in another language than the phone's.
+- With it on, each line has its translation under it: smaller (about two thirds the size),
+  regular weight, a little dimmer than the line itself, a small gap before the next line.
+  Synced lines highlight both together.
+- Tapping the pill opens "Translate lyrics" (centred title, divider) with "Off", the phone's
+  language, and other languages, the chosen one with a green check.
+- Unsynced lyrics keep Floe's own note that they aren't time-synced; the translation shows
+  the same way.
+
+**How:**
+- With your Gemini key (Vibe mixes already use it): send the lines numbered, ask for a
+  line-for-line translation as JSON, check the count matches (try once more, else show what
+  came unsynced). Kept on the phone with the lyrics, per language.
+- Which language the lyrics are in: Android's on-device `TextClassifier`
+  (`detectLanguage`, Android 10+), or the same Gemini answer as a fallback.
+- The list offers the phone's language first, then those you've chosen before, then a
+  "More languages" list.
+- Without a Gemini key the pill isn't shown; the setting's place (Settings › Vibe mixes) says it
+  also translates lyrics.
+- The share card's line picker shares the original lines, as now.
 
 ---
 
-## Phase 3: larger and optional
+## Later (not now)
 
-### 7. Mixed playlists
+The user plans these, but not yet:
 
-- **What:** Spotify's "Mix" for playlists: songs blend into each other at fitting points
-  rather than a fixed crossfade.
-- **How:** Floe's crossfade already overlaps songs; a mix would choose where. Find the outro's
-  quiet or steady part and the next intro's start from the audio itself (loudness envelope,
-  worked out while the song is cached), and match tempo only where both songs are within a few
-  BPM. Hard to make sound good; start with "smart crossfade points" and stop there if
-  beat-matching isn't worth it.
+- **A DJ feature**, in some form: for instance Gemini writing a short line about what's next,
+  said by the phone's text-to-speech over the outro, built on Vibe mixes. To be planned when
+  wanted.
+- **Syncing phone-only data between devices:** likes on Bandcamp songs, history, pins, hidden
+  albums, themes, and by then podcasts and folders, through a hidden "Floe sync" playlist on
+  your server whose comment carries the data, merged by time (see `docs/ideas.md`).
 
-### 8. Syncing phone-only data between devices
-
-- From `docs/ideas.md`: likes on Bandcamp songs, history, pins, hidden albums, themes, and
-  now podcasts and folders, through a hidden "Floe sync" playlist on your server whose
-  comment carries the data, merged by time. Worth doing once podcasts and folders exist, as
-  they add the most data kept only on the phone.
-
-### 9. AI DJ (probably not)
-
-- Spotify's DJ talks between songs. Floe could have Gemini write a line about the next song and
-  the phone's text-to-speech say it over the outro. Mostly a novelty; listed for completeness.
-
-### 10. Wear OS app (probably not)
-
-- A watch app showing what's playing, with controls. Media3 already shows Floe's controls on a
-  Wear OS watch through the phone's media session, so a separate app adds little.
+Dropped: mixed playlists (beat-matched transitions) and a Wear OS app.
 
 ---
 
 ## Suggested releases
 
-- **1.8:** podcasts (phase 1).
-- **1.9:** folders, credits, translation.
-- **Later, as wanted:** syncing, then mixed playlists.
+- **1.8:** credits, folders and translation (phase 2, the smaller pieces, first).
+- **1.9:** podcasts (phase 1).
+- **Later:** the DJ and syncing.
