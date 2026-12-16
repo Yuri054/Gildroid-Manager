@@ -5,12 +5,12 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- Released: **Floe 1.6.18** (versionCode 71), tag `floe-v1.6.18` (launch tests skipped). Before: 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
+- Released: **Floe 1.6.19** (versionCode 72), tag `floe-v1.6.19` (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
-- **On the branch, not released yet** (not compile-checked):
+- **Shipped in 1.6.19** (nothing unreleased after it):
   - Artist page "Not in your library" drops releases Deezer filed under the artist by name
     alone: no fans, on a label none of the artist's followed releases uses (Erang: "Unbound"
     and "유리 숲의 오후", label "erang", vs Katabaz Records). `WorldSearch.strangers`.
