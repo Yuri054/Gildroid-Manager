@@ -68,13 +68,14 @@ fun PlusCheck(
             val sin = sin(angle)
             fun turned(x: Float, y: Float) = Offset(x * cos - y * sin, x * sin + y * cos)
             fun blend(from: Offset, to: Offset) = Offset(from.x + (to.x - from.x) * fold, from.y + (to.y - from.y) * fold)
-            // Tick: a short leg down to the joint, a long one up to the right. Measured from
-            // Spotify's: with its round ends it spans half the circle's width and 0.41 of its height.
-            val start = Offset(-0.41f * r, 0.03f * r)
-            val joint = Offset(-0.19f * r, 0.365f * r)
+            // Tick: a short leg down to the joint, a long one up to the right. Fitted to Spotify's
+            // pixels (2026-12-16): its line is 0.175 of the radius thick, so the short leg's end
+            // is a fuller round, and that leg is a little less steep than 45 degrees from upright.
+            val start = Offset(-0.41f * r, 0.11f * r)
+            val joint = Offset(-0.19f * r, 0.335f * r)
             val end = Offset(0.43f * r, -0.27f * r)
             val c = center
-            val stroke = r * 0.155f
+            val stroke = r * 0.175f
             val colour = lerp(ring, mark, p)
             val one = blend(turned(-a, 0f), start) to blend(turned(a, 0f), joint)
             val two = blend(turned(0f, -a), end) to blend(turned(0f, a), joint)
