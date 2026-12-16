@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -445,15 +446,33 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 if (!full) {
                     val fade = LocalFloeStyle.current.layout.navBar == "fade"
                     // "fade": the bar has no panel of its own, just a darkening toward the bottom.
+                    // Spotify's fade, measured on a blank screen of its (2026-12-16): it hangs from the
+                    // tabs, not the mini player. Clear 32dp above the tabs' top, half dark at that top,
+                    // 0.72 16dp into the tabs, 0.83 by 31dp, then 0.94 at the very bottom.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val navInset = WindowInsets.navigationBars.getBottom(density).toFloat()
                     Column(
                         if (fade) {
-                            Modifier.background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.5f to Color.Black.copy(alpha = 0.86f),
-                                    1f to Color.Black.copy(alpha = 0.9f),
-                                ),
-                            )
+                            Modifier.drawBehind {
+                                val bar = 52.dp.toPx() + navInset
+                                val length = bar + 32.dp.toPx()
+                                val top = size.height - length
+                                fun at(fromTop: Float) = (fromTop / length).coerceIn(0f, 1f)
+                                val stops = listOf(
+                                    0f to 0f,
+                                    at(16.dp.toPx()) to 0.17f,
+                                    at(32.dp.toPx()) to 0.5f,
+                                    at(48.dp.toPx()) to 0.72f,
+                                    at(63.dp.toPx()) to 0.83f,
+                                    maxOf(at(63.dp.toPx()), 1f - 27.dp.toPx() / length) to 0.89f,
+                                    1f to 0.94f,
+                                ).map { (f, a) -> f to Color.Black.copy(alpha = a) }.toTypedArray()
+                                drawRect(
+                                    Brush.verticalGradient(*stops, startY = top, endY = size.height),
+                                    topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                                    size = androidx.compose.ui.geometry.Size(size.width, length),
+                                )
+                            }
                         } else Modifier,
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
