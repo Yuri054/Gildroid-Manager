@@ -102,6 +102,8 @@ interface Nav {
     /** What's New: releases from the artists you follow. */
     fun whatsNew()
     fun equalizer()
+    /** A folder of playlists in Your Library, kept on the phone. */
+    fun folder(id: String)
     fun nowPlaying()
     fun queue()
     fun settings()

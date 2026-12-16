@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -81,7 +82,7 @@ import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.plural
 import kotlinx.coroutines.launch
 
-internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist"), BOOK("audiobook") }
+internal enum class LibraryType(val noun: String) { LIKED("playlist"), PLAYLIST("playlist"), ALBUM("album"), ARTIST("artist"), BOOK("audiobook"), FOLDER("folder") }
 
 /** One thing in Your Library, whatever it is. */
 internal class LibraryItem(
@@ -182,7 +183,7 @@ internal fun rememberLibraryPress(
         }
 }
 
-private enum class MenuPage { ADD_HERE, EDIT, DETAILS, DELETE, ADD_ELSEWHERE }
+private enum class MenuPage { ADD_HERE, EDIT, DETAILS, DELETE, ADD_ELSEWHERE, MOVE, RENAME_FOLDER, DELETE_FOLDER }
 
 /**
  * What you can do with something in Your Library, from a long press: pin it, change a playlist of
@@ -213,12 +214,12 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 LibraryType.PLAYLIST -> api.playlist(item.id).songs
                 LibraryType.ALBUM -> api.album(item.id).songs
                 LibraryType.LIKED -> api.starred().songs
-                LibraryType.ARTIST, LibraryType.BOOK -> null
+                LibraryType.ARTIST, LibraryType.BOOK, LibraryType.FOLDER -> null
             }
         }.getOrNull()
     }
     LaunchedEffect(item.key) {
-        if (item.type != LibraryType.ARTIST) songs = load()
+        if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER) songs = load()
         loaded = true
     }
 
@@ -259,6 +260,8 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (item.type == LibraryType.LIKED) {
                         LikedCover(52.dp, shape = MaterialTheme.shapes.small)
+                    } else if (item.type == LibraryType.FOLDER) {
+                        FolderCover(52.dp, shape = MaterialTheme.shapes.small)
                     } else {
                         Cover(item.coverArt, 52.dp, shape = if (item.round) CircleShape else MaterialTheme.shapes.small)
                     }
@@ -276,6 +279,12 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
+                // A folder, as Spotify's menu for one: move, rename, delete.
+                if (item.type == LibraryType.FOLDER) {
+                    SheetRow(Icons.Outlined.Folder, "Move to folder") { open(MenuPage.MOVE) }
+                    SheetRow(Icons.Outlined.Edit, "Rename folder") { open(MenuPage.RENAME_FOLDER) }
+                    SheetRow(Icons.Outlined.Delete, "Delete folder") { open(MenuPage.DELETE_FOLDER) }
+                }
                 if (mine) {
                     SheetRow(Icons.Outlined.AddCircleOutline, "Add to this playlist") { open(MenuPage.ADD_HERE) }
                     SheetRow(Icons.Rounded.Reorder, "Edit playlist") { open(MenuPage.EDIT) }
@@ -290,7 +299,8 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
                         }
                     }
                 }
-                if (item.type != LibraryType.ARTIST) {
+                if (item.type == LibraryType.PLAYLIST) SheetRow(Icons.Outlined.Folder, "Move to folder") { open(MenuPage.MOVE) }
+                if (item.type != LibraryType.ARTIST && item.type != LibraryType.FOLDER) {
                     // Your server's playlists can't hold an audiobook's chapters.
                     if (item.type != LibraryType.BOOK) SheetRow(Icons.AutoMirrored.Outlined.PlaylistAdd, if (playlist != null || item.type == LibraryType.LIKED) "Add to other playlist" else "Add to playlist") { open(MenuPage.ADD_ELSEWHERE) }
                     SheetRow(Icons.AutoMirrored.Outlined.PlaylistPlay, "Play next") {
@@ -400,6 +410,33 @@ internal fun LibraryMenu(item: LibraryItem, pinned: Boolean?, onDismiss: () -> U
             dismissButton = { TextButton(onClick = ::done) { Text("Cancel") } },
         )
         MenuPage.ADD_ELSEWHERE -> songs?.let { AddToPlaylistDialog(it, onDone = ::done) }
+        MenuPage.MOVE -> MoveToFolderSheet(
+            moving = if (item.type == LibraryType.FOLDER) item.id else null,
+            current = if (item.type == LibraryType.FOLDER) app.folders.state.value.folder(item.id)?.parent else app.folders.state.value.placed[item.id],
+            onDismiss = ::done,
+        ) { to ->
+            done()
+            if (item.type == LibraryType.FOLDER) app.folders.moveFolder(item.id, to) else app.folders.movePlaylist(item.id, to)
+            app.say(if (to == null) "Moved to Your Library" else "Moved to ${app.folders.state.value.folder(to)?.name ?: "the folder"}")
+        }
+        MenuPage.RENAME_FOLDER -> FolderNameDialog("Rename folder", item.title, onDismiss = ::done) { name ->
+            done()
+            app.folders.rename(item.id, name)
+        }
+        MenuPage.DELETE_FOLDER -> AlertDialog(
+            onDismissRequest = ::done,
+            title = { Text("Delete ${item.title}?") },
+            text = { Text("The folder goes. What's in it stays, a level up.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    done()
+                    app.folders.delete(item.id)
+                    app.library.pin(item.key, false)
+                    app.say("Deleted ${item.title}")
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = ::done) { Text("Cancel") } },
+        )
         null -> {}
     }
 }

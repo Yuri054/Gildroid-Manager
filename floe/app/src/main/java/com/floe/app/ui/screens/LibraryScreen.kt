@@ -48,6 +48,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.outlined.GridView as OutlinedGridView
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ButtonDefaults
@@ -152,6 +154,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     // sort moves down under them, as on Spotify.
     var pinsShown by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var newPlaylist by remember { mutableStateOf(false) }
+    var newFolder by remember { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val dense = LocalFloeStyle.current.layout.initialAvatar
@@ -204,14 +208,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                         Box(Modifier.semantics { contentDescription = "Find in Your Library" }) { MenuGlyphIcon(MenuGlyph.SEARCH, 24.dp) }
                     }
                     IconButton(onClick = { creating = true }) {
-                        Box(Modifier.semantics { contentDescription = "New playlist" }) { MenuGlyphIcon(MenuGlyph.PLUS, 24.dp) }
+                        Box(Modifier.semantics { contentDescription = "Create" }) { MenuGlyphIcon(MenuGlyph.PLUS, 24.dp) }
                     }
                 } else {
                     Avatar()
                     Spacer(Modifier.width(12.dp))
                     Text("Your Library", style = tabTitleStyle(), fontFamily = TitleFont, modifier = Modifier.weight(1f))
                     BarButton(Icons.Rounded.Search, "Find in Your Library") { finding = true }
-                    BarButton(Icons.Rounded.Add, "New playlist") { creating = true }
+                    BarButton(Icons.Rounded.Add, "Create") { creating = true }
                 }
             }
         }
@@ -363,7 +367,12 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         }
         }
     }
-    if (creating) NewPlaylistDialog(onDone = { creating = false })
+    if (creating) CreateSheet(onDismiss = { creating = false }, onPlaylist = { newPlaylist = true }, onFolder = { newFolder = true })
+    if (newPlaylist) NewPlaylistDialog(onDone = { newPlaylist = false })
+    if (newFolder) FolderNameDialog("New folder", "", onDismiss = { newFolder = false }) { name ->
+        newFolder = false
+        nav.folder(app.folders.create(name, null))
+    }
     if (arranging) LayoutSheet(onDismiss = { arranging = false })
     if (sorting) {
         SortSheet(LibrarySort.entries.map { it.label }, sort.ordinal, onPick = { i ->
@@ -387,6 +396,8 @@ private fun Everything(
     onSort: () -> Unit = {},
     /** Tells Your Library whether the list starts with a Pins section. */
     onPinsShown: (Boolean) -> Unit = {},
+    /** A folder's page: only what's in [folder]. Null: Your Library itself, without what's in folders. */
+    folder: String? = null,
 ) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onPinsShown(false) } }
     val sideMenu = LocalFloeStyle.current.layout.initialAvatar
@@ -406,6 +417,7 @@ private fun Everything(
     val stars by app.stars.collectAsState()
     val hidden by app.library.hidden.collectAsState()
     val savedBooks by app.savedBooks.books.collectAsState()
+    val folders by app.folders.state.collectAsState()
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -431,10 +443,28 @@ private fun Everything(
             val me = app.settings.server.value?.user.orEmpty()
             val myName = chosenName.ifEmpty { me }.ifEmpty { "You" }
             fun ownerOf(owner: String) = if (owner.isEmpty() || owner == me) myName else owner
-            val all = buildList {
+            // Folders, kept on the phone: in Your Library a playlist in one shows only inside it
+            // (finding still finds it), and a folder's page shows only what's in it.
+            val finding = query.isNotEmpty()
+            fun inView(p: com.floe.app.api.Playlist) = if (folder != null) folders.placed[p.id] == folder else finding || folders.placed[p.id] == null
+            fun folderItem(f: com.floe.app.data.PlaylistFolders.Folder): LibraryItem {
+                val inside = folders.within(f.id)
+                val count = playlists.count { folders.placed[it.id] in inside }
+                return LibraryItem(
+                    "f-${f.id}", LibraryType.FOLDER, f.id, f.name, plural(count, "playlist"), null,
+                    java.time.Instant.ofEpochMilli(f.at).toString(), null,
+                ) { nav.folder(f.id) }
+            }
+            val all = if (folder != null) buildList {
+                playlists.filter { inView(it) }.forEach { p ->
+                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot" + if (encore) ownerOf(p.owner) else plural(p.songCount, "song"), p.coverArt, p.changed, PlaySource("Playlist", p.name, p.id), playlist = p) { nav.playlist(p.id) })
+                }
+                folders.children(folder).forEach { add(folderItem(it)) }
+            } else buildList {
                 // Liked songs sorts as the newest thing, so it stays near the top even unpinned.
                 add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist$dot" + if (encore) myName else plural(starredCount, "song"), null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
-                playlists.forEach { p ->
+                (if (finding) folders.folders else folders.children(null)).forEach { add(folderItem(it)) }
+                playlists.filter { inView(it) }.forEach { p ->
                     add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot" + if (encore) ownerOf(p.owner) else plural(p.songCount, "song"), p.coverArt, p.changed, PlaySource("Playlist", p.name, p.id), playlist = p) { nav.playlist(p.id) })
                 }
                 // What you've just taken out of your library goes at once.
@@ -467,7 +497,8 @@ private fun Everything(
             val list: List<LibraryItem> = if (dragKey != null) live else shown
             val pinSet = pins.toSet()
             // Dragging needs everything in view: not while finding.
-            val canDrag = query.isEmpty()
+            // Nor in a folder: Custom order is Your Library's own.
+            val canDrag = query.isEmpty() && folder == null
 
             // Moves the picked-up thing to wherever the finger has taken it, among its own kind
             // of thing: pinned among pinned, the rest among the rest.
@@ -532,7 +563,7 @@ private fun Everything(
             }
 
             // With a side menu, your stats live there instead.
-            val showStats = kind == null && !sideMenu && found(query, "Your stats")
+            val showStats = folder == null && kind == null && !sideMenu && found(query, "Your stats")
             // A Pins section: what's pinned first, in its own layout, then the sort and the rest.
             val pinned = if (pinsLayout != null) list.filter { it.key in pinSet } else emptyList()
             val sectioned = pinned.isNotEmpty()
@@ -646,7 +677,11 @@ private fun Everything(
                     Entry(e, main)
                 }
                 val nothingElse = shown.none { it.type != LibraryType.LIKED }
-                if (query.isNotEmpty() && shown.isEmpty() && !showStats) {
+                if (folder != null && shown.isEmpty() && query.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Empty("Nothing in this folder yet", "Move playlists here from their menu, or tap + to make one here.")
+                    }
+                } else if (query.isNotEmpty() && shown.isEmpty() && !showStats) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Empty("Nothing matches \"$query\"", "Try another name, or search all your music from Search.")
                     }
@@ -691,7 +726,7 @@ private fun arrange(all: List<LibraryItem>, sort: LibrarySort, order: List<Strin
 /** Whether something of [type] belongs under the [kind] chip. */
 private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
     null -> true
-    Kind.PLAYLISTS -> type == LibraryType.PLAYLIST
+    Kind.PLAYLISTS -> type == LibraryType.PLAYLIST || type == LibraryType.FOLDER
     Kind.ALBUMS -> type == LibraryType.ALBUM
     Kind.ARTISTS -> type == LibraryType.ARTIST
     Kind.AUDIOBOOKS -> type == LibraryType.BOOK
@@ -804,11 +839,13 @@ private fun EntryView(e: LibraryItem, grid: Boolean, pinned: Boolean, press: Mod
     if (grid) {
         CoverCard(e.title, e.subtitle, onClick = e.open, modifier = modifier, round = e.round, current = current, press = press, pinned = pinned) {
             if (e.type == LibraryType.LIKED) LikedCover(null, it, shape = MaterialTheme.shapes.medium)
+            else if (e.type == LibraryType.FOLDER) FolderCover(null, it, shape = MaterialTheme.shapes.medium)
             else Cover(e.coverArt, null, it, shape = if (e.round) CircleShape else MaterialTheme.shapes.medium)
         }
     } else {
         LibraryRow(e.title, e.subtitle, onClick = e.open, modifier = modifier, current = current, press = press, pinned = pinned) {
             if (e.type == LibraryType.LIKED) LikedCover(rowCoverSize())
+            else if (e.type == LibraryType.FOLDER) FolderCover(rowCoverSize(), shape = MaterialTheme.shapes.small)
             else Cover(e.coverArt, rowCoverSize(), shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
         }
     }
@@ -827,7 +864,7 @@ private fun rowCoverSize() = when {
 
 /** Names a new, empty playlist and opens it. */
 @Composable
-fun NewPlaylistDialog(onDone: () -> Unit) {
+fun NewPlaylistDialog(onDone: () -> Unit, folder: String? = null) {
     val app = LocalFloe.current
     val nav = LocalNav.current
     var name by remember { mutableStateOf("") }
@@ -839,7 +876,7 @@ fun NewPlaylistDialog(onDone: () -> Unit) {
             val api = app.api
             if (api != null) app.scope.launch {
                 runCatching { api.createPlaylist(n, emptyList()) }
-                    .onSuccess { id -> if (id != null) nav.playlist(id) else app.say("Made the playlist $n") }
+                    .onSuccess { id -> if (id != null) { if (folder != null) app.folders.movePlaylist(id, folder); nav.playlist(id) } else app.say("Made the playlist $n") }
                     .onFailure { app.say(it.message ?: "Couldn't make the playlist") }
             }
             onDone()
@@ -856,7 +893,7 @@ fun NewPlaylistDialog(onDone: () -> Unit) {
                 val n = name.trim().ifEmpty { "New playlist" }
                 if (api != null) app.scope.launch {
                     runCatching { api.createPlaylist(n, emptyList()) }
-                        .onSuccess { id -> if (id != null) nav.playlist(id) else app.say("Made the playlist $n") }
+                        .onSuccess { id -> if (id != null) { if (folder != null) app.folders.movePlaylist(id, folder); nav.playlist(id) } else app.say("Made the playlist $n") }
                         .onFailure { app.say(it.message ?: "Couldn't make the playlist") }
                 }
                 onDone()
@@ -907,6 +944,7 @@ private fun CompactEntry(e: LibraryItem, press: Modifier, modifier: Modifier = M
     Column(modifier.clip(MaterialTheme.shapes.small).then(press).padding(4.dp)) {
         val cover = Modifier.fillMaxWidth().aspectRatio(1f)
         if (e.type == LibraryType.LIKED) LikedCover(null, cover, shape = MaterialTheme.shapes.small)
+        else if (e.type == LibraryType.FOLDER) FolderCover(null, cover, shape = MaterialTheme.shapes.small)
         else Cover(e.coverArt, null, cover, shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
         Spacer(Modifier.height(6.dp))
         Text(
@@ -1087,5 +1125,86 @@ private fun PhoneGlyph(layout: String, tint: Color) {
                 box(left + c * (side + 0.9f * u), top + r * (side + 1.8f * u), side, side)
             }
         }
+    }
+}
+
+/**
+ * A folder of playlists, as Spotify's (the user's screenshots of 2026-12-16): back, its name big
+ * and bold, then its menu, + (a playlist or folder made inside it) and play (every playlist in
+ * it, in order); under them the sort, then what's in it.
+ */
+@Composable
+fun FolderScreen(id: String) {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val folders by app.folders.state.collectAsState()
+    val folder = folders.folder(id)
+    LaunchedEffect(folder == null) { if (folder == null) nav.back() }
+    if (folder == null) return
+    val sortName by app.library.sort.collectAsState()
+    val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.RECENTS
+    val grid by app.settings.libraryGrid.collectAsState()
+    var sorting by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var newPlaylist by remember { mutableStateOf(false) }
+    var newFolder by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                folder.name, style = tabTitleStyle(), fontFamily = TitleFont, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options") }
+            IconButton(onClick = { creating = true }) {
+                Box(Modifier.semantics { contentDescription = "Create in this folder" }) { MenuGlyphIcon(MenuGlyph.PLUS, 24.dp) }
+            }
+            IconButton(onClick = { playFolder(app, id) }) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Play the folder", modifier = Modifier.size(30.dp)) }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SortLine(sort, onSort = { sorting = true }, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.padding(top = 4.dp).size(32.dp).clip(CircleShape).clickable { app.settings.setLibraryGrid(!grid) }
+                    .semantics { contentDescription = if (grid) "Show as a list" else "Show as a grid" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (grid) Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, modifier = Modifier.size(20.dp))
+                else MenuGlyphIcon(MenuGlyph.GRID, 15.dp)
+            }
+        }
+        Box(Modifier.weight(1f)) { Everything(null, sort, grid, folder = id) }
+    }
+    if (menu) {
+        val item = LibraryItem("f-$id", LibraryType.FOLDER, id, folder.name, plural(folders.count(id), "playlist"), null, "", null) {}
+        LibraryMenu(item, pinned = "f-$id" in app.library.pins.collectAsState().value, onDismiss = { menu = false }, onChanged = {})
+    }
+    if (creating) CreateSheet(onDismiss = { creating = false }, onPlaylist = { newPlaylist = true }, onFolder = { newFolder = true })
+    if (newPlaylist) NewPlaylistDialog(onDone = { newPlaylist = false }, folder = id)
+    if (newFolder) FolderNameDialog("New folder", "", onDismiss = { newFolder = false }) { name ->
+        newFolder = false
+        nav.folder(app.folders.create(name, id))
+    }
+    if (sorting) {
+        SortSheet(LibrarySort.entries.map { it.label }, sort.ordinal, onPick = { i -> app.library.setSort(LibrarySort.entries[i].name) }, onDismiss = { sorting = false })
+    }
+}
+
+/** Plays every playlist in folder [id], its folders' too, one after another. */
+private fun playFolder(app: com.floe.app.FloeApp, id: String) {
+    val api = app.api ?: return
+    val state = app.folders.state.value
+    val ids = state.within(id)
+    val name = state.folder(id)?.name ?: "Folder"
+    app.scope.launch {
+        val lists = runCatching { api.playlists() }.getOrDefault(emptyList()).filter { state.placed[it.id] in ids }
+        if (lists.isEmpty()) { app.say("Nothing in this folder yet"); return@launch }
+        val songs = lists.flatMap { p -> runCatching { api.playlist(p.id).songs }.getOrDefault(emptyList()) }
+        if (songs.isEmpty()) app.say("Nothing to play in this folder")
+        else app.player.play(songs, 0, PlaySource("Folder", name))
     }
 }

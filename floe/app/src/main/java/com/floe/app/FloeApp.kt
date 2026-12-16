@@ -170,6 +170,9 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Where you are in each free audiobook. */
     val books by lazy { com.floe.app.data.BookProgress(this) }
     val savedBooks by lazy { com.floe.app.data.SavedBooks(this) }
+
+    /** Folders for your playlists, kept on the phone. */
+    val folders by lazy { com.floe.app.data.PlaylistFolders(this) }
     /** Release dates for albums whose server gives none (Bandcamp's). */
     val releaseDates by lazy { com.floe.app.data.ReleaseDates(this) }
     /** What's New: releases from the artists you follow. */
