@@ -261,6 +261,35 @@ object FloeIcons {
         }.build()
     }
 
+    /**
+     * The sleep timer as Spotify draws it (measured from its player, 2026-12-16): a ring 1.78
+     * units thick, a round-ended hand from 12 o'clock to the centre, and above it a round-ended
+     * crown with a round nub under it. No side button. 27 dp in the player.
+     */
+    val Timer: ImageVector by lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder("Timer", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = ink, strokeLineWidth = 1.78f, strokeLineCap = StrokeCap.Round) {
+                // The ring.
+                moveTo(11.85f, 5.44f)
+                arcTo(8f, 8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.85f, 21.44f)
+                arcTo(8f, 8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.85f, 5.44f)
+                close()
+                // The hand.
+                moveTo(11.85f, 9f); lineTo(11.85f, 13.44f)
+                // The crown.
+                moveTo(9.18f, 1.89f); lineTo(14.52f, 1.89f)
+            }
+            // The crown's round nub, towards the ring.
+            path(fill = ink) {
+                moveTo(11.85f, 1.89f)
+                arcTo(0.89f, 0.89f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.85f, 3.67f)
+                arcTo(0.89f, 0.89f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.85f, 1.89f)
+                close()
+            }
+        }.build()
+    }
+
     /** A four-pointed sparkle, for songs Smart Shuffle added. */
     val Sparkle: ImageVector by lazy {
         ImageVector.Builder("Sparkle", 24.dp, 24.dp, 24f, 24f).apply { sparkle(SolidColor(Color.Black), 12f, 12f, 9f) }.build()

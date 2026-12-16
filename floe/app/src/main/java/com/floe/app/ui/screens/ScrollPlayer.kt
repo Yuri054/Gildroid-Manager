@@ -60,7 +60,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Close
@@ -74,7 +73,6 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SpeakerGroup
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -303,7 +301,7 @@ private fun ScrollPlayerBody() {
                         }
                         IconButton(onClick = { sleepDialog = true }, modifier = Modifier.offset(x = outer)) {
                             Icon(
-                                if (sleep != null) Icons.Rounded.Timer else Icons.Outlined.Timer,
+                                com.floe.app.ui.components.FloeIcons.Timer,
                                 contentDescription = if (sleep != null) "Sleep timer is on" else "Sleep timer",
                                 tint = if (sleep != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(27.dp),
@@ -1039,7 +1037,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                     state.repeat != Player.REPEAT_MODE_OFF,
                     app.player::cycleRepeat,
                 )
-                SheetToggle("Timer", Icons.Outlined.Timer, sleep != null, onTimer)
+                SheetToggle("Timer", com.floe.app.ui.components.FloeIcons.Timer, sleep != null, onTimer)
             }
         }
     }
