@@ -285,8 +285,11 @@ fun releaseShort(date: String?, year: Int?): String? {
             0 -> year?.toString()
             1 -> "${parts[0]}"
             2 -> java.time.YearMonth.of(parts[0], parts[1]).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", locale))
-            else -> java.time.LocalDate.of(parts[0], parts[1], parts[2])
-                .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+            // As Spotify: this year's releases by the day alone ("Jan 19").
+            else -> java.time.LocalDate.of(parts[0], parts[1], parts[2]).let { day ->
+                if (day.year == java.time.Year.now().value) day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
+                else day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+            }
         }
     }.getOrElse { parts.firstOrNull()?.toString() ?: year?.toString() }
 }

@@ -738,15 +738,17 @@ fun AlbumScreen(id: String) {
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
             item(key = "footer") {
                 // As on Spotify: the full release date, when the server has it, over the count and length.
-                Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
+                // Encore, measured against Spotify: "3 songs • 8 min" in white at 16sp, its capitals
+                // 46dp under the last song's artist line.
+                Column(Modifier.padding(start = 16.dp, top = if (encore) 14.dp else 16.dp)) {
                     val released = releaseText(album.releaseDate, album.year)
                     if (released != null && (extra || album.releaseDate?.contains('-') == true)) {
                         Text(released, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
-                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(if (encore) ", " else " · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(if (encore) " • " else " · "),
+                        style = if (encore) MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp) else MaterialTheme.typography.bodyMedium,
+                        color = if (encore) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

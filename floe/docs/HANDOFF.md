@@ -13,6 +13,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - **On the branch, not released yet**:
   - Album header line shows the full release date as Spotify does ("Album • Oct 4, 1990"),
     from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
+    This year's releases show the day alone ("Single • Jan 19"). Encore album footer "3 songs • 8 min"
+    is 16sp white, measured on the user's 2026-12-16 screenshot.
   - Albums with no date or year from their server (Bandcamp's Subsonic server gives none) get
     one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates", misses retried
     after a week): the album's Bandcamp page guessed as <artist letters>.bandcamp.com/album/<slug>
