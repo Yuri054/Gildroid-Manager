@@ -767,13 +767,14 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(top, key = { it.key }) { TiltTile(it.title, it.colour, 67.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        items(top, key = { it.key }) { TiltTile(it.title, it.colour, 68.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         if (discover.isNotEmpty()) {
             item(key = "discover-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Discover something new") }
             item(key = "discover", span = { GridItemSpan(maxLineSpan) }) {
                 androidx.compose.foundation.lazy.LazyRow(
                     // Out to the screen's edges, as the cards run off it.
-                    Modifier.fillMaxWidth().layout { m, c ->
+                    // Spotify's cards start 7dp further under the heading than the grid's gap.
+                    Modifier.fillMaxWidth().padding(top = 7.dp).layout { m, c ->
                         val edge = 16.dp.roundToPx()
                         val p = m.measure(c.copy(maxWidth = c.maxWidth + edge * 2))
                         layout(c.maxWidth, p.height) { p.place(-edge, 0) }
@@ -821,7 +822,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
 /** A section's title, and Spotify's small See all at the other end. */
 @Composable
 private fun BrowseHeading(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Spotify's headings sit 21dp under the tiles above: just the grid's 16dp gap.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (action != null) {
             Text(
@@ -973,7 +975,7 @@ private fun LightSearchField(
     onFocus: (Boolean) -> Unit,
 ) {
     val bar by androidx.compose.animation.animateColorAsState(if (typing) Color(0xFF1F1F1F) else Color.Transparent, label = "bar")
-    val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 56.dp, label = "field")
+    val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 48.dp, label = "field")
     val ink = if (typing) MaterialTheme.colorScheme.onSurface else Color(0xFF121212)
     Row(
         Modifier
@@ -1011,7 +1013,8 @@ private fun LightSearchField(
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 4.dp, bottom = if (typing) 0.dp else 4.dp)
+                // Spotify's box: 48dp, 24dp under the title's row, its tiles 17dp under it.
+                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 24.dp, bottom = if (typing) 0.dp else 12.7.dp)
                 .height(height)
                 .onFocusChanged { onFocus(it.isFocused) },
             decorationBox = { inner ->
@@ -1025,8 +1028,9 @@ private fun LightSearchField(
                     if (typing) {
                         Spacer(Modifier.width(14.dp))
                     } else {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = null, tint = ink) }
-                        Spacer(Modifier.width(4.dp))
+                        // Spotify's magnifier is larger, 20.7dp, 9.3dp in, with its words 40.7dp in.
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = ink, modifier = Modifier.padding(start = 6.dp).size(28.dp))
+                        Spacer(Modifier.width(6.7.dp))
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {

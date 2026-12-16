@@ -69,15 +69,17 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(64.dp)
-            .padding(start = 20.dp, end = 4.dp),
+            // Measured against Spotify's Search (2026-12-16, 3px a dp): its row is 48dp, the
+            // picture 32dp from 16dp in, the title starting 65dp in.
+            .height(48.dp)
+            .padding(start = if (LocalFloeStyle.current.layout.initialAvatar) 16.dp else 20.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Some themes put the account's initial first, standing in for the settings button.
         val initial = LocalFloeStyle.current.layout.initialAvatar
         if (initial) {
-            Avatar()
-            Spacer(Modifier.width(12.dp))
+            Avatar(size = 32.dp)
+            Spacer(Modifier.width(17.dp))
         }
         Box(Modifier.weight(1f)) { AppTitle(title) }
         actions()
