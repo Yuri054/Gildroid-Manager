@@ -2,7 +2,8 @@
 
 Written 2026-12-16, after `docs/plan.md` was finished (all three phases shipped in 1.7.0).
 Social features (Jam, Blend, collaborative playlists) and Chromecast stay out, as before.
-Order is by value for the work. Nothing here is started.
+Order is by value for the work. **Status (2026-12-16): phases 1 and 2 are built on the branch
+for 1.8, not yet compile-checked or released** (see HANDOFF's Unreleased for what differs).
 
 ---
 
