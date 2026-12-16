@@ -90,6 +90,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clipToBounds
@@ -137,7 +142,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.RECENTS
     val alphabetical = sort == LibrarySort.ALPHABETICAL
     var sorting by remember { mutableStateOf(false) }
-    var grid by rememberSaveable { mutableStateOf(false) }
+    val grid by app.settings.libraryGrid.collectAsState()
+    val pinsSection by app.settings.pinsSection.collectAsState()
+    val pinsLayout by app.settings.pinsLayout.collectAsState()
+    // The Library layout sheet, opened from the layout button by the sort row.
+    var arranging by remember { mutableStateOf(false) }
+    // Whether the list below starts with a Pins section, so the sort row reads "Pins" and the
+    // sort moves down under them, as on Spotify.
+    var pinsShown by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -248,6 +260,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        val everything = !(kind == Kind.ALBUMS && query.isBlank()) && kind != Kind.ARTISTS && kind != Kind.HIDDEN
+        val pinsTop = pinsShown && everything && pinsSection && query.isBlank()
         androidx.compose.runtime.CompositionLocalProvider(LocalSortScroll provides sortScroll.takeIf { encore }) {
         Column(
             Modifier.weight(1f).then(
@@ -277,7 +291,9 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 .fillMaxWidth().padding(top = 11.dp, start = 12.dp, end = 8.dp).height(32.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            if (pinsTop) {
+                Text("Pins", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+            } else Row(
                 Modifier.fillMaxHeight().clip(CircleShape).clickable { sorting = true }.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -294,15 +310,16 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             ) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(12.dp))
             Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { grid = !grid }
-                    .semantics { contentDescription = if (grid) "Show as a list" else "Show as a grid" },
+                Modifier.size(32.dp).clip(CircleShape).clickable { arranging = true }
+                    .semantics { contentDescription = "Library layout" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (grid) Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, modifier = Modifier.size(20.dp))
                 else MenuGlyphIcon(MenuGlyph.GRID, 15.dp)
             }
         } else Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(
+            if (pinsTop) Text("Pins", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+            else TextButton(
                 onClick = { sorting = true },
                 colors = if (dense) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.textButtonColors(),
             ) {
@@ -311,14 +328,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 Text(sort.label, fontWeight = if (dense) FontWeight.SemiBold else null)
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { grid = !grid }) {
+            IconButton(onClick = { arranging = true }) {
                 Icon(
                     when {
                         grid -> Icons.AutoMirrored.Rounded.List
                         dense -> Icons.Outlined.OutlinedGridView
                         else -> Icons.Rounded.GridView
                     },
-                    contentDescription = if (grid) "Show as a list" else "Show as a grid",
+                    contentDescription = "Library layout",
                 )
             }
         }
@@ -328,12 +345,19 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             kind == Kind.ALBUMS && q.isEmpty() -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
             kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
             kind == Kind.HIDDEN -> HiddenAlbums(alphabetical, grid, q)
-            else -> Everything(kind, sort, grid, q)
+            else -> Everything(
+                kind, sort, grid, q,
+                // Not while finding: then it's one list of whatever matches.
+                pinsLayout = pinsLayout.takeIf { pinsSection && q.isEmpty() },
+                onSort = { sorting = true },
+                onPinsShown = { pinsShown = it },
+            )
         }
         }
         }
     }
     if (creating) NewPlaylistDialog(onDone = { creating = false })
+    if (arranging) LayoutSheet(onDismiss = { arranging = false })
     if (sorting) {
         SortSheet(LibrarySort.entries.map { it.label }, sort.ordinal, onPick = { i ->
             app.library.setSort(LibrarySort.entries[i].name)
@@ -345,7 +369,19 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: String = "") {
+private fun Everything(
+    kind: Kind?,
+    sort: LibrarySort,
+    grid: Boolean,
+    query: String = "",
+    /** With a Pins section, how it lays out ("LIST", "GRID" or "COMPACT"); null for none. */
+    pinsLayout: String? = null,
+    /** Opens the sort sheet, from the sort line under the Pins section. */
+    onSort: () -> Unit = {},
+    /** Tells Your Library whether the list starts with a Pins section. */
+    onPinsShown: (Boolean) -> Unit = {},
+) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onPinsShown(false) } }
     val sideMenu = LocalFloeStyle.current.layout.initialAvatar
     val app = LocalFloe.current
     val nav = LocalNav.current
@@ -480,20 +516,54 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
 
             // With a side menu, your stats live there instead.
             val showStats = kind == null && !sideMenu && found(query, "Your stats")
-            val skip = if (showStats) 1 else 0
-            EntryGrid(grid, state, label = if (sort == LibrarySort.CUSTOM) null else { i ->
-                list.getOrNull(i - skip)?.let { scrollLabel(it.title, it.sortDate, sort == LibrarySort.ALPHABETICAL) }
-            }) {
-                if (showStats) {
-                    item(key = "stats") {
-                        if (grid) {
-                            CoverCard("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, null, it, shape = MaterialTheme.shapes.medium) }
-                        } else {
-                            LibraryRow("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, rowCoverSize()) }
-                        }
-                    }
-                }
-                items(list, key = { it.key }) { e ->
+            // A Pins section: what's pinned first, in its own layout, then the sort and the rest.
+            val pinned = if (pinsLayout != null) list.filter { it.key in pinSet } else emptyList()
+            val sectioned = pinned.isNotEmpty()
+            LaunchedEffect(sectioned) { onPinsShown(sectioned) }
+            val rest = if (sectioned) list.filter { it.key !in pinSet } else list
+            // What each place in the grid holds, for the scroll handle's label.
+            val slots: List<LibraryItem?> = buildList {
+                if (sectioned) { addAll(pinned); add(null) }
+                if (showStats) add(null)
+                addAll(rest)
+            }
+            val pinsAs = if (sectioned) pinsLayout else null
+            val padded = grid || pinsAs == "GRID" || pinsAs == "COMPACT"
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // One grid holds every layout: its columns are split finely enough that a list row
+            // spans them all, a grid card a third or so, a compact card a quarter.
+            val room = (maxWidth - if (padded) 20.dp else 0.dp).value
+            val gridCols = maxOf(1, (room / 110f).toInt())
+            val compactCols = maxOf(2, (room / 80f).toInt())
+            val used = buildList {
+                add(1)
+                if (grid) add(gridCols)
+                when (pinsAs) { "GRID" -> add(gridCols); "COMPACT" -> add(compactCols) }
+            }
+            val total = used.fold(1) { a, b -> a / gcd(a, b) * b }
+            fun spanOf(layout: String) = when (layout) {
+                "GRID" -> total / gridCols
+                "COMPACT" -> total / compactCols
+                else -> total
+            }
+            val main = if (grid) "GRID" else "LIST"
+            EntryGrid(
+                grid, state,
+                columns = if (sectioned) GridCells.Fixed(total) else null,
+                padded = padded,
+                label = if (sort == LibrarySort.CUSTOM) null else { i ->
+                    slots.getOrNull(i)?.let { scrollLabel(it.title, it.sortDate, sort == LibrarySort.ALPHABETICAL) }
+                },
+            ) {
+                // A list row in a padded grid reaches the edges all the same.
+                val wide = if (padded) Modifier.layout { m, c ->
+                    val extra = 20.dp.roundToPx()
+                    val w = c.maxWidth + extra
+                    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                } else Modifier
+                @Composable
+                fun androidx.compose.foundation.lazy.grid.LazyGridItemScope.Entry(e: LibraryItem, layout: String) {
                     val dragging = e.key == dragKey
                     val press = rememberLibraryPress(
                         e.key,
@@ -534,7 +604,29 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
                     } else {
                         Modifier.animateItem()
                     }
-                    EntryView(e, grid, pinned = e.key in pinSet, press = press, modifier = held)
+                    when (layout) {
+                        "COMPACT" -> CompactEntry(e, press = press, modifier = held)
+                        "GRID" -> EntryView(e, true, pinned = e.key in pinSet, press = press, modifier = held)
+                        else -> EntryView(e, false, pinned = e.key in pinSet, press = press, modifier = held.then(wide))
+                    }
+                }
+                if (sectioned) {
+                    items(pinned, key = { it.key }, span = { GridItemSpan(spanOf(pinsAs!!)) }) { e ->
+                        Entry(e, pinsAs!!)
+                    }
+                    item(key = "sort", span = { GridItemSpan(maxLineSpan) }) { SortLine(sort, onSort, Modifier.then(wide)) }
+                }
+                if (showStats) {
+                    item(key = "stats", span = { GridItemSpan(if (sectioned) spanOf(main) else 1) }) {
+                        if (grid) {
+                            CoverCard("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats) { IconCover(Icons.Rounded.Insights, null, it, shape = MaterialTheme.shapes.medium) }
+                        } else {
+                            LibraryRow("Your stats", "Top artists, songs and Floe Rewind", onClick = nav::stats, modifier = if (sectioned) wide else Modifier) { IconCover(Icons.Rounded.Insights, rowCoverSize()) }
+                        }
+                    }
+                }
+                items(rest, key = { it.key }, span = { GridItemSpan(if (sectioned) spanOf(main) else 1) }) { e ->
+                    Entry(e, main)
                 }
                 val nothingElse = shown.none { it.type != LibraryType.LIKED }
                 if (query.isNotEmpty() && shown.isEmpty() && !showStats) {
@@ -550,6 +642,7 @@ private fun Everything(kind: Kind?, sort: LibrarySort, grid: Boolean, query: Str
                         Empty("Make it yours", "Like albums, artists and songs, or make playlists, and they'll gather here.")
                     }
                 }
+            }
             }
         }
     }
@@ -653,6 +746,10 @@ private fun AllArtists(alphabetical: Boolean, grid: Boolean, query: String = "")
 private fun EntryGrid(
     grid: Boolean,
     state: androidx.compose.foundation.lazy.grid.LazyGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    /** Columns of its own, for a grid that mixes layouts (a Pins section); null to follow [grid]. */
+    columns: GridCells? = null,
+    /** Whether it's inset at the sides, as a grid is. */
+    padded: Boolean = grid,
     /** Where in the list an item's index is, for the scroll handle's label (null for none). */
     label: ((Int) -> String?)? = null,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
@@ -660,9 +757,9 @@ private fun EntryGrid(
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = state,
-            columns = if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
+            columns = columns ?: if (grid) GridCells.Adaptive(110.dp) else GridCells.Fixed(1),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = if (grid) 10.dp else 0.dp, end = if (grid) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
+            contentPadding = PaddingValues(start = if (padded) 10.dp else 0.dp, end = if (padded) 10.dp else 0.dp, top = if (LocalFloeStyle.current.layout.listHeader == "find") 0.dp else 4.dp, bottom = 4.dp + LocalBottomInset.current),
             content = content,
         )
         // A handle to drag through a long list, showing the date or letter you're at (just the
@@ -778,4 +875,181 @@ private suspend fun importedAlbums(app: com.floe.app.FloeApp, api: com.floe.app.
         }
     }.awaitAll().filterNotNull().toMap()
     found
+}
+
+private tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+
+/**
+ * A pinned thing in the Pins section's compact layout: a small cover over its name and what it
+ * is, four to a row, as on Spotify.
+ */
+@Composable
+private fun CompactEntry(e: LibraryItem, press: Modifier, modifier: Modifier = Modifier) {
+    val current = e.source?.let { isSource(it.kind, it.name) } == true
+    Column(modifier.clip(MaterialTheme.shapes.small).then(press).padding(4.dp)) {
+        val cover = Modifier.fillMaxWidth().aspectRatio(1f)
+        if (e.type == LibraryType.LIKED) LikedCover(null, cover, shape = MaterialTheme.shapes.small)
+        else Cover(e.coverArt, null, cover, shape = if (e.round) CircleShape else MaterialTheme.shapes.small)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            e.title,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            e.subtitle,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The sort, as its own line under the Pins section: it moves down there from the top. */
+@Composable
+private fun SortLine(sort: LibrarySort, onSort: () -> Unit, modifier: Modifier = Modifier) {
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
+    Row(modifier.fillMaxWidth().padding(start = if (encore) 12.dp else 4.dp, top = 8.dp, bottom = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxHeight().clip(CircleShape).clickable(onClick = onSort).padding(horizontal = if (encore) 8.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (encore) MenuGlyphIcon(MenuGlyph.SORT, 17.dp)
+            else Icon(Icons.Rounded.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(sort.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/**
+ * Your Library's layout, as Spotify's "Library layout" sheet has it: a list or a grid, and
+ * whether what's pinned gets a section of its own, in a list, a grid or compact.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LayoutSheet(onDismiss: () -> Unit) {
+    val settings = LocalFloe.current.settings
+    val grid by settings.libraryGrid.collectAsState()
+    val pinsOn by settings.pinsSection.collectAsState()
+    val pinsLayout by settings.pinsLayout.collectAsState()
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        com.floe.app.ui.components.SheetUnderNavBar()
+        Text(
+            "Library layout",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        LayoutChoices(
+            listOf("LIST" to "List", "GRID" to "Grid"),
+            chosen = if (grid) "GRID" else "LIST",
+            enabled = true,
+            onPick = { settings.setLibraryGrid(it == "GRID") },
+        )
+        androidx.compose.material3.HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable { settings.setPinsSection(!pinsOn) }.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Pins section", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text("Show your pinned items in a separate shelf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            com.floe.app.ui.components.FloeSwitch(checked = pinsOn, onCheckedChange = settings::setPinsSection)
+        }
+        LayoutChoices(
+            listOf("LIST" to "List", "GRID" to "Grid", "COMPACT" to "Compact"),
+            chosen = pinsLayout,
+            enabled = pinsOn,
+            onPick = settings::setPinsLayout,
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** A card of layouts side by side, each a phone drawn in that layout over its name and a radio button. */
+@Composable
+private fun LayoutChoices(options: List<Pair<String, String>>, chosen: String, enabled: Boolean, onPick: (String) -> Unit) {
+    Row(
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (options.size > 2) 6.dp else 36.dp, Alignment.CenterHorizontally),
+    ) {
+        options.forEach { (id, name) ->
+            val on = id == chosen
+            val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            Column(
+                Modifier.width(80.dp).clip(MaterialTheme.shapes.small)
+                    .then(if (enabled) Modifier.clickable { onPick(id) } else Modifier)
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PhoneGlyph(id, tint)
+                Spacer(Modifier.height(8.dp))
+                Text(name, style = MaterialTheme.typography.labelMedium, color = tint)
+                androidx.compose.material3.RadioButton(
+                    selected = on,
+                    onClick = if (enabled) ({ onPick(id) }) else null,
+                    enabled = enabled,
+                    colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                        selectedColor = MaterialTheme.colorScheme.primary,
+                        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        disabledSelectedColor = MaterialTheme.colorScheme.primary,
+                        disabledUnselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** A small phone outline with a list, a grid or a compact grid on its screen. */
+@Composable
+private fun PhoneGlyph(layout: String, tint: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(28.dp, 52.dp)) {
+        val u = size.width / 28f
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u)
+        drawRoundRect(tint, topLeft = Offset(u, u), size = androidx.compose.ui.geometry.Size(26f * u, 50f * u), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.5f * u), style = stroke)
+        // The screen's contents, from a little under the top.
+        val left = 5.5f * u
+        val top = 9f * u
+        val width = 17f * u
+        fun box(x: Float, y: Float, w: Float, h: Float) =
+            drawRoundRect(tint, topLeft = Offset(x, y), size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.8f * u))
+        when (layout) {
+            "LIST" -> repeat(5) { i ->
+                val y = top + i * 6.5f * u
+                box(left, y, 4f * u, 4f * u)
+                box(left + 5.5f * u, y + 0.8f * u, width - 5.5f * u, 1.2f * u)
+                box(left + 5.5f * u, y + 2.6f * u, (width - 5.5f * u) * 0.6f, 0.9f * u)
+            }
+            "GRID" -> for (r in 0 until 3) for (c in 0 until 3) {
+                val side = (width - 2f * u) / 3f
+                box(left + c * (side + u), top + r * (side + 2.6f * u), side, side)
+            }
+            else -> for (r in 0 until 4) for (c in 0 until 4) {
+                val side = (width - 3f * 0.9f * u) / 4f
+                box(left + c * (side + 0.9f * u), top + r * (side + 1.8f * u), side, side)
+            }
+        }
+    }
 }

@@ -306,6 +306,21 @@ class Settings(context: Context) {
     val homeHighlight: StateFlow<Boolean> = _homeHighlight.asStateFlow()
     fun setHomeHighlight(on: Boolean) { prefs.edit().putBoolean("home_highlight", on).apply(); _homeHighlight.value = on }
 
+    private val _libraryGrid = MutableStateFlow(prefs.getBoolean("library_grid", false))
+    /** Your Library as a grid of covers rather than a list (its Library layout sheet). */
+    val libraryGrid: StateFlow<Boolean> = _libraryGrid.asStateFlow()
+    fun setLibraryGrid(on: Boolean) { prefs.edit().putBoolean("library_grid", on).apply(); _libraryGrid.value = on }
+
+    private val _pinsSection = MutableStateFlow(prefs.getBoolean("pins_section", false))
+    /** Whether Your Library shows what's pinned under its own "Pins" heading, laid out by [pinsLayout]. */
+    val pinsSection: StateFlow<Boolean> = _pinsSection.asStateFlow()
+    fun setPinsSection(on: Boolean) { prefs.edit().putBoolean("pins_section", on).apply(); _pinsSection.value = on }
+
+    private val _pinsLayout = MutableStateFlow(prefs.getString("pins_layout", "LIST") ?: "LIST")
+    /** How the Pins section lays out: "LIST", "GRID" or "COMPACT" (four small covers a row). */
+    val pinsLayout: StateFlow<String> = _pinsLayout.asStateFlow()
+    fun setPinsLayout(layout: String) { prefs.edit().putString("pins_layout", layout).apply(); _pinsLayout.value = layout }
+
     private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
     /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()

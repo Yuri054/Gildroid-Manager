@@ -31,6 +31,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     (`MusicBrainz.artist`, `Bios.find`).
   - Spotify-style player: no ripple/box when its buttons are pressed (`LocalRippleConfiguration
     provides null` around `ScrollPlayer`), as Spotify's (2026-12-16 recording).
+  - Your Library's layout button opens a "Library layout" sheet like Spotify's: List/Grid,
+    a "Pins section" switch, and List/Grid/Compact for the pins (dimmed when off). With the
+    section on, the sort row reads "Pins", pinned things show in their own layout, then a
+    sort line ("Recents") and the rest. One LazyVerticalGrid with Fixed(lcm of column
+    counts) and spans holds all layouts (`LayoutSheet`, `Everything`, `CompactEntry`,
+    `SortLine` in `LibraryScreen.kt`; `Settings.libraryGrid/pinsSection/pinsLayout`; the
+    grid/list choice is now kept across launches).
 
 ## How the user works
 

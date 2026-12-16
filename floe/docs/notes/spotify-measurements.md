@@ -58,3 +58,16 @@ All in dp at density 3.0 (device px / 3), taken from the user's screenshots and 
 - Player backdrop: stage s = min(s*1.2, 0.75), v = 0.44 + s*0.04; lyrics card s*1.75 (max 0.88),
   v-0.07 (min 0.3).
 - Encore headers: most chromatic common swatch, HSL(h, min(s*2.6, 0.98), 0.28).
+
+## Your Library: Library layout sheet (2026-12-16 recording)
+
+- Sheet: "Library layout" centred and bold, divider under it. Cards 16dp from the sides,
+  8dp corners, a shade lighter than the sheet. Card 1 (List, Grid) about 167dp tall, option
+  centres about 116dp apart; card 2 (List, Grid, Compact) centres at about 87/169/261dp of
+  360, dimmed to about 40% while "Pins section" is off.
+- Each option: a phone outline (about 31x59dp) drawn in that layout, green when chosen, its
+  name under it (green when chosen), and a radio button.
+- "Pins section" / "Show your pinned items in a separate shelf" with a switch, between cards.
+- With pins on: the sort row reads "Pins" (bold, layout button stays at the right); the
+  pins in their layout; then a sort line "Recents" and the rest in the main layout. Grid is
+  3 across; Compact 4 across, covers about 76dp, name and line under each.
