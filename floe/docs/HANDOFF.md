@@ -11,6 +11,12 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 - Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md`.
+- **On the branch, not released yet:**
+  - Daylist toggle (Settings › Look › What shows, prefs "home_daylist", on). The daylist is now
+    a shelf as Spotify's "Soundtrack your Wednesday afternoon" (user's screenshot 2026-12-16):
+    `MixCard`s with only a line under the picture (11dp below); the daylist's picture is a glow
+    per part of the day (afternoon yellow→blue as Spotify's) with "daylist" bottom left (16sp
+    bold, 14dp in, 13dp up); then "<Artist> Mix" cards for the 5 artists you play most then.
 - **Shipped in 1.7.0** (versionCode 75):
   - Library layout sheet: "Audiobooks filter" and "Hidden filter" switches (settings booksChip,
     hiddenChip; prefs library_books_chip / library_hidden_chip, on by default) hide those pills;

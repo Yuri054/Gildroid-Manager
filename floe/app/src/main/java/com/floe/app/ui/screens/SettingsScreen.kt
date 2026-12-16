@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AllInclusive
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -445,6 +446,14 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { exportTheme.launch("${appTheme.id}.json") },
             )
             SubHeading("What shows")
+            val daylistOn by settings.daylist.collectAsState()
+            ListItem(
+                headlineContent = { Text("Daylist on Home") },
+                supportingContent = { Text("A mix for this time of day, and mixes of the artists you play then, from your listening history") },
+                leadingContent = { Icon(Icons.Outlined.WbSunny, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = daylistOn, onCheckedChange = settings::setDaylist) },
+                modifier = Modifier.clickable { settings.setDaylist(!daylistOn) },
+            )
             val homeHighlight by settings.homeHighlight.collectAsState()
             ListItem(
                 headlineContent = { Text("Highlight what's playing on Home") },

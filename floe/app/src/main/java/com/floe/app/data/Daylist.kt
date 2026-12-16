@@ -20,6 +20,10 @@ data class Daylist(
     val part: String,
     val seeds: List<Song>,
     val covers: List<String>,
+    /** The day, as a heading says it ("Wednesday"). */
+    val day: String = "",
+    /** The artists you play most at this time of day, for their mixes: one song of each. */
+    val artists: List<Song> = emptyList(),
 ) {
     companion object {
         private const val DAYS = 90L
@@ -45,17 +49,20 @@ data class Daylist(
             val top = pool.groupBy { it.songId }.values.sortedByDescending { it.size }.take(20).map { it.first() }
             val genres = pool.mapNotNull { it.genre?.trim()?.lowercase()?.takeIf { g -> g.isNotEmpty() } }
                 .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
-            val day = now.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.getDefault())?.lowercase().orEmpty()
+            val dayName = now.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.getDefault()).orEmpty()
+            val day = dayName.lowercase()
             val name = (genres + listOf(day, part)).filter { it.isNotEmpty() }.joinToString(" ")
+            fun Play.song() = Song(
+                id = songId, title = title, artist = artist, artistId = artistId, album = album,
+                albumId = albumId, coverArt = coverArt, duration = durationSec, genre = genre,
+            )
             return Daylist(
                 name, part,
-                seeds = top.map { p ->
-                    Song(
-                        id = p.songId, title = p.title, artist = p.artist, artistId = p.artistId, album = p.album,
-                        albumId = p.albumId, coverArt = p.coverArt, duration = p.durationSec, genre = p.genre,
-                    )
-                },
+                seeds = top.map { it.song() },
                 covers = top.mapNotNull { it.coverArt }.distinct().take(4),
+                day = dayName.replaceFirstChar { it.titlecase(Locale.getDefault()) },
+                artists = pool.filter { it.artist.isNotBlank() }.groupBy { it.artistId ?: it.artist.lowercase() }.values
+                    .sortedByDescending { it.size }.take(5).map { plays -> plays.first().song() },
             )
         }
 

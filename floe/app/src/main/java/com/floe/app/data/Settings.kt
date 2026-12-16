@@ -355,6 +355,11 @@ class Settings(context: Context) {
         _eqLevels.value = levels; _eqPreset.value = preset
     }
 
+    private val _daylist = MutableStateFlow(prefs.getBoolean("home_daylist", true))
+    /** Whether Home shows the daylist and its mixes ("Soundtrack your ..."). */
+    val daylist: StateFlow<Boolean> = _daylist.asStateFlow()
+    fun setDaylist(on: Boolean) { prefs.edit().putBoolean("home_daylist", on).apply(); _daylist.value = on }
+
     private val _releaseAlerts = MutableStateFlow(prefs.getBoolean("release_alerts", false))
     /** Whether a notification says when an artist you follow puts something out. */
     val releaseAlerts: StateFlow<Boolean> = _releaseAlerts.asStateFlow()

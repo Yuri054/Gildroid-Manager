@@ -61,6 +61,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.aspectRatio
+import com.floe.app.ui.components.card
+import com.floe.app.ui.components.cardLineStyle
 import com.floe.app.FloeApp
 import com.floe.app.api.Album
 import com.floe.app.api.AlbumList
@@ -213,6 +219,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { app.newReleases.refreshIfDue() }
     // The daylist for this part of the day, from your listening history.
     val playsChanged by app.plays.changes.collectAsState()
+    val daylistOn by app.settings.daylist.collectAsState()
     val daylist by androidx.compose.runtime.produceState<com.floe.app.data.Daylist?>(null, playsChanged / 20) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.floe.app.data.Daylist.of(app.plays.all()) }.getOrNull() }
     }
@@ -318,11 +325,6 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    daylist?.let { dl ->
-                        if (page == HomeFilter.ALL || page == HomeFilter.ALBUMS) item(key = "daylist") {
-                            DaylistCard(dl, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { com.floe.app.data.Daylist.play(app, dl) }
-                        }
-                    }
                     // With a side menu, Rewind lives there instead.
                     if (page == HomeFilter.ALL && !sideMenu) item(key = "rewind") {
                         // In Rewind season, Spotify's big card; the rest of the year, the banner.
@@ -348,6 +350,29 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 when (p) {
                                     is Pick.OfAlbum -> AlbumCard(p.album, width = shelfCardWidth(), labelled = true)
                                     is Pick.OfArtist -> ArtistCard(p.artist, width = shelfCardWidth(), mixed = true)
+                                }
+                            }
+                        }
+                    }
+                    // As Spotify's "Soundtrack your Wednesday afternoon": the daylist, then mixes of
+                    // the artists you play at this time of day.
+                    daylist?.takeIf { daylistOn && albums }?.let { dl ->
+                        shelf("daylist", "Soundtrack your ${dl.day} ${dl.part}") {
+                            item(key = "daylist-card") {
+                                MixCard("Your day in a playlist.", width = shelfCardWidth(), onClick = { com.floe.app.data.Daylist.play(app, dl) }) {
+                                    DaylistArt(dl.part)
+                                }
+                            }
+                            items(dl.artists, key = { "mix-" + (it.artistId ?: it.artist) }) { a ->
+                                MixCard("${a.artist} and more like them", width = shelfCardWidth(), onClick = {
+                                    com.floe.app.player.Radio.play(
+                                        app,
+                                        com.floe.app.player.Radio.of(com.floe.app.api.Artist(a.artistId ?: "", a.artist)),
+                                        title = "${a.artist} Mix",
+                                    )
+                                }) {
+                                    Cover(a.coverArt, null, Modifier.matchParentSize(), shape = androidx.compose.ui.graphics.RectangleShape)
+                                    MixLabel("${a.artist} Mix")
                                 }
                             }
                         }
@@ -412,34 +437,70 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artistShelf(key: Stri
 
 private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists"), AUDIOBOOKS("Audiobooks"), REWIND("Rewind") }
 
-/** The daylist on Home: its covers, "daylist", and its name, which changes with the time of day. */
+/**
+ * A mix card in the daylist's shelf, as Spotify's: a square picture with the mix's name on it,
+ * and under it a line about it (no title, the picture has it). Measured on the user's
+ * screenshot (2026-12-16): the line 11dp under the picture, two lines at most.
+ */
 @Composable
-private fun DaylistCard(daylist: com.floe.app.data.Daylist, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(64.dp)) {
-            val covers = daylist.covers
-            if (covers.size >= 4) Column {
-                covers.take(4).chunked(2).forEach { pair ->
-                    Row { pair.forEach { c -> Cover(c, 32.dp, shape = androidx.compose.ui.graphics.RectangleShape) } }
-                }
-            } else Cover(covers.firstOrNull(), 64.dp, shape = androidx.compose.ui.graphics.RectangleShape)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(
-                "daylist",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(daylist.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(12.dp))
+private fun MixCard(line: String, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit, art: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    Column(Modifier.width(width).card(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium), content = art)
+        Spacer(Modifier.height(11.dp))
+        Text(line, style = cardLineStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** A mix's name over its picture, bottom left in bold white, as Spotify's. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MixLabel(name: String) {
+    Box(
+        Modifier.matchParentSize().background(
+            Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f)),
+        ),
+    )
+    Text(
+        name,
+        color = Color.White,
+        fontSize = 16.sp,
+        lineHeight = 19.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 13.dp),
+    )
+}
+
+/**
+ * The daylist's picture: a soft glow that changes with the time of day (Spotify's afternoon
+ * one, sampled from the user's screenshot, is yellow at the top fading through to blue), and
+ * "daylist" bottom left.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DaylistArt(part: String) {
+    val stops = when (part) {
+        "morning" -> listOf(Color(0xFFFFF1A6), Color(0xFFFFC27A), Color(0xFFF08DB4), Color(0xFF9C7BE0))
+        "afternoon" -> listOf(Color(0xFFF7A93B), Color(0xFFF2E24C), Color(0xFF8FB8D8), Color(0xFF2F6AD8))
+        "evening" -> listOf(Color(0xFFFFB36B), Color(0xFFE8607E), Color(0xFF8A3D9E), Color(0xFF3B1F78))
+        else -> listOf(Color(0xFF8F7BF0), Color(0xFF5643C9), Color(0xFF26278A), Color(0xFF0E1340))
+    }
+    Box(
+        Modifier.matchParentSize().drawBehind {
+            drawRect(Brush.verticalGradient(listOf(stops[2], stops[3])))
+            drawRect(
+                Brush.radialGradient(
+                    0f to stops[0], 0.3f to stops[1], 0.75f to stops[1].copy(alpha = 0f),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.28f),
+                    radius = size.width * 0.62f,
+                ),
+            )
+        },
+    )
+    Text(
+        "daylist",
+        color = Color.White,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 13.dp),
+    )
 }

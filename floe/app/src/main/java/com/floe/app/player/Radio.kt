@@ -70,12 +70,12 @@ object Radio {
     @Synchronized private fun recent(): Set<String> = heard.keys.toHashSet()
 
     /** Plays [seed]'s radio, saying so if the server has nothing for it. */
-    fun play(app: FloeApp, seed: Seed) {
+    fun play(app: FloeApp, seed: Seed, title: String = "${seed.name} Radio") {
         val api = app.api ?: return
         app.scope.launch {
             val songs = seed.first + runCatching { songs(api, seed, seed.first.mapTo(HashSet()) { it.id }, log = app.plays) }.getOrDefault(emptyList())
-            if (songs.isEmpty()) app.say("Couldn't find music for ${seed.name} Radio")
-            else app.player.play(songs, source = PlaySource("Radio", "${seed.name} Radio"))
+            if (songs.isEmpty()) app.say("Couldn't find music for $title")
+            else app.player.play(songs, source = PlaySource("Radio", title))
         }
     }
 
