@@ -234,6 +234,7 @@ private const val ROUTE_ARTWORK = "artwork/"
 private const val ROUTE_STATS = "stats"
 private const val ROUTE_COLLECTION = "collection"
 private const val ROUTE_REWIND = "rewind/"
+private const val ROUTE_TOP_SONGS = "topsongs/"
 private const val ROUTE_PREMIUM = "premium"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
@@ -308,6 +309,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun stats() = goTo(ROUTE_STATS)
             override fun collection() = goTo(ROUTE_COLLECTION)
             override fun rewind(period: String) = goTo(ROUTE_REWIND + period)
+            override fun topSongs(key: String) = goTo(ROUTE_TOP_SONGS + key)
             override fun artwork(kind: String, id: String) = goTo("$ROUTE_ARTWORK$kind/$id")
             override fun nowPlaying() = goTo(ROUTE_NOW)
             override fun queue() = goTo(ROUTE_QUEUE)
@@ -592,6 +594,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_STATS -> StatsScreen()
                             r == ROUTE_COLLECTION -> CollectionScreen()
                             r.startsWith(ROUTE_REWIND) -> RewindScreen(r.removePrefix(ROUTE_REWIND))
+                            r.startsWith(ROUTE_TOP_SONGS) -> com.floe.app.ui.screens.TopSongsScreen(r.removePrefix(ROUTE_TOP_SONGS))
                             r.startsWith(ROUTE_ARTWORK) -> r.removePrefix(ROUTE_ARTWORK).let { ArtworkScreen(it.substringBefore('/'), it.substringAfter('/')) }
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))

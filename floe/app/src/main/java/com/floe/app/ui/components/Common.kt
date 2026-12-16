@@ -89,6 +89,8 @@ interface Nav {
     fun collection()
     /** Floe Rewind for [period]: "2026" or "2026-11". */
     fun rewind(period: String)
+    /** Your top songs of a year: "2026", or "2026/discoveries", "2026/timeline", "2026/deep". */
+    fun topSongs(key: String)
     fun nowPlaying()
     fun queue()
     fun settings()
