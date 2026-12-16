@@ -46,9 +46,10 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - They usually say **"Build and release"**. "Skip tests" means cancel the launch tests after
   the release is published. Plain "Build and release" means let the tests run and report them
   (the workflow publishes before testing).
-- Don't build or release unless asked. Push work with `[skip ci]` in the message, except a
-  push meant to compile-check a change (there is no Android SDK in the cloud container, so
-  CI is the only compiler). After a compile-check, cancel that commit's leftover runs.
+- Don't build or release unless asked. Push all work with `[skip ci]`: the user finds a CI
+  compile-check after every change too slow (2026-12-16). Do one compile-check of the branch
+  just before a release (there is no Android SDK in the cloud container, so CI is the only
+  compiler), fix what breaks, then release. After a compile-check, cancel its leftover runs.
 - Small fixes get patch versions. No PRs unless asked. Never force-push. Never delete
   releases without explicit approval.
 - Keep one waiting loop at a time; the user noticed when many background polls ran.
