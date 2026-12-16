@@ -5,34 +5,11 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- Released: **Floe 1.6.16** (versionCode 69), tag `floe-v1.6.16`. Launch tests on API 28, 34
+- Released: **Floe 1.6.17** (versionCode 70), tag `floe-v1.6.17` (launch tests skipped). Before: 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
-- **On the branch `ccr-f33b3890-6b7omu`, not released yet** (each compiled in CI):
-  - Home chips: choosing one scrolls the row so the chip before it starts the row; the page
-    fades out (150ms) and the next fades in (250ms, after 150ms) (`HomeScreen.kt`).
-  - Lyrics: the server and LRCLIB are asked at once; LRCLIB's exact match and all searches and
-    lyrics.ovh's tries go out in parallel; answers (and "none") are kept on disk in
-    `cacheDir/lyrics` ("none" for a week); the next song's lyrics are prefetched
-    (`data/LyricsRepo.kt`, `api/Lyrics.kt`). Timeouts 6s connect / 8s read.
-  - Lyrics card in the Spotify-style player only shows once lyrics are found; it stays
-    (loading) between two songs while the next is looked up (`ScrollPlayer.kt`).
-  - Player "About the artist" card laid out as Spotify's (see the measurements file);
-    the artist, picture and bio change over together.
-  - Bios from more places (`data/Bios.kt`): server, then Last.fm (if the user set a key),
-    Wikipedia's opening paragraph (tries "Name (band)", "(musician)" and so on, then the bare
-    name, accepting only music pages), then the artist's Bandcamp bio. Kept in prefs "bios"
-    (a month; "none" three days). Used by the player card, the artist page's About card and
-    the About page (which credits the source).
-  - Cards ease open, shut and resize (380ms, FastOutSlowIn).
-  - Rewind tab redrawn after Spotify's Wrapped tab (soft ripples, grain, turning rim, tile
-    art with colour lapping in from the edges, Top Songs cover's year sized to fit); Home's
-    chips fade out under the picture and run to the screen edge (`RewindTab.kt`,
-    `HomeScreen.kt`, `Modifier.fadingEdges` in `Common.kt`, `FloeIcons.TwoNotes`).
-    Blur (`BlurEffect`) only shows on Android 12+; older phones get the layered strokes.
-  - Home shelves re-measured against Spotify: 144dp covers, 19.5sp headings, 13sp card text,
-    Spotify's spacing between shelves, "Album" label in Jump back in, 32dp chips
-    (`Shelves.kt` `shelf`, `shelfCardWidth`, `cardTitleStyle`/`cardLineStyle`; `Common.kt`).
-  - Release these with the next "Build and release" (would be 1.6.17, versionCode 70).
+- Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
+  redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
+  Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 
 ## How the user works
 
