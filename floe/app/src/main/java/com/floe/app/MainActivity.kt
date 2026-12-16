@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
                         if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
+                        com.floe.app.ui.components.CanvasPicker()
                     }
                 }
             }

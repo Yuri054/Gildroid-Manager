@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -372,6 +373,7 @@ fun SongSheet(
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
+                if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
             } else {
                 SheetItem("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay, playNext)
                 SheetItem("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic, addToQueue)
@@ -388,6 +390,7 @@ fun SongSheet(
                 }
                 extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
+                if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
             }
         }
     }
@@ -401,6 +404,22 @@ fun SongSheet(
             app.player.updateSong(single.copy(title = com.floe.app.api.Renames.song(single.id, single.title)))
             renaming = false; onDismiss()
         }
+    }
+}
+
+/** Adding, changing or taking away the background video of [key] (a song's or an album's), while background videos are on. */
+@Composable
+internal fun CanvasItems(key: String, close: (() -> Unit) -> Unit) {
+    val app = LocalFloe.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (!app.settings.canvas.collectAsState().value) return
+    com.floe.app.data.Canvases.version.collectAsState().value
+    val has = com.floe.app.data.Canvases.has(context, key)
+    SheetItem(if (has) "Change background video" else "Add background video", Icons.Outlined.Movie) {
+        close { com.floe.app.data.Canvases.request.value = key }
+    }
+    if (has) SheetItem("Remove background video", Icons.Outlined.Movie) {
+        close { com.floe.app.data.Canvases.remove(context, key); app.say("Background video removed") }
     }
 }
 

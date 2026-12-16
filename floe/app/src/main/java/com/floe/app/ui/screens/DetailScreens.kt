@@ -147,6 +147,7 @@ import com.floe.app.ui.components.PlayFab
 import com.floe.app.ui.components.SectionHeader
 import com.floe.app.ui.components.SheetAction
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Movie
 import com.floe.app.ui.components.SongRow
 import com.floe.app.ui.components.SongSheet
 import com.floe.app.ui.components.coverGradient
@@ -765,6 +766,16 @@ fun AlbumScreen(id: String) {
         }
         if (menu) {
             val context = androidx.compose.ui.platform.LocalContext.current
+            // A background video for the whole album, behind the player for each of its songs.
+            val canvasKey = com.floe.app.data.Canvases.albumKey(album.id)
+            com.floe.app.data.Canvases.version.collectAsState().value
+            val albumCanvasActions = if (!app.settings.canvas.collectAsState().value) emptyList() else {
+                val has = com.floe.app.data.Canvases.has(context, canvasKey)
+                listOfNotNull(
+                    SheetAction(if (has) "Change background video" else "Add background video", Icons.Outlined.Movie) { com.floe.app.data.Canvases.request.value = canvasKey },
+                    if (has) SheetAction("Remove background video", Icons.Outlined.Movie) { com.floe.app.data.Canvases.remove(context, canvasKey); app.say("Background video removed") } else null,
+                )
+            }
             SongSheet(
                 songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
                 extraActions = listOf(
@@ -775,7 +786,7 @@ fun AlbumScreen(id: String) {
                     if (app.settings.floeGenres.value) SheetAction("Set genre", Icons.Outlined.Edit) { genreEdit = true } else null,
                     if (album.id in hiddenAlbums) SheetAction("Unhide album", Icons.Outlined.Visibility) { app.hideAlbum(album, hide = false) }
                     else SheetAction("Hide album", Icons.Outlined.VisibilityOff) { app.hideAlbum(album) },
-                ).filterNotNull(),
+                ).filterNotNull() + albumCanvasActions,
             )
         }
         if (genreEdit) {

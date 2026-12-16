@@ -172,6 +172,12 @@ internal fun ScrollPlayer() {
     )
     val floor = MaterialTheme.colorScheme.surface
     val lyrics = rememberLyrics(song)
+    // A background video, as Spotify's Canvas: the song's own or its album's, while they're on.
+    val canvasOn by app.settings.canvas.collectAsState()
+    val canvasVersion by com.floe.app.data.Canvases.version.collectAsState()
+    val canvas = remember(song.id, song.albumId, canvasOn, canvasVersion) {
+        if (canvasOn) com.floe.app.data.Canvases.fileFor(context, song) else null
+    }
 
     // Pulling down at the top drags the player down with the finger; far enough, or fast
     // enough, closes it, and pushing back up opens it again.
@@ -212,10 +218,39 @@ internal fun ScrollPlayer() {
             .fillMaxSize()
             // As Spotify's: the colour darkens down the screen but keeps its hue and richness,
             // rather than greying toward the page, and the foot keeps a hint of it.
-            .background(Brush.verticalGradient(listOf(stage, shade(stage, 0.9f, 0.56f), lerp(floor, shade(stage, 0.6f, 0.25f), 0.6f)))),
+            .background(
+                if (canvas != null) androidx.compose.ui.graphics.SolidColor(canvasFloor(stage, floor))
+                else Brush.verticalGradient(listOf(stage, shade(stage, 0.9f, 0.56f), lerp(floor, shade(stage, 0.6f, 0.25f), 0.6f))),
+            ),
     ) {
         val screen = maxHeight
         val wide = maxWidth
+        if (canvas != null) {
+            // The video fills the first screen behind everything, the cover gone, and scrolls
+            // away with it, darkened at the top for the bar and toward the foot for the controls.
+            val screenPx = with(density) { screen.toPx() }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(screen).graphicsLayer {
+                    translationY = -scroll.value.toFloat()
+                    alpha = (1f - scroll.value / screenPx).coerceIn(0f, 1f)
+                },
+            ) {
+                androidx.compose.animation.Crossfade(canvas, animationSpec = tween(500), label = "canvas") { f ->
+                    com.floe.app.ui.components.CanvasVideo(f, Modifier.fillMaxSize())
+                }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.4f),
+                            0.16f to Color.Transparent,
+                            0.5f to Color.Transparent,
+                            0.82f to Color.Black.copy(alpha = 0.45f),
+                            1f to canvasFloor(stage, floor),
+                        ),
+                    ),
+                )
+            }
+        }
         Column(Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(scroll)) {
             // Measured against Spotify's player: the cover as wide as the page less 24dp sides,
             // everything under it at set distances, and the lyrics card peeking in below. On a
@@ -226,7 +261,7 @@ internal fun ScrollPlayer() {
                 TopRow(from?.first, from?.second, sleep?.let { sleepLabel(it) }, onClose = nav::back, onMore = { menu = true })
                 Spacer(Modifier.height(15.dp))
                 val side = minOf(wide - 48.dp, screen - 396.dp).coerceAtLeast(160.dp)
-                CoverPager(Modifier.fillMaxWidth().height(side))
+                CoverPager(Modifier.fillMaxWidth().height(side), hideCurrent = canvas != null)
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     TitleRow(song)
                     SeekBar()
@@ -304,6 +339,9 @@ internal fun ScrollPlayer() {
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
     if (sleepDialog) SleepDialog(sleep, onDismiss = { sleepDialog = false })
 }
+
+/** Under a background video, past its foot: the cover's colour, deep, as the plain player's foot. */
+private fun canvasFloor(stage: Color, floor: Color): Color = lerp(floor, shade(stage, 0.6f, 0.25f), 0.6f)
 
 /** The cover's colour as a backdrop: kept deep enough for white text on it. */
 private fun stageColour(c: Color?): Color? {
@@ -385,7 +423,7 @@ private fun TopRow(kind: String?, name: String?, sleep: String?, onClose: () -> 
 
 /** The covers in the order the songs play: swipe to the next or the last one. */
 @Composable
-private fun CoverPager(modifier: Modifier) {
+private fun CoverPager(modifier: Modifier, hideCurrent: Boolean = false) {
     val app = LocalFloe.current
     val state by app.player.state.collectAsState()
     val order = state.order.ifEmpty { state.queue.indices.toList() }
@@ -421,9 +459,13 @@ private fun CoverPager(modifier: Modifier) {
     ) { page ->
         val s = state.queue.getOrNull(order.getOrNull(page) ?: -1)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Behind a background video the playing song's cover steps aside; the others still
+            // show as they slide in, so a swipe still has something to land on.
+            val hidden = hideCurrent && order.getOrNull(page) == state.index
+            val coverAlpha by animateFloatAsState(if (hidden) 0f else 1f, tween(400), label = "cover")
             Cover(
                 s?.coverArt, null,
-                Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true),
+                Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).graphicsLayer { alpha = coverAlpha },
                 shape = RoundedCornerShape(8.dp),
             )
         }

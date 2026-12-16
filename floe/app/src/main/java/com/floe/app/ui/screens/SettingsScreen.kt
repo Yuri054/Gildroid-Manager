@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Wifi
@@ -586,6 +587,14 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
                 modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
+            )
+            val canvas by settings.canvas.collectAsState()
+            ListItem(
+                headlineContent = { Text("Background videos") },
+                supportingContent = { Text("Loop a song's video behind the player, where you've added one from its menu or its album's") },
+                leadingContent = { Icon(Icons.Outlined.Movie, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = canvas, onCheckedChange = settings::setCanvas) },
+                modifier = Modifier.clickable { settings.setCanvas(!canvas) },
             )
             val christmas by settings.christmas.collectAsState()
             ListItem(

@@ -286,6 +286,11 @@ class Settings(context: Context) {
     val christmas: StateFlow<Boolean> = _christmas.asStateFlow()
     fun setChristmas(on: Boolean) { prefs.edit().putBoolean("christmas", on).apply(); _christmas.value = on }
 
+    private val _canvas = MutableStateFlow(prefs.getBoolean("canvas", true))
+    /** Background videos behind the player, where a song or its album has one (see [Canvases]). */
+    val canvas: StateFlow<Boolean> = _canvas.asStateFlow()
+    fun setCanvas(on: Boolean) { prefs.edit().putBoolean("canvas", on).apply(); _canvas.value = on }
+
     private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
     /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()
