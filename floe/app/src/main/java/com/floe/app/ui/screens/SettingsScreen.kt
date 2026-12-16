@@ -5,6 +5,10 @@ package com.floe.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
@@ -545,15 +549,54 @@ fun SettingsScreen() {
                 listOf(true, false).any { d -> appTheme.look(d)["primary"]?.let { com.floe.app.ui.theme.isGreen(it) } == true }
             }
             if (greenTheme) {
-                val floeBlue by settings.floeBlue.collectAsState()
+                val accent by settings.accent.collectAsState()
                 ListItem(
-                    headlineContent = { Text("Floe blue") },
-                    supportingContent = { Text("${appTheme.name}'s green accent in Floe's ice blue, the colour of its logo") },
+                    headlineContent = { Text("Accent colour") },
+                    supportingContent = {
+                        Column {
+                            Text("${appTheme.name}'s green, or the blue of one of Floe's logos")
+                            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                listOf(
+                                    Triple("theme", "Green", appTheme.look(true)["primary"] ?: 0xFF1ED760),
+                                    Triple("snow", "Snow", com.floe.app.ui.theme.FLOE_BLUE),
+                                    Triple("polar", "Polar", com.floe.app.ui.theme.POLAR_BLUE),
+                                ).forEach { (id, name, colour) ->
+                                    ChoiceSwatch(name, accent == id, onClick = { settings.setAccent(id) }) {
+                                        Box(Modifier.fillMaxSize().background(Color(colour), androidx.compose.foundation.shape.CircleShape))
+                                    }
+                                }
+                            }
+                        }
+                    },
                     leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
-                    trailingContent = { Switch(checked = floeBlue, onCheckedChange = settings::setFloeBlue) },
-                    modifier = Modifier.clickable { settings.setFloeBlue(!floeBlue) },
                 )
             }
+            // Floe's launcher icon: Snow or Polar night.
+            val appIcon by settings.appIcon.collectAsState()
+            ListItem(
+                headlineContent = { Text("App icon") },
+                supportingContent = {
+                    Column {
+                        Text("Your home screen may take a moment to show the new one")
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            listOf(
+                                Triple("snow", "Snow", 0xFF3FA9F5 to com.floe.app.R.drawable.ic_launcher_foreground),
+                                Triple("polar", "Polar night", 0xFF111418 to com.floe.app.R.drawable.ic_launcher_foreground_polar),
+                            ).forEach { (id, name, look) ->
+                                ChoiceSwatch(name, appIcon == id, onClick = { settings.setAppIcon(id) }) {
+                                    Box(Modifier.fillMaxSize().background(Color(look.first), androidx.compose.foundation.shape.CircleShape)) {
+                                        androidx.compose.foundation.Image(
+                                            androidx.compose.ui.res.painterResource(look.second), contentDescription = null,
+                                            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+            )
             val extraDetails by settings.extraDetails.collectAsState()
             ListItem(
                 headlineContent = { Text("Extra details") },
@@ -1082,4 +1125,19 @@ private suspend fun checkPublicAddress(address: String): String = withContext(Di
             conn.disconnect()
         }
     }.getOrElse { "It didn't answer (${it.message ?: it.javaClass.simpleName})" }
+}
+
+/** One of a few looks to pick from: a round swatch, ringed when chosen, with its name under it. */
+@Composable
+private fun ChoiceSwatch(name: String, chosen: Boolean, onClick: () -> Unit, swatch: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(4.dp)) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .border(2.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                .padding(4.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape),
+        ) { swatch() }
+        Text(name, style = MaterialTheme.typography.labelSmall, color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
 }

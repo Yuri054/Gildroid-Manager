@@ -197,10 +197,34 @@ class Settings(context: Context) {
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     fun setDynamicColor(on: Boolean) { prefs.edit().putBoolean("dynamic_color", on).apply(); _dynamicColor.value = on }
 
-    private val _floeBlue = MutableStateFlow(prefs.getBoolean("floe_blue", false))
-    /** Whether a theme's green accent (Encore's) shows in Floe's ice blue instead, the logo's colour. */
-    val floeBlue: StateFlow<Boolean> = _floeBlue.asStateFlow()
-    fun setFloeBlue(on: Boolean) { prefs.edit().putBoolean("floe_blue", on).apply(); _floeBlue.value = on }
+    private val _accent = MutableStateFlow(prefs.getString("accent_colour", null) ?: "theme")
+    /**
+     * A green theme's accent (Encore's): "theme" keeps its green, "snow" and "polar" turn it to the
+     * blue of Floe's Snow or Polar night logo.
+     */
+    val accent: StateFlow<String> = _accent.asStateFlow()
+    fun setAccent(id: String) { prefs.edit().putString("accent_colour", id).apply(); _accent.value = id }
+
+    private val _appIcon = MutableStateFlow(prefs.getString("app_icon", null) ?: "snow")
+    /** Floe's launcher icon: "snow" (white floes on ice blue) or "polar" (ice-blue floes on near-black). */
+    val appIcon: StateFlow<String> = _appIcon.asStateFlow()
+    fun setAppIcon(id: String) {
+        if (id == _appIcon.value) return
+        prefs.edit().putString("app_icon", id).apply()
+        _appIcon.value = id
+        // One launcher entry at a time; the other is switched off. The launcher may take a moment.
+        val pm = context.packageManager
+        listOf("snow" to "com.floe.app.IconSnow", "polar" to "com.floe.app.IconPolar").forEach { (key, cls) ->
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    android.content.ComponentName(context.packageName, cls),
+                    if (key == id) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+    }
 
     private val _geminiKey = MutableStateFlow(prefs.getString("gemini_key", "").orEmpty())
     /** The user's own Gemini API key for vibe mixes; empty turns them off. Kept only on this phone. */

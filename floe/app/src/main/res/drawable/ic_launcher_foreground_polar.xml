@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Floe's mark, Drift in Polar night: ice-blue floes on near-black (the background). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Drawn on a 100-unit disc, fitted to the 72dp a launcher shows. -->
+    <group android:scaleX="0.75" android:scaleY="0.75" android:translateX="16.5" android:translateY="16.5">
+        <group android:rotation="-9" android:pivotX="50" android:pivotY="50">
+            <path android:fillColor="#FF7FDBFF" android:pathData="M32.5,29 L55.5,29 A5.5,5.5 0 0 1 55.5,40 L32.5,40 A5.5,5.5 0 0 1 32.5,29 Z"/>
+            <path android:fillColor="#FF7FDBFF" android:pathData="M25.5,45 L72.5,45 A5.5,5.5 0 0 1 72.5,56 L25.5,56 A5.5,5.5 0 0 1 25.5,45 Z"/>
+            <path android:fillColor="#FF7FDBFF" android:pathData="M38.5,61 L71.5,61 A5.5,5.5 0 0 1 71.5,72 L38.5,72 A5.5,5.5 0 0 1 38.5,61 Z"/>
+        </group>
+    </group>
+</vector>
