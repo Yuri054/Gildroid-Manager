@@ -692,7 +692,7 @@ fun AlbumScreen(id: String) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
-                    listOfNotNull("Album", com.floe.app.ui.components.releaseShort(album.releaseDate, album.year), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
+                    listOfNotNull(if (encore) releaseNoun(album) else "Album", com.floe.app.ui.components.releaseShort(album.releaseDate, album.year), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
                     byCoverArt = page.artistCover ?: album.artistId?.let(com.floe.app.api.ServerLinks::artistCover),
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
@@ -753,7 +753,37 @@ fun AlbumScreen(id: String) {
                     )
                 }
             }
-            if (page.more.isNotEmpty()) {
+            if (page.more.isNotEmpty() && encore) {
+                // Encore, measured against Spotify: the heading with Show all at its end, then
+                // cards two to a screen (156dp on a 360dp phone) 13dp under it, each with its
+                // name on up to two lines and "2011 • Album" under it.
+                val showAll = album.artistId?.let { a -> { nav.releases(a) } }
+                item(key = "more-h") {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 25.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("More by ${album.artist}", style = shelfTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (showAll != null) {
+                            Text(
+                                "Show all",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp).clickable(interactionSource = null, indication = null, onClick = showAll),
+                            )
+                        }
+                    }
+                }
+                item(key = "more-r") {
+                    val found = com.floe.app.ui.components.rememberFoundDates(page.more)
+                    val width = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.padding(top = 13.dp, bottom = 15.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(page.more, key = { it.id }) { a -> MoreByCard(a.datedWith(found), width) }
+                    }
+                }
+            } else if (page.more.isNotEmpty()) {
                 shelf("more", "More by ${album.artist}", onShowAll = album.artistId?.let { a -> { nav.artist(a) } }) {
                     items(page.more, key = { it.id }) { AlbumCard(it, width = com.floe.app.ui.components.shelfCardWidth()) }
                 }
@@ -2057,6 +2087,31 @@ internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** A card under "More by" on an album's page, as Spotify's: the cover, the name on up to two lines, then "2011 • Album". */
+@Composable
+private fun MoreByCard(album: Album, width: androidx.compose.ui.unit.Dp) {
+    val nav = LocalNav.current
+    Column(Modifier.width(width).clickable(interactionSource = null, indication = null) { nav.album(album.id) }) {
+        Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
+        Spacer(Modifier.height(8.dp))
+        // Measured: capitals 29px high on a 3x screen, lines 54px apart.
+        Text(
+            album.name,
+            style = com.floe.app.ui.components.cardTitleStyle().copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            color = if (isSource("Album", album.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            listOfNotNull(album.year?.toString(), releaseNoun(album)).joinToString(" • "),
+            style = com.floe.app.ui.components.cardLineStyle().copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

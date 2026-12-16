@@ -11,6 +11,10 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 - **On the branch, not released yet**:
+  - Album page "More by" (Encore), measured on the user's screenshot: Show all (14sp bold grey,
+    opens the artist's Releases) at the heading's end; `MoreByCard` 156dp on 360dp ((width-48)/2),
+    13dp under the heading, name 13.5sp/18sp up to 2 lines, "2011 • Album" (dates filled by
+    ReleaseDates). Header says Single/EP/Compilation via `releaseNoun` (ReleasesScreen.kt).
   - Encore menus (`SongSheet`, Rows.kt) open as Spotify's, measured on the user's 2026-12-16
     video: a long menu opens with the sheet's top 40% down the screen and a pull up stretches
     it to its full length (`rememberSheetStretch`: nested scroll grows/shrinks the content's
