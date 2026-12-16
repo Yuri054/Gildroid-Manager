@@ -18,8 +18,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The pale green of the badge, measured off Spotify's search. */
-private val BadgeMint = Color(0xFFC6F0CA)
+/** The badge's pale green (0xFFC6F0CA), measured off Spotify's search, is drawn below. */
 
 /**
  * The badge beside an artist's name: a soft eight-pointed rosette in pale mint with a dark tick
@@ -27,6 +26,9 @@ private val BadgeMint = Color(0xFFC6F0CA)
  */
 @Composable
 fun VerifiedBadge(modifier: Modifier = Modifier, size: Dp = 12.dp) {
+    // With a blue accent in place of the green, the mint turns icy too.
+    val blue = com.floe.app.ui.theme.LocalAccentBlue.current
+    val mint = androidx.compose.runtime.remember(blue) { Color(com.floe.app.ui.theme.icedColour(0xFFC6F0CA, blue)) }
     Canvas(modifier.size(size).semantics { contentDescription = "Artist" }) {
         val r = this.size.minDimension / 2f
         val c = Offset(this.size.width / 2f, this.size.height / 2f)
@@ -47,7 +49,7 @@ fun VerifiedBadge(modifier: Modifier = Modifier, size: Dp = 12.dp) {
             }
             close()
         }
-        drawPath(rosette, BadgeMint)
+        drawPath(rosette, mint)
         val tick = Path().apply {
             moveTo(c.x - 0.38f * r, c.y + 0.02f * r)
             lineTo(c.x - 0.1f * r, c.y + 0.3f * r)

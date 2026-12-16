@@ -104,14 +104,23 @@ private val Figtree = FontFamily(
 const val FLOE_BLUE = 0xFF3FA9F5
 const val POLAR_BLUE = 0xFF7FDBFF
 
+/**
+ * The blue a green theme's greens are turned to (Accent colour in Settings), or null when they
+ * stay green; for greens drawn outside the colour scheme, like the verified badge's mint.
+ */
+val LocalAccentBlue = androidx.compose.runtime.staticCompositionLocalOf<Long?> { null }
+
+/** [argb] as it shows under [LocalAccentBlue]: a green turned to its hue, anything else as it is. */
+fun icedColour(argb: Long, blue: Long?): Long = if (blue == null) argb else iced(mapOf("c" to argb), blue).getValue("c")
+
 /** The blue an accent setting ("snow", "polar") stands for, or null for the theme's own. */
 fun accentBlue(id: String): Long? = when (id) { "snow" -> FLOE_BLUE; "polar" -> POLAR_BLUE; else -> null }
 
-/** Whether [argb] is a green (Encore's accent, its mint and its deep green), not a grey. */
+/** Whether [argb] is a green (Encore's accent, its pale mint and its deep green), not a grey. */
 fun isGreen(argb: Long): Boolean {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(argb.toInt(), hsv)
-    return hsv[0] in 85f..170f && hsv[1] > 0.25f && hsv[2] > 0.15f
+    return hsv[0] in 85f..170f && hsv[1] > 0.1f && hsv[2] > 0.15f
 }
 
 /**
@@ -227,7 +236,8 @@ fun FloeTheme(
     val style = remember(spec, dark) {
         FloeStyle(spec, dark, spec.titleFont.family() ?: FontFamily.Default, FontWeight(spec.titleWeight))
     }
-    CompositionLocalProvider(LocalFloeStyle provides style) {
+    val accentBlue = remember(spec, dark, floeBlue) { floeBlue?.takeIf { spec.look(dark)["primary"]?.let(::isGreen) == true } }
+    CompositionLocalProvider(LocalFloeStyle provides style, LocalAccentBlue provides accentBlue) {
         MaterialTheme(colorScheme = colorScheme, shapes = shapes, typography = typography, content = content)
     }
 }
