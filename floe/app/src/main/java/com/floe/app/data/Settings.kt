@@ -331,6 +331,11 @@ class Settings(context: Context) {
     val booksChip: StateFlow<Boolean> = _booksChip.asStateFlow()
     fun setBooksChip(on: Boolean) { prefs.edit().putBoolean("library_books_chip", on).apply(); _booksChip.value = on }
 
+    private val _libraryShuffle = MutableStateFlow(prefs.getBoolean("library_shuffle", true))
+    /** Whether Your Library shows Shuffle all beside the layout button. */
+    val libraryShuffle: StateFlow<Boolean> = _libraryShuffle.asStateFlow()
+    fun setLibraryShuffle(on: Boolean) { prefs.edit().putBoolean("library_shuffle", on).apply(); _libraryShuffle.value = on }
+
     private val _hiddenChip = MutableStateFlow(prefs.getBoolean("library_hidden_chip", true))
     /** Whether Your Library shows its Hidden chip (once an album is hidden). */
     val hiddenChip: StateFlow<Boolean> = _hiddenChip.asStateFlow()

@@ -14,6 +14,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   - Library layout sheet: "Audiobooks filter" and "Hidden filter" switches (settings booksChip,
     hiddenChip; prefs library_books_chip / library_hidden_chip, on by default) hide those pills;
     a chosen pill that goes away resets to everything. The sheet now scrolls.
+    "Shuffle button" switch (libraryShuffle, prefs library_shuffle) hides Shuffle all by the layout button.
 - **Shipped in 1.6.21** (versionCode 74):
   - Album page "More by" (Encore), measured on the user's screenshot: Show all (14sp bold grey,
     opens the artist's Releases) at the heading's end; `MoreByCard` 156dp on 360dp ((width-48)/2),

@@ -307,13 +307,15 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 Text(sort.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
-            // Shuffle all, moved here from Home.
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { com.floe.app.ui.screens.shuffleAll(app) }
-                    .semantics { contentDescription = "Shuffle all your music" },
-                contentAlignment = Alignment.Center,
-            ) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.width(12.dp))
+            // Shuffle all, moved here from Home, unless Library layout has it off.
+            if (app.settings.libraryShuffle.collectAsState().value) {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).clickable { com.floe.app.ui.screens.shuffleAll(app) }
+                        .semantics { contentDescription = "Shuffle all your music" },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(12.dp))
+            }
             Box(
                 Modifier.size(32.dp).clip(CircleShape).clickable { arranging = true }
                     .semantics { contentDescription = "Library layout" },
@@ -955,6 +957,7 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
     val pinsLayout by settings.pinsLayout.collectAsState()
     val booksChip by settings.booksChip.collectAsState()
     val hiddenChip by settings.hiddenChip.collectAsState()
+    val shuffleOn by settings.libraryShuffle.collectAsState()
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -993,6 +996,7 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
         )
         LayoutSwitch("Audiobooks filter", "Show the Audiobooks pill once you've saved a book", booksChip, settings::setBooksChip)
         LayoutSwitch("Hidden filter", "Show the Hidden pill once you've hidden an album", hiddenChip, settings::setHiddenChip)
+        LayoutSwitch("Shuffle button", "Shuffle all your music from beside the layout button", shuffleOn, settings::setLibraryShuffle)
         Spacer(Modifier.height(24.dp))
         }
     }
