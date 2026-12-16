@@ -279,9 +279,11 @@ class PlaybackService : MediaLibraryService() {
             scrobbles.start(song.id, song.duration, logStarted, player.isPlaying)
             if (player.playWhenReady) nowPlaying(song.id)
             saveQueue()
+            updateWidget()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateWidget()
             scrobbles.setPlaying(isPlaying)
             if (!isPlaying) { saveQueue(); logListen() }
         }
@@ -374,7 +376,22 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The home screen widget: what's on, and whether it's playing. */
+    private fun updateWidget(stopping: Boolean = false) {
+        val player = session?.player ?: return
+        val item = player.currentMediaItem
+        val m = item?.mediaMetadata
+        com.floe.app.widget.WidgetState.save(
+            app,
+            com.floe.app.widget.WidgetState.Now(
+                m?.title?.toString(), m?.artist?.toString(), m?.artworkUri?.toString(),
+                playing = !stopping && player.isPlaying,
+            ),
+        )
+    }
+
     override fun onDestroy() {
+        updateWidget(stopping = true)
         handler.removeCallbacks(tick)
         saveQueue(now = true)
         logListen(finished = true)

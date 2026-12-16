@@ -78,6 +78,22 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 2: things that look outward
 
+**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+- What's New (`data/NewReleases.kt`, `WhatsNewScreen.kt`): in the side menu (Bolt icon, with a
+  count of unseen releases), a bell in the classic Home header, and a "New releases for you"
+  shelf on Home after Recently added. "New" is the past week, "Earlier" the rest of 8 weeks.
+  Deezer is asked only with Music beyond your server or Full discographies on; otherwise only
+  your server's albums with a full release date count. The first look never notifies.
+- Notifications: Settings → Beyond your server → New release notifications (off by default,
+  asks for the permission on Android 13+), `data/ReleaseWorker.kt` via WorkManager once a day;
+  tapping one opens What's New.
+- Equalizer (`player/Eq.kt`, `EqualizerScreen.kt`): in Settings → Streaming, not a Playback
+  section. Horizontal band sliders (half-dB steps), the phone's presets as pills, Reset to
+  flat, and "Open the phone's own equalizer" where the phone has one.
+- Widget (`widget/NowPlayingWidget.kt`, Glance 1.1.1): one widget that's a row at 4x1 and puts
+  the controls under the song when taller. PlaybackService writes `WidgetState` on song and
+  play changes. Dark (#1F1F1F) in both themes for now.
+
 ### 5. New releases from artists you follow
 
 - **What:** a "What's New" page (bell icon by Home's avatar, as Spotify): releases from
