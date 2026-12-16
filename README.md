@@ -1,9 +1,49 @@
-# Gildroid Manager
+# Gildroid
 
-The Android app that downloads, installs and updates **Gildroid** apps:
-[Word Nerd](https://github.com/Yuri054/Word-Nerd), [Buchmory](https://github.com/Yuri054/Buchmory)
-and [Scribidib](scribidib/).
-Built with Kotlin, Jetpack Compose and Material 3, with the same Material You theming as the apps it manages.
+The **Gildroid** family of Android apps, and **Gildroid Manager**, the app that installs and keeps
+them up to date. All Kotlin, Jetpack Compose and Material 3, with Material You theming.
+
+## The apps
+
+| App | What it is | Where | Releases |
+|---|---|---|---|
+| **Gildroid Manager** | Installs and updates every Gildroid app from GitHub releases | [`app/`](app/) | `v1.3` … |
+| **[Floe](floe/)** | A music player for your Navidrome or Subsonic server, Spotify-style | [`floe/`](floe/) | `floe-v…` |
+| **[Gildroid Home](home/)** | A home screen (launcher) built around the Gildroid apps | [`home/`](home/) | `home-v…` |
+| **[Lingwah](lingwah/)** | Learn German and French with flashcards, the Anki way | [`lingwah/`](lingwah/) | `lingwah-v…` |
+| **[Mule](mule/)** | A guitar companion: tuner, riffs, pitch finder and metronome | [`mule/`](mule/) | `mule-v…` |
+| **[Ordelees](ordelees/)** | A simple calorie tracker with goals and a weight log | [`ordelees/`](ordelees/) | `ordelees-v…` |
+| **[Scribidib](scribidib/)** | A daily journal with a prompt for every day | [`scribidib/`](scribidib/) | `scribidib-v…` |
+| **[Word Nerd](https://github.com/Yuri054/Word-Nerd)** | A dictionary of obscure & enchanting words | own repository | |
+| **[Buchmory](https://github.com/Yuri054/Buchmory)** | Track your reading progress and history | own repository | |
+
+To get them, install Gildroid Manager from the [latest release](../../releases/latest) and pick the
+apps you want. Each app folder is its own Gradle project with its own README, release notes and
+workflow in [`.github/workflows/`](.github/workflows/); running an app's workflow builds, signs and
+publishes a release tagged with its prefix, which the manager then offers as an update.
+
+## Repository layout
+
+```
+app/              Gildroid Manager (the root Gradle project)
+catalog-v2.json   The app list the manager reads (catalog.json: for manager 1.0 and 1.1)
+release-notes/    The manager's release notes, by versionCode
+themes/           Gildroid-styled themes for the Symfonium music player
+floe/ home/ lingwah/ mule/ ordelees/ scribidib/
+                  One Gradle project per app, each with app/, release-notes/ and a README
+.github/workflows/build.yml (the manager) and one workflow per app
+```
+
+To move an app to a repository of its own later:
+
+```bash
+git subtree split --prefix=<folder> -b <folder>-only   # its history, as a branch
+```
+
+then push that branch to the new repository, and change the app's `repo` (and drop its
+`tagPrefix`) in the catalog.
+
+# Gildroid Manager
 
 ## Features
 
@@ -66,20 +106,6 @@ Add an entry to [`catalog-v2.json`](catalog-v2.json) (and to `catalog.json` if i
 Also add it to `Catalog.builtIn` (and, for a bundled icon, to `AppIcon.kt`) in the next release —
 a unit test checks that both lists match. Its GitHub releases need an `.apk` asset and a `vX.Y` tag
 matching the app's `versionName`.
-
-## Scribidib
-
-[Scribidib](scribidib/), a daily journal with a prompt for every day, lives in `scribidib/` for now,
-as its own Gradle project with its own workflow (`.github/workflows/scribidib.yml`). Run that
-workflow to publish `scribidib-v<versionName>`; it's never marked as the repository's latest
-release. To move it to a repository of its own later:
-
-```bash
-git subtree split --prefix=scribidib -b scribidib-only   # its history, as a branch
-```
-
-then push that branch to the new repository, and change Scribidib's `repo` (and drop its
-`tagPrefix`) in the catalog.
 
 ## Building
 
