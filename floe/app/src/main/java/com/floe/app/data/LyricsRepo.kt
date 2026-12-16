@@ -52,14 +52,14 @@ class LyricsRepo(private val app: FloeApp) {
         }
         if (!mine) return ask.await()
         val done = ask as CompletableDeferred<Lyrics?>
-        val lyrics = try {
-            fromDisk(key) ?: run {
+        val lyrics: Lyrics? = try {
+            (fromDisk(key) ?: run {
                 val l = find(app.api, song, online)
                 toDisk(key, l)
                 // Whatever's found becomes searchable by its words.
                 if (l != null) runCatching { app.lyricsIndex.put(song, l) }
                 Known(l)
-            }.lyrics
+            }).lyrics
         } catch (e: Throwable) {
             synchronized(found) { running.remove(key) }
             done.completeExceptionally(e)
