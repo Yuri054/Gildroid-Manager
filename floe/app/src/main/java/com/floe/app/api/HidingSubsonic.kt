@@ -26,7 +26,38 @@ class HidingSubsonic(val inner: Subsonic, private val hidden: () -> Set<String>)
         return (mine + others).shown().drop(offset).take(size)
     }
 
-    override suspend fun genres(): List<Genre> {
+    override suspend fun genres(): List<Genre> = withoutHidden(allGenres())
+
+    /** Each hidden album's genres, as tagged and as Floe set them, by album id. */
+    private val hiddenGenres = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    /**
+     * [genres] less those only hidden albums have, so a hidden sound pack's "Free Sample Pack"
+     * doesn't get a card in Search. Only the genres a hidden album has are looked at again: each
+     * stays if browsing it still finds an album that isn't hidden.
+     */
+    private suspend fun withoutHidden(genres: List<Genre>): List<Genre> {
+        val h = hidden()
+        if (h.isEmpty()) return genres
+        val touched = HashSet<String>()
+        for (id in h) {
+            val names = hiddenGenres[id] ?: runCatching {
+                val detail = inner.album(id)
+                (listOf(detail.album.genre, detail.album.tagGenre) + detail.songs.flatMap { listOf(it.genre, it.tagGenre) })
+                    .mapNotNull { it?.trim()?.lowercase()?.takeIf(String::isNotEmpty) }.toSet()
+            }.getOrNull()?.also { hiddenGenres[id] = it } ?: continue
+            touched += names
+        }
+        if (touched.isEmpty()) return genres
+        val gone = kotlinx.coroutines.coroutineScope {
+            genres.filter { it.name.trim().lowercase() in touched }.map { g ->
+                async { g.name.takeIf { runCatching { albumList(AlbumList.BY_GENRE, h.size + 1, 0, g.name).isEmpty() }.getOrDefault(false) } }
+            }.mapNotNull { it.await() }.toSet()
+        }
+        return if (gone.isEmpty()) genres else genres.filter { it.name !in gone }
+    }
+
+    private suspend fun allGenres(): List<Genre> {
         if (!FloeGenres.active) return inner.genres()
         val mine = FloeGenres.genres()
         val names = mine.mapTo(HashSet()) { it.name.trim().lowercase() }
