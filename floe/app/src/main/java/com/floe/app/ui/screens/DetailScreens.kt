@@ -784,7 +784,7 @@ fun AlbumScreen(id: String) {
                 )
             }
             SongSheet(
-                songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
+                songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false }, album = album,
                 extraActions = listOf(
                     SheetAction("Share", Icons.Outlined.Share) { com.floe.app.ui.components.shareAlbum(app, context, album) },
                     SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },

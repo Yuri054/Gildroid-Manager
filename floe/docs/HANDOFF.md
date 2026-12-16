@@ -11,6 +11,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 - **On the branch, not released yet**:
+  - Encore menus (`SongSheet`, Rows.kt) open as Spotify's, measured on the user's 2026-12-16
+    video: a long menu opens with the sheet's top 40% down the screen and a pull up stretches
+    it to its full length (`rememberSheetStretch`: nested scroll grows/shrinks the content's
+    height, flings settle; M3's own partial state is fixed at 50%, so it isn't used). Album
+    menu (`album =` param) in Spotify's order: Share, Add/Remove Your Library (PlusCheck),
+    Download (as the list "album:id"), Go to artist, Add to Queue, Add to playlist, then Play
+    next, Go to Queue and Floe's own. Title 16sp (Spotify 35px cap).
   - Album header line shows the full release date as Spotify does ("Album • Oct 4, 1990"),
     from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
     This year's releases show the day alone ("Single • Jan 19"). Encore album footer "3 songs • 8 min"
