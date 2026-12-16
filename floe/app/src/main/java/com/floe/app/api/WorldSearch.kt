@@ -106,9 +106,11 @@ object WorldSearch {
             .filter { MusicBrainz.plain(it.optString("name")) == name }
             .maxByOrNull { it.optInt("nb_fan") } ?: return null
         val data = JSONObject(get("https://api.deezer.com/artist/${match.optLong("id")}/albums?limit=200")).optJSONArray("data") ?: return emptyList()
+        val all = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
+        val strays = strangers(all)
         val seen = HashSet<String>()
-        return (0 until data.length()).mapNotNull { i ->
-            val a = data.optJSONObject(i) ?: return@mapNotNull null
+        return all.mapNotNull { a ->
+            if (a.optLong("id") in strays) return@mapNotNull null
             val title = a.optString("title").ifEmpty { return@mapNotNull null }
             val type = when (a.optString("record_type")) {
                 "single" -> "Single"
@@ -126,6 +128,42 @@ object WorldSearch {
                 coverUrl = a.optString("cover_big").ifEmpty { a.optString("cover_medium") }.ifEmpty { null },
             )
         }.sortedByDescending { it.year }
+    }
+
+    /**
+     * Releases in a Deezer artist's list that are most likely someone else's: Deezer files
+     * releases by artist name alone, so a stranger with the same name (often an AI-made single)
+     * lands in the real artist's list. Such a release has no fans and comes out on a label that
+     * none of the artist's followed releases is on ("erang" among Erang's Katabaz Records
+     * releases, say). A release on a label they've used before, or that anyone follows, stays.
+     * Only the releases with no fans cost a lookup each, plus as many of the followed ones as
+     * it takes to find their labels.
+     */
+    private suspend fun strangers(albums: List<JSONObject>): Set<Long> = coroutineScope {
+        val (followed, unfollowed) = albums.partition { it.optInt("fans") > 0 }
+        // With nobody following any of it, there's nothing to tell theirs by.
+        if (followed.isEmpty() || unfollowed.isEmpty()) return@coroutineScope emptySet()
+        suspend fun labelsOf(some: List<JSONObject>): Map<Long, String?> = some.chunked(8).flatMap { chunk ->
+            chunk.map { a ->
+                async { a.optLong("id") to runCatching { JSONObject(get("https://api.deezer.com/album/${a.optLong("id")}")).optString("label").trim() }.getOrNull() }
+            }.map { it.await() }
+        }.toMap()
+        val asked = labelsOf(unfollowed.take(24))
+        val wanted = asked.values.filterNotNull().filter { it.isNotEmpty() }.toMutableSet()
+        if (wanted.isEmpty()) return@coroutineScope emptySet()
+        // Their followed releases' labels, the most followed first, until every label asked
+        // about turns up or 40 have been looked at.
+        val known = HashSet<String>()
+        var failed = false
+        for (chunk in followed.sortedByDescending { it.optInt("fans") }.take(40).chunked(8)) {
+            val labels = labelsOf(chunk).values
+            if (labels.any { it == null }) failed = true
+            labels.filterNotNull().forEach { known += it; wanted -= it }
+            if (wanted.isEmpty()) break
+        }
+        // Where Deezer didn't answer, keep everything rather than drop the wrong thing.
+        if (failed && wanted.isNotEmpty()) return@coroutineScope emptySet()
+        asked.filter { (_, label) -> !label.isNullOrEmpty() && label !in known }.keys
     }
 
     /** [album]'s songs, in order. */
