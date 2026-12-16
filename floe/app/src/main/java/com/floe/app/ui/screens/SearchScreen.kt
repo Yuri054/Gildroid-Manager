@@ -164,6 +164,15 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         focus.clearFocus()
     }
     BackHandler(typing) { leave() }
+    // Tapping the Search tab while typing goes back to Search's own page, as on Spotify.
+    val searchTaps = com.floe.app.ui.components.LocalSearchTaps.current
+    var tapsSeen by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(searchTaps) }
+    LaunchedEffect(searchTaps) {
+        if (searchTaps != tapsSeen) {
+            tapsSeen = searchTaps
+            leave()
+        }
+    }
 
     LaunchedEffect(query) {
         val q = query.trim()

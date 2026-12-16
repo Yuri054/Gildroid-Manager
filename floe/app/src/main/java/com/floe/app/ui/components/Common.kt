@@ -106,6 +106,9 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 /** How many times the Home tab has been tapped: Home goes back to All when it changes. */
 val LocalHomeTaps = androidx.compose.runtime.compositionLocalOf { 0 }
 
+/** How many times the Search tab has been tapped: Search leaves its typing page when it changes. */
+val LocalSearchTaps = androidx.compose.runtime.compositionLocalOf { 0 }
+
 /** Opens the side menu, where the theme has one (the avatar then opens it); null where it doesn't. */
 val LocalSideMenu = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
 

@@ -273,8 +273,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     ) { mutableStateListOf(ROUTE_HOME) }
     // Each tap on the Home tab, so Home can go back to its All chip as Spotify's does.
     val homeTaps = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // And on the Search tab, so Search can leave its typing page.
+    val searchTaps = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     fun selectTab(route: String) {
         if (route == ROUTE_HOME) homeTaps.intValue++
+        if (route == ROUTE_SEARCH) searchTaps.intValue++
         stack.clear(); stack.add(route)
         tabTrail.remove(route)
         tabTrail.add(route)
@@ -369,6 +372,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     CompositionLocalProvider(
         LocalNav provides nav,
         com.floe.app.ui.components.LocalHomeTaps provides homeTaps.intValue,
+        com.floe.app.ui.components.LocalSearchTaps provides searchTaps.intValue,
         com.floe.app.ui.components.LocalPlayerSheet provides sheet,
         com.floe.app.ui.components.LocalSideMenu provides if (hasMenu) ({ drawerScope.launch { drawer.open() }; Unit }) else null,
     ) {
