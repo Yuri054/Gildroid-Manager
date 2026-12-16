@@ -1281,7 +1281,9 @@ private fun AboutCard(
                     Spacer(Modifier.width(8.dp))
                     FollowButton(following, onFollow)
                 }
-                val bio = info?.biography
+                // The server's, else one found on Last.fm, Wikipedia or Bandcamp.
+                val bioLoad = com.floe.app.data.rememberBioLoad(artist.name, info?.biography, ready = info != null)
+                val bio = bioLoad.bio?.text
                 if (bio != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -1291,9 +1293,9 @@ private fun AboutCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!open) Text("see more", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
-                } else if (info != null) {
+                } else if (bioLoad.done) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Your server has no biography for this artist.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    Text("No biography found for this artist.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
                 if (open) {
                     val links = listOfNotNull(

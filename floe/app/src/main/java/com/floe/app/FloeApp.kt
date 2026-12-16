@@ -150,6 +150,7 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Song lyrics, from the server or LRCLIB. */
     val lyrics by lazy { com.floe.app.data.LyricsRepo(this) }
+    val bios by lazy { com.floe.app.data.Bios(this) }
     val lyricsIndex by lazy { com.floe.app.data.LyricsIndex(this) }
 
     /** Vibe mixes, made by Gemini from your library. */

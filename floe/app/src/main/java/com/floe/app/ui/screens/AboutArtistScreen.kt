@@ -112,11 +112,20 @@ private fun About(data: AboutData, plays: List<Play>?) {
         Text(number, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        val bio = data.info?.biography
+        // The server's biography, else one found on Last.fm, Wikipedia or Bandcamp.
+        val load = com.floe.app.data.rememberBioLoad(artist.name, data.info?.biography)
+        val bio = load.bio
         Text(
-            bio ?: "Your server has no biography for ${artist.name}.",
+            bio?.text ?: if (load.done) "No biography found for ${artist.name}." else "Looking for a biography…",
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 25.sp),
             color = if (bio != null) scheme.onSurface else scheme.onSurfaceVariant,
+        )
+        // Where it's from, when it's not your server: Wikipedia's words, say, are theirs to credit.
+        if (bio != null && bio.source != "your server") Text(
+            "From ${bio.source}",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.height(24.dp))
 

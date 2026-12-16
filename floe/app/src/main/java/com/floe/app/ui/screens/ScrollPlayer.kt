@@ -52,6 +52,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -692,30 +694,99 @@ private fun ArtistCard(artistId: String) {
     val artist by produceState<Artist?>(null, artistId) {
         value = runCatching { app.api?.artist(artistId)?.artist }.getOrNull()
     }
+    val info by produceState<com.floe.app.api.ArtistInfo?>(null, artistId) {
+        value = runCatching { app.api?.artistInfo(artistId, 0) }.getOrNull()
+    }
     val a = artist ?: return
-    Box(
+    val bio = com.floe.app.data.rememberBio(a.name, info?.biography)
+    val following = com.floe.app.ui.components.starred(a.id, a.starred)
+    val scheme = MaterialTheme.colorScheme
+    // Measured against Spotify's: 16dp in from the sides, a 220dp picture with "About the
+    // artist" over its corner, then the name (21sp, with the badge), a grey line under it and
+    // Follow beside them, and the start of the bio, three lines ending "… see more".
+    Column(
         Modifier
-            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
-            .height(220.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable { nav.artist(a.id) },
+            .background(scheme.surfaceContainerHigh)
+            .clickable { nav.aboutArtist(a.id) },
     ) {
-        Cover(a.coverArt, null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
-        Text(
-            "About the artist",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-        )
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (a.albumCount > 0) Text(plural(a.albumCount, "album"), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        Box(Modifier.fillMaxWidth().height(220.dp)) {
+            Cover(a.coverArt, null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp))
+            Box(Modifier.fillMaxWidth().height(80.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent))))
+            Text(
+                "About the artist",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+            )
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 19.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(a.name, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(6.dp))
+                        com.floe.app.ui.components.VerifiedBadge(size = 16.dp)
+                    }
+                    if (a.albumCount > 0) Text(
+                        plural(a.albumCount, "album") + " on your server",
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier
+                        .height(31.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, scheme.onSurfaceVariant, CircleShape)
+                        .clickable { app.setStarred(a.id, com.floe.app.api.StarKind.ARTIST, !following) }
+                        .padding(horizontal = 15.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (following) "Following" else "Follow", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+            bio?.let { b ->
+                Spacer(Modifier.height(20.dp))
+                SeeMoreText(b.text, scheme.onSurfaceVariant)
+            }
         }
     }
+}
+
+/**
+ * [text] cut to three lines, the last ending "… see more" in bold white, as Spotify's bios are;
+ * shorter text shows whole.
+ */
+@Composable
+private fun SeeMoreText(text: String, colour: Color) {
+    val flat = remember(text) { text.replace(Regex("""\s*\n+\s*"""), " ") }
+    var cut by remember(flat) { mutableStateOf<Int?>(null) }
+    val shown = cut?.let { end ->
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(flat.take(end).trimEnd().trimEnd(',', '.', ';', ':') + "… ")
+            withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("see more") }
+        }
+    } ?: androidx.compose.ui.text.AnnotatedString(flat)
+    Text(
+        shown,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        color = colour,
+        maxLines = 3,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { layout ->
+            // Too long: end the third line early enough for "… see more" to fit after it.
+            if (cut == null && layout.hasVisualOverflow) cut = (layout.getLineEnd(2, visibleEnd = true) - 13).coerceAtLeast(0)
+            else if (cut != null && layout.hasVisualOverflow) cut = (cut!! - 4).coerceAtLeast(0)
+        },
+    )
 }
 
 /** The lyrics on their own, over the song's colour, with the seek bar and play under them. */
