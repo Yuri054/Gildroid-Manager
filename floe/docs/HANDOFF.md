@@ -10,7 +10,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
-- **On the branch, not released yet**:
+- **Shipped in 1.6.21** (versionCode 74):
   - Album page "More by" (Encore), measured on the user's screenshot: Show all (14sp bold grey,
     opens the artist's Releases) at the heading's end; `MoreByCard` 156dp on 360dp ((width-48)/2),
     13dp under the heading, name 13.5sp/18sp up to 2 lines, "2011 • Album" (dates filled by
