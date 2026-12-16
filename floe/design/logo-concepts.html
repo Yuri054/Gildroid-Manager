@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Floe logo concepts</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.4 system-ui,sans-serif;padding:32px}
+h1{font-size:22px;margin:0 0 4px} p{margin:0 0 24px;color:#9aa7b4}
+.row{display:flex;gap:28px;margin-bottom:34px;align-items:center}
+.card{background:#161b22;border-radius:18px;padding:22px;width:300px}
+.card h2{font-size:16px;margin:14px 0 2px}.card span{color:#9aa7b4;font-size:13px}
+.sizes{display:flex;gap:14px;align-items:center;margin-top:12px}
+.light{background:#f4f7fa;border-radius:10px;padding:8px;display:flex;gap:10px;align-items:center}
+.word{display:flex;align-items:center;gap:12px;margin-top:14px;font-weight:800;font-size:30px;letter-spacing:-1px}
+</style></head><body>
+<h1>Floe: logo concepts</h1><p>Original marks with an icy look. Each is a simple shape that still reads at small sizes, the way a good app icon should.</p>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <linearGradient id="ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8FBFF"/><stop offset=".45" stop-color="#7FDBFF"/><stop offset="1" stop-color="#2F7BEA"/></linearGradient>
+ <linearGradient id="ice2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2FDFF"/><stop offset="1" stop-color="#8ADFFF"/></linearGradient>
+ <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E2A47"/><stop offset="1" stop-color="#061423"/></linearGradient>
+ <!-- A: Drift. Three floes drifting, also read as sound levels. -->
+ <symbol id="drift" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g transform="rotate(-9 50 50)" fill="#08223D">
+   <rect x="27" y="29" width="34" height="11" rx="5.5"/>
+   <rect x="20" y="45" width="58" height="11" rx="5.5"/>
+   <rect x="33" y="61" width="44" height="11" rx="5.5"/>
+  </g>
+ </symbol>
+ <!-- B: Shard. A faceted ice floe, like a cut gem seen from above, on deep water. -->
+ <symbol id="shard" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="48" fill="url(#deep)"/>
+  <polygon points="22,52 34,30 60,24 79,40 74,64 50,74 30,68" fill="#BFF1FF"/>
+  <polygon points="34,30 60,24 52,46" fill="#F4FEFF"/>
+  <polygon points="60,24 79,40 52,46" fill="#9BE6FF"/>
+  <polygon points="79,40 74,64 52,46" fill="#5CC8F5"/>
+  <polygon points="74,64 50,74 52,46" fill="#3EA6EE"/>
+  <polygon points="50,74 30,68 52,46" fill="#6FD2FA"/>
+  <polygon points="30,68 22,52 52,46" fill="#A8EBFF"/>
+  <polygon points="22,52 34,30 52,46" fill="#DDF9FF"/>
+  <path d="M18 80 q8-5 16 0 t16 0 t16 0 t16 0" stroke="#7FDBFF" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85"/>
+ </symbol>
+ <!-- C: Float. A rounded floe riding a wave, cut out of an ice disc. -->
+ <symbol id="float" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <path d="M27 50 L36 33 L62 30 L74 44 L68 52 Z" fill="#08223D"/>
+  <path d="M16 63 q8.5-8 17 0 t17 0 t17 0 t17 0" stroke="#08223D" stroke-width="7" fill="none" stroke-linecap="round"/>
+ </symbol>
+ <!-- D: F-floe. An F built from two drifting floes, in an ice squircle. -->
+ <symbol id="ffloe" viewBox="0 0 100 100">
+  <rect x="2" y="2" width="96" height="96" rx="30" fill="url(#deep)"/>
+  <g transform="skewX(-10) translate(9 0)">
+   <rect x="30" y="24" width="13" height="52" rx="6.5" fill="url(#ice2)"/>
+   <rect x="30" y="24" width="42" height="13" rx="6.5" fill="url(#ice2)"/>
+   <rect x="30" y="46" width="32" height="12" rx="6" fill="#7FDBFF"/>
+  </g>
+ </symbol>
+</defs></svg>
+<div class="row">
+<script>
+const marks=[["drift","Drift","Three floes adrift. They also read as sound levels. Simplest, most Spotify-like."],
+["shard","Shard","A cut-ice floe on dark water. The most icy, with the most detail."],
+["float","Float","A floe riding a wave, cut out of an ice disc. Says what the name means."],
+["ffloe","F-floe","An F made of drifting floes. Leans on the letter, like a monogram."]];
+document.write(marks.map(([id,name,about])=>`<div class="card">
+<svg width="140" height="140"><use href="#${id}"/></svg>
+<h2>${name}</h2><span>${about}</span>
+<div class="sizes"><svg width="64" height="64"><use href="#${id}"/></svg><svg width="40" height="40"><use href="#${id}"/></svg><svg width="24" height="24"><use href="#${id}"/></svg>
+<div class="light"><svg width="40" height="40"><use href="#${id}"/></svg><svg width="24" height="24"><use href="#${id}"/></svg></div></div>
+<div class="word"><svg width="40" height="40"><use href="#${id}"/></svg>Floe</div></div>`).join(""));
+</script></div></body></html>
