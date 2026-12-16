@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Floe logo concepts, round 2</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.4 system-ui,sans-serif;padding:32px;width:1330px}
+h1{font-size:22px;margin:0 0 4px} p{margin:0 0 24px;color:#9aa7b4} h3{margin:26px 0 12px;font-size:15px;color:#7FDBFF;text-transform:uppercase;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.card{background:#161b22;border-radius:18px;padding:20px}
+.card h2{font-size:16px;margin:12px 0 2px}.card span{color:#9aa7b4;font-size:13px}
+.sizes{display:flex;gap:12px;align-items:center;margin-top:12px}
+.light{background:#f4f7fa;border-radius:10px;padding:7px;display:flex;gap:9px;align-items:center}
+</style></head><body>
+<h1>Floe: more logo concepts</h1><p>Drift, taken further, then some new directions. The variations try to keep what works about Drift while looking less like Spotify's three bars in a circle.</p>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <linearGradient id="ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8FBFF"/><stop offset=".45" stop-color="#7FDBFF"/><stop offset="1" stop-color="#2F7BEA"/></linearGradient>
+ <linearGradient id="icev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2FDFF"/><stop offset="1" stop-color="#8ADFFF"/></linearGradient>
+ <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#103152"/><stop offset="1" stop-color="#061423"/></linearGradient>
+ <linearGradient id="glacier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9F6FF"/><stop offset=".5" stop-color="#5FD0F5"/><stop offset="1" stop-color="#3A5BE0"/></linearGradient>
+
+ <!-- Drift, as before -->
+ <symbol id="drift" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g transform="rotate(-9 50 50)" fill="#08223D"><rect x="27" y="29" width="34" height="11" rx="5.5"/><rect x="20" y="45" width="58" height="11" rx="5.5"/><rect x="33" y="61" width="44" height="11" rx="5.5"/></g></symbol>
+ <!-- Frost: Drift turned inside out, ice floes on night water -->
+ <symbol id="frost" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#deep)"/>
+  <g transform="rotate(-9 50 50)"><rect x="27" y="29" width="34" height="11" rx="5.5" fill="#F2FDFF"/><rect x="20" y="45" width="58" height="11" rx="5.5" fill="#A6E9FF"/><rect x="33" y="61" width="44" height="11" rx="5.5" fill="#57C2F4"/></g></symbol>
+ <!-- Shelf: floes with cut, angled ends like broken ice -->
+ <symbol id="shelf" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g transform="rotate(-9 50 50)" fill="#08223D"><polygon points="30,29 62,29 58,40 26,40"/><polygon points="23,45 80,45 76,56 19,56"/><polygon points="36,61 78,61 74,72 32,72"/></g></symbol>
+ <!-- Play-stack: floes stacked into a play triangle -->
+ <symbol id="playstack" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g fill="#08223D"><rect x="30" y="23" width="16" height="9" rx="4.5"/><rect x="30" y="35" width="30" height="9" rx="4.5"/><rect x="30" y="47" width="44" height="9" rx="4.5" transform="translate(0 -1)"/><rect x="30" y="58" width="30" height="9" rx="4.5"/><rect x="30" y="70" width="16" height="9" rx="4.5"/></g></symbol>
+ <!-- Squircle: Drift in a rounded square, floes as cut-outs with a little glint -->
+ <symbol id="squircle" viewBox="0 0 100 100"><rect x="3" y="3" width="94" height="94" rx="28" fill="url(#glacier)"/>
+  <g transform="rotate(-9 50 50)" fill="#08223D"><rect x="25" y="28" width="36" height="12" rx="6"/><rect x="18" y="45" width="62" height="12" rx="6"/><rect x="32" y="62" width="46" height="12" rx="6"/></g>
+  <path d="M74 17 l2.2 5.3 5.3 2.2 -5.3 2.2 -2.2 5.3 -2.2 -5.3 -5.3 -2.2 5.3 -2.2z" fill="#fff"/></symbol>
+ <!-- Tide: two floes over a swell -->
+ <symbol id="tide" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g transform="rotate(-9 50 50)" fill="#08223D"><rect x="29" y="28" width="32" height="11" rx="5.5"/><rect x="21" y="44" width="56" height="11" rx="5.5"/></g>
+  <path d="M22 68 q7-6 14 0 t14 0 t14 0 t14 0" stroke="#08223D" stroke-width="7.5" fill="none" stroke-linecap="round"/></symbol>
+
+ <!-- Berg: an iceberg, its tip above the line and its bulk below -->
+ <symbol id="berg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#deep)"/>
+  <clipPath id="c1"><circle cx="50" cy="50" r="48"/></clipPath>
+  <g clip-path="url(#c1)"><polygon points="38,46 50,24 62,46" fill="#F2FDFF"/><polygon points="50,24 62,46 54,46" fill="#A6E9FF"/>
+  <rect x="0" y="46" width="100" height="54" fill="#0B3B63" opacity=".6"/>
+  <polygon points="30,50 70,50 78,64 64,82 38,84 24,66" fill="#57C2F4" opacity=".55"/>
+  <rect x="14" y="45" width="72" height="3.4" rx="1.7" fill="#7FDBFF"/></g></symbol>
+ <!-- Glint: a six-armed ice star made of rounded floes -->
+ <symbol id="glint" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#ice)"/>
+  <g fill="#08223D" transform="translate(50 50)"><rect x="-5" y="-31" width="10" height="62" rx="5"/><rect x="-5" y="-31" width="10" height="62" rx="5" transform="rotate(60)"/><rect x="-5" y="-31" width="10" height="62" rx="5" transform="rotate(120)"/></g>
+  <circle cx="50" cy="50" r="8" fill="url(#ice)"/></symbol>
+ <!-- Cube: an ice cube with a play notch -->
+ <symbol id="cube" viewBox="0 0 100 100"><rect x="3" y="3" width="94" height="94" rx="28" fill="url(#deep)"/>
+  <polygon points="50,18 78,33 50,48 22,33" fill="#F2FDFF"/><polygon points="22,33 50,48 50,82 22,67" fill="#8ADFFF"/><polygon points="78,33 50,48 50,82 78,67" fill="#3EA6EE"/>
+  <polygon points="58,57 70,64 58,71" fill="#08223D"/></symbol>
+ <!-- Ripple: one floe ringed by spreading water -->
+ <symbol id="ripple" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#deep)"/>
+  <ellipse cx="50" cy="56" rx="38" ry="15" fill="none" stroke="#1F6FB0" stroke-width="3.5"/><ellipse cx="50" cy="56" rx="26" ry="10" fill="none" stroke="#3EA6EE" stroke-width="3.5"/>
+  <rect x="34" y="44" width="32" height="12" rx="6" fill="url(#icev)" transform="rotate(-9 50 50)"/></symbol>
+</defs></svg>
+<script>
+const groups=[["Drift, taken further",[
+["drift","Drift (round 1)","For comparison."],
+["frost","Frost","Drift inside out: ice-white floes on night water, each a shade bluer."],
+["shelf","Shelf","Floes with cut, angled ends, like broken shelf ice. Less like sound bars."],
+["playstack","Play-stack","Five floes stacked into a play triangle: ice and music in one shape."],
+["squircle","Glacier","Drift in a rounded square with a glint. Moves furthest from Spotify's circle."],
+["tide","Tide","Two floes over a swell, so it reads as ice on water."]]],
+["New directions",[
+["berg","Berg","An iceberg tip above the waterline, its bulk faint below."],
+["glint","Glint","A six-armed ice star built from rounded floes, like a snowflake."],
+["cube","Cube","An ice cube with a small play notch."],
+["ripple","Ripple","One floe on still water, rings spreading out like sound."]]]];
+document.write(groups.map(([g,list])=>`<h3>${g}</h3><div class="grid">`+list.map(([id,name,about])=>`<div class="card">
+<svg width="120" height="120"><use href="#${id}"/></svg><h2>${name}</h2><span>${about}</span>
+<div class="sizes"><svg width="48" height="48"><use href="#${id}"/></svg><svg width="24" height="24"><use href="#${id}"/></svg>
+<div class="light"><svg width="40" height="40"><use href="#${id}"/></svg><svg width="22" height="22"><use href="#${id}"/></svg></div></div></div>`).join("")+`</div>`).join(""));
+</script></body></html>
