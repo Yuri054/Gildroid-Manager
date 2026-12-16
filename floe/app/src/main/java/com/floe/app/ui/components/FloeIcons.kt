@@ -52,7 +52,7 @@ object FloeIcons {
     val Headphones: ImageVector by lazy {
         val ink = SolidColor(Color.Black)
         ImageVector.Builder("Headphones", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+            path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
                 moveTo(3.5f, 15f); lineTo(3.5f, 12.5f)
                 arcTo(8.5f, 8.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.5f, 12.5f)
                 lineTo(20.5f, 15f)
