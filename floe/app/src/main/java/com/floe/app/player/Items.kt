@@ -57,6 +57,8 @@ object Items {
 
     /** A cover's address for the player: from [ArtworkProvider] when it's there, else the web. */
     fun artworkUri(coverArt: String, server: Server?): Uri? {
+        // An audiobook's cover is an address of its own.
+        if (coverArt.startsWith("https://")) return Uri.parse(coverArt)
         artworkAuthority?.let { return Uri.Builder().scheme("content").authority(it).appendPath("cover").appendPath(coverArt).build() }
         return artwork(coverArt)?.let(Uri::parse) ?: server?.let { Uri.parse(it.coverUrl(coverArt, 600)) }
     }
@@ -86,6 +88,13 @@ object Items {
      */
     fun playable(item: MediaItem, server: Server, bitrate: Int): MediaItem {
         val song = song(item)
+        // An audiobook's chapter streams from the Internet Archive, as it is.
+        if (com.floe.app.api.Audiobooks.isBook(song.id)) {
+            return of(song, server).buildUpon()
+                .setUri(com.floe.app.api.Audiobooks.streamUrl(song.id))
+                .setCustomCacheKey(song.id)
+                .build()
+        }
         return of(song, server).buildUpon()
             .setUri(server.streamUrl(song.id, bitrate))
             .setCustomCacheKey("${song.id}@$bitrate")

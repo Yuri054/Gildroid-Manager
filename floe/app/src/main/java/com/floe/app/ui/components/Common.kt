@@ -95,6 +95,10 @@ interface Nav {
     fun rewind(period: String)
     /** Your top songs of a year: "2026", or "2026/discoveries", "2026/timeline", "2026/deep". */
     fun topSongs(key: String)
+    /** A free audiobook's page, by its Internet Archive id. */
+    fun book(id: String)
+    /** A list of free audiobooks: "popular", a subject's name, or "search:<words>". */
+    fun books(key: String)
     fun nowPlaying()
     fun queue()
     fun settings()
@@ -273,14 +277,24 @@ fun Cover(
         // On Encore, as on Spotify, a cover on its way shows an outline of a picture; the note
         // is for one that has no picture.
         var gaveUp by remember(coverArt, picked) { mutableStateOf(false) }
-        val coming = LocalFloeStyle.current.layout.listHeader == "find" && server != null && coverArt != null && !gaveUp
+        // An audiobook's cover is an address of its own, from the Internet Archive.
+        val direct = coverArt?.startsWith("https://") == true
+        val coming = LocalFloeStyle.current.layout.listHeader == "find" && (server != null || direct) && coverArt != null && !gaveUp
         Icon(
             if (coming) Icons.Outlined.Image else Icons.Rounded.MusicNote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.fillMaxSize(if (coming) 0.36f else 0.4f),
         )
-        if (server != null && coverArt != null) {
+        if (direct) {
+            AsyncImage(
+                model = coverArt,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onError = { gaveUp = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (server != null && coverArt != null) {
             // A picked picture first (a smaller copy, then as picked). Then the server's: any size
             // already on the phone, so a saved cover shows at once even if it's not the size
             // asked for, and only then the network (the size asked for, then the ones Save all

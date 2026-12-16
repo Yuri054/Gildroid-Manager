@@ -388,6 +388,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             if (r.albums.isNotEmpty()) {
                                 shelf("albums", "Albums") { items(r.albums, key = { it.id }) { AlbumCard(it, width = 150.dp) } }
                             }
+                            // Free audiobooks whose title or author matches.
+                            if (app.settings.audiobooks.value) item(key = "books") { SearchBooks(query.trim()) }
                         }
                         Filter.SONGS -> {
                             items(r.songs, key = { "s-" + it.id }) { song ->
@@ -725,6 +727,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     val year = remember { java.time.Year.now().value.toString() }
     val month = remember { java.time.YearMonth.now().toString() }
     var allGenres by rememberSaveable { mutableStateOf(false) }
+    var allBooks by rememberSaveable { mutableStateOf(false) }
+    val booksOn by app.settings.audiobooks.collectAsState()
     fun firstCover(list: AlbumList, at: Int = 0): suspend () -> String? = { app.api?.albumList(list, size = at + 1)?.getOrNull(at)?.coverArt }
     val top = buildList {
         add(BrowseTile("newest", "Recently added", TILE_PINK, firstCover(AlbumList.NEWEST)) { nav.albums(AlbumList.NEWEST.type) })
@@ -776,6 +780,19 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         item(key = "more-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("More for you") }
         items(more, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        // Free audiobooks from LibriVox, as Spotify has its Audiobooks: the charts, then by subject.
+        if (booksOn) {
+            val subjects = com.floe.app.api.Audiobooks.subjects
+            item(key = "books-title", span = { GridItemSpan(maxLineSpan) }) {
+                BrowseHeading("Audiobooks", if (allBooks) "Show less" else "See all") { allBooks = !allBooks }
+            }
+            item(key = "books-popular") {
+                TiltTile("Audiobook charts", TILE_NAVY, 100.dp, "books:popular", covers, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("popular") }
+            }
+            items(if (allBooks) subjects else subjects.take(5), key = { "books:" + it.first }) { (name, query) ->
+                TiltTile(name, genreColour(name), 100.dp, "books:$name", covers, { com.floe.app.api.Audiobooks.books(subject = query, rows = 1).firstOrNull()?.cover }) { nav.books(name) }
+            }
+        }
         when {
             genres == null -> if (failed) item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres", "Your server didn't list any genres.") }
             genres.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres yet", "Genres show up here once your music is tagged with them.") }

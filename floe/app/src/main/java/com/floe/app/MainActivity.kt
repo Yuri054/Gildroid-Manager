@@ -237,6 +237,8 @@ private const val ROUTE_COLLECTION = "collection"
 private const val ROUTE_REWIND = "rewind/"
 private const val ROUTE_TOP_SONGS = "topsongs/"
 private const val ROUTE_PREMIUM = "premium"
+private const val ROUTE_BOOK = "book/"
+private const val ROUTE_BOOKS = "books/"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -307,7 +309,11 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     }
     val nav = remember {
         object : Nav {
-            override fun album(id: String) = goTo(ROUTE_ALBUM + id)
+            // An audiobook's chapters name the book as their album: that opens the book.
+            override fun album(id: String) =
+                if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id)) else goTo(ROUTE_ALBUM + id)
+            override fun book(id: String) = goTo(ROUTE_BOOK + id)
+            override fun books(key: String) = goTo(ROUTE_BOOKS + key)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
@@ -617,6 +623,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
+                            r.startsWith(ROUTE_BOOKS) -> com.floe.app.ui.screens.BooksScreen(r.removePrefix(ROUTE_BOOKS))
+                            r.startsWith(ROUTE_BOOK) -> com.floe.app.ui.screens.BookScreen(r.removePrefix(ROUTE_BOOK))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
                             r.startsWith(ROUTE_RELEASES) -> com.floe.app.ui.screens.ReleasesScreen(r.removePrefix(ROUTE_RELEASES))
                             r.startsWith(ROUTE_DESIGN) -> com.floe.app.ui.screens.CoverDesignerScreen(r.removePrefix(ROUTE_DESIGN))

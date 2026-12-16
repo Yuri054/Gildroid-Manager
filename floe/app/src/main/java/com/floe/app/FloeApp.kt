@@ -162,6 +162,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Album covers and artist photos you've picked in place of the server's. */
     val albumsSeen by lazy { com.floe.app.data.AlbumsSeen(this) }
     val wanted by lazy { com.floe.app.data.Wanted(this) }
+    /** Where you are in each free audiobook. */
+    val books by lazy { com.floe.app.data.BookProgress(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */
@@ -233,6 +235,8 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Likes or unlikes [id]; give [song] where it's to hand, so lists can show it straight away. */
     fun setStarred(id: String, kind: StarKind, starred: Boolean, song: com.floe.app.api.Song? = null) {
+        // An audiobook's chapters aren't on your server to like.
+        if (com.floe.app.api.Audiobooks.isBook(id)) return
         val api = api ?: return
         _stars.update { it + (id to starred) }
         if (kind == StarKind.SONG) _likedNow.update { now ->

@@ -10,7 +10,23 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - Nothing unreleased. 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
   redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
-- **Shipped in 1.6.19** (nothing unreleased after it):
+- **On the branch, not released yet** (not compile-checked):
+  - Free audiobooks (LibriVox recordings on the Internet Archive; public domain, no key).
+    `api/Audiobooks.kt`: archive.org advancedsearch (collection:librivoxaudio, English,
+    sorted by downloads; subjects list) and /metadata/<id> (chapters = 64Kbps MP3 files);
+    covers archive.org/services/img/<id>. Chapters are Songs with id "book:<id>/<file>",
+    albumId "book:<id>", coverArt the https cover: `Items.playable` streams them from the
+    Archive; scrobbles, play log, lyrics and likes skip them; `Cover` and `Items.artworkUri`
+    take https covers. `data/BookProgress.kt` (prefs "books") keeps chapter + position per
+    book, noted in `PlaybackService.saveQueue`. UI in `ui/screens/AudiobookScreens.kt`:
+    Home's Audiobooks chip (Continue listening, Popular, subject shelves), Search browse
+    "Audiobooks" tiles (charts + subjects) and an Audiobooks section in results, BooksScreen
+    (route books/<popular|subject|search:words>), BookScreen (route book/<id>; Play/Resume,
+    Start from the beginning, chapters). nav.album("book:…") opens the book. Setting
+    "Free audiobooks" (Beyond your server, Audiobooks), on by default. From the user's
+    2026-12-16 recording of Spotify's audiobooks; not yet: saving books to Your Library,
+    downloads, playback speed, sleep at chapter end.
+- **Shipped in 1.6.19**:
   - Artist page "Not in your library" drops releases Deezer filed under the artist by name
     alone: no fans, on a label none of the artist's followed releases uses (Erang: "Unbound"
     and "유리 숲의 오후", label "erang", vs Katabaz Records). `WorldSearch.strangers`.

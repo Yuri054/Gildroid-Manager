@@ -306,6 +306,11 @@ class Settings(context: Context) {
     val homeHighlight: StateFlow<Boolean> = _homeHighlight.asStateFlow()
     fun setHomeHighlight(on: Boolean) { prefs.edit().putBoolean("home_highlight", on).apply(); _homeHighlight.value = on }
 
+    private val _audiobooks = MutableStateFlow(prefs.getBoolean("audiobooks", true))
+    /** Free audiobooks from LibriVox: Home's Audiobooks chip and Search's Audiobooks tiles. */
+    val audiobooks: StateFlow<Boolean> = _audiobooks.asStateFlow()
+    fun setAudiobooks(on: Boolean) { prefs.edit().putBoolean("audiobooks", on).apply(); _audiobooks.value = on }
+
     private val _libraryGrid = MutableStateFlow(prefs.getBoolean("library_grid", false))
     /** Your Library as a grid of covers rather than a list (its Library layout sheet). */
     val libraryGrid: StateFlow<Boolean> = _libraryGrid.asStateFlow()

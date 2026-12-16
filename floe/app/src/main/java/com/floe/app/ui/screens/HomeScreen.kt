@@ -204,6 +204,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     }
     // Spotify's Home doesn't colour what's playing; Floe's does only if you turn it on.
     val highlight by app.settings.homeHighlight.collectAsState()
+    val booksOn by app.settings.audiobooks.collectAsState()
+    // Turning audiobooks off while on their chip goes back to All.
+    if (!booksOn && filter == HomeFilter.AUDIOBOOKS) filter = HomeFilter.ALL
     androidx.compose.runtime.CompositionLocalProvider(com.floe.app.ui.components.LocalShowPlaying provides highlight) {
     Column(modifier.fillMaxSize()) {
         if (layout.chipsHeader) {
@@ -222,7 +225,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HomeFilter.entries.forEach { f ->
-                        if (f != HomeFilter.REWIND || rewindYear != null) Box(Modifier.onPlaced { chipAt[f] = it.positionInParent().x.toInt() }) {
+                        if ((f != HomeFilter.REWIND || rewindYear != null) && (f != HomeFilter.AUDIOBOOKS || booksOn)) Box(Modifier.onPlaced { chipAt[f] = it.positionInParent().x.toInt() }) {
                             if (f == HomeFilter.REWIND) RewindChip(selected = filter == f) { filter = f }
                             else Pill(f.label, selected = filter == f) { filter = f }
                         }
@@ -261,6 +264,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         val lists = page != HomeFilter.ALBUMS
         if (page == HomeFilter.REWIND && rewindYear != null) {
             RewindTab(rewindYear, Modifier.fillMaxSize())
+            return@AnimatedContent
+        }
+        if (page == HomeFilter.AUDIOBOOKS) {
+            AudiobooksHome(Modifier.fillMaxSize())
             return@AnimatedContent
         }
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.fillMaxSize()) {
@@ -377,4 +384,4 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artistShelf(key: Stri
     }
 }
 
-private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists"), REWIND("Rewind") }
+private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists"), AUDIOBOOKS("Audiobooks"), REWIND("Rewind") }

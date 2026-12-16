@@ -39,6 +39,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -484,7 +485,7 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
             )
         },
-        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • Full discographies • Online play counts") {
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • Full discographies • Online play counts • Free audiobooks") {
             SubHeading("Search")
             val world by settings.searchWorld.collectAsState()
             ListItem(
@@ -493,6 +494,15 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = world, onCheckedChange = settings::setSearchWorld) },
                 modifier = Modifier.clickable { settings.setSearchWorld(!world) },
+            )
+            SubHeading("Audiobooks")
+            val audiobooks by settings.audiobooks.collectAsState()
+            ListItem(
+                headlineContent = { Text("Free audiobooks") },
+                supportingContent = { Text("An Audiobooks chip on Home and Audiobooks in Search: public-domain recordings by LibriVox volunteers, streamed from the Internet Archive. Floe remembers where you stopped in each; they stay out of your stats. Sends what you search for to the Internet Archive") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = audiobooks, onCheckedChange = settings::setAudiobooks) },
+                modifier = Modifier.clickable { settings.setAudiobooks(!audiobooks) },
             )
             SubHeading("Artist pages")
             val discography by settings.worldDiscography.collectAsState()

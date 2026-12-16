@@ -308,6 +308,8 @@ class PlaybackService : MediaLibraryService() {
     /** Writes the listen going on to the play log (over its row, if it has one); [finished] lets the row go. */
     private fun logListen(finished: Boolean = false) {
         val song = logSong ?: return
+        // Audiobooks stay out of your listening stats.
+        if (com.floe.app.api.Audiobooks.isBook(song.id)) return
         val session = logSession
         val listened = scrobbles.playedMs()
         if (app.settings.keepStats.value && listened >= 2_000) {
@@ -321,13 +323,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun nowPlaying(id: String) {
-        if (!app.settings.scrobble.value) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isBook(id)) return
         val api = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = false) } }
     }
 
     private fun submit(id: String, startedAt: Long) {
-        if (!app.settings.scrobble.value) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isBook(id)) return
         val api: Subsonic = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = true, time = startedAt) } }
     }
@@ -340,6 +342,14 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val songs = (0 until count).map { Items.song(player.getMediaItemAt(it)) }
+        // In an audiobook, where you are in it, so it carries on there next time.
+        songs.getOrNull(player.currentMediaItemIndex)?.let { now ->
+            if (com.floe.app.api.Audiobooks.isBook(now.id)) {
+                val last = !player.hasNextMediaItem()
+                val ended = last && player.playbackState == Player.STATE_ENDED
+                app.books.note(now, if (ended) 0 else player.currentPosition, ended)
+            }
+        }
         val queue = SavedQueue(songs, player.currentMediaItemIndex.coerceIn(0, count - 1), player.currentPosition)
         if (now) app.queueStore.save(queue) else scope.launch(Dispatchers.IO) { app.queueStore.save(queue) }
     }
