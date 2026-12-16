@@ -737,12 +737,13 @@ fun AlbumScreen(id: String) {
             }
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
             item(key = "footer") {
-                // As on Spotify: the full release date, when the server has it, over the count and length.
+                // The full release date, when the server has it, over the count and length (classic look).
                 // Encore, measured against Spotify: "3 songs • 8 min" in white at 16sp, its capitals
                 // 46dp under the last song's artist line.
                 Column(Modifier.padding(start = 16.dp, top = if (encore) 14.dp else 16.dp)) {
                     val released = releaseText(album.releaseDate, album.year)
-                    if (released != null && (extra || album.releaseDate?.contains('-') == true)) {
+                    // Encore has it in the header now, as Spotify does, so only the classic look repeats it here.
+                    if (!encore && released != null && (extra || album.releaseDate?.contains('-') == true)) {
                         Text(released, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
