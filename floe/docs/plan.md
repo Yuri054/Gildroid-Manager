@@ -128,6 +128,20 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 
 ## Phase 3: smaller pieces
 
+**Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
+- Hide song (`data/PlaylistPrefs.kt`): in every playlist's song menu (yours or not); a hidden
+  song is greyed, tapping it says how to show it, and Play/Shuffle leave it out.
+- Exclude from your taste profile (playlist menu): plays from it stay out of the stats log, so
+  out of Stats, Rewind and the daylist. They're still reported to the server. It doesn't change
+  radio, which seeds from the queue itself.
+- Recommended songs: under playlists you own, 10 from `Radio.songs`, tap to hear, plus to add,
+  Refresh leaves out what was shown.
+- Daylist (`data/Daylist.kt`): a card on Home after the quick tiles; morning 5–11, afternoon
+  12–16, evening 17–20, late night otherwise; the past 90 days at this time of day (all of them
+  under 15 plays); named "<top two genres> <weekday> <part>". Plays as a radio, so it's endless.
+- Share cards (`ui/components/ShareCard.kt`): "Share as image" in song menus, and a share
+  button on the full lyrics screen to pick up to five lines.
+
 ### 8. Hide song, and leave out of your taste
 
 - **Hide song** (in a playlist's song menu): the song stays in the playlist but greyed and

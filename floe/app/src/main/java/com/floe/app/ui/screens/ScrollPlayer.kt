@@ -62,6 +62,8 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
@@ -850,6 +852,10 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
     val app = LocalFloe.current
     val state by app.player.state.collectAsState()
     val bg by animateColorAsState(colour, tween(700), label = "lyrics")
+    // Sharing: choose up to five lines, then share them on a picture.
+    var picked by remember(song.id) { mutableStateOf<Set<Int>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    BackHandler(picked != null) { picked = null }
     Column(Modifier.fillMaxSize().background(bg).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the lyrics") }
@@ -857,7 +863,12 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                 Text(song.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song.artist, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(48.dp))
+            if (load.lines.isNotEmpty()) IconButton(onClick = { picked = if (picked == null) emptySet() else null }) {
+                Icon(
+                    if (picked == null) Icons.Outlined.Share else Icons.Rounded.Close,
+                    contentDescription = if (picked == null) "Share lyrics" else "Stop choosing lines",
+                )
+            } else Spacer(Modifier.width(48.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
             val l = load.lyrics
@@ -868,10 +879,30 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                else -> SyncedLines(l)
+                else -> SyncedLines(l, picked) { i ->
+                    val now = picked.orEmpty()
+                    picked = if (i in now) now - i else if (now.size < 5) now + i else now.also { app.say("Up to five lines") }
+                }
             }
         }
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+        val chosen = picked
+        if (chosen != null) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (chosen.isEmpty()) "Tap the lines to share, up to five" else plural(chosen.size, "line") + " chosen",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    val words = load.lyrics?.lines.orEmpty()
+                    com.floe.app.ui.components.ShareCard.share(app, context, song, chosen.sorted().mapNotNull { words.getOrNull(it)?.text?.takeIf { t -> t.isNotBlank() } })
+                    picked = null
+                },
+                enabled = chosen.isNotEmpty(),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            ) { Text("Share", fontWeight = FontWeight.Bold) }
+        } else Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
             SeekBar()
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 BigPlayButton(state.playing, state.buffering, app.player::toggle, size = 60)

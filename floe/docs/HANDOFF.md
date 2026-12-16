@@ -26,6 +26,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   - Phase 2 of `docs/plan.md` (not compiled yet; see its status note): What's New and its
     notifications (new deps: WorkManager 2.10.0, POST_NOTIFICATIONS), the equalizer, and the
     Now playing widget (new dep: Glance 1.1.1). `WorldAlbum.released` holds Deezer's full date.
+  - Phase 3 of `docs/plan.md` (not compiled yet; see its status note): hide song and taste
+    exclusion (`PlaylistPrefs`), recommended songs under your playlists, the daylist card on Home,
+    and share cards (song menu "Share as image", lyrics line picker).
 - **Shipped in 1.6.21** (versionCode 74):
   - Album page "More by" (Encore), measured on the user's screenshot: Show all (14sp bold grey,
     opens the artist's Releases) at the heading's end; `MoreByCard` 156dp on 360dp ((width-48)/2),

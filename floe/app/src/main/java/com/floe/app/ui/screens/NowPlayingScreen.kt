@@ -365,13 +365,18 @@ private fun LyricsPane(song: Song) {
 }
 
 @Composable
-internal fun SyncedLines(lyrics: Lyrics) {
+internal fun SyncedLines(
+    lyrics: Lyrics,
+    /** While choosing lines to share: the ones chosen; a tap then picks rather than seeks. */
+    picked: Set<Int>? = null,
+    onPick: (Int) -> Unit = {},
+) {
     val app = LocalFloe.current
     val list = rememberLazyListState()
     val progress = rememberProgress(app.player, everyMs = 200)
     val current = lyrics.lineAt(progress.positionMs)
     LaunchedEffect(current) {
-        if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+        if (picked == null && current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
     // The lines fade out toward the top and bottom edges rather than being cut off.
     val fadeTop = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
@@ -402,7 +407,10 @@ internal fun SyncedLines(lyrics: Lyrics) {
             // As on Spotify, the line being sung grows a little and takes more room around it.
             val lit = lyrics.synced && i == current
             val grow by animateFloatAsState(if (lit) 1f else 0f, androidx.compose.animation.core.tween(320), label = "lyric-grow")
-            val alpha by animateFloatAsState(if (on) 1f else if (past) 0.55f else 0.35f, androidx.compose.animation.core.tween(320), label = "lyric-alpha")
+            val alpha by animateFloatAsState(
+                if (picked != null) (if (i in picked) 1f else 0.35f) else if (on) 1f else if (past) 0.55f else 0.35f,
+                androidx.compose.animation.core.tween(320), label = "lyric-alpha",
+            )
             val base = MaterialTheme.typography.headlineSmall
             val scale = 1f + 0.16f * grow
             Text(
@@ -412,7 +420,9 @@ internal fun SyncedLines(lyrics: Lyrics) {
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = line.startMs != null) { line.startMs?.let(app.player::seekTo) }
+                    .clickable(enabled = picked != null || line.startMs != null) {
+                        if (picked != null) onPick(i) else line.startMs?.let(app.player::seekTo)
+                    }
                     .padding(vertical = (6f + 12f * grow).dp),
             )
         }
