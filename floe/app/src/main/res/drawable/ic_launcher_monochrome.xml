@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Floe's themed icon (Android 13+): the book, the floe and the note in one colour. -->
+<!-- Floe's mark, Drift in Snow: three ice floes adrift, in one colour, for themed icons (Android 13+). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF000000"
-        android:pathData="M54,42 C47,37 39,36 32,37 L32,70 C39,69 47,70 54,75 C61,70 69,69 76,70 L76,37 C69,36 61,37 54,42 Z"/>
-    <path android:fillColor="#FF000000"
-        android:pathData="M39,38.6 L45,34.2 L59,33 L70,35 L69,38 L67.4,42.6 L55,45.2 L41,43.6 Z"/>
-    <group android:pivotX="53" android:pivotY="29.8" android:scaleX="0.8" android:scaleY="0.8" android:translateX="-0.5" android:translateY="6.6">
-    <path android:fillColor="#FF000000"
-        android:pathData="M55.6,11 L57.6,11 C57.9,13.8 60.6,15.3 62.6,16.9 C64.6,18.5 65.1,21.2 63.8,23.4 C64.1,21.4 63.1,19.6 61.4,18.6 C60.2,17.9 58.8,17.4 57.6,16.9 L57.6,26 C57.6,28.6 55.2,30.1 52.6,29.8 C50.3,29.6 48.9,27.9 49.5,26.1 C50.1,24.3 52.4,23.2 54.6,23.5 C55,23.6 55.3,23.7 55.6,23.8 Z"/>
+    <!-- Drawn on a 100-unit disc, fitted to the 72dp a launcher shows. -->
+    <group android:scaleX="0.75" android:scaleY="0.75" android:translateX="16.5" android:translateY="16.5">
+        <group android:rotation="-9" android:pivotX="50" android:pivotY="50">
+            <path android:fillColor="#FF000000" android:pathData="M32.5,29 L55.5,29 A5.5,5.5 0 0 1 55.5,40 L32.5,40 A5.5,5.5 0 0 1 32.5,29 Z"/>
+            <path android:fillColor="#FF000000" android:pathData="M25.5,45 L72.5,45 A5.5,5.5 0 0 1 72.5,56 L25.5,56 A5.5,5.5 0 0 1 25.5,45 Z"/>
+            <path android:fillColor="#FF000000" android:pathData="M38.5,61 L71.5,61 A5.5,5.5 0 0 1 71.5,72 L38.5,72 A5.5,5.5 0 0 1 38.5,61 Z"/>
+        </group>
     </group>
 </vector>

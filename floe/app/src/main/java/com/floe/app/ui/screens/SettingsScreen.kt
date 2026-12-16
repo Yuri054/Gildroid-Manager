@@ -540,6 +540,20 @@ fun SettingsScreen() {
                     modifier = Modifier.clickable { settings.setDynamicColor(!dynamic) },
                 )
             }
+            // A theme with a green accent (Encore) can wear Floe's ice blue instead, the logo's colour.
+            val greenTheme = remember(appTheme) {
+                listOf(true, false).any { d -> appTheme.look(d)["primary"]?.let(com.floe.app.ui.theme::isGreen) == true }
+            }
+            if (greenTheme) {
+                val floeBlue by settings.floeBlue.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Floe blue") },
+                    supportingContent = { Text("${appTheme.name}'s green accent in Floe's ice blue, the colour of its logo") },
+                    leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                    trailingContent = { Switch(checked = floeBlue, onCheckedChange = settings::setFloeBlue) },
+                    modifier = Modifier.clickable { settings.setFloeBlue(!floeBlue) },
+                )
+            }
             val extraDetails by settings.extraDetails.collectAsState()
             ListItem(
                 headlineContent = { Text("Extra details") },

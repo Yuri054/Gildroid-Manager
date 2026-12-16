@@ -100,6 +100,33 @@ private val Figtree = FontFamily(
     Font(R.font.figtree_800, FontWeight.ExtraBold),
 )
 
+/** Floe's ice blue, the logo's colour. */
+const val FLOE_BLUE = 0xFF3FA9F5
+
+/** Whether [argb] is a green (Encore's accent, its mint and its deep green), not a grey. */
+fun isGreen(argb: Long): Boolean {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb.toInt(), hsv)
+    return hsv[0] in 85f..170f && hsv[1] > 0.25f && hsv[2] > 0.15f
+}
+
+/**
+ * A theme's colours with its greens turned to Floe's ice blue: each green keeps how light and
+ * how strong it is, only its hue moves to the logo's, and a bright green accent becomes the
+ * logo's blue exactly. Greys and other colours stay as they are.
+ */
+fun iced(roles: Map<String, Long>): Map<String, Long> {
+    val blue = FloatArray(3).also { android.graphics.Color.colorToHSV(FLOE_BLUE.toInt(), it) }
+    return roles.mapValues { (role, argb) ->
+        if (!isGreen(argb)) return@mapValues argb
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(argb.toInt(), hsv)
+        if (role == "primary" && hsv[2] > 0.7f) return@mapValues FLOE_BLUE
+        hsv[0] = blue[0]
+        (android.graphics.Color.HSVToColor((argb ushr 24).toInt(), hsv).toLong() and 0xFFFFFFFFL)
+    }
+}
+
 /** A colour scheme from Material's defaults with the theme's colours on top. */
 private fun scheme(roles: Map<String, Long>, dark: Boolean): ColorScheme =
     roles.entries.fold(if (dark) darkColorScheme() else lightColorScheme()) { s, (role, argb) -> s.with(role, Color(argb)) }
@@ -168,16 +195,17 @@ fun FloeTheme(
     spec: ThemeSpec,
     wantDark: Boolean,
     dynamicColor: Boolean = true,
+    floeBlue: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val dark = spec.isDark(wantDark)
     val useDynamic = spec.dynamicColor && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme = remember(spec, dark, useDynamic, context) {
+    val colorScheme = remember(spec, dark, useDynamic, context, floeBlue) {
         when {
             useDynamic && dark -> dynamicDarkColorScheme(context)
             useDynamic -> dynamicLightColorScheme(context)
-            else -> scheme(spec.look(dark), dark)
+            else -> scheme(spec.look(dark).let { if (floeBlue) iced(it) else it }, dark)
         }
     }
     val c = spec.corners

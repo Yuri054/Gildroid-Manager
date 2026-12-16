@@ -407,7 +407,7 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 val now = playing
                 if (sound && now != null) SongPill(now)
-                else Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+                else Icon(painterResource(R.drawable.ic_floe_mark), contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
             }
             RoundButton(
                 if (sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
@@ -963,7 +963,7 @@ private fun PlaylistCard(period: Period, s: StatsResult, plays: List<Play>) {
             Modifier.fillMaxWidth(0.72f).widthIn(max = 280.dp).aspectRatio(0.86f).pop(0).clip(RoundedCornerShape(6.dp)).backdrop(NEON),
         ) {
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = Coral, modifier = Modifier.align(Alignment.Start).size(36.dp))
+                Icon(painterResource(R.drawable.ic_floe_mark), contentDescription = null, tint = Coral, modifier = Modifier.align(Alignment.Start).size(26.dp))
                 Spacer(Modifier.weight(0.4f))
                 Text("Your Top Songs", fontSize = 30.sp, lineHeight = 30.sp, fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = Coral, textAlign = TextAlign.Center)
                 Spacer(Modifier.weight(0.2f))
@@ -1323,13 +1323,11 @@ private fun Summary(period: Period, s: StatsResult) {
             }
         }
         Box(Modifier.fillMaxSize().reveal(3)) {
-            // The mark as big as the card's logo: the drawable keeps a third of its size as margin.
+            // Floe's mark, as big as the card's logo.
             val logo = 0.095f * u
-            val box = logo / 0.667f
-            val inset = (box - logo) / 2f
             Icon(
-                painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = ink,
-                modifier = Modifier.offset { IntOffset((left + 0.057f * u - inset).roundToInt(), (t + 1.598f * u - inset).roundToInt()) }.size(dp(box)),
+                painterResource(R.drawable.ic_floe_mark), contentDescription = null, tint = ink,
+                modifier = Modifier.offset { IntOffset((left + 0.057f * u).roundToInt(), (t + 1.598f * u).roundToInt()) }.size(dp(logo)),
             )
             val text = "FLOE REWIND ${period.label.uppercase()}"
             Text(

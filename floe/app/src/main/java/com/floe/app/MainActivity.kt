@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
+            val floeBlue by settings.floeBlue.collectAsStateWithLifecycle()
             val server by settings.server.collectAsStateWithLifecycle()
             val dark = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -168,7 +169,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val theme by app.themes.current.collectAsStateWithLifecycle()
-            FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor) {
+            FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = floeBlue) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
                         if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })

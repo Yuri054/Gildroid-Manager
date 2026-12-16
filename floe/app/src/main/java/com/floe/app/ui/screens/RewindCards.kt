@@ -251,7 +251,7 @@ private class Pen(context: Context, val c: Canvas) {
     val heavy: Typeface = ResourcesCompat.getFont(context, R.font.figtree_800) ?: Typeface.DEFAULT_BOLD
     val bold: Typeface = ResourcesCompat.getFont(context, R.font.figtree_700) ?: Typeface.DEFAULT_BOLD
     val plain: Typeface = ResourcesCompat.getFont(context, R.font.figtree_400) ?: Typeface.DEFAULT
-    val logo = ContextCompat.getDrawable(context, R.drawable.ic_launcher_monochrome)
+    val logo = ContextCompat.getDrawable(context, R.drawable.ic_floe_mark)
 
     fun fill(color: Long) = c.drawColor(argb(color))
 
@@ -363,7 +363,7 @@ private class Pen(context: Context, val c: Canvas) {
     fun footer(label: String, color: Long, y: Float = H - 85f) {
         logo?.let {
             it.setTint(argb(color))
-            it.setBounds(40, (y - 120).toInt(), 230, (y + 70).toInt())
+            it.setBounds(70, (y - 90).toInt(), 190, (y + 30).toInt())
             it.draw(c)
         }
         text("FLOE REWIND ${label.uppercase()}", W - 70f, y + 16f, 46f, color, heavy, Paint.Align.RIGHT, width = 700f)
@@ -410,15 +410,11 @@ private fun Pen.year(d: CardData, cover: Bitmap?) {
             // A long value shrinks to fit whole.
             text(value, cols[c], y(1.472f), big, CORAL, heavy, width = colW, min = big * 0.55f, spacing = -0.01f)
         }
-    // Floe's mark where the card has its logo (the drawable has a third of its size as margin),
-    // and the card's name along the foot, to the right.
+    // Floe's mark where the card has its logo, and the card's name along the foot, to the right.
     logo?.let {
         val mark = 0.095f * u
-        val box = mark / 0.667f
-        val cx = x(0.057f) + mark / 2f
-        val cy = y(1.685f) + mark / 2f
         it.setTint(argb(CORAL))
-        it.setBounds((cx - box / 2).roundToInt(), (cy - box / 2).roundToInt(), (cx + box / 2).roundToInt(), (cy + box / 2).roundToInt())
+        it.setBounds(x(0.057f).roundToInt(), y(1.685f).roundToInt(), (x(0.057f) + mark).roundToInt(), (y(1.685f) + mark).roundToInt())
         it.draw(c)
     }
     text("FLOE REWIND ${d.period.label.uppercase()}", x(0.948f), y(1.7527f), 0.0524f * u, CORAL, heavy, Paint.Align.RIGHT, width = 0.70f * u)

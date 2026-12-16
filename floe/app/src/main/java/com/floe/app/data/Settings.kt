@@ -197,6 +197,11 @@ class Settings(context: Context) {
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     fun setDynamicColor(on: Boolean) { prefs.edit().putBoolean("dynamic_color", on).apply(); _dynamicColor.value = on }
 
+    private val _floeBlue = MutableStateFlow(prefs.getBoolean("floe_blue", false))
+    /** Whether a theme's green accent (Encore's) shows in Floe's ice blue instead, the logo's colour. */
+    val floeBlue: StateFlow<Boolean> = _floeBlue.asStateFlow()
+    fun setFloeBlue(on: Boolean) { prefs.edit().putBoolean("floe_blue", on).apply(); _floeBlue.value = on }
+
     private val _geminiKey = MutableStateFlow(prefs.getString("gemini_key", "").orEmpty())
     /** The user's own Gemini API key for vibe mixes; empty turns them off. Kept only on this phone. */
     val geminiKey: StateFlow<String> = _geminiKey.asStateFlow()

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Floe's mark for use in the app, one colour (tinted where it's used): the disc, with its three floes cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M50,2 A48,48 0 1 1 49.99,2 Z
+            M29.43,32.00 L52.15,28.40 A5.5,5.5 0 0 1 53.87,39.26 L31.15,42.86 A5.5,5.5 0 0 1 29.43,32.00 Z
+            M25.02,48.89 L71.44,41.54 A5.5,5.5 0 0 1 73.16,52.41 L26.74,59.76 A5.5,5.5 0 0 1 25.02,48.89 Z
+            M40.36,62.66 L72.96,57.50 A5.5,5.5 0 0 1 74.68,68.37 L42.08,73.53 A5.5,5.5 0 0 1 40.36,62.66 Z"/>
+</vector>
