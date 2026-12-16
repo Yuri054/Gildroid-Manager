@@ -250,6 +250,24 @@ fun releaseText(date: String?, year: Int?): String? {
     }
 }
 
+/**
+ * The release date for an album's header, short as Spotify writes it ("Oct 4, 1990" in English,
+ * in the phone's own way elsewhere); the month and year, or the year, when that's all there is.
+ */
+fun releaseShort(date: String?, year: Int?): String? {
+    val parts = date?.split("-")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+    val locale = java.util.Locale.getDefault()
+    return runCatching {
+        when (parts.size) {
+            0 -> year?.toString()
+            1 -> "${parts[0]}"
+            2 -> java.time.YearMonth.of(parts[0], parts[1]).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", locale))
+            else -> java.time.LocalDate.of(parts[0], parts[1], parts[2])
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+        }
+    }.getOrElse { parts.firstOrNull()?.toString() ?: year?.toString() }
+}
+
 fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
 /** An album cover from the server, with a note in its place until it loads (or if there's none). */

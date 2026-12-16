@@ -688,7 +688,7 @@ fun AlbumScreen(id: String) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
-                    listOfNotNull("Album", album.year?.toString(), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
+                    listOfNotNull("Album", com.floe.app.ui.components.releaseShort(album.releaseDate, album.year), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
                     byCoverArt = page.artistCover ?: album.artistId?.let(com.floe.app.api.ServerLinks::artistCover),
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
