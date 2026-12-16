@@ -707,7 +707,9 @@ private fun LiveLines(lines: List<LyricLine>) {
         label = "live lyrics",
     ) { start ->
         Column {
-            lines.subList(start, (start + 4).coerceAtMost(lines.size)).forEachIndexed { k, line ->
+            // drop/take, not subList: while a song changes, the old lines slide out with their
+            // place in the old song's lyrics, which the new song's may not reach.
+            lines.drop(start).take(4).forEachIndexed { k, line ->
                 val i = start + k
                 val alpha by animateFloatAsState(if (i == current) 1f else if (i < current) 0.55f else 0.4f, tween(300), label = "line")
                 // The line being sung grows a little, with more room around it, as on Spotify.
