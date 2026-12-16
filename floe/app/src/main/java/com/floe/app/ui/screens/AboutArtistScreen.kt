@@ -103,6 +103,7 @@ private fun About(data: AboutData, plays: List<Play>?) {
     }
     // Where their music is: "your server" with just one, else the name of the server it's on
     // (as you named it in Settings, Servers), or "your servers" if it's on more than one.
+    val app = LocalFloe.current
     val others by app.settings.otherServers.collectAsState()
     val homeName by app.settings.homeName.collectAsState()
     val place = remember(albums, artist.id, others, homeName) {
