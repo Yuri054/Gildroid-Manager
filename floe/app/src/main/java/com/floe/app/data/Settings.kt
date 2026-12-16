@@ -326,6 +326,16 @@ class Settings(context: Context) {
     val pinsSection: StateFlow<Boolean> = _pinsSection.asStateFlow()
     fun setPinsSection(on: Boolean) { prefs.edit().putBoolean("pins_section", on).apply(); _pinsSection.value = on }
 
+    private val _booksChip = MutableStateFlow(prefs.getBoolean("library_books_chip", true))
+    /** Whether Your Library shows its Audiobooks chip (once a book is saved). */
+    val booksChip: StateFlow<Boolean> = _booksChip.asStateFlow()
+    fun setBooksChip(on: Boolean) { prefs.edit().putBoolean("library_books_chip", on).apply(); _booksChip.value = on }
+
+    private val _hiddenChip = MutableStateFlow(prefs.getBoolean("library_hidden_chip", true))
+    /** Whether Your Library shows its Hidden chip (once an album is hidden). */
+    val hiddenChip: StateFlow<Boolean> = _hiddenChip.asStateFlow()
+    fun setHiddenChip(on: Boolean) { prefs.edit().putBoolean("library_hidden_chip", on).apply(); _hiddenChip.value = on }
+
     private val _pinsLayout = MutableStateFlow(prefs.getString("pins_layout", "LIST") ?: "LIST")
     /** How the Pins section lays out: "LIST", "GRID" or "COMPACT" (four small covers a row). */
     val pinsLayout: StateFlow<String> = _pinsLayout.asStateFlow()

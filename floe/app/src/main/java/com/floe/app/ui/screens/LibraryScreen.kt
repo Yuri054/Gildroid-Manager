@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -224,11 +225,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     Icon(Icons.Rounded.Close, contentDescription = "Show everything", modifier = Modifier.size(18.dp))
                 }
             }
-            val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty()
-            val anyBooks = app.savedBooks.books.collectAsState().value.isNotEmpty()
+            // Each shows once there's something under it, and only while Library layout has it on.
+            val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty() && app.settings.hiddenChip.collectAsState().value
+            val anyBooks = app.savedBooks.books.collectAsState().value.isNotEmpty() && app.settings.booksChip.collectAsState().value
+            LaunchedEffect(anyHidden, anyBooks) {
+                if ((kind == Kind.HIDDEN && !anyHidden) || (kind == Kind.AUDIOBOOKS && !anyBooks)) kind = null
+            }
             Kind.entries.forEach { k ->
-                // Hidden shows only once something is, and Audiobooks once one's saved.
-                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden || kind == k) && (k != Kind.AUDIOBOOKS || anyBooks || kind == k)) {
+                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden) && (k != Kind.AUDIOBOOKS || anyBooks)) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
                         Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
@@ -949,12 +953,15 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
     val grid by settings.libraryGrid.collectAsState()
     val pinsOn by settings.pinsSection.collectAsState()
     val pinsLayout by settings.pinsLayout.collectAsState()
+    val booksChip by settings.booksChip.collectAsState()
+    val hiddenChip by settings.hiddenChip.collectAsState()
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         com.floe.app.ui.components.SheetUnderNavBar()
+        Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             "Library layout",
             style = MaterialTheme.typography.titleSmall,
@@ -973,23 +980,36 @@ private fun LayoutSheet(onDismiss: () -> Unit) {
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
             modifier = Modifier.padding(top = 16.dp),
         )
-        Row(
-            Modifier.fillMaxWidth().clickable { settings.setPinsSection(!pinsOn) }.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Pins section", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text("Show your pinned items in a separate shelf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            com.floe.app.ui.components.FloeSwitch(checked = pinsOn, onCheckedChange = settings::setPinsSection)
-        }
+        LayoutSwitch("Pins section", "Show your pinned items in a separate shelf", pinsOn, settings::setPinsSection)
         LayoutChoices(
             listOf("LIST" to "List", "GRID" to "Grid", "COMPACT" to "Compact"),
             chosen = pinsLayout,
             enabled = pinsOn,
             onPick = settings::setPinsLayout,
         )
+        androidx.compose.material3.HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        LayoutSwitch("Audiobooks filter", "Show the Audiobooks pill once you've saved a book", booksChip, settings::setBooksChip)
+        LayoutSwitch("Hidden filter", "Show the Hidden pill once you've hidden an album", hiddenChip, settings::setHiddenChip)
         Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** A setting of the Library layout sheet: its name and what it does, with a switch. */
+@Composable
+private fun LayoutSwitch(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        com.floe.app.ui.components.FloeSwitch(checked = on, onCheckedChange = onChange)
     }
 }
 
