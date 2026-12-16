@@ -331,11 +331,14 @@ private fun ScrollPlayerBody() {
                             }
                         }
                         // Straight to the song's lyrics, beside the queue, where Spotify has its share button.
-                        IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
-                            Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
-                            Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
+                        // An audiobook has neither: no lyrics, and its chapters are on its page.
+                        if (!com.floe.app.api.Audiobooks.isBook(song?.id)) {
+                            IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
+                                Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
+                                Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
+                            }
                         }
                     }
                 }

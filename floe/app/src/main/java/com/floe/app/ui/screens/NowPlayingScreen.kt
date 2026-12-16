@@ -200,7 +200,7 @@ private fun PlayerScreen() {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            if (showLyrics) {
+            if (showLyrics && !com.floe.app.api.Audiobooks.isBook(song?.id)) {
                 LyricsPane(song)
             } else {
                 Cover(
@@ -314,13 +314,16 @@ private fun PlayerScreen() {
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showLyrics) {
+            // An audiobook has neither lyrics nor a queue to show: its chapters are on its page.
+            val book = com.floe.app.api.Audiobooks.isBook(song?.id)
+            if (book) Unit
+            else if (showLyrics) {
                 FilledTonalIconButton(onClick = { showLyrics = false }) { Icon(FloeIcons.Lyrics, contentDescription = "Hide the lyrics") }
             } else {
                 IconButton(onClick = { showLyrics = true }) { Icon(FloeIcons.Lyrics, contentDescription = "Lyrics") }
             }
             com.floe.app.ui.components.ConnectButton()
-            IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
+            if (!book) IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
         }
     }
 
