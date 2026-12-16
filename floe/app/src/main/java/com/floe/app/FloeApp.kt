@@ -169,6 +169,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     val releaseDates by lazy { com.floe.app.data.ReleaseDates(this) }
     /** What's New: releases from the artists you follow. */
     val newReleases by lazy { com.floe.app.data.NewReleases(this) }
+    /** Songs hidden in playlists, and playlists left out of your taste. */
+    val playlistPrefs by lazy { com.floe.app.data.PlaylistPrefs(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */

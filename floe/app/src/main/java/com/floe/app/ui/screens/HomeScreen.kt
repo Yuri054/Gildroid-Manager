@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.floe.app.FloeApp
 import com.floe.app.api.Album
@@ -209,6 +211,11 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     // New releases from artists you follow, looked for once a day.
     val newReleases by app.newReleases.releases.collectAsState()
     LaunchedEffect(Unit) { app.newReleases.refreshIfDue() }
+    // The daylist for this part of the day, from your listening history.
+    val playsChanged by app.plays.changes.collectAsState()
+    val daylist by androidx.compose.runtime.produceState<com.floe.app.data.Daylist?>(null, playsChanged / 20) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.floe.app.data.Daylist.of(app.plays.all()) }.getOrNull() }
+    }
     // Turning audiobooks off while on their chip goes back to All.
     if (!booksOn && filter == HomeFilter.AUDIOBOOKS) filter = HomeFilter.ALL
     androidx.compose.runtime.CompositionLocalProvider(com.floe.app.ui.components.LocalShowPlaying provides highlight) {
@@ -311,6 +318,11 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    daylist?.let { dl ->
+                        if (page == HomeFilter.ALL || page == HomeFilter.ALBUMS) item(key = "daylist") {
+                            DaylistCard(dl, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { com.floe.app.data.Daylist.play(app, dl) }
+                        }
+                    }
                     // With a side menu, Rewind lives there instead.
                     if (page == HomeFilter.ALL && !sideMenu) item(key = "rewind") {
                         // In Rewind season, Spotify's big card; the rest of the year, the banner.
@@ -399,3 +411,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artistShelf(key: Stri
 }
 
 private enum class HomeFilter(val label: String) { ALL("All"), ALBUMS("Albums"), PLAYLISTS("Playlists"), AUDIOBOOKS("Audiobooks"), REWIND("Rewind") }
+
+/** The daylist on Home: its covers, "daylist", and its name, which changes with the time of day. */
+@Composable
+private fun DaylistCard(daylist: com.floe.app.data.Daylist, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(64.dp)) {
+            val covers = daylist.covers
+            if (covers.size >= 4) Column {
+                covers.take(4).chunked(2).forEach { pair ->
+                    Row { pair.forEach { c -> Cover(c, 32.dp, shape = androidx.compose.ui.graphics.RectangleShape) } }
+                }
+            } else Cover(covers.firstOrNull(), 64.dp, shape = androidx.compose.ui.graphics.RectangleShape)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(
+                "daylist",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(daylist.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(12.dp))
+    }
+}

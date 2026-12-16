@@ -317,13 +317,21 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Writes the listen going on to the play log (over its row, if it has one); [finished] lets the row go. */
+    /** Whether the queue came from a playlist you've left out of your taste. */
+    private fun fromUntastedPlaylist(): Boolean {
+        val p = getSharedPreferences("player", MODE_PRIVATE)
+        if (p.getString("sourceKind", null) != "Playlist") return false
+        val id = p.getString("sourceId", null) ?: return false
+        return id in app.playlistPrefs.untasted.value
+    }
+
     private fun logListen(finished: Boolean = false) {
         val song = logSong ?: return
         // Audiobooks stay out of your listening stats.
         if (com.floe.app.api.Audiobooks.isBook(song.id)) return
         val session = logSession
         val listened = scrobbles.playedMs()
-        if (app.settings.keepStats.value && listened >= 2_000) {
+        if (app.settings.keepStats.value && listened >= 2_000 && !fromUntastedPlaylist()) {
             val play = com.floe.app.data.Play(
                 song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.tagGenre,
                 song.duration, logStarted, listened, scrobbles.counts(),

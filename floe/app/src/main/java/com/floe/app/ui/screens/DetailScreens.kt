@@ -101,6 +101,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +112,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -1209,6 +1211,25 @@ fun ArtistScreen(id: String) {
     }
 }
 
+/** A recommended song under a playlist: tap to hear it, the plus to add it. */
+@Composable
+private fun RecommendedRow(song: Song, modifier: Modifier, onPlay: () -> Unit, onAdd: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(song.coverArt, 48.dp, shape = MaterialTheme.shapes.extraSmall)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onAdd) {
+            com.floe.app.ui.components.PlusCheck(false, size = 24.dp, contentDescription = "Add to this playlist")
+        }
+    }
+}
+
 /** "Follow" or "Following" in a slim outlined pill: liking the artist. */
 @Composable
 private fun FollowButton(following: Boolean, onClick: () -> Unit) {
@@ -1412,6 +1433,26 @@ fun PlaylistScreen(id: String) {
         val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.userOn(playlist.id)
         val source = PlaySource("Playlist", playlist.name, playlist.id)
+        // Songs you've hidden here stay, greyed, and are skipped.
+        val hiddenHere = app.playlistPrefs.hidden.collectAsState().value[playlist.id].orEmpty()
+        val playable = songs.filter { it.id !in hiddenHere }
+        val untasted = playlist.id in app.playlistPrefs.untasted.collectAsState().value
+        // Recommended songs, from the radio engine; Refresh asks again, leaving out what was shown.
+        var recommended by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+        var recRound by remember(playlist.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val shownRecs = remember(playlist.id) { HashSet<String>() }
+        LaunchedEffect(playlist.id, recRound, mine) {
+            if (!mine || detail.songs.isEmpty()) return@LaunchedEffect
+            val api = app.api ?: return@LaunchedEffect
+            val found = runCatching {
+                com.floe.app.player.Radio.songs(
+                    api, com.floe.app.player.Radio.of(playlist, detail.songs),
+                    exclude = detail.songs.mapTo(HashSet()) { it.id } + shownRecs, count = 10,
+                )
+            }.getOrDefault(emptyList())
+            shownRecs += found.map { it.id }
+            recommended = found
+        }
         // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
         // in, as on album pages.
         val tools: @Composable () -> Unit = {
@@ -1449,7 +1490,7 @@ fun PlaylistScreen(id: String) {
                 )
             }
             item(key = "actions") {
-                Actions(app, songs, source, leading = {
+                Actions(app, playable, source, leading = {
                     if (find) {
                         // As on Spotify: the cover as a small card where the menu was.
                         Spacer(Modifier.width(8.dp))
@@ -1487,12 +1528,19 @@ fun PlaylistScreen(id: String) {
                     }
                     return@itemsIndexed
                 }
+                val isHidden = song.id in hiddenHere
                 SongRow(
                     song,
-                    onClick = { app.player.play(songs, i, source = source) },
-                    modifier = Modifier.animateItem(),
+                    onClick = {
+                        if (isHidden) app.say("This song is hidden. Show it from its menu.")
+                        else app.player.play(playable, playable.indexOfFirst { it === song }.coerceAtLeast(0), source = source)
+                    },
+                    modifier = Modifier.animateItem().alpha(if (isHidden) 0.4f else 1f),
                     menuInset = 16.dp,
-                    extraActions = if (mine) listOf(
+                    extraActions = listOf(
+                        if (isHidden) SheetAction("Show song", Icons.Outlined.Visibility) { app.playlistPrefs.setHidden(playlist.id, song.id, false) }
+                        else SheetAction("Hide song", Icons.Outlined.VisibilityOff) { app.playlistPrefs.setHidden(playlist.id, song.id, true) },
+                    ) + if (mine) listOf(
                         SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
                                 app.scope.launch {
@@ -1507,6 +1555,43 @@ fun PlaylistScreen(id: String) {
             }
             if (detail.songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
             else if (songs.isEmpty()) item { Empty("Nothing matches", "No song here has \"${query.trim()}\" in its title, artist or album.") }
+            // As on Spotify: under a playlist of your own, songs like it to add, and Refresh.
+            if (mine && detail.songs.isNotEmpty() && query.isBlank() && !selecting) {
+                val recs = recommended
+                item(key = "recs-h") {
+                    Column {
+                        PageHeading("Recommended songs")
+                        Text(
+                            "Based on what's in this playlist",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+                if (recs == null) item(key = "recs-wait") {
+                    Text("Finding songs…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                } else if (recs.isEmpty()) item(key = "recs-none") {
+                    Text("Nothing to recommend yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                } else itemsIndexed(recs, key = { _, s -> "rec-" + s.id }) { i, rec ->
+                    RecommendedRow(
+                        rec,
+                        modifier = Modifier.animateItem(),
+                        onPlay = { app.player.play(recs, i, source = PlaySource("Playlist", playlist.name + " recommendations")) },
+                        onAdd = {
+                            recommended = recs - rec
+                            app.api?.let { api ->
+                                app.scope.launch {
+                                    runCatching { api.addToPlaylist(playlist.id, listOf(rec.id)) }
+                                        .onSuccess { app.say("Added to ${playlist.name}"); loader.reload() }
+                                        .onFailure { app.say(it.message ?: "Couldn't add it.") }
+                                }
+                            }
+                        },
+                    )
+                }
+                item(key = "recs-refresh") { SeeButton("Refresh") { recommended = null; recRound++ } }
+            }
         }
         if (menu) {
             SongSheet(
@@ -1516,6 +1601,8 @@ fun PlaylistScreen(id: String) {
                     SheetAction("Go to playlist radio", Icons.Outlined.Radio) {
                         com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(playlist, detail.songs))
                     },
+                    if (untasted) SheetAction("Include in your taste profile", Icons.Outlined.Insights) { app.playlistPrefs.setUntasted(playlist.id, false) }
+                    else SheetAction("Exclude from your taste profile", Icons.Outlined.Insights) { app.playlistPrefs.setUntasted(playlist.id, true) },
                 ) + if (mine) listOfNotNull(
                     SheetAction("Create cover art", Icons.Outlined.Palette) { nav.coverDesigner(playlist.id) },
                     if (app.artwork.has("playlist:${playlist.id}")) SheetAction("Use the server's cover", Icons.Outlined.Image) {
