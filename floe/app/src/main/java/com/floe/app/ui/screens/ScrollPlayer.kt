@@ -148,8 +148,20 @@ import kotlinx.coroutines.launch
  * artist; the covers of the songs either side slide in with a swipe, and the queue is a sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The Spotify-style player. As on Spotify, pressing its buttons shows nothing: no ripple and no
+ * box behind them (the play button has its own press, a little shrink and grey).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScrollPlayer() {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
+        ScrollPlayerBody()
+    }
+}
+
+@Composable
+private fun ScrollPlayerBody() {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val context = LocalContext.current

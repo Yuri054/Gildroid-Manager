@@ -29,6 +29,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     its Bandcamp link the right page, ahead of the name guesses; last resort, a line of its
     facts ("… group from Stockholm, Sweden, formed in …"), credited "From MusicBrainz"
     (`MusicBrainz.artist`, `Bios.find`).
+  - Spotify-style player: no ripple/box when its buttons are pressed (`LocalRippleConfiguration
+    provides null` around `ScrollPlayer`), as Spotify's (2026-12-16 recording).
 
 ## How the user works
 
