@@ -234,16 +234,19 @@ object FloeIcons {
     }
 
     private fun ImageVector.Builder.shuffleLines(ink: SolidColor) {
-        path(stroke = ink, strokeLineWidth = 1.78f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+        // Spotify cuts the lines' ends square; its arrowheads' ends are round.
+        path(stroke = ink, strokeLineWidth = 1.78f, strokeLineCap = StrokeCap.Butt, strokeLineJoin = StrokeJoin.Round) {
             // Bottom left to top right, whole.
-            moveTo(2.667f, 18.222f)
+            moveTo(1.78f, 18.222f); lineTo(2.667f, 18.222f)
             curveTo(8.741f, 18.222f, 12.296f, 6.667f, 17.037f, 6.667f); lineTo(21.037f, 6.667f)
             // Top left to bottom right, broken where it passes under.
-            moveTo(2.667f, 5.778f)
-            curveTo(4.991f, 5.778f, 6.946f, 7.47f, 8.741f, 9.559f)
-            moveTo(12.889f, 14.724f)
+            moveTo(1.78f, 5.778f); lineTo(2.667f, 5.778f)
+            curveTo(4.991f, 5.778f, 6.946f, 7.47f, 8.741f, 9.559f); lineTo(9.32f, 10.23f)
+            moveTo(12.3f, 14.06f); lineTo(12.889f, 14.724f)
             curveTo(14.231f, 16.239f, 15.578f, 17.333f, 17.037f, 17.333f); lineTo(21.037f, 17.333f)
-            // Arrowheads.
+        }
+        // Arrowheads, their ends round.
+        path(stroke = ink, strokeLineWidth = 1.78f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
             moveTo(18.37f, 3.852f); lineTo(21.037f, 6.667f); lineTo(18.37f, 9.481f)
             moveTo(18.37f, 14.519f); lineTo(21.037f, 17.333f); lineTo(18.37f, 20.148f)
         }
