@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AllInclusive
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -300,7 +302,7 @@ fun SettingsScreen() {
                 },
             )
         },
-        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Equalizer • Autoplay • Report what you play • Play from other devices") {
+        SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
                 supportingContent = { Text(bitrateLabel(wifi)) },
@@ -321,20 +323,6 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
                 modifier = Modifier.clickable { dialog = "download" },
             )
-            val eqOn by settings.eqOn.collectAsState()
-            ListItem(
-                headlineContent = { Text("Equalizer") },
-                supportingContent = { Text(if (eqOn) "On" else "Off") },
-                leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = nav::equalizer),
-            )
-            ListItem(
-                headlineContent = { Text("Autoplay") },
-                supportingContent = { Text("When an album, playlist or Liked songs ends, keep going with similar music") },
-                leadingContent = { Icon(Icons.Outlined.AllInclusive, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoplay, onCheckedChange = settings::setAutoplay) },
-                modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
-            )
             ListItem(
                 headlineContent = { Text("Report what you play") },
                 supportingContent = { Text("For the server's play counts and Recently played, and Last.fm if it's set up there") },
@@ -348,6 +336,38 @@ fun SettingsScreen() {
                 leadingContent = { Icon(com.floe.app.ui.components.FloeIcons.Devices, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = connectReceive, onCheckedChange = settings::setConnectReceive) },
                 modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
+            )
+        },
+        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Gapless playback • Autoplay • Equalizer") {
+            // As Spotify's Playback page: track transitions, then listening controls.
+            SubHeading("Track transitions")
+            val gapless by settings.gapless.collectAsState()
+            ListItem(
+                headlineContent = { Text("Gapless playback") },
+                supportingContent = {
+                    Text(
+                        "Removes any gaps or pauses that may occur in between tracks. Songs your server converts come as Opus" +
+                            if (android.os.Build.VERSION.SDK_INT >= 29) "" else " (needs Android 10, so this phone still gets MP3)",
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.LinearScale, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = gapless, onCheckedChange = settings::setGapless) },
+                modifier = Modifier.clickable { settings.setGapless(!gapless) },
+            )
+            SubHeading("Listening controls")
+            ListItem(
+                headlineContent = { Text("Autoplay") },
+                supportingContent = { Text("When an album, playlist or Liked songs ends, keep going with similar music") },
+                leadingContent = { Icon(Icons.Outlined.AllInclusive, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoplay, onCheckedChange = settings::setAutoplay) },
+                modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
+            )
+            val eqOn by settings.eqOn.collectAsState()
+            ListItem(
+                headlineContent = { Text("Equalizer") },
+                supportingContent = { Text(if (eqOn) "On" else "Off") },
+                leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = nav::equalizer),
             )
         },
         SettingsSection("Look", Icons.Outlined.Style, "Theme • Colours • App icon • What shows • Player • Christmas") {

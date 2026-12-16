@@ -12,6 +12,11 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
 - Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md`.
 - **On the branch, not released yet:**
+  - Settings › Playback (new section, as Spotify's Playback page): "Track transitions" with
+    Gapless playback (prefs "gapless", on), then "Listening controls" with Autoplay and the
+    Equalizer (moved from Streaming). Gapless on makes converted streams and downloads
+    `format=opus` on Android 10+ (`Server.convertTo`, set in FloeApp); off, or older phones, MP3.
+    Files streamed as they are were already gapless (ExoPlayer trims encoder delay itself).
   - Daylist toggle (Settings › Look › What shows, prefs "home_daylist", on). The daylist is now
     a shelf as Spotify's "Soundtrack your Wednesday afternoon" (user's screenshot 2026-12-16):
     `MixCard`s with only a line under the picture (11dp below); the daylist's picture is a glow

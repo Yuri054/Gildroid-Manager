@@ -328,6 +328,12 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
+        // Gapless playback: converted songs come as Opus where the phone plays it.
+        scope.launch {
+            settings.gapless.collect { on ->
+                com.floe.app.api.Server.convertTo = if (on && android.os.Build.VERSION.SDK_INT >= 29) "opus" else "mp3"
+            }
+        }
         // The daily look for new releases, if you've asked to hear of them.
         if (settings.releaseAlerts.value) runCatching { com.floe.app.data.ReleaseWorker.schedule(this, true) }
         // Likes kept on the phone win over what their servers say, from the start.
