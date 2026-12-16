@@ -321,10 +321,10 @@ internal fun ScrollPlayer() {
                     }
                 }
             }
-            // As Spotify's: a song with no lyrics has no card. It shows (loading) while they're
-            // looked for, and folds away if none turn up.
+            // As Spotify's: the card only shows once there are lyrics to show, unfolding then;
+            // a song with none never has one.
             AnimatedVisibility(
-                visible = !lyrics.loaded || lyrics.lines.isNotEmpty(),
+                visible = lyrics.loaded && lyrics.lines.isNotEmpty(),
                 enter = fadeIn(tween(250)) + androidx.compose.animation.expandVertically(tween(300)),
                 exit = fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(300)),
             ) {
