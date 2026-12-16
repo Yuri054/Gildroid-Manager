@@ -43,7 +43,7 @@ data class PlayerState(
 }
 
 /** Where the music came from: [kind] like "Album" or "Playlist", and its [name]. */
-data class PlaySource(val kind: String, val name: String)
+data class PlaySource(val kind: String, val name: String, val id: String? = null)
 
 /** When the sleep timer stops the music: at a time ([atMs], wall clock), or at the end of the song. */
 data class SleepTimer(val atMs: Long?, val endOfSong: Boolean)
@@ -95,15 +95,15 @@ class PlayerConnection(
 
     private fun savedSource(): PlaySource? {
         val kind = saved.getString("sourceKind", null) ?: return null
-        return PlaySource(kind, saved.getString("sourceName", null) ?: return null)
+        return PlaySource(kind, saved.getString("sourceName", null) ?: return null, saved.getString("sourceId", null))
     }
 
     /** Remembers [source] as where the queue came from, in memory and across restarts. */
     private fun setSource(source: PlaySource?) {
         _state.update { it.copy(source = source) }
         saved.edit().apply {
-            if (source == null) remove("sourceKind").remove("sourceName")
-            else putString("sourceKind", source.kind).putString("sourceName", source.name)
+            if (source == null) remove("sourceKind").remove("sourceName").remove("sourceId")
+            else putString("sourceKind", source.kind).putString("sourceName", source.name).putString("sourceId", source.id)
         }.apply()
     }
 
@@ -227,7 +227,7 @@ class PlayerConnection(
         scope.launch {
             val left = s.order.drop(s.order.indexOf(s.index) + 1).size
             val more = runCatching {
-                Radio.songs(api, Radio.of(source.name, s.queue), s.queue.mapTo(HashSet()) { it.id }, (left / 3).coerceIn(5, 30))
+                Radio.songs(api, Radio.of(source.name, s.queue), s.queue.mapTo(HashSet()) { it.id }, (left / 3).coerceIn(5, 30), app.plays)
             }.getOrDefault(emptyList())
             if (more.isEmpty()) app.say("Couldn't find songs like these for Smart Shuffle")
             withPlayer { c ->
@@ -238,6 +238,28 @@ class PlayerConnection(
                 c.addMediaItems(items(more))
             }
         }
+    }
+
+    /** Whether a Smart Shuffle song can be kept: in Liked songs, or a playlist Floe knows the id of. */
+    fun canKeep(): Boolean = _state.value.source.let { it != null && (it.name == "Liked songs" || it.kind == "Playlist" && it.id != null) }
+
+    /** Keeps Smart Shuffle's [song] where the music is from: Liked songs, or the playlist. */
+    fun keepSmart(song: Song) {
+        val app = context.applicationContext as? com.floe.app.FloeApp ?: return
+        val source = _state.value.source ?: return
+        if (source.name == "Liked songs") {
+            app.setStarred(song.id, com.floe.app.api.StarKind.SONG, true, song)
+            app.say("Added to Liked songs")
+        } else {
+            val id = source.id ?: return
+            scope.launch {
+                runCatching { app.api?.addToPlaylist(id, listOf(song.id)) }
+                    .onSuccess { app.say("Added to ${source.name}") }
+                    .onFailure { app.say("Couldn't add it to ${source.name}") }
+            }
+        }
+        // It's one of the playlist's own now: no sparkle, and it stays if Smart Shuffle goes off.
+        _state.update { it.copy(smartIds = it.smartIds - song.id) }
     }
 
     /** Takes Smart Shuffle's songs back out of the queue, but the one that's on. */
@@ -273,7 +295,7 @@ class PlayerConnection(
         val lately = s.order.take(at + 1).takeLast(8).mapNotNull { s.queue.getOrNull(it) }
         scope.launch {
             val more = runCatching {
-                Radio.songs(api, Radio.of(source.name, lately), s.queue.mapTo(HashSet()) { it.id }, 20)
+                Radio.songs(api, Radio.of(source.name, lately), s.queue.mapTo(HashSet()) { it.id }, 20, app.plays)
             }.getOrDefault(emptyList())
             if (more.isEmpty()) return@launch
             withPlayer { p ->

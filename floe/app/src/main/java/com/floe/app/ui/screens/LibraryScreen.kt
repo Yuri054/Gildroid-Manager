@@ -435,7 +435,7 @@ private fun Everything(
                 // Liked songs sorts as the newest thing, so it stays near the top even unpinned.
                 add(LibraryItem(LibraryOrder.LIKED, LibraryType.LIKED, "", "Liked songs", "Playlist$dot" + if (encore) myName else plural(starredCount, "song"), null, "9999", PlaySource("Your library", "Liked songs"), open = nav::starredSongs))
                 playlists.forEach { p ->
-                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot" + if (encore) ownerOf(p.owner) else plural(p.songCount, "song"), p.coverArt, p.changed, PlaySource("Playlist", p.name), playlist = p) { nav.playlist(p.id) })
+                    add(LibraryItem("p-${p.id}", LibraryType.PLAYLIST, p.id, p.name, "Playlist$dot" + if (encore) ownerOf(p.owner) else plural(p.songCount, "song"), p.coverArt, p.changed, PlaySource("Playlist", p.name, p.id), playlist = p) { nav.playlist(p.id) })
                 }
                 // What you've just taken out of your library goes at once.
                 starred?.albums?.filter { stars[it.id] != false }?.forEach { a ->

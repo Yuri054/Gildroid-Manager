@@ -76,6 +76,16 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 1)
         return out
     }
 
+    /** The songs on since [ms] (wall clock), for radio to leave out. */
+    @Synchronized
+    fun songsSince(ms: Long): Set<String> {
+        val out = HashSet<String>()
+        readableDatabase.rawQuery("SELECT DISTINCT song_id FROM plays WHERE started_at >= ?", arrayOf(ms.toString())).use { c ->
+            while (c.moveToNext()) out += c.getString(0)
+        }
+        return out
+    }
+
     /** Adds the listens in a backup that aren't here yet; returns how many. */
     @Synchronized
     fun restore(backup: List<Play>): Int {

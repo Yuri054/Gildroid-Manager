@@ -951,6 +951,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                             onNext = { app.player.move(i, if (i < state.index) state.index else state.index + 1) },
                             onRemove = { app.player.remove(i) },
                             smart = s.id in state.smartIds,
+                            onKeep = if (app.player.canKeep()) ({ app.player.keepSmart(s) }) else null,
                         )
                     }
                 }

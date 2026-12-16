@@ -73,15 +73,24 @@ object Radio {
     fun play(app: FloeApp, seed: Seed) {
         val api = app.api ?: return
         app.scope.launch {
-            val songs = seed.first + runCatching { songs(api, seed, seed.first.mapTo(HashSet()) { it.id }) }.getOrDefault(emptyList())
+            val songs = seed.first + runCatching { songs(api, seed, seed.first.mapTo(HashSet()) { it.id }, log = app.plays) }.getOrDefault(emptyList())
             if (songs.isEmpty()) app.say("Couldn't find music for ${seed.name} Radio")
             else app.player.play(songs, source = PlaySource("Radio", "${seed.name} Radio"))
         }
     }
 
     /** About [count] songs like [seed], none of [exclude], in the order they should play. */
-    suspend fun songs(api: Subsonic, seed: Seed, exclude: Set<String> = emptySet(), count: Int = 25): List<Song> = coroutineScope {
-        val skip = exclude + recent()
+    suspend fun songs(
+        api: Subsonic, seed: Seed, exclude: Set<String> = emptySet(), count: Int = 25,
+        log: com.floe.app.data.PlayLog? = null,
+    ): List<Song> = coroutineScope {
+        // Heard in the last hour: what the stats log says, and what this run of the app saw.
+        val logged = log?.let { l ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { l.songsSince(System.currentTimeMillis() - HOUR) }.getOrDefault(emptySet())
+            }
+        }.orEmpty()
+        val skip = exclude + recent() + logged
         val own = seed.artists.mapNotNullTo(HashSet()) { it.first } + seed.artists.map { it.second.lowercase() }
         fun Song.isOwn() = (artistId != null && artistId in own) || artist.lowercase() in own
         val found = LinkedHashMap<String, Song>()

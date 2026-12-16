@@ -93,6 +93,7 @@ fun QueueScreen() {
                     onNext = { app.player.move(i, if (i < state.index) state.index else state.index + 1) },
                     onRemove = { app.player.remove(i) },
                     smart = song.id in state.smartIds,
+                    onKeep = if (app.player.canKeep()) ({ app.player.keepSmart(song) }) else null,
                 )
             }
         }
@@ -114,6 +115,8 @@ internal fun QueueRow(
     onRemove: () -> Unit,
     /** Whether Smart Shuffle added it, marked with a sparkle. */
     smart: Boolean = false,
+    /** Keeps a Smart Shuffle song in the playlist it's mixed into (the plus beside it). */
+    onKeep: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val alpha = if (played) 0.6f else 1f
@@ -154,6 +157,9 @@ internal fun QueueRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (smart && onKeep != null) IconButton(onClick = onKeep) {
+            com.floe.app.ui.components.PlusCheck(false, size = 22.dp, contentDescription = "Add to the playlist")
         }
         Box {
             IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true) }

@@ -13,16 +13,17 @@ Nothing here is started. The next release is 1.7.0; any of this can go in it or 
 ## Phase 1: radio, autoplay, Smart Shuffle (one engine, three features)
 
 **Status (2026-12-16): written on the branch, not compiled yet.** What differs from the plan below:
-- "Heard in the last hour" is kept in memory (`Radio.heard`, fed by PlayerConnection), not read
-  from the play log; it starts empty when the app restarts.
+- "Heard in the last hour" is the stats log (`PlayLog.songsSince`, when Keep stats is on) plus
+  what this run of the app played (`Radio.heard`).
 - Artist radio is in the artist page's menu only, not a button on the page.
 - Autoplay lives in `PlayerConnection.autoplay()` (on every player event), not PlaybackService:
   it adds 20 songs when one song is left (none, when shuffled). With shuffle on it drops what's
   been played and turns shuffle off first, since shuffle would scatter new songs among the
   played ones. Radio queues always extend; the setting is in Settings → Streaming.
 - Smart Shuffle is on the players' shuffle buttons and the queue sheet's toggle, not the album
-  and playlist page buttons (they start playback, so they stay plain). No "add to this
-  playlist" on the sparkle rows yet. Turning it off takes the added songs back out.
+  and playlist page buttons (they start playback, so they stay plain). Sparkle rows in the queue
+  have a plus that keeps the song (`keepSmart`: likes it, or adds it to the playlist, whose id
+  `PlaySource.id` now carries). Turning it off takes the added songs back out.
 
 ### 1. The engine: `player/Radio.kt` (new)
 

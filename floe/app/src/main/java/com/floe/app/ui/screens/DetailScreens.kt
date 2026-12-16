@@ -1411,7 +1411,7 @@ fun PlaylistScreen(id: String) {
         val ordered = remember(detail.songs, sort, query) { sort.apply(detail.songs.withIndex().toList()).filter { matches(it.value, query) } }
         val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.userOn(playlist.id)
-        val source = PlaySource("Playlist", playlist.name)
+        val source = PlaySource("Playlist", playlist.name, playlist.id)
         // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
         // in, as on album pages.
         val tools: @Composable () -> Unit = {
