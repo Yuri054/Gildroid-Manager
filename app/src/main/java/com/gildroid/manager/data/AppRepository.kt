@@ -125,8 +125,7 @@ class AppRepository(private val context: Context, val settings: Settings) {
                     ?.let { catalog.value = it }
                 val apps = catalog.value
                 releases.value = apps.mapNotNull { app ->
-                    http.cached(app.releasesApi)
-                        ?.let { json -> runCatching { Releases.pickAll(json, app.tagPrefix) }.getOrNull() }
+                    runCatching { releasesOf(app) { http.cached(it) } }.getOrNull()
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { app.id to it }
                 }.toMap()
@@ -198,6 +197,26 @@ class AppRepository(private val context: Context, val settings: Settings) {
 
     // ---- Releases ----
 
+    /**
+     * [app]'s releases, newest first. GitHub lists a repository's releases newest first, 100 to a
+     * page; in a repository several apps share, one busy app can push another's releases past the
+     * first page, so older pages are read, one at a time, until the app's own turn up. (Its
+     * newest is then the first found, as the pages go from new to old.) Null on a 404.
+     */
+    private suspend fun releasesOf(app: CatalogApp, get: suspend (String) -> String?): List<Release>? {
+        var json = get(app.releasesApi) ?: return null
+        var found = Releases.pickAll(json, app.tagPrefix)
+        var page = 1
+        while (found.isEmpty() && app.tagPrefix.isNotEmpty() && page < MAX_RELEASE_PAGES &&
+            org.json.JSONArray(json).length() >= RELEASES_PER_PAGE
+        ) {
+            page++
+            json = get("${app.releasesApi}&page=$page") ?: break
+            found = Releases.pickAll(json, app.tagPrefix)
+        }
+        return found
+    }
+
     /** Checks GitHub for new releases, unless that happened in the last few minutes. */
     fun refresh(force: Boolean) {
         if (refreshJob?.isActive == true) return
@@ -223,7 +242,7 @@ class AppRepository(private val context: Context, val settings: Settings) {
             val results = coroutineScope {
                 apps.map { app ->
                     async(Dispatchers.IO) {
-                        app.id to runCatching { http.get(app.releasesApi)?.let { Releases.pickAll(it, app.tagPrefix) } }
+                        app.id to runCatching { releasesOf(app) { http.get(it) } }
                     }
                 }.awaitAll()
             }
@@ -382,6 +401,10 @@ class AppRepository(private val context: Context, val settings: Settings) {
 
     private companion object {
         const val MIN_REFRESH_INTERVAL_MS = 10 * 60 * 1000L
+        /** GitHub's largest page of releases, as [CatalogApp.releasesApi] asks for. */
+        const val RELEASES_PER_PAGE = 100
+        /** How many pages of releases to read at most for one app. */
+        const val MAX_RELEASE_PAGES = 10
         /** How long to wait for a finished session's own result before going without it. */
         const val SESSION_RESULT_GRACE_MS = 3_000L
         const val MAX_PARALLEL_DOWNLOADS = 2
