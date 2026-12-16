@@ -210,7 +210,9 @@ internal fun ScrollPlayer() {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(stage, lerp(stage, floor, 0.55f), floor))),
+            // As Spotify's: the colour darkens down the screen but keeps its hue and richness,
+            // rather than greying toward the page, and the foot keeps a hint of it.
+            .background(Brush.verticalGradient(listOf(stage, shade(stage, 0.9f, 0.56f), lerp(floor, shade(stage, 0.6f, 0.25f), 0.6f)))),
     ) {
         val screen = maxHeight
         val wide = maxWidth
@@ -308,17 +310,30 @@ private fun stageColour(c: Color?): Color? {
     c ?: return null
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[1] = (hsv[1] * 0.85f).coerceAtMost(0.7f)
-    hsv[2] = 0.36f + hsv[1] * 0.08f
+    // Measured against Spotify's player (Nightmare: saturation 0.49, brightness 0.45 at the top).
+    hsv[1] = (hsv[1] * 1.2f).coerceAtMost(0.75f)
+    hsv[2] = 0.44f + hsv[1] * 0.04f
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
-/** A card's colour: the backdrop, a little brighter and richer. */
+/** [c] with its saturation and brightness scaled, its hue kept. */
+private fun shade(c: Color, saturation: Float, brightness: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    hsv[1] *= saturation
+    hsv[2] *= brightness
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/**
+ * A card's colour, as Spotify's lyrics card: the backdrop's hue much richer and a shade darker
+ * (Nightmare: saturation 0.85, brightness 0.38). Grey backdrops stay grey.
+ */
 private fun lift(c: Color): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[1] = (hsv[1] * 1.15f).coerceAtMost(0.8f)
-    hsv[2] = (hsv[2] + 0.1f).coerceAtMost(0.55f)
+    hsv[1] = (hsv[1] * 1.75f).coerceAtMost(0.88f)
+    hsv[2] = (hsv[2] - 0.07f).coerceAtLeast(0.3f)
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
