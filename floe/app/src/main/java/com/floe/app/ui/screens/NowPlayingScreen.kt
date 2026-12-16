@@ -360,7 +360,10 @@ private fun LyricsPane(song: Song) {
                 )
             }
         }
-        else -> SyncedLines(l)
+        else -> {
+            val translation = rememberTranslation(song, l)
+            SyncedLines(l, translations = translation.lines)
+        }
     }
 }
 
@@ -370,6 +373,8 @@ internal fun SyncedLines(
     /** While choosing lines to share: the ones chosen; a tap then picks rather than seeks. */
     picked: Set<Int>? = null,
     onPick: (Int) -> Unit = {},
+    /** Each line's translation, under it, as Spotify's; null for none. */
+    translations: List<String>? = null,
 ) {
     val app = LocalFloe.current
     val list = rememberLazyListState()
@@ -413,18 +418,34 @@ internal fun SyncedLines(
             )
             val base = MaterialTheme.typography.headlineSmall
             val scale = 1f + 0.16f * grow
-            Text(
-                line.text.ifBlank { "♪" },
-                style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
                     .clickable(enabled = picked != null || line.startMs != null) {
                         if (picked != null) onPick(i) else line.startMs?.let(app.player::seekTo)
                     }
                     .padding(vertical = (6f + 12f * grow).dp),
-            )
+            ) {
+                Text(
+                    line.text.ifBlank { "♪" },
+                    style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                )
+                // Its translation, as Spotify's: about two thirds the size, plain, a little dimmer.
+                translations?.getOrNull(i)?.takeIf { it.isNotBlank() && line.text.isNotBlank() && it.trim() != line.text.trim() }?.let { t ->
+                    Text(
+                        t,
+                        style = base.copy(
+                            fontSize = if (base.fontSize.isSpecified) base.fontSize * 0.68f * scale else base.fontSize,
+                            lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * 0.68f * scale else base.lineHeight,
+                        ),
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.85f),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         }
         item {
             Text(

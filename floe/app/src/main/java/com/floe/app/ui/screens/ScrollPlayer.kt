@@ -870,6 +870,8 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
     // Sharing: choose up to five lines, then share them on a picture.
     var picked by remember(song.id) { mutableStateOf<Set<Int>?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val translation = rememberTranslation(song, load.lyrics)
+    var choosingLanguage by remember { mutableStateOf(false) }
     BackHandler(picked != null) { picked = null }
     Column(Modifier.fillMaxSize().background(bg).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -894,10 +896,10 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                else -> SyncedLines(l, picked) { i ->
+                else -> SyncedLines(l, picked, onPick = { i ->
                     val now = picked.orEmpty()
                     picked = if (i in now) now - i else if (now.size < 5) now + i else now.also { app.say("Up to five lines") }
-                }
+                }, translations = translation.lines)
             }
         }
         val chosen = picked
@@ -918,12 +920,15 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             ) { Text("Share", fontWeight = FontWeight.Bold) }
         } else Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+            // Translate, bottom left over the seek bar, as on Spotify, when the lyrics are in another language.
+            if (translation.offered) TranslatePill(translation.target, onClick = { choosingLanguage = true }, modifier = Modifier.padding(bottom = 12.dp))
             SeekBar()
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 BigPlayButton(state.playing, state.buffering, app.player::toggle, size = 60)
             }
         }
     }
+    if (choosingLanguage) TranslateSheet(onDismiss = { choosingLanguage = false })
 }
 
 /** The queue as a sheet over the player: what's on, then what plays next, in order. */

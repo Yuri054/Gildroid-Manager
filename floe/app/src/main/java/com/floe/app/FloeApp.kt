@@ -155,6 +155,9 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Song lyrics, from the server or LRCLIB. */
     val lyrics by lazy { com.floe.app.data.LyricsRepo(this) }
+
+    /** Lyrics translated line for line, with the Gemini key. */
+    val translations by lazy { com.floe.app.data.LyricsTranslation(this) }
     val bios by lazy { com.floe.app.data.Bios(this) }
     val lyricsIndex by lazy { com.floe.app.data.LyricsIndex(this) }
 

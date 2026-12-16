@@ -249,6 +249,18 @@ class Settings(context: Context) {
     val globalCounts: StateFlow<Boolean> = _globalCounts.asStateFlow()
     fun setGlobalCounts(on: Boolean) { prefs.edit().putBoolean("global_counts", on).apply(); _globalCounts.value = on }
 
+    private val _lyricsLanguage = MutableStateFlow(prefs.getString("lyrics_language", "").orEmpty())
+    /** The language lyrics in another language are translated into (a language tag, "en"); empty for off. Needs the Gemini key. */
+    val lyricsLanguage: StateFlow<String> = _lyricsLanguage.asStateFlow()
+    private val _lyricsLanguages = MutableStateFlow(prefs.getString("lyrics_languages", "").orEmpty().split(',').filter { it.isNotBlank() })
+    /** Languages chosen before for lyrics, latest first, to offer near the top. */
+    val lyricsLanguages: StateFlow<List<String>> = _lyricsLanguages.asStateFlow()
+    fun setLyricsLanguage(tag: String) {
+        _lyricsLanguage.value = tag
+        if (tag.isNotEmpty()) _lyricsLanguages.value = (listOf(tag) + _lyricsLanguages.value.filter { it != tag }).take(4)
+        prefs.edit().putString("lyrics_language", tag).putString("lyrics_languages", _lyricsLanguages.value.joinToString(",")).apply()
+    }
+
     private val _geminiModel = MutableStateFlow(prefs.getString("gemini_model", null) ?: com.floe.app.api.Gemini.DEFAULT_MODEL)
     val geminiModel: StateFlow<String> = _geminiModel.asStateFlow()
     fun setGeminiModel(model: String) { prefs.edit().putString("gemini_model", model).apply(); _geminiModel.value = model }

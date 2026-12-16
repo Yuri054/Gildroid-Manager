@@ -643,7 +643,7 @@ fun SettingsScreen() {
             ListItem(
                 headlineContent = { Text("Gemini API key") },
                 supportingContent = {
-                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe" else "Set (ends ${geminiKey.takeLast(4)})")
+                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe and to translate lyrics" else "Set (ends ${geminiKey.takeLast(4)})")
                 },
                 leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
                 modifier = Modifier.clickable { dialog = "gemini-key" },
