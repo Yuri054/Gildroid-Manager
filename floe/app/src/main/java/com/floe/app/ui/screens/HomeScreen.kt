@@ -317,7 +317,12 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             if (shuffleHere) add(Tile("Shuffle all", com.floe.app.ui.components.FloeIcons.Shuffle, null, PlaySource("Shuffle", "All your music")) { shuffleAll(app) })
                             quick.forEach { a -> add(Tile(a.name, null, a.coverArt, PlaySource("Album", a.name)) { nav.album(a.id) }) }
                         }
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Encore, measured against Spotify (2026-12-17): the tiles start 49px (16.3dp) under
+                        // the chips, not 36px, and "Jump back in" is 6px further down.
+                        Column(
+                            Modifier.padding(horizontal = 16.dp).padding(top = if (shuffleHere) 4.dp else 8.33.dp, bottom = if (shuffleHere) 4.dp else 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             tiles.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pair.forEach { t ->
