@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import android.content.Intent
+import com.floe.app.ui.components.roundClickable
 import android.net.ConnectivityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -43,7 +44,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -538,8 +539,7 @@ private fun Page(
                 PlusCheck(
                     saved,
                     Modifier
-                        .clip(CircleShape)
-                        .clickable { app.setStarred(song.id, StarKind.SONG, !saved, song) }
+                        .roundClickable { app.setStarred(song.id, StarKind.SONG, !saved, song) }
                         .padding(8.dp),
                     size = 28.dp,
                     contentDescription = if (saved) "Saved" else "Save",

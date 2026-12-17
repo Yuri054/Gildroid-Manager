@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.foundation.layout.width
+import com.floe.app.ui.components.roundClickable
 import com.floe.app.ui.components.shelfTitleStyle
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -65,7 +66,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -831,7 +832,7 @@ private fun BrowseHeading(title: String, action: String? = null, onAction: () ->
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFB3B3B3),
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.roundClickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 6.dp),
             )
         }
     }
@@ -988,7 +989,7 @@ private fun LightSearchField(
             // Spotify's arrow: 15dp across and tall, in a thinner line than Material's.
             val arrowInk = MaterialTheme.colorScheme.onSurface
             Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack).semantics { contentDescription = "Stop searching" },
+                Modifier.size(48.dp).roundClickable(onClick = onBack).semantics { contentDescription = "Stop searching" },
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
@@ -1048,7 +1049,7 @@ private fun LightSearchField(
                     when {
                         searching -> CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(if (typing) 16.dp else 20.dp), strokeWidth = 2.dp, color = ink)
                         query.isNotEmpty() -> Box(
-                            Modifier.size(if (typing) 32.dp else 48.dp).clip(CircleShape).clickable { onQuery("") },
+                            Modifier.size(if (typing) 32.dp else 48.dp).roundClickable { onQuery("") },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = ink, modifier = Modifier.size(if (typing) 20.dp else 24.dp)) }
                         else -> Spacer(Modifier.width(12.dp))
@@ -1125,7 +1126,7 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                     val starredNow = com.floe.app.ui.components.starred(q.id, q.id in liked)
                     val saved = starredNow || (isSong && inPlaylists?.get(q.id).isNullOrEmpty() == false)
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable {
+                        Modifier.size(48.dp).roundClickable {
                             when {
                                 isSong && saved -> savedIn = q.song
                                 else -> app.setStarred(q.id, if (isSong) com.floe.app.api.StarKind.SONG else com.floe.app.api.StarKind.ALBUM, !saved, q.song)
@@ -1143,7 +1144,7 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                 }
                 if (encore) {
                     // Spotify's cross: thin and grey.
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { onForget(q) }.semantics { contentDescription = "Forget \"${q.title}\"" }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).roundClickable { onForget(q) }.semantics { contentDescription = "Forget \"${q.title}\"" }, contentAlignment = Alignment.Center) {
                         androidx.compose.foundation.Canvas(Modifier.size(13.dp)) {
                             val w = 1.5.dp.toPx()
                             val grey = Color(0xFFB3B3B3)

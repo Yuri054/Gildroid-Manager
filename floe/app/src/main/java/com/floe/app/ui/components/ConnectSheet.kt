@@ -188,7 +188,7 @@ fun ConnectButton(
 ) {
     val app = LocalFloe.current
     val output = com.floe.app.player.rememberOutputDevice()
-    androidx.compose.material3.IconButton(onClick = { app.showConnect() }, modifier = modifier) {
+    com.floe.app.ui.components.IconButton(onClick = { app.showConnect() }, modifier = modifier) {
         Icon(
             if (showDevice && !output.isPhone) {
                 if (output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES) com.floe.app.ui.components.FloeIcons.Headphones

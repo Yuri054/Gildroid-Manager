@@ -3,6 +3,7 @@
 package com.floe.app.ui.screens
 
 import com.floe.app.ui.components.isSource
+import com.floe.app.ui.components.roundClickable
 import com.floe.app.ui.components.Pill
 import com.floe.app.ui.components.fadingEdges
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,7 +48,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -449,7 +450,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recentsShelf(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFB3B3B3),
-                modifier = Modifier.clip(CircleShape).clickable(onClick = nav::library).padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.roundClickable(onClick = nav::library).padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
     }

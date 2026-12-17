@@ -148,7 +148,7 @@ private fun Picker(kind: String, id: String, isArtist: Boolean, target: Target) 
                     label = { Text("Search") },
                     singleLine = true,
                     trailingIcon = {
-                        androidx.compose.material3.IconButton(onClick = { keyboard?.hide(); searchFor = query; attempt++ }) {
+                        com.floe.app.ui.components.IconButton(onClick = { keyboard?.hide(); searchFor = query; attempt++ }) {
                             Icon(Icons.Rounded.Search, contentDescription = "Search")
                         }
                     },

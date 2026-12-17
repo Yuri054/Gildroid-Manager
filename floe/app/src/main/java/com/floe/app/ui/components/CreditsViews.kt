@@ -79,7 +79,7 @@ fun CreditsCard(song: Song, credits: SongCredits, onShowAll: () -> Unit) {
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.primary,
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onShowAll).padding(vertical = 6.dp, horizontal = 2.dp),
+                modifier = Modifier.roundClickable(onClick = onShowAll).padding(vertical = 6.dp, horizontal = 2.dp),
             )
         }
         Spacer(Modifier.height(10.dp))

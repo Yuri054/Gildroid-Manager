@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.floe.app.ui.components.roundClickable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.Public
@@ -52,7 +53,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -514,7 +515,7 @@ internal fun EditPlaylistPage(songs: List<Song>, onCancel: () -> Unit, onSave: (
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clip(CircleShape).clickable(enabled = changed) { onSave(list.toList()) }.padding(12.dp),
+            modifier = Modifier.roundClickable(enabled = changed) { onSave(list.toList()) }.padding(12.dp),
         )
     }) { bottom ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom)) {
@@ -625,14 +626,14 @@ internal fun NameDetailsSheet(
         com.floe.app.ui.components.SheetUnderNavBar()
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(vertical = 8.dp))
+                Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.roundClickable(onClick = onDismiss).padding(vertical = 8.dp))
                 Text("Name & details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
                 Text(
                     "Save",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (canSave) scheme.primary else scheme.primary.copy(alpha = 0.4f),
-                    modifier = Modifier.clip(CircleShape).clickable(enabled = canSave) { onSave(name.trim(), comment.trim(), public) }.padding(vertical = 8.dp),
+                    modifier = Modifier.roundClickable(enabled = canSave) { onSave(name.trim(), comment.trim(), public) }.padding(vertical = 8.dp),
                 )
             }
             Spacer(Modifier.height(20.dp))

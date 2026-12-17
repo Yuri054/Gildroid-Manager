@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.ui.unit.isSpecified
+import com.floe.app.ui.components.roundClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -76,7 +77,7 @@ import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -312,7 +313,7 @@ private fun ScrollPlayerBody() {
                         val output = com.floe.app.player.rememberOutputDevice()
                         // The device's icon hangs a little past the page's edge, as Spotify's does.
                         Row(
-                            Modifier.weight(1f).offset(x = (-14).dp).clip(CircleShape).clickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
+                            Modifier.weight(1f).offset(x = (-14).dp).roundClickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val phones = output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES

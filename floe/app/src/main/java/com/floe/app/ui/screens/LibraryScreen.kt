@@ -3,6 +3,7 @@
 package com.floe.app.ui.screens
 
 import com.floe.app.ui.theme.LocalFloeStyle
+import com.floe.app.ui.components.roundClickable
 import com.floe.app.ui.components.MenuGlyph
 import com.floe.app.ui.components.MenuGlyphIcon
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -65,7 +66,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -304,7 +305,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             if (pinsTop) {
                 Text("Pins", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
             } else Row(
-                Modifier.fillMaxHeight().clip(CircleShape).clickable { sorting = true }.padding(horizontal = 8.dp),
+                Modifier.fillMaxHeight().roundClickable { sorting = true }.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MenuGlyphIcon(MenuGlyph.SORT, 17.dp)
@@ -315,14 +316,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             // Shuffle all, moved here from Home, unless Library layout has it off.
             if (app.settings.libraryShuffle.collectAsState().value) {
                 Box(
-                    Modifier.size(32.dp).clip(CircleShape).clickable { com.floe.app.ui.screens.shuffleAll(app) }
+                    Modifier.size(32.dp).roundClickable { com.floe.app.ui.screens.shuffleAll(app) }
                         .semantics { contentDescription = "Shuffle all your music" },
                     contentAlignment = Alignment.Center,
                 ) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp)) }
                 Spacer(Modifier.width(12.dp))
             }
             Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { arranging = true }
+                Modifier.size(32.dp).roundClickable { arranging = true }
                     .semantics { contentDescription = "Library layout" },
                 contentAlignment = Alignment.Center,
             ) {
@@ -984,7 +985,7 @@ private fun SortLine(sort: LibrarySort, onSort: () -> Unit, modifier: Modifier =
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
     Row(modifier.fillMaxWidth().padding(start = if (encore) 12.dp else 4.dp, top = 8.dp, bottom = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.fillMaxHeight().clip(CircleShape).clickable(onClick = onSort).padding(horizontal = if (encore) 8.dp else 12.dp),
+            Modifier.fillMaxHeight().roundClickable(onClick = onSort).padding(horizontal = if (encore) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (encore) MenuGlyphIcon(MenuGlyph.SORT, 17.dp)
@@ -1184,7 +1185,7 @@ fun FolderScreen(id: String) {
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SortLine(sort, onSort = { sorting = true }, modifier = Modifier.weight(1f))
             Box(
-                Modifier.padding(top = 4.dp).size(32.dp).clip(CircleShape).clickable { app.settings.setLibraryGrid(!grid) }
+                Modifier.padding(top = 4.dp).size(32.dp).roundClickable { app.settings.setLibraryGrid(!grid) }
                     .semantics { contentDescription = if (grid) "Show as a list" else "Show as a grid" },
                 contentAlignment = Alignment.Center,
             ) {

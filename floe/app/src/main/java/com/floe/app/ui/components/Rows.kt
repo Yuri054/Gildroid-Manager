@@ -53,7 +53,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -246,7 +245,7 @@ fun SongRow(
 @Composable
 fun SavedTick(title: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).roundClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         PlusCheck(true, size = 16.dp, contentDescription = "Saved: change where $title is saved")

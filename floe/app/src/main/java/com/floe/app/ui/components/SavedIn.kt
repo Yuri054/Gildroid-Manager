@@ -179,9 +179,9 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
         Box(Modifier.fillMaxHeight(0.95f)) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = ::leave).padding(vertical = 8.dp))
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.roundClickable(onClick = ::leave).padding(vertical = 8.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("Done", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape).clickable(onClick = ::save).padding(vertical = 8.dp))
+                    Text("Done", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.roundClickable(onClick = ::save).padding(vertical = 8.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (savedAnywhere) "Saved in" else "Save in", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -190,7 +190,7 @@ fun SavedInSheet(songs: List<Song>, onDone: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
-                        modifier = Modifier.clip(CircleShape).clickable { naming = true }.padding(vertical = 8.dp),
+                        modifier = Modifier.roundClickable { naming = true }.padding(vertical = 8.dp),
                     )
                 }
                 LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 96.dp)) {

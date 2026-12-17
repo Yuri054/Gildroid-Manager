@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import com.floe.app.ui.components.roundClickable
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,7 +68,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -557,7 +558,7 @@ internal fun SpeedButton(modifier: Modifier = Modifier) {
     val speed by app.settings.bookSpeed.collectAsState()
     var open by remember { mutableStateOf(false) }
     Box(
-        modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { open = true }
+        modifier.size(48.dp).roundClickable { open = true }
             .semantics { contentDescription = "Playback speed ${speedText(speed)}" },
         contentAlignment = Alignment.Center,
     ) {
