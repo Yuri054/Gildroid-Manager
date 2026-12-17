@@ -710,6 +710,8 @@ private val TILE_NAVY = Color(0xFF1E3264)
 private val TILE_VIOLET = Color(0xFF8400E7)
 private val TILE_LILAC = Color(0xFF9C7FC7)
 private val TILE_ORANGE = Color(0xFFE8730A)
+/** Spotify's Wrapped tiles: #1F1F1F, measured 2026-12-17. */
+private val TILE_WRAPPED = Color(0xFF1F1F1F)
 private val TILE_RED = Color(0xFFE91429)
 private val TILE_BLUE = Color(0xFF0D72EA)
 private val TILE_TEAL = Color(0xFF27856A)
@@ -748,10 +750,11 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
     }
     val yours = listOf(
-        BrowseTile("rewind", "$year Rewind", TILE_RED, firstCover(AlbumList.FREQUENT, 1)) { nav.rewind(year) },
-        BrowseTile("month", "This month", TILE_ORANGE, firstCover(AlbumList.FREQUENT, 2)) { nav.rewind(month) },
-        BrowseTile("stats", "Your listening", TILE_BLUE, firstCover(AlbumList.RECENT, 1)) { nav.stats() },
-        BrowseTile("collection", "Your collection", TILE_GREEN, firstCover(AlbumList.NEWEST, 1)) { nav.collection() },
+        // As Spotify's Wrapped tiles (2026-12-17): dark grey, the cover's colours do the rest.
+        BrowseTile("rewind", "$year Rewind", TILE_WRAPPED, firstCover(AlbumList.FREQUENT, 1)) { nav.rewind(year) },
+        BrowseTile("month", "This month", TILE_WRAPPED, firstCover(AlbumList.FREQUENT, 2)) { nav.rewind(month) },
+        BrowseTile("stats", "Your listening", TILE_WRAPPED, firstCover(AlbumList.RECENT, 1)) { nav.stats() },
+        BrowseTile("collection", "Your collection", TILE_WRAPPED, firstCover(AlbumList.NEWEST, 1)) { nav.collection() },
     )
     val more = listOf(
         BrowseTile("random", "Discover", TILE_LILAC, firstCover(AlbumList.RANDOM, 1)) { nav.albums(AlbumList.RANDOM.type) },
@@ -784,10 +787,9 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
             }
         }
         item(key = "yours-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Your $year") }
-        // As Spotify's browse tiles: the same 68dp tiles and 61dp covers as the top ones.
-        items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 68.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         item(key = "more-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("More for you") }
-        items(more, key = { it.key }) { TiltTile(it.title, it.colour, 68.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        items(more, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         // Free audiobooks from LibriVox, as Spotify has its Audiobooks: the charts, then by subject.
         if (booksOn) {
             val subjects = com.floe.app.api.Audiobooks.subjects
@@ -795,10 +797,10 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
                 BrowseHeading("Audiobooks", if (allBooks) "Show less" else "See all") { allBooks = !allBooks }
             }
             item(key = "books-popular") {
-                TiltTile("Audiobook charts", TILE_NAVY, 68.dp, "books:popular", covers, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("popular") }
+                TiltTile("Audiobook charts", TILE_NAVY, 100.dp, "books:popular", covers, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("popular") }
             }
             items(if (allBooks) subjects else subjects.take(5), key = { "books:" + it.first }) { (name, query) ->
-                TiltTile(name, genreColour(name), 68.dp, "books:$name", covers, { com.floe.app.api.Audiobooks.books(subject = query, rows = 1).firstOrNull()?.cover }) { nav.books(name) }
+                TiltTile(name, genreColour(name), 100.dp, "books:$name", covers, { com.floe.app.api.Audiobooks.books(subject = query, rows = 1).firstOrNull()?.cover }) { nav.books(name) }
             }
         }
         when {
@@ -810,7 +812,7 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
                     BrowseHeading("Genres", if (many) (if (allGenres) "Show less" else "See all") else null) { allGenres = !allGenres }
                 }
                 items(if (allGenres) genres else genres.take(6), key = { "g:" + it.name }) { g ->
-                    TiltTile(g.name, genreColour(g.name), 68.dp, g.name, covers, { app.api?.albumList(AlbumList.BY_GENRE, size = 1, genre = g.name)?.firstOrNull()?.coverArt }) { nav.genre(g.name) }
+                    TiltTile(g.name, genreColour(g.name), 100.dp, g.name, covers, { app.api?.albumList(AlbumList.BY_GENRE, size = 1, genre = g.name)?.firstOrNull()?.coverArt }) { nav.genre(g.name) }
                 }
             }
         }
@@ -857,13 +859,14 @@ private fun TiltTile(
             .clickable(onClick = onClick),
     ) {
         covers[key]?.let { art ->
-            // Measured against Spotify's (2026-12-17): on the 68dp tiles a 61dp cover turned 25°,
-            // its top corner 6.7dp under the tile's top and 40dp in from its right edge.
+            // Measured against Spotify's (2026-12-17), turned 25°: on the 68dp tiles a 61dp cover,
+            // its top corner 6.7dp under the tile's top and 40dp in from its right edge; on the
+            // 100dp ones an 84dp cover, its top corner 17.5dp down and 36dp in.
             Cover(
-                art, if (tall) 68.dp else 61.dp,
+                art, if (tall) 84.dp else 61.dp,
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(x = if (tall) 16.dp else 5.5.dp, y = if (tall) 4.dp else 10.4.dp)
+                    .offset(x = if (tall) 25.9.dp else 5.5.dp, y = if (tall) 14.3.dp else 10.4.dp)
                     .graphicsLayer { rotationZ = 25f }
                     .shadow(6.dp, RoundedCornerShape(4.dp)),
                 shape = RoundedCornerShape(4.dp),
@@ -873,7 +876,8 @@ private fun TiltTile(
             title,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = 16.sp,
-                lineHeight = 21.sp,
+                // Spotify's tall tiles: 22dp lines, in a narrow column ("2026 / in / Music").
+                lineHeight = if (tall) 22.sp else 21.sp,
                 hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
             ),
@@ -881,7 +885,7 @@ private fun TiltTile(
             color = Color.White,
             maxLines = if (tall) 3 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(0.62f).padding(start = 8.dp, top = 10.dp),
+            modifier = Modifier.fillMaxWidth(if (tall) 0.4f else 0.62f).padding(start = 8.dp, top = 10.dp),
         )
     }
 }
