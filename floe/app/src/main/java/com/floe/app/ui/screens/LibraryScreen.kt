@@ -1220,6 +1220,6 @@ private fun playFolder(app: com.floe.app.FloeApp, id: String) {
         if (lists.isEmpty()) { app.say("Nothing in this folder yet"); return@launch }
         val songs = lists.flatMap { p -> runCatching { api.playlist(p.id).songs }.getOrDefault(emptyList()) }
         if (songs.isEmpty()) app.say("Nothing to play in this folder")
-        else app.player.play(songs, 0, PlaySource("Folder", name))
+        else app.player.play(songs, 0, source = PlaySource("Folder", name))
     }
 }
