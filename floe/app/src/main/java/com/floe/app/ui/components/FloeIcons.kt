@@ -171,55 +171,64 @@ object FloeIcons {
         }.build()
     }
 
-    /** A house with a doorway, as an outline; [filled] fills it in, leaving the doorway open. */
+    // Spotify's tab icons, measured from a recording of its tab bar (2026-12-17) in the 26dp box
+    // Floe draws them in: every line 1.85 units, the chosen ones filled.
+
+    /** A house with a door, its roof at 31°; [filled] for the chosen tab. */
     private fun house(name: String, filled: Boolean): ImageVector {
         val ink = SolidColor(Color.Black)
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             path(
                 fill = if (filled) ink else null,
-                stroke = ink, strokeLineWidth = 2.4f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round,
+                stroke = ink, strokeLineWidth = 1.85f, strokeLineJoin = StrokeJoin.Miter,
             ) {
-                moveTo(3.2f, 10.2f); lineTo(12f, 3.6f); lineTo(20.8f, 10.2f)
-                lineTo(20.8f, 20.6f); lineTo(15f, 20.6f); lineTo(15f, 14.6f)
-                lineTo(9f, 14.6f); lineTo(9f, 20.6f); lineTo(3.2f, 20.6f); close()
+                moveTo(3.54f, 8.3f); lineTo(12f, 3.23f); lineTo(20.15f, 8.3f)
+                lineTo(20.15f, 20.46f); lineTo(14.15f, 20.46f); lineTo(14.15f, 14.08f)
+                lineTo(9.54f, 14.08f); lineTo(9.54f, 20.46f); lineTo(3.54f, 20.46f); close()
             }
         }.build()
     }
 
-    /** A magnifier filling the square, centred; [bold] for the chosen tab. */
+    /**
+     * A magnifier: a ring 7.66 across its line and a handle at 45° cut square; [bold] for the
+     * chosen tab, a slightly heavier line with a dot in the lens.
+     */
     private fun lens(name: String, bold: Boolean): ImageVector {
         val ink = SolidColor(Color.Black)
-        val w = if (bold) 3.2f else 2.5f
+        val w = if (bold) 1.85f else 1.6f
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = ink, strokeLineWidth = w) {
-                moveTo(17.5f, 10.5f)
-                arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 3.5f, 10.5f)
-                arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, 17.5f, 10.5f)
+                moveTo(18.16f, 10.9f)
+                arcTo(7.66f, 7.66f, 0f, isMoreThanHalf = true, isPositiveArc = true, 2.84f, 10.9f)
+                arcTo(7.66f, 7.66f, 0f, isMoreThanHalf = true, isPositiveArc = true, 18.16f, 10.9f)
                 close()
             }
-            path(stroke = ink, strokeLineWidth = w, strokeLineCap = StrokeCap.Round) {
-                moveTo(15.6f, 15.6f); lineTo(20.8f, 20.8f)
+            path(stroke = ink, strokeLineWidth = if (bold) 1.85f else 1.75f, strokeLineCap = StrokeCap.Butt) {
+                moveTo(15.9f, 16.3f); lineTo(20.6f, 21f)
+            }
+            if (bold) path(fill = ink) {
+                moveTo(14.96f, 10.9f)
+                arcTo(4.46f, 4.46f, 0f, isMoreThanHalf = true, isPositiveArc = true, 6.04f, 10.9f)
+                arcTo(4.46f, 4.46f, 0f, isMoreThanHalf = true, isPositiveArc = true, 14.96f, 10.9f)
+                close()
             }
         }.build()
     }
 
-    /** Books on a shelf: two upright spines and one leaning on them; [filled] fills the leaning one. */
+    /** Two upright spines and a book whose top slants down to the right; [filled] fills the book. */
     private fun books(name: String, filled: Boolean): ImageVector {
         val ink = SolidColor(Color.Black)
         return ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = ink, strokeLineWidth = 2.6f, strokeLineCap = StrokeCap.Round) {
-                moveTo(4f, 3.8f); lineTo(4f, 20.4f)
-                moveTo(9f, 3.8f); lineTo(9f, 20.4f)
+            path(stroke = ink, strokeLineWidth = 1.85f, strokeLineCap = StrokeCap.Round) {
+                moveTo(3.54f, 4f); lineTo(3.54f, 20.46f)
+                moveTo(9.08f, 4f); lineTo(9.08f, 20.46f)
             }
-            // The third book stands almost upright, its far side rounded.
             path(
                 fill = if (filled) ink else null,
-                stroke = ink, strokeLineWidth = 2.4f, strokeLineJoin = StrokeJoin.Round,
+                stroke = ink, strokeLineWidth = 1.85f, strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(13.6f, 20.4f); lineTo(13.6f, 5f)
-                quadTo(13.6f, 3.8f, 14.8f, 3.9f)
-                quadTo(20.6f, 4.6f, 20.6f, 12.2f)
-                lineTo(20.6f, 20.4f); close()
+                moveTo(14.6f, 20.46f); lineTo(14.6f, 4.1f); lineTo(20.15f, 7.2f)
+                lineTo(20.15f, 20.46f); close()
             }
         }.build()
     }
@@ -352,9 +361,10 @@ object FloeIcons {
     /** A plain, thin plus: the Create tab. */
     val Create: ImageVector by lazy {
         ImageVector.Builder("Create", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
-                moveTo(12f, 3.5f); lineTo(12f, 20.5f)
-                moveTo(3.5f, 12f); lineTo(20.5f, 12f)
+            // Spotify's, measured with the tab icons: 1.85 units, 18 across, a touch low.
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.85f, strokeLineCap = StrokeCap.Round) {
+                moveTo(11.85f, 3.1f); lineTo(11.85f, 21.2f)
+                moveTo(2.8f, 12.15f); lineTo(20.9f, 12.15f)
             }
         }.build()
     }
