@@ -335,6 +335,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
             override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
             override fun podcasts() = goTo(ROUTE_PODCASTS)
+            override fun library() = selectTab(ROUTE_LIBRARY)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)

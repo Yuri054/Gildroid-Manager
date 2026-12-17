@@ -128,6 +128,7 @@ class PlayerConnection(
             at = queue.indexOfFirst { it.id == starting }.let { if (it < 0) { from = 0; 0 } else it }
         }
         setSource(source)
+        (context.applicationContext as? com.floe.app.FloeApp)?.recents?.note(source, queue[at])
         _state.update { it.copy(smart = false, smartIds = emptySet(), autoplay = emptySet()) }
         triedFor = null
         withPlayer { c ->

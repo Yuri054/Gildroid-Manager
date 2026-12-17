@@ -102,6 +102,8 @@ interface Nav {
     /** What's New: releases from the artists you follow. */
     fun whatsNew()
     fun equalizer()
+    /** The Your Library tab. */
+    fun library() {}
     /** A folder of playlists in Your Library, kept on the phone. */
     fun folder(id: String)
     /** A podcast's page, by its id ([com.floe.app.api.Show.id]). */

@@ -214,6 +214,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     val highlight by app.settings.homeHighlight.collectAsState()
     val booksOn by app.settings.audiobooks.collectAsState()
     val podcastsOn by app.settings.podcasts.collectAsState()
+    val recents by app.recents.items.collectAsState()
     // New releases from artists you follow, looked for once a day.
     val newReleases by app.newReleases.releases.collectAsState()
     LaunchedEffect(Unit) { app.newReleases.refreshIfDue() }
@@ -397,6 +398,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }
                         }
                     }
+                    // Spotify's Recents: what you've played from lately, in smaller cards.
+                    if (recents.size >= 2) recentsShelf(recents.take(12), d.playlists)
                     if (albums && wanted.isNotEmpty()) {
                         shelf("wanted", "Albums you want") {
                             items(wanted, key = { "w-" + it.id }) { w ->
@@ -423,6 +426,69 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         }
         }
     }
+    }
+}
+
+/**
+ * Spotify's Recents shelf, measured from its Home (2026-12-17, 3px a dp): 98dp covers 16dp
+ * apart, the heading 31dp over them with Show all at its end, then the name and what it is.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.recentsShelf(
+    entries: List<com.floe.app.data.RecentlyPlayed.Entry>,
+    playlists: List<com.floe.app.api.Playlist>,
+) {
+    item(key = "shelf-h-recents") {
+        val nav = com.floe.app.ui.components.LocalNav.current
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 25.dp, bottom = 3.7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Recents", style = com.floe.app.ui.components.shelfTitleStyle(), modifier = Modifier.weight(1f))
+            Text(
+                "Show all",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFB3B3B3),
+                modifier = Modifier.clip(CircleShape).clickable(onClick = nav::library).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+    item(key = "shelf-r-recents") {
+        androidx.compose.foundation.lazy.LazyRow(Modifier.padding(bottom = 15.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+            items(entries, key = { it.key }) { e -> RecentCard(e, playlists.firstOrNull { it.id == e.id }) }
+        }
+    }
+}
+
+@Composable
+private fun RecentCard(entry: com.floe.app.data.RecentlyPlayed.Entry, playlist: com.floe.app.api.Playlist?) {
+    val nav = com.floe.app.ui.components.LocalNav.current
+    val open = {
+        when (entry.kind) {
+            "liked" -> nav.starredSongs()
+            "playlist" -> nav.playlist(entry.id)
+            else -> nav.album(entry.id)
+        }
+    }
+    // 98dp of cover in the card's 8dp frame either side.
+    Column(Modifier.width(114.dp).card(onClick = open)) {
+        if (entry.kind == "liked") com.floe.app.ui.components.LikedCover(98.dp, shape = MaterialTheme.shapes.medium)
+        else Cover(playlist?.coverArt ?: entry.cover, 98.dp, shape = MaterialTheme.shapes.medium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            playlist?.name ?: entry.title,
+            style = com.floe.app.ui.components.cardTitleStyle(),
+            color = if (isSource(if (entry.kind == "album") "Album" else if (entry.kind == "liked") "Your library" else "Playlist", entry.title)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            entry.subtitle,
+            style = com.floe.app.ui.components.cardLineStyle(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

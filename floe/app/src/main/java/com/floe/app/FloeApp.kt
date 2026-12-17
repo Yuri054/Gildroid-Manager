@@ -176,6 +176,8 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Podcasts you follow and where you are in their episodes, kept on the phone. */
     val podcasts by lazy { com.floe.app.data.PodcastStore(this) }
+    /** Albums, playlists and Liked songs played from lately: Home's Recents. */
+    val recents by lazy { com.floe.app.data.RecentlyPlayed(this) }
 
     /** Folders for your playlists, kept on the phone. */
     val folders by lazy { com.floe.app.data.PlaylistFolders(this) }

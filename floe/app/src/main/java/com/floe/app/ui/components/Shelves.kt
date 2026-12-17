@@ -184,16 +184,26 @@ fun ShelfSkeleton() {
 fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
     val scheme = MaterialTheme.colorScheme
     val wash = LocalFloeStyle.current.layout.likedCover == "wash"
+    // Encore's wash is Spotify's own Liked Songs cover, sampled from its Home (2026-12-17): #450AF5
+    // in the top left to #C4EFD9 in the bottom right, the white heart a third of the way across.
+    val spotify = wash && LocalFloeStyle.current.layout.listHeader == "find"
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
-            .background(if (wash) washBrush() else Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))),
+            .background(
+                when {
+                    spotify -> Brush.linearGradient(listOf(Color(0xFF450AF5), Color(0xFFC4EFD9)))
+                    wash -> washBrush()
+                    else -> Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon, contentDescription = null,
             tint = if (wash) Color.White else scheme.onPrimary,
-            modifier = Modifier.fillMaxSize(if (wash && icon == Icons.Rounded.Favorite) 0.36f else if (wash) 0.4f else 0.45f),
+            // Material's heart fills 20 of its 24 units across: 0.406 makes Spotify's 0.338.
+            modifier = Modifier.fillMaxSize(if (spotify && icon == Icons.Rounded.Favorite) 0.406f else if (wash && icon == Icons.Rounded.Favorite) 0.36f else if (wash) 0.4f else 0.45f),
         )
     }
 }
