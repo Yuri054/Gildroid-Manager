@@ -129,7 +129,12 @@ fun ArtistPreviewScreen(id: String) {
             // A Discover card: its genre's songs in a shuffle, one from the album on the card first.
             val cover = id.removePrefix("genre:").substringBefore('|')
             val genre = id.substringAfter('|')
-            val all = api.songsByGenre(genre, 500).distinctBy { it.id }.sortedBy { it.id }.shuffled(kotlin.random.Random(seed))
+            // Artist by artist in turn, in a shuffled order, so one with thirty albums in the genre
+            // doesn't fill the feed.
+            val random = kotlin.random.Random(seed)
+            val groups = api.songsByGenre(genre, 500).distinctBy { it.id }.sortedBy { it.id }
+                .groupBy { it.artistId ?: it.artist }.values.map { it.shuffled(random) }.shuffled(random)
+            val all = buildList { var i = 0; while (size < groups.sumOf { it.size }) { groups.forEach { g -> g.getOrNull(i)?.let(::add) }; i++ } }
             if (all.isEmpty()) error("No $genre songs on your server.")
             val first = all.firstOrNull { cover.isNotEmpty() && (it.coverArt == cover || it.albumId?.let { a -> a in cover } == true) }
             val songs = (listOfNotNull(first) + all.filter { it.id != first?.id }).take(80)

@@ -761,6 +761,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     )
     // A handful of the bigger genres to discover, picked afresh each time you come to Search.
     val discover = remember(genres) { genres.orEmpty().take(30).shuffled().take(8) }
+    // Artists already on a Discover card, so the next card picks someone else.
+    val discoverArtists = remember(genres) { HashSet<String>() }
     LazyVerticalGrid(
         GridCells.Fixed(2),
         Modifier.fillMaxSize(),
@@ -779,7 +781,7 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
                     Modifier.fillMaxWidth().padding(top = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(25.7.dp),
                 ) {
-                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
+                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers, discoverArtists) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
                 }
             }
         }
@@ -889,11 +891,19 @@ private fun TiltTile(
 
 /** A tall card to discover a genre by: one of its covers, the genre's tag along the bottom. */
 @Composable
-private fun DiscoverCard(genre: String, covers: MutableMap<String, String?>, onClick: () -> Unit) {
+private fun DiscoverCard(genre: String, covers: MutableMap<String, String?>, taken: MutableSet<String>, onClick: () -> Unit) {
     val app = LocalFloe.current
     val key = "discover:$genre"
     LaunchedEffect(key) {
-        if (key !in covers) covers[key] = runCatching { app.api?.albumList(AlbumList.BY_GENRE, size = 20, genre = genre)?.randomOrNull()?.coverArt }.getOrNull()
+        if (key !in covers) covers[key] = runCatching {
+            // A random artist of the genre, then one of their albums, so an artist with thirty
+            // albums is as likely as one with one; one not on another card if there is one.
+            val byArtist = app.api?.albumList(AlbumList.BY_GENRE, size = 500, genre = genre).orEmpty()
+                .groupBy { it.artistId ?: it.artist }
+            val artist = byArtist.keys.filter { it !in taken }.randomOrNull() ?: byArtist.keys.randomOrNull()
+            artist?.let { taken += it }
+            byArtist[artist]?.randomOrNull()?.coverArt
+        }.getOrNull()
     }
     Box(
         Modifier
