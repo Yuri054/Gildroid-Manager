@@ -41,15 +41,15 @@ private val colors = LruCache<String, Int>(600)
 /**
  * The main colour of a cover, once it's loaded (null until then, or if there's no cover). With
  * [accent], its liveliest real colour instead, for buttons and glows: null too for a cover with
- * no colour to speak of (black, white and grey ones). With [shared], the liveliest colour or, for
- * a cover with none, the main one: the one colour an album shows everywhere (the mini player,
- * the player and the album's header), each in its own shade, as on Spotify.
+ * no colour to speak of (black, white and grey ones). With [shared], the colour an album shows
+ * everywhere (the player, the mini player and the album's header, each in its own shade, as on
+ * Spotify): its main colour, the one the player has always taken.
  */
 @Composable
 fun rememberCoverColor(coverArt: String?, accent: Boolean = false, shared: Boolean = false): Color? {
     val app = LocalFloe.current
     val context = LocalContext.current
-    val key = coverArt?.let { if (shared) "shared:$it" else if (accent) "accent:$it" else it }
+    val key = coverArt?.let { if (accent && !shared) "accent:$it" else it }
     // NO_COLOUR marks a cover already looked at that has none.
     var color by remember(key) { mutableStateOf(key?.let { colors.get(it) }) }
     LaunchedEffect(key) {
@@ -63,10 +63,9 @@ fun rememberCoverColor(coverArt: String?, accent: Boolean = false, shared: Boole
         val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
         val rgb = withContext(Dispatchers.Default) {
             val p = Palette.from(bitmap).maximumColorCount(16).generate()
-            if (accent || shared) {
+            if (accent && !shared) {
                 listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.dominantSwatch, p.mutedSwatch)
-                    .firstOrNull { colourful(it.rgb) }?.rgb
-                    ?: if (shared) (p.dominantSwatch ?: p.vibrantSwatch ?: p.mutedSwatch)?.rgb else NO_COLOUR
+                    .firstOrNull { colourful(it.rgb) }?.rgb ?: NO_COLOUR
             } else {
                 (p.dominantSwatch ?: p.vibrantSwatch ?: p.mutedSwatch)?.rgb
             }
