@@ -32,8 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -77,19 +77,26 @@ fun PreviewCard(covers: List<String?>, modifier: Modifier = Modifier) {
     val zoom by drift.animateFloat(1.04f, 1.16f, infiniteRepeatable(tween(COVER_MS.toInt(), easing = LinearEasing), RepeatMode.Restart), label = "zoom")
 
     Box(modifier.size(width = 34.dp, height = 40.dp)) {
-        // The card behind, leaning out from its foot: a sliver, widest at the top.
+        // The card behind, measured against Spotify: smaller (21 by 28.5dp), centred 21dp across and
+        // 17dp down, leaning 5.4° so only a sliver shows past the front card, from 4dp under its top
+        // to 8dp above its foot, kept 2dp clear of its edge.
         Box(
             Modifier
-                .offset(x = 1.dp, y = 2.dp)
-                .size(width = 27.dp, height = 37.dp)
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin(0f, 1f)
-                    rotationZ = 9f * behind.value
-                    alpha = behind.value.coerceIn(0f, 1f)
-                }
-                .clip(RoundedCornerShape(4.dp))
-                .background(lerp(light, Color.Black, 0.18f)),
-        )
+                .matchParentSize()
+                .drawWithContent { clipRect(left = 30.dp.toPx()) { this@drawWithContent.drawContent() } },
+        ) {
+            Box(
+                Modifier
+                    .offset(x = 10.4.dp, y = 2.6.dp)
+                    .size(width = 21.dp, height = 28.5.dp)
+                    .graphicsLayer {
+                        rotationZ = 5.4f * behind.value
+                        alpha = behind.value.coerceIn(0f, 1f)
+                    }
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(lerp(light, Color.Black, 0.18f)),
+            )
+        }
         Box(
             Modifier
                 .size(width = 28.dp, height = 40.dp)
