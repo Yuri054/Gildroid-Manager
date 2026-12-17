@@ -204,23 +204,17 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // Spotify's Search: the title row scrolls away with the genres and the field stays at the top.
-    // It only comes back once the genres are back at their top, never as you start scrolling down.
+    // Spotify's Search, measured frame by frame (2026-12-17): the title row and 16dp under it
+    // (64dp) scroll away with the genres and the field stays 8dp under the status bar. Any scroll
+    // back up brings them back first, 1:1 with the finger, before the genres move; no snapping.
     val titleShift = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val titleHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(typing) { titleShift.floatValue = 0f }
     val collapse = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y >= 0f) return androidx.compose.ui.geometry.Offset.Zero
                 val before = titleShift.floatValue
-                titleShift.floatValue = (before + available.y).coerceAtLeast(-titleHeight.intValue.toFloat())
-                return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
-            }
-            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y <= 0f) return androidx.compose.ui.geometry.Offset.Zero
-                val before = titleShift.floatValue
-                titleShift.floatValue = (before + available.y).coerceAtMost(0f)
+                titleShift.floatValue = (before + available.y).coerceIn(-titleHeight.intValue.toFloat(), 0f)
                 return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
             }
         }
@@ -241,7 +235,10 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 val shift = titleShift.floatValue.roundToInt()
                                 layout(p.width, (p.height + shift).coerceAtLeast(0)) { p.place(0, shift) }
                             },
-                    ) { TabHeader("Search") }
+                    ) {
+                        // The 16dp under the title goes with it, so the field ends 8dp under the status bar.
+                        Column { TabHeader("Search"); Spacer(Modifier.height(16.dp)) }
+                    }
                 }
             }
         } else {
@@ -1018,7 +1015,7 @@ private fun LightSearchField(
             modifier = Modifier
                 .weight(1f)
                 // Spotify's box: 48dp, 24dp under the title's row, its tiles 17dp under it.
-                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 24.dp, bottom = if (typing) 0.dp else 12.7.dp)
+                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 8.dp, bottom = if (typing) 0.dp else 12.7.dp)
                 .height(height)
                 .onFocusChanged { onFocus(it.isFocused) },
             decorationBox = { inner ->
