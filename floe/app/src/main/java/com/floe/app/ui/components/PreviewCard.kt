@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,19 +78,20 @@ fun PreviewCard(covers: List<String?>, modifier: Modifier = Modifier) {
     val zoom by drift.animateFloat(1.04f, 1.16f, infiniteRepeatable(tween(COVER_MS.toInt(), easing = LinearEasing), RepeatMode.Restart), label = "zoom")
 
     Box(modifier.size(width = 34.dp, height = 40.dp)) {
-        // The card behind, measured against Spotify: smaller (21 by 28.5dp), centred 21dp across and
-        // 17dp down, leaning 5.4° so only a sliver shows past the front card, from 4dp under its top
-        // to 8dp above its foot, kept 2dp clear of its edge.
+        // The card behind, swinging out from its foot. Measured against Spotify: smaller (21 by
+        // 28.5dp), leaning 5.4° so only a sliver shows past the front card, from 4dp under its top
+        // to 8dp above its foot, kept 2dp clear of its edge. Upright, it is all behind the front card.
         Box(
             Modifier
                 .matchParentSize()
-                .drawWithContent { clipRect(left = 30.dp.toPx()) { this@drawWithContent.drawContent() } },
+                .drawWithContent { clipRect(left = 30.2.dp.toPx()) { this@drawWithContent.drawContent() } },
         ) {
             Box(
                 Modifier
-                    .offset(x = 10.4.dp, y = 2.6.dp)
+                    .offset(x = 9.1.dp, y = 1.55.dp)
                     .size(width = 21.dp, height = 28.5.dp)
                     .graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 1f)
                         rotationZ = 5.4f * behind.value
                         alpha = behind.value.coerceIn(0f, 1f)
                     }
