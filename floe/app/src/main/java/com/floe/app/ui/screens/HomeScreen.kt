@@ -399,14 +399,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    // Spotify's Recents: what you've played from lately, in smaller cards, just above
-                    // your playlists.
-                    if (recents.size >= 2) recentsShelf(recents.take(12), d.playlists)
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }
                         }
                     }
+                    // Spotify's Recents: what you've played from lately, in smaller cards.
+                    if (recents.size >= 2) recentsShelf(recents.take(12), d.playlists)
                     if (albums && wanted.isNotEmpty()) {
                         shelf("wanted", "Albums you want") {
                             items(wanted, key = { "w-" + it.id }) { w ->
