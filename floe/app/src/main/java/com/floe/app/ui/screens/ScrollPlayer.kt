@@ -580,10 +580,15 @@ private fun TitleRow(song: Song) {
         }
         Spacer(Modifier.width(8.dp))
         val isStarred = starred(song.id, song.starred)
-        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = Modifier.offset(x = 8.dp)) {
+        // As on Spotify: saved means liked or in one of your playlists; tapping a song saved only in
+        // a playlist shows where, rather than liking it.
+        val listed = com.floe.app.ui.components.inOwnPlaylist(song)
+        var savedIn by remember { mutableStateOf(false) }
+        if (savedIn) com.floe.app.ui.components.AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })
+        IconButton(onClick = { if (listed && !isStarred) savedIn = true else app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = Modifier.offset(x = 8.dp)) {
             // A like pops in; taking it back just fades.
             com.floe.app.ui.components.PlusCheck(
-                isStarred,
+                isStarred || listed,
                 size = 29.dp,
                 contentDescription = if (isStarred) "Unlike" else "Like",
                 ring = MaterialTheme.colorScheme.onSurface,

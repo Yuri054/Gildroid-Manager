@@ -242,6 +242,15 @@ fun SongRow(
 }
 
 /** The filled tick on a saved song: a circle in the accent with a dark tick cut into it. */
+/** Whether [song] is in one of your own playlists (loading which songs are, the first time). */
+@Composable
+fun inOwnPlaylist(song: Song): Boolean {
+    val app = LocalFloe.current
+    val inPlaylists by app.inPlaylists.collectAsState()
+    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    return inPlaylists?.get(song.id).isNullOrEmpty() == false
+}
+
 @Composable
 fun SavedTick(title: String, onClick: () -> Unit) {
     Box(
