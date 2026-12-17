@@ -399,13 +399,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    // Spotify's Recents: what you've played from lately, in smaller cards, just above
+                    // your playlists.
+                    if (recents.size >= 2) recentsShelf(recents.take(12), d.playlists)
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
                             items(d.playlists, key = { it.id }) { PlaylistCard(it, width = shelfCardWidth()) }
                         }
                     }
-                    // Spotify's Recents: what you've played from lately, in smaller cards.
-                    if (recents.size >= 2) recentsShelf(recents.take(12), d.playlists)
                     if (albums && wanted.isNotEmpty()) {
                         shelf("wanted", "Albums you want") {
                             items(wanted, key = { "w-" + it.id }) { w ->
@@ -473,18 +474,19 @@ private fun RecentCard(entry: com.floe.app.data.RecentlyPlayed.Entry, playlist: 
         when (entry.kind) {
             "liked" -> nav.starredSongs()
             "playlist" -> nav.playlist(entry.id)
+            "artist" -> nav.artist(entry.id)
             else -> nav.album(entry.id)
         }
     }
     // 98dp of cover in the card's 8dp frame either side.
     Column(Modifier.width(114.dp).card(onClick = open)) {
         if (entry.kind == "liked") com.floe.app.ui.components.LikedCover(98.dp, shape = MaterialTheme.shapes.medium)
-        else Cover(playlist?.coverArt ?: entry.cover, 98.dp, shape = MaterialTheme.shapes.medium)
+        else Cover(playlist?.coverArt ?: entry.cover, 98.dp, shape = if (entry.kind == "artist") androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
         Text(
             playlist?.name ?: entry.title,
             style = com.floe.app.ui.components.cardTitleStyle(),
-            color = if (isSource(if (entry.kind == "album") "Album" else if (entry.kind == "liked") "Your library" else "Playlist", entry.title)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (isSource(when (entry.kind) { "album" -> "Album"; "liked" -> "Your library"; "artist" -> "Artist"; else -> "Playlist" }, entry.title)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

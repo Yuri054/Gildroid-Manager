@@ -10,11 +10,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What you've played from lately, as Spotify's Recents shelf: albums, playlists and Liked songs,
+ * What you've played from lately, as Spotify's Recents shelf: albums, playlists, artists and Liked songs,
  * the latest first, each once. Kept on the phone.
  */
 class RecentlyPlayed(context: Context) {
-    /** [kind] is "album", "playlist" or "liked"; [cover] a cover art id, if known. */
+    /** [kind] is "album", "playlist", "artist" or "liked"; [cover] a cover art id, if known. */
     data class Entry(val kind: String, val id: String, val title: String, val subtitle: String, val cover: String?, val at: Long) {
         val key get() = "$kind:$id"
     }
@@ -34,6 +34,8 @@ class RecentlyPlayed(context: Context) {
                 Entry("playlist", source.id, source.name, "Playlist", song?.coverArt, now)
             source.kind == "Album" && song?.albumId != null ->
                 Entry("album", song.albumId, source.name, listOf("Album", song.artist).filter { it.isNotEmpty() }.joinToString(" • "), song.coverArt, now)
+            source.kind == "Artist" && song?.artistId != null ->
+                Entry("artist", song.artistId, source.name, "Artist", com.floe.app.api.ServerLinks.artistCover(song.artistId), now)
             else -> null
         } ?: return
         val list = listOf(entry) + _items.value.filter { it.key != entry.key }
