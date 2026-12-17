@@ -26,7 +26,9 @@ import java.time.ZoneOffset
  * Only the artist's name and the album's title are sent.
  */
 class ReleaseDates(context: Context) {
-    private val prefs = context.getSharedPreferences("release-dates", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("release-dates-2", Context.MODE_PRIVATE)
+        // The first store's dates could be a same-named single's: they're found again, once.
+        .also { context.deleteSharedPreferences("release-dates") }
     private val known = HashMap<String, String?>()
     private val deezerLists = HashMap<String, Map<String, String>?>()
     private val mbLists = HashMap<String, Map<String, String>>()
@@ -63,6 +65,8 @@ class ReleaseDates(context: Context) {
             if (System.currentTimeMillis() - at < WEEK) return null
         }
         return lock.withLock {
+            // Found by another page (the header and a list) while this one waited.
+            if (known.containsKey(k)) return@withLock known[k]?.takeIf { fits(album, it) }
             var unsure = false
             val title = PlayCounts.key(album.name)
             // Bandcamp's albums come with no year at all, so an album with one isn't looked for there.

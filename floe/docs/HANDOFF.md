@@ -99,7 +99,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     This year's releases show the day alone ("Single • Jan 19"). Encore album footer "3 songs • 8 min"
     is 16sp white, measured on the user's 2026-12-16 screenshot.
   - Albums with no full day from their server (a year alone, as most tags give, or nothing, as
-    Bandcamp's Subsonic server) get one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates", misses retried
+    Bandcamp's Subsonic server) get one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates-2" (the old "release-dates" is dropped once, as it could hold singles' dates), misses retried
     after a week): the album's Bandcamp page guessed as <artist letters>.bandcamp.com/album/<slug>
     (JSON-LD datePublished, else "released Month d, yyyy"), else MusicBrainz release-group
     first-release-date (an album's over a same-named single's; `MusicBrainz.releaseDates`, one search per artist, up to 3 pages, 3 tries
