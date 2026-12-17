@@ -28,17 +28,17 @@ object AlbumGenres {
     }
 
     /** The genre album [albumId] is tagged with, if it's been looked up and has one. */
-    fun of(albumId: String?): String? = known[albumId ?: return null]?.ifEmpty { null }
+    fun of(albumId: String?): String? = albumId?.let { known[it] }?.ifEmpty { null }
 
     /** Looks up the albums of [plays] logged without a genre that aren't known yet. */
     suspend fun fill(api: Subsonic, plays: List<Play>) {
         val missing = plays.asSequence().filter { it.genre.isNullOrBlank() }.mapNotNull { it.albumId }
-            .filter { it !in known }.distinct().take(400).toList()
+            .filter { !known.containsKey(it) }.distinct().take(400).toList()
         if (missing.isEmpty() || lock.isLocked) return
         lock.withLock {
             var added = 0
             for (id in missing) {
-                if (id in known) continue
+                if (known.containsKey(id)) continue
                 // A failed lookup (offline, say) is left to try again another time.
                 val detail = runCatching { api.album(id) }.getOrNull() ?: continue
                 val genre = (listOf(detail.album.tagGenre, detail.album.genre) + detail.songs.flatMap { listOf(it.tagGenre, it.genre) })
