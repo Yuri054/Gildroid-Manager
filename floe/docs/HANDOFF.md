@@ -5,9 +5,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- Released: **Floe 1.7.2** (versionCode 77), tag `floe-v1.7.2`. Before: 1.7.1 (versionCode 76); launch tests could not run (Docker Hub refused the Navidrome image again). Before: 1.7.0 (versionCode 75). Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
+- Released: **Floe 1.8.0** (versionCode 78), tag `floe-v1.8.0`: credits, playlist folders, lyrics translation, podcasts, Deezer previews (developer option), Recents on Home, full release dates for year-only albums, and the Spotify-matched icons, song menu, bottom fade, Search spacing, saved check and Liked cover (2026-12-17). Before: 1.7.2 (versionCode 77). Before: 1.7.1 (versionCode 76); launch tests could not run (Docker Hub refused the Navidrome image again). Before: 1.7.0 (versionCode 75). Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
-- **Unreleased, for 1.8 (on the branch, not compile-checked; see `docs/plan2.md`):**
+- **In 1.8.0 (see `docs/plan2.md`):**
   - **Credits** (`api/Credits.kt`, `ui/components/CreditsViews.kt`): the scroll player's Credits
     card and sheet, and "View credits" in the song menu. From MusicBrainz (release search, up to 3
     release lookups with recording-level relations, then a recording search) merged with
@@ -26,7 +26,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     resume points, downloads, new-episode notifications (ReleaseWorker, prefs "episode_alerts").
     Settings > Beyond your server > Podcasts turns it all off. Not done: chapters, "keep newest N"
     download rules; Search results have no Podcasts pill (the Podcasts page has its own search).
-- **Unreleased (on the branch, not compile-checked):** developer option "Deezer previews"
+- **In 1.8.0:** developer option "Deezer previews"
   (prefs "deezer_previews", off; turned off with developer options). `api/DeezerPreview.kt`
   looks a song up on Deezer by artist and title (3 s timeouts, matched on artist, title without
   brackets or " - ..." and length within 4 s; kept 20 min as links expire) and the clip players
