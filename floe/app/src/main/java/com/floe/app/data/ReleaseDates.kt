@@ -18,7 +18,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * Release dates for albums the server gives none for, as Bandcamp's Subsonic server doesn't.
+ * Release dates for albums the server gives no full day for: none at all, as Bandcamp's Subsonic
+ * server, or a year alone, as most tags (Spotify's header has the day: "Album • Aug 20, 2013").
  * First the album's own Bandcamp page (name.bandcamp.com/album/title, as Bandcamp makes its
  * addresses), whose date is the one the artist gave it; else when MusicBrainz says it first
  * came out; else the artist's list on Deezer (which often dates a re-upload), matched by title. Kept on the phone, "yyyy-MM-dd"; what isn't found is asked again after a week.
@@ -35,28 +36,40 @@ class ReleaseDates(context: Context) {
         mbLists[MusicBrainz.plain(artist)] ?: MusicBrainz.releaseDates(artist).also { mbLists[MusicBrainz.plain(artist)] = it }
     private val lock = Mutex()
 
-    /** Whether [album] needs a date looked up: the server gave neither a date nor a year. */
-    fun lacks(album: Album) = album.releaseDate == null && album.year == null && album.name.isNotBlank() && album.artist.isNotBlank()
+    /**
+     * Whether [album] needs a date looked up: the server gave no full day for it, only a year
+     * (as most tags have) or a month, or nothing at all.
+     */
+    fun lacks(album: Album) = (album.releaseDate?.length ?: 0) < 10 && album.name.isNotBlank() && album.artist.isNotBlank()
+
+    /**
+     * Whether [date] can be [album]'s: a full day, in the year (and month) the server gave, so a
+     * re-release or a remaster found by the same title doesn't stand in for the original.
+     */
+    private fun fits(album: Album, date: String) =
+        date.length == 10 && (album.releaseDate ?: album.year?.toString())?.let { date.startsWith(it) } != false
 
     /** A date already found for [album], without asking anyone. */
-    fun cached(album: Album): String? = prefs.getString(key(album), null)?.substringBefore('|')?.ifEmpty { null }
+    fun cached(album: Album): String? = prefs.getString(key(album), null)?.substringBefore('|')?.takeIf { fits(album, it) }
 
     /** [album]'s release date, "yyyy-MM-dd", or null when nobody knows it. */
     suspend fun of(album: Album): String? {
         if (!lacks(album)) return album.releaseDate
         val k = key(album)
-        known[k]?.let { return it }
+        known[k]?.takeIf { fits(album, it) }?.let { return it }
         prefs.getString(k, null)?.let { saved ->
             val (date, at) = saved.split('|').let { it[0] to (it.getOrNull(1)?.toLongOrNull() ?: 0L) }
-            if (date.isNotEmpty()) return date.also { known[k] = it }
+            if (date.isNotEmpty() && fits(album, date)) return date.also { known[k] = it }
             if (System.currentTimeMillis() - at < WEEK) return null
         }
         return lock.withLock {
             var unsure = false
             val title = PlayCounts.key(album.name)
-            val found = withContext(Dispatchers.IO) { runCatching { bandcamp(album.artist, album.name) }.getOrNull() }
-                ?: runCatching { musicBrainz(album.artist)[title] }.onFailure { unsure = true }.getOrNull()
-                ?: withContext(Dispatchers.IO) { runCatching { deezer(album.artist, album.name) }.getOrNull() }
+            // Bandcamp's albums come with no year at all, so an album with one isn't looked for there.
+            val dated = album.releaseDate != null || album.year != null
+            val found = (if (dated) null else withContext(Dispatchers.IO) { runCatching { bandcamp(album.artist, album.name) }.getOrNull() })?.takeIf { fits(album, it) }
+                ?: runCatching { musicBrainz(album.artist)[title] }.onFailure { unsure = true }.getOrNull()?.takeIf { fits(album, it) }
+                ?: withContext(Dispatchers.IO) { runCatching { deezer(album.artist, album.name) }.getOrNull() }?.takeIf { fits(album, it) }
             known[k] = found
             // A miss while MusicBrainz was busy is asked again next time, not a week later.
             if (found != null || !unsure) prefs.edit().putString(k, (found ?: "") + "|" + System.currentTimeMillis()).apply()

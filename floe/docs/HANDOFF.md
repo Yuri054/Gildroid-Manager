@@ -98,16 +98,18 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
     from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
     This year's releases show the day alone ("Single • Jan 19"). Encore album footer "3 songs • 8 min"
     is 16sp white, measured on the user's 2026-12-16 screenshot.
-  - Albums with no date or year from their server (Bandcamp's Subsonic server gives none) get
-    one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates", misses retried
+  - Albums with no full day from their server (a year alone, as most tags give, or nothing, as
+    Bandcamp's Subsonic server) get one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates", misses retried
     after a week): the album's Bandcamp page guessed as <artist letters>.bandcamp.com/album/<slug>
     (JSON-LD datePublished, else "released Month d, yyyy"), else MusicBrainz release-group
-    first-release-date (`MusicBrainz.releaseDates`, one search per artist, up to 3 pages, 3 tries
+    first-release-date (an album's over a same-named single's; `MusicBrainz.releaseDates`, one search per artist, up to 3 pages, 3 tries
     when busy; a busy miss isn't saved), else Deezer's artist albums matched by PlayCounts.key
     (earliest per title; Deezer often dates re-uploads: Erang's Tome II 2020 vs MB 2012). Not testable from the container (bandcamp.com
     not allowed); Deezer checked on Erang. `rememberFoundDates` + `Album.datedWith` (Common.kt)
     fill them in on the album page, the artist page (sorted by date now) and Releases.
 - **Shipped in 1.6.20** (versionCode 73):
+    A found date must sit in the server's year (and month), so remasters don't stand in; albums
+    with a year skip the Bandcamp guess. Until 2026-12-17 only albums with no year were looked up.
   - Free audiobooks (LibriVox recordings on the Internet Archive; public domain, no key).
     `api/Audiobooks.kt`: archive.org advancedsearch (collection:librivoxaudio, English,
     sorted by downloads; subjects list) and /metadata/<id> (chapters = 64Kbps MP3 files);

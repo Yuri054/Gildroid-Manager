@@ -262,7 +262,7 @@ fun releaseText(date: String?, year: Int?): String? {
 }
 
 /**
- * Release dates found for those of [albums] the server gives none for (see ReleaseDates), by
+ * Release dates found for those of [albums] the server gives no full day for (see ReleaseDates), by
  * album id: those found before at once, the rest as they come.
  */
 @Composable
@@ -280,9 +280,9 @@ fun rememberFoundDates(albums: List<com.floe.app.api.Album>): Map<String, String
     return found.value
 }
 
-/** This album with the date [found] for it, when its server gave none. */
+/** This album with the date [found] for it, when its server gave no full day. */
 fun com.floe.app.api.Album.datedWith(found: Map<String, String>): com.floe.app.api.Album =
-    if (releaseDate == null && year == null) found[id]?.let { copy(releaseDate = it, year = it.take(4).toIntOrNull()) } ?: this else this
+    if ((releaseDate?.length ?: 0) < 10) found[id]?.let { copy(releaseDate = it, year = it.take(4).toIntOrNull()) } ?: this else this
 
 /**
  * The release date for an album's header, short as Spotify writes it ("Oct 4, 1990" in English,

@@ -151,6 +151,9 @@ object MusicBrainz {
         if (want.isEmpty()) return emptyMap()
         val q = URLEncoder.encode("artist:\"$artist\"", "UTF-8")
         val dates = HashMap<String, String>()
+        // Whether each title's date is a single's, as an album's lead single often shares its
+        // name (Nightmare, out in May 2010, two months before the album).
+        val single = HashMap<String, Boolean>()
         var offset = 0
         while (offset < 300) {
             var body: String? = null
@@ -167,9 +170,15 @@ object MusicBrainz {
                 if (plain(credit) != want) continue
                 val date = g.optString("first-release-date").takeIf { it.length >= 4 && it != "null" } ?: continue
                 val key = PlayCounts.key(g.optString("title"))
-                // The earliest, and the fullest of equals.
+                val isSingle = g.optString("primary-type") == "Single"
+                // An album's date over a single's of the same name; then the earliest, and the fullest of equals.
                 val had = dates[key]
-                if (had == null || date.take(had.length) < had.take(date.length) || (date.startsWith(had) && date.length > had.length)) dates[key] = date
+                val better = when {
+                    had == null -> true
+                    single[key] != isSingle -> single[key] == true
+                    else -> date.take(had.length) < had.take(date.length) || (date.startsWith(had) && date.length > had.length)
+                }
+                if (better) { dates[key] = date; single[key] = isSingle }
             }
             offset += 100
             if (offset >= o.optInt("count")) break
