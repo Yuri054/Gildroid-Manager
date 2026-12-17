@@ -181,7 +181,7 @@ private fun ScrollPlayerBody() {
     BackHandler(lyricsOpen) { lyricsOpen = false }
 
     val stage by animateColorAsState(
-        stageColour(rememberCoverColor(song.coverArt)) ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+        stageColour(rememberCoverColor(song.coverArt, shared = true)) ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         tween(700),
         label = "stage",
     )

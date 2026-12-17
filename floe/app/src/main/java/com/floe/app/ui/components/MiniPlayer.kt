@@ -102,7 +102,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val deep = kind == "deep"
     val check = LocalFloeStyle.current.layout.player == "scroll"
     val tinted = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
-    val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, accent = true) ?: rememberCoverColor(song.coverArt)) else null
+    val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, shared = true)) else null
     val deepBackground by androidx.compose.animation.animateColorAsState(shade ?: MaterialTheme.colorScheme.surfaceContainerHigh, label = "mini")
     val background = when {
         plain -> MaterialTheme.colorScheme.surfaceContainerHigh
