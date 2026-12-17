@@ -174,7 +174,10 @@ fun Pill(label: String, selected: Boolean, compact: Boolean = false, onClick: ()
     ) {
         Text(
             label,
-            style = if (encore && compact) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp) else MaterialTheme.typography.labelLarge,
+            // Home's on Encore: 13.5sp, measured against Spotify's (2026-12-17; 14sp was 4% big).
+            style = if (encore && compact) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+            else if (encore) MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp)
+            else MaterialTheme.typography.labelLarge,
             color = if (selected) scheme.onPrimary else scheme.onSurface,
         )
     }

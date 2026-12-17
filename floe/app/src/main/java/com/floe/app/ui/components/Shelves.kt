@@ -237,7 +237,9 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         if (filled) Box(Modifier.padding(6.dp).clip(MaterialTheme.shapes.small)) { cover() } else cover()
         Text(
             title,
-            style = MaterialTheme.typography.labelLarge,
+            // Encore, measured against Spotify's (2026-12-17): 13sp on 18sp lines; the letters
+            // were 7% too big at 14sp, and two lines 2dp too far apart.
+            style = if (LocalFloeStyle.current.layout.listHeader == "find") MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.labelLarge,
             fontWeight = if (LocalFloeStyle.current.layout.initialAvatar) FontWeight.Bold else FontWeight.SemiBold,
             color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
