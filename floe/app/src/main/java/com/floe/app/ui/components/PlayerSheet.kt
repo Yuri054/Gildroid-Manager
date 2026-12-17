@@ -1,7 +1,9 @@
 package com.floe.app.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,6 +26,15 @@ class PlayerSheet(private val scope: CoroutineScope) {
         private set
     internal var onOpen: () -> Unit = {}
     internal var onClose: () -> Unit = {}
+    /**
+     * Encore: a tap opens it as Spotify's does, measured from a 120fps recording (2026-12-17):
+     * up from the bottom in 140ms, quick at first and slowing in, where the spring took 300ms
+     * with a long tail. Flings and closing keep the spring, which carries the finger's speed.
+     */
+    var quickOpen = false
+    /** Whether a tap (or the back button) moved it last, not a finger dragging it. */
+    var tapped = true
+        private set
     private var dragging = false
     private var at = 1f
     private var wasOpen = false
@@ -35,6 +46,7 @@ class PlayerSheet(private val scope: CoroutineScope) {
     fun dragBy(px: Float) {
         if (!dragging) {
             dragging = true
+            tapped = false
             at = hidden.value
             wasOpen = aimedOpen
         }
@@ -54,14 +66,23 @@ class PlayerSheet(private val scope: CoroutineScope) {
             wasOpen -> at < 0.3f
             else -> at < 0.7f
         }
-        animateTo(open, velocityPx / height)
+        go(open, velocityPx / height)
         if (open != wasOpen) if (open) onOpen() else onClose()
     }
 
     fun animateTo(open: Boolean, velocity: Float = 0f) {
+        tapped = true
+        go(open, velocity)
+    }
+
+    private fun go(open: Boolean, velocity: Float) {
         aimedOpen = open
         scope.launch {
-            hidden.animateTo(if (open) 0f else 1f, spring(dampingRatio = 1f, stiffness = 420f), initialVelocity = velocity)
+            if (open && quickOpen && tapped) {
+                hidden.animateTo(0f, tween(140, easing = CubicBezierEasing(0.5f, 1f, 0.89f, 1f)))
+            } else {
+                hidden.animateTo(if (open) 0f else 1f, spring(dampingRatio = 1f, stiffness = 420f), initialVelocity = velocity)
+            }
         }
     }
 }

@@ -383,6 +383,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val route = stack.subList(0, stack.size - (if (queueOverPlayer) 2 else if (top == ROUTE_NOW) 1 else 0)).lastOrNull { it != ROUTE_NOW } ?: ROUTE_HOME
     val sheetScope = rememberCoroutineScope()
     val sheet = remember { com.floe.app.ui.components.PlayerSheet(sheetScope) }
+    val encoreSheet = LocalFloeStyle.current.layout.listHeader == "find"
+    sheet.quickOpen = encoreSheet
     sheet.onOpen = { goTo(ROUTE_NOW) }
     sheet.onClose = { if (stack.last() == ROUTE_NOW) goBack() }
     LaunchedEffect(sheetOpen) { if (sheet.aimedOpen != sheetOpen) sheet.animateTo(sheetOpen) }
@@ -707,12 +709,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         }
         // The player, over everything, wherever a drag or the route puts it.
         if (sheetShown || sheetOpen) {
-            // As on Spotify: the screen behind darkens as the player comes up, and the player's
-            // top corners round off while it's on the move.
+            // The screen behind darkens as the player is dragged, and the player's top corners
+            // round off while it's on the move. Encore, as Spotify: opened with a tap, nothing
+            // behind darkens (measured flat in a 120fps recording).
             Box(
                 Modifier
                     .fillMaxSize()
-                    .drawBehind { drawRect(Color.Black.copy(alpha = 0.6f * (1f - sheet.hidden.value))) },
+                    .drawBehind {
+                        if (!(encoreSheet && sheet.tapped)) drawRect(Color.Black.copy(alpha = 0.6f * (1f - sheet.hidden.value)))
+                    },
             )
             val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
             Box(

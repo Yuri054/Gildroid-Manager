@@ -97,6 +97,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val song = state.current ?: return
     val kind = LocalFloeStyle.current.layout.miniPlayer
     val plain = kind == "plain"
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     // "deep": a dark shade of the cover's colour, always with light text, like a lit panel.
     val deep = kind == "deep"
     val check = LocalFloeStyle.current.layout.player == "scroll"
@@ -152,7 +153,12 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     )
                 } ?: Modifier,
             )
-            .clickable { nav.nowPlaying() },
+            // Encore: no ripple across the bar when it's tapped, as Spotify's has none; the player
+            // just comes up.
+            .then(
+                if (encore) Modifier.clickable(interactionSource = null, indication = null) { nav.nowPlaying() }
+                else Modifier.clickable { nav.nowPlaying() },
+            ),
     ) {
         CompositionLocalProvider(LocalContentColor provides content) {
             Column {
