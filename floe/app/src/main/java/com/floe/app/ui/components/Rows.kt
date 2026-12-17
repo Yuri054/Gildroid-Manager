@@ -233,9 +233,10 @@ fun SongRow(
         val p = downloading
         if (p != null) SongDownloading(p)
         else if (showSaved && saved) SavedTick(song.title) { savedIn = true }
-        IconButton(onClick = { menu = true }) {
+        // No ripple circle when pressed, as on Spotify.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) { IconButton(onClick = { menu = true }) {
             com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true)
-        }
+        } }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, extraActions = extraActions, onDismiss = { menu = false })
     if (savedIn) AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })

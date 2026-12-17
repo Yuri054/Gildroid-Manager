@@ -576,6 +576,9 @@ private fun Actions(
     val playing = playingFrom(source)
     val toggle = shuffleToggle()
     val shuffleOn = app.player.state.collectAsState().value.shuffle
+    // As on Spotify, no ripple circle on these buttons: shuffle has its own push, the plus its
+    // fold, and Share nothing at all.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
     Row(
         // Encore, measured against Spotify: Play 14dp from the edge, shuffle's centre 50dp from Play's.
         Modifier.fillMaxWidth().then(
@@ -638,6 +641,7 @@ private fun Actions(
         } else {
             PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
         }
+    }
     }
 }
 

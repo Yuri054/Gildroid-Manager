@@ -145,6 +145,8 @@ fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, 
         // circle fades and the back arrow moves 7dp toward the edge.
         val filled = LocalBarFilled.current
         val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 7.dp.toPx() }
+        // No ripple circle when pressed, as on Spotify.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
         IconButton(
             onClick = onClick,
             colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
@@ -155,6 +157,7 @@ fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, 
                 // 40dp across, whatever room the button takes for touch (48dp), as Spotify's are.
                 .drawBehind { drawCircle(Color.Black.copy(alpha = 0.35f * (1f - (filled?.invoke() ?: 0f))), radius = 20.dp.toPx()) },
         ) { Icon(icon, contentDescription = description) }
+        }
     } else if (LocalFloeStyle.current.layout.circleButtons) {
         FilledIconButton(
             onClick = onClick,
