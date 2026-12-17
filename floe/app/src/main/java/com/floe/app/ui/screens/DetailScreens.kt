@@ -421,7 +421,7 @@ private fun CollectionHeader(
         }
         SnapFind(scroll, findHeight)
     }
-    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (tight) 15.dp else if (encore) 12.dp else 0.dp)) {
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt, below = if (encore) 40.dp else 0.dp).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (tight) 15.dp else if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
