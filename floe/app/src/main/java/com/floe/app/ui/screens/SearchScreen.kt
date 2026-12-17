@@ -773,15 +773,11 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
             item(key = "discover-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Discover something new") }
             item(key = "discover", span = { GridItemSpan(maxLineSpan) }) {
                 androidx.compose.foundation.lazy.LazyRow(
-                    // Out to the screen's edges, as the cards run off it.
+                    // Measured against Spotify's (2026-12-17): the cards 77px (25.7dp) apart, and the
+                    // row cut off at the grid's 16dp margins rather than running to the screen's edges.
                     // Spotify's cards start 7dp further under the heading than the grid's gap.
-                    Modifier.fillMaxWidth().padding(top = 7.dp).layout { m, c ->
-                        val edge = 16.dp.roundToPx()
-                        val p = m.measure(c.copy(maxWidth = c.maxWidth + edge * 2))
-                        layout(c.maxWidth, p.height) { p.place(-edge, 0) }
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxWidth().padding(top = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(25.7.dp),
                 ) {
                     items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
                 }
@@ -860,11 +856,13 @@ private fun TiltTile(
             .clickable(onClick = onClick),
     ) {
         covers[key]?.let { art ->
+            // Measured against Spotify's (2026-12-17): on the 68dp tiles a 61dp cover turned 25°,
+            // its top corner 6.7dp under the tile's top and 40dp in from its right edge.
             Cover(
-                art, if (tall) 68.dp else 56.dp,
+                art, if (tall) 68.dp else 61.dp,
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(x = 16.dp, y = if (tall) 4.dp else 8.dp)
+                    .offset(x = if (tall) 16.dp else 5.5.dp, y = if (tall) 4.dp else 10.4.dp)
                     .graphicsLayer { rotationZ = 25f }
                     .shadow(6.dp, RoundedCornerShape(4.dp)),
                 shape = RoundedCornerShape(4.dp),
