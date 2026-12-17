@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -141,16 +142,18 @@ class FloeApp : Application(), ImageLoaderFactory {
             plays.changes.drop(1).debounce { if (plays.lastWasUpdate) 5_000L else 0L }.collect { emit(Unit) }
         }
             .mapLatest { kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { plays.all() }.getOrDefault(emptyList()) } }
+            // Listens logged without a genre: their albums' are looked up once, in the background.
+            .onEach { list -> api?.let { a -> scope.launch(Dispatchers.IO) { com.floe.app.data.AlbumGenres.fill(a, list) } } }
             // Listens to albums you've hidden stay out of stats, Rewind and the rest.
             .combine(library.hidden) { all, hidden -> if (hidden.isEmpty()) all else all.filter { it.albumId == null || it.albumId !in hidden } }
             // With Floe's genres on, listens are shown with them; the log itself keeps the tags'.
             // Songs with no genre tag of their own take their album's (as the server lists it), so
             // stats and Rewind still have a top genre.
-            .combine(com.floe.app.api.FloeGenres.version) { all, _ ->
+            .combine(kotlinx.coroutines.flow.combine(com.floe.app.api.FloeGenres.version, com.floe.app.data.AlbumGenres.version) { a, b -> a to b }) { all, _ ->
                 val active = com.floe.app.api.FloeGenres.active
                 all.map { p ->
                     val g = (if (active) com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre) else p.genre)
-                        ?.takeIf { it.isNotBlank() } ?: com.floe.app.api.FloeGenres.forUntagged(p.albumId)
+                        ?.takeIf { it.isNotBlank() } ?: com.floe.app.api.FloeGenres.forUntagged(p.albumId) ?: com.floe.app.data.AlbumGenres.of(p.albumId)
                     if (g == p.genre) p else p.copy(genre = g)
                 }
             }
@@ -386,6 +389,7 @@ class FloeApp : Application(), ImageLoaderFactory {
         com.floe.app.api.Renames.load(filesDir.resolve("renames.json"))
         com.floe.app.api.Credits.load(filesDir.resolve("credits"))
         com.floe.app.api.FloeGenres.load(filesDir.resolve("floe-genres.json"), settings.floeGenres.value)
+        com.floe.app.data.AlbumGenres.load(this)
         scope.launch(Dispatchers.IO) {
             // Open the cover cache now, so the first screen doesn't wait while it reads its index.
             runCatching { imageLoader.diskCache?.openSnapshot("floe-warm-up")?.close() }

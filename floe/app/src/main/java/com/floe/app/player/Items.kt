@@ -16,6 +16,8 @@ object Items {
     private const val TRACK = "floe.track"
     private const val YEAR = "floe.year"
     private const val STARRED = "floe.starred"
+    private const val GENRE = "floe.genre"
+    private const val TAG_GENRE = "floe.tagGenre"
 
     /** A picture you've picked for a coverArt id, in place of the server's (set by the app). */
     @Volatile var artwork: (String) -> String? = { null }
@@ -36,6 +38,9 @@ object Items {
             song.track?.let { putInt(TRACK, it) }
             song.year?.let { putInt(YEAR, it) }
             putBoolean(STARRED, song.starred)
+            // Carried through so listens keep their genre for stats and Rewind.
+            song.genre?.let { putString(GENRE, it) }
+            song.tagGenre?.let { putString(TAG_GENRE, it) }
         }
         val meta = MediaMetadata.Builder()
             .setTitle(song.title)
@@ -78,6 +83,8 @@ object Items {
             track = x?.getInt(TRACK)?.takeIf { it != 0 },
             year = x?.getInt(YEAR)?.takeIf { it != 0 },
             starred = x?.getBoolean(STARRED) ?: false,
+            genre = x?.getString(GENRE),
+            tagGenre = x?.getString(TAG_GENRE),
         )
     }
 
