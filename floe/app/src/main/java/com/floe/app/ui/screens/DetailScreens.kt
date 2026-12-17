@@ -421,7 +421,7 @@ private fun CollectionHeader(
         }
         SnapFind(scroll, findHeight)
     }
-    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (tight) 15.dp else if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
@@ -471,9 +471,11 @@ private fun CollectionHeader(
                 modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp),
             )
         } else if (!by.isNullOrEmpty()) {
+            // Measured against Spotify's albums: the artist's picture 31px under the name's
+            // baseline, the "Album" line 68px under the picture's top, and 15dp on to the actions.
             Row(
                 Modifier
-                    .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = if (tight) 10.33.dp else 8.dp, start = 16.dp, end = 16.dp)
                     .then(if (onBy != null) Modifier.clickable(onClick = onBy) else Modifier),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -504,7 +506,7 @@ private fun CollectionHeader(
             details,
             style = if (encore) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = if (encore) 13.dp else 4.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(top = if (tight) 15.33.dp else if (encore) 13.dp else 4.dp, start = 16.dp, end = 16.dp),
         )
     }
 }
@@ -708,7 +710,8 @@ fun AlbumScreen(id: String) {
                         // Encore, as on Spotify: the cover as a small card, then a plus in a ring that
                         // saves it to Your Library and turns to a filled tick.
                         Spacer(Modifier.width(8.dp))
-                        com.floe.app.ui.components.PreviewCard(listOf(album.coverArt) + songs.map { it.coverArt }, Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
+                        // Spotify sits the card 4dp above the buttons' middle line.
+                        com.floe.app.ui.components.PreviewCard(listOf(album.coverArt) + songs.map { it.coverArt }, Modifier.offset(y = (-4.33).dp).clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
                         Spacer(Modifier.width(16.dp))
                         IconButton(onClick = {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
@@ -728,6 +731,9 @@ fun AlbumScreen(id: String) {
                     }
                 })
             }
+            // Spotify's first song starts 3dp further below the buttons (its own item, so Play stays
+            // in the middle of the actions row).
+            if (encore) item(key = "actions-gap") { Spacer(Modifier.height(3.dp)) }
             var lastDisc: Int? = null
             songs.forEachIndexed { i, song ->
                 if (discs.size > 1 && song.disc != lastDisc) {
