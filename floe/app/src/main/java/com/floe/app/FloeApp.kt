@@ -144,9 +144,15 @@ class FloeApp : Application(), ImageLoaderFactory {
             // Listens to albums you've hidden stay out of stats, Rewind and the rest.
             .combine(library.hidden) { all, hidden -> if (hidden.isEmpty()) all else all.filter { it.albumId == null || it.albumId !in hidden } }
             // With Floe's genres on, listens are shown with them; the log itself keeps the tags'.
+            // Songs with no genre tag of their own take their album's (as the server lists it), so
+            // stats and Rewind still have a top genre.
             .combine(com.floe.app.api.FloeGenres.version) { all, _ ->
-                if (!com.floe.app.api.FloeGenres.active) all
-                else all.map { p -> com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre).let { g -> if (g == p.genre) p else p.copy(genre = g) } }
+                val active = com.floe.app.api.FloeGenres.active
+                all.map { p ->
+                    val g = (if (active) com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre) else p.genre)
+                        ?.takeIf { it.isNotBlank() } ?: com.floe.app.api.FloeGenres.forUntagged(p.albumId)
+                    if (g == p.genre) p else p.copy(genre = g)
+                }
             }
             .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(15_000), null)
     }

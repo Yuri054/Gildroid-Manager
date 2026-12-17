@@ -116,6 +116,15 @@ object FloeGenres {
         return entries[albumId]?.floe ?: tag
     }
 
+    /**
+     * The genre for a listen to album [albumId] whose song had no genre tag: the album's own tag as
+     * the server lists it, or Floe's while it's on. Null when the album isn't known.
+     */
+    fun forUntagged(albumId: String?): String? {
+        val e = entries[albumId ?: return null] ?: return null
+        return if (on) e.floe ?: e.tag else e.tag
+    }
+
     /** Whether Floe's genres are in use: on, and some set. */
     val active: Boolean get() = on && entries.values.any { it.floe != null }
 
