@@ -460,7 +460,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recentsShelf(
         }
     }
     item(key = "shelf-r-recents") {
-        androidx.compose.foundation.lazy.LazyRow(Modifier.padding(bottom = 15.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        // A row keeps its place by the card it shows first, so something newly played would slip in
+        // out of sight to its left: back to the start whenever the latest changes.
+        val row = androidx.compose.foundation.lazy.rememberLazyListState()
+        val latest = entries.firstOrNull()?.key
+        androidx.compose.runtime.LaunchedEffect(latest) { row.scrollToItem(0) }
+        androidx.compose.foundation.lazy.LazyRow(Modifier.padding(bottom = 15.dp), state = row, contentPadding = PaddingValues(horizontal = 8.dp)) {
             items(entries, key = { it.key }) { e -> RecentCard(e, playlists.firstOrNull { it.id == e.id }) }
         }
     }
