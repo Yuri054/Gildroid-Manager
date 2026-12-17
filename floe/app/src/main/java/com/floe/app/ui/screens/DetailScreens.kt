@@ -562,6 +562,7 @@ private fun playingFrom(source: PlaySource): Boolean {
 }
 
 /** Star, menu, then shuffle and the big play button at the end. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun Actions(
     app: FloeApp,

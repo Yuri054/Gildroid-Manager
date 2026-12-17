@@ -19,6 +19,7 @@ import com.floe.app.ui.theme.LocalFloeStyle
  * when pressed, as Spotify's buttons have none: the icon's own animation (shuffle's push, the
  * plus folding into a tick) is all there is, and most have nothing.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun IconButton(
     onClick: () -> Unit,
@@ -41,6 +42,7 @@ fun IconButton(
  * A round clickable area (a small icon, a text button): clipped to a circle and, on Encore, with
  * no ripple when pressed, as [IconButton].
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun Modifier.roundClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
     val plain = LocalFloeStyle.current.layout.listHeader == "find"
     clip(CircleShape).clickable(
