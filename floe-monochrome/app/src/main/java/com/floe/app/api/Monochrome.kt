@@ -502,6 +502,24 @@ object Monochrome {
         }.mapNotNull { it.await() }.filter { it.id != artistId }.distinctBy { it.id }.take(limit)
     }
 
+    /** Monochrome's artist called exactly [name], by name; kept a week (a miss for a day). */
+    suspend fun findArtist(name: String): Artist? {
+        val want = ArtworkSources.plainName(name)
+        if (want.isEmpty()) return null
+        val p = photos
+        val now = System.currentTimeMillis()
+        p?.getString("artist-of:$want", null)?.let { line ->
+            val at = line.substringBefore('|').toLongOrNull() ?: 0L
+            val rest = line.substringAfter('|', "")
+            val fresh = now - at < (if (rest.isEmpty()) 24L else 7L * 24) * 60 * 60 * 1000
+            if (fresh) return if (rest.isEmpty()) null else runCatching { Artist.from(JSONObject(rest)) }.getOrNull()
+        }
+        val body = bodyOrNull("/search/artists?q=${enc(name)}&limit=5&offset=0") ?: return null
+        val found = searchArtists(body).firstOrNull { ArtworkSources.plainName(it.name) == want }
+        p?.edit()?.putString("artist-of:$want", "$now|" + (found?.toJson()?.toString() ?: ""))?.apply()
+        return found
+    }
+
     /**
      * Songs by the artist [artistId] (a Floe `mc:` id) called [name], found by searching for
      * [query] (their name, or their name and a song's title): more than the few Monochrome lists

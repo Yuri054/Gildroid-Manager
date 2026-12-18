@@ -5,6 +5,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18): server artists filled in from Monochrome.** With Monochrome
+  on, a server artist's page and Releases add Monochrome's releases of the artist with the same
+  name (`DetailScreens.withMonochromeReleases`, via `Monochrome.findArtist`, kept a week in prefs
+  "monochrome-photos"), or show them in place of the server's when Monochrome ranks higher in
+  Servers; Popular pools the server's top songs with Monochrome's (`withMonochromeExtras`,
+  ranked by plays), and Fans also like falls back to Monochrome's. Skipped in the phone-only
+  pass so the page opens at once. Not compiled yet.
 - **Floe Monochrome 1.9.0** (versionCode 82), tag `floe-monochrome-v1.9.0` (2026-12-18): everything listed below as "Not released yet" went out in it.
 - **Not released yet (2026-12-18), in both apps: Library offline.** A Downloaded filter in
   Your Library (`LibraryScreen.DownloadedMusic`, shown once anything is downloaded) lists the

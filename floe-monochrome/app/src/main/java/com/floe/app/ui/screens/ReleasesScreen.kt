@@ -95,7 +95,7 @@ fun ReleasesScreen(artistId: String) {
         if (com.floe.app.api.Monochrome.isArtist(artistId)) com.floe.app.api.Monochrome.artist(artistId).detail
         else {
             val api = app.api ?: error("Not signed in.")
-            api.artist(artistId)
+            withMonochromeReleases(app, api.artist(artistId))
         }
     }
     var chosen by rememberSaveable(artistId) { mutableStateOf<String?>(null) }
