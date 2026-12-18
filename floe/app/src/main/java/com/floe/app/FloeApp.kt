@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -117,6 +118,11 @@ class FloeApp : Application(), ImageLoaderFactory {
         )
     }
 
+    /** Empties what was kept as they played of songs the server converts; songs kept as they are ("@0") stay. */
+    private fun dropConverted() {
+        runCatching { musicCache.keys.toList().filter { it.substringAfterLast('@') != "0" }.forEach { musicCache.removeResource(it) } }
+    }
+
     /** Songs downloaded to keep on the phone. */
     val downloads by lazy { com.floe.app.data.Downloads(this) }
 
@@ -136,12 +142,20 @@ class FloeApp : Application(), ImageLoaderFactory {
             plays.changes.drop(1).debounce { if (plays.lastWasUpdate) 5_000L else 0L }.collect { emit(Unit) }
         }
             .mapLatest { kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { plays.all() }.getOrDefault(emptyList()) } }
+            // Listens logged without a genre: their albums' are looked up once, in the background.
+            .onEach { list -> api?.let { a -> scope.launch(Dispatchers.IO) { com.floe.app.data.AlbumGenres.fill(a, list) } } }
             // Listens to albums you've hidden stay out of stats, Rewind and the rest.
             .combine(library.hidden) { all, hidden -> if (hidden.isEmpty()) all else all.filter { it.albumId == null || it.albumId !in hidden } }
             // With Floe's genres on, listens are shown with them; the log itself keeps the tags'.
-            .combine(com.floe.app.api.FloeGenres.version) { all, _ ->
-                if (!com.floe.app.api.FloeGenres.active) all
-                else all.map { p -> com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre).let { g -> if (g == p.genre) p else p.copy(genre = g) } }
+            // Songs with no genre tag of their own take their album's (as the server lists it), so
+            // stats and Rewind still have a top genre.
+            .combine(kotlinx.coroutines.flow.combine(com.floe.app.api.FloeGenres.version, com.floe.app.data.AlbumGenres.version) { a, b -> a to b }) { all, _ ->
+                val active = com.floe.app.api.FloeGenres.active
+                all.map { p ->
+                    val g = (if (active) com.floe.app.api.FloeGenres.of(p.albumId, p.tagGenre) else p.genre)
+                        ?.takeIf { it.isNotBlank() } ?: com.floe.app.api.FloeGenres.forUntagged(p.albumId) ?: com.floe.app.data.AlbumGenres.of(p.albumId)
+                    if (g == p.genre) p else p.copy(genre = g)
+                }
             }
             .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(15_000), null)
     }
@@ -150,6 +164,9 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Song lyrics, from the server or LRCLIB. */
     val lyrics by lazy { com.floe.app.data.LyricsRepo(this) }
+
+    /** Lyrics translated line for line, with the Gemini key. */
+    val translations by lazy { com.floe.app.data.LyricsTranslation(this) }
     val bios by lazy { com.floe.app.data.Bios(this) }
     val lyricsIndex by lazy { com.floe.app.data.LyricsIndex(this) }
 
@@ -162,6 +179,23 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Album covers and artist photos you've picked in place of the server's. */
     val albumsSeen by lazy { com.floe.app.data.AlbumsSeen(this) }
     val wanted by lazy { com.floe.app.data.Wanted(this) }
+    /** Where you are in each free audiobook. */
+    val books by lazy { com.floe.app.data.BookProgress(this) }
+    val savedBooks by lazy { com.floe.app.data.SavedBooks(this) }
+
+    /** Podcasts you follow and where you are in their episodes, kept on the phone. */
+    val podcasts by lazy { com.floe.app.data.PodcastStore(this) }
+    /** Albums, playlists and Liked songs played from lately: Home's Recents. */
+    val recents by lazy { com.floe.app.data.RecentlyPlayed(this) }
+
+    /** Folders for your playlists, kept on the phone. */
+    val folders by lazy { com.floe.app.data.PlaylistFolders(this) }
+    /** Release dates for albums whose server gives none (Bandcamp's). */
+    val releaseDates by lazy { com.floe.app.data.ReleaseDates(this) }
+    /** What's New: releases from the artists you follow. */
+    val newReleases by lazy { com.floe.app.data.NewReleases(this) }
+    /** Songs hidden in playlists, and playlists left out of your taste. */
+    val playlistPrefs by lazy { com.floe.app.data.PlaylistPrefs(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */
@@ -233,6 +267,8 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     /** Likes or unlikes [id]; give [song] where it's to hand, so lists can show it straight away. */
     fun setStarred(id: String, kind: StarKind, starred: Boolean, song: com.floe.app.api.Song? = null) {
+        // An audiobook's chapters aren't on your server to like.
+        if (com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api = api ?: return
         _stars.update { it + (id to starred) }
         if (kind == StarKind.SONG) _likedNow.update { now ->
@@ -317,6 +353,29 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
+        // Floe 1.7.1 kept converted songs as Opus with a guessed length as they played, and the
+        // player misjudged how long those were (a six-minute song ending at a minute), so what
+        // was kept of converted songs goes, once; songs kept as they are ("@0") stay.
+        if (!getSharedPreferences("floe", MODE_PRIVATE).getBoolean("opus_purged", false)) {
+            scope.launch(Dispatchers.IO) {
+                dropConverted()
+                getSharedPreferences("floe", MODE_PRIVATE).edit().putBoolean("opus_purged", true).apply()
+            }
+        }
+        // Gapless playback: converted songs come as Opus where the phone plays it. Turned on or
+        // off, what was kept of converted songs goes, so half a song in one format isn't finished in the other.
+        scope.launch {
+            var first = true
+            settings.gapless.collect { on ->
+                val to = if (on && android.os.Build.VERSION.SDK_INT >= 29) "opus" else "mp3"
+                val changed = !first && to != com.floe.app.api.Server.convertTo
+                com.floe.app.api.Server.convertTo = to
+                first = false
+                if (changed) launch(Dispatchers.IO) { dropConverted(); downloads.dropUnfinished() }
+            }
+        }
+        // The daily look for new releases, if you've asked to hear of them.
+        runCatching { com.floe.app.data.ReleaseWorker.reschedule(this) }
         // Likes kept on the phone win over what their servers say, from the start.
         _stars.value = localLikes.overrides()
         scope.launch {
@@ -328,7 +387,9 @@ class FloeApp : Application(), ImageLoaderFactory {
         val albumCovers = filesDir.resolve("album-covers.txt")
         runCatching { if (albumCovers.isFile) com.floe.app.api.AlbumCovers.load(albumCovers.readLines()) }
         com.floe.app.api.Renames.load(filesDir.resolve("renames.json"))
+        com.floe.app.api.Credits.load(filesDir.resolve("credits"))
         com.floe.app.api.FloeGenres.load(filesDir.resolve("floe-genres.json"), settings.floeGenres.value)
+        com.floe.app.data.AlbumGenres.load(this)
         scope.launch(Dispatchers.IO) {
             // Open the cover cache now, so the first screen doesn't wait while it reads its index.
             runCatching { imageLoader.diskCache?.openSnapshot("floe-warm-up")?.close() }

@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import android.content.Context
+import com.floe.app.ui.components.roundClickable
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -134,7 +135,7 @@ internal fun CardPicker(data: CardData, onDismiss: () -> Unit) {
             Box(Modifier.fillMaxWidth().padding(top = 12.dp, start = 8.dp, end = 8.dp)) {
                 Text("Save a card", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.align(Alignment.Center))
                 Box(
-                    Modifier.align(Alignment.CenterEnd).size(40.dp).clip(CircleShape).clickable(onClick = onDismiss),
+                    Modifier.align(Alignment.CenterEnd).size(40.dp).roundClickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
             }

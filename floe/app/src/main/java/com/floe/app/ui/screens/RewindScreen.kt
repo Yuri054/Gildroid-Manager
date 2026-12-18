@@ -342,7 +342,9 @@ private fun Pages(period: Period, s: StatsResult, f: RewindFacts, plays: List<Pl
         val server = app.settings.server.value ?: return@LaunchedEffect
         val length = wanted.durationSec * 1000L
         val start = if (length > 60_000) length * 3 / 10 else 0L
-        val url = server.streamUrl(wanted.songId, 128) + if (start > 0) "&timeOffset=${start / 1000}" else ""
+        // Deezer's ready-made clip where it has the same song (a developer option), else the server's.
+        val deezer = if (app.settings.deezerPreviews.value) com.floe.app.api.DeezerPreview.find(wanted.artist, wanted.title, wanted.durationSec) else null
+        val url = deezer ?: (server.streamUrl(wanted.songId, 128) + if (start > 0) "&timeOffset=${start / 1000}" else "")
         preview.setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
         preview.volume = 0f
         preview.prepare()

@@ -33,6 +33,8 @@ class LyricsRepo(private val app: FloeApp) {
 
     /** What's already known about [song]'s lyrics, without looking: null when nothing is yet. */
     fun known(song: Song): Known? {
+        // An audiobook's chapter has no lyrics to look for.
+        if (com.floe.app.api.Audiobooks.isSpoken(song.id)) return Known(null)
         val key = key(song, app.settings.lyricsOnline.value)
         synchronized(found) { if (found.containsKey(key)) return Known(found[key]) }
         return null
@@ -42,6 +44,7 @@ class LyricsRepo(private val app: FloeApp) {
 
     /** Null when no source has them. */
     suspend fun of(song: Song): Lyrics? {
+        if (com.floe.app.api.Audiobooks.isSpoken(song.id)) return null
         val online = app.settings.lyricsOnline.value
         val key = key(song, online)
         val ask: Deferred<Lyrics?>

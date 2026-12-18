@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.datedWith
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -57,6 +58,20 @@ private enum class ReleaseKind(val label: String) { ALBUMS("Albums"), SINGLES("S
  * Which kind [album] is: as the server says where it does (OpenSubsonic's release types), or
  * else a short one (six songs or fewer, under half an hour) counts as a single or EP.
  */
+/** What Spotify calls [album]: "Album", "Single", "EP" or "Compilation". */
+internal fun releaseNoun(album: Album): String {
+    val types = album.releaseTypes
+    return when {
+        album.compilation || "compilation" in types -> "Compilation"
+        "ep" in types -> "EP"
+        "single" in types -> "Single"
+        "album" in types -> "Album"
+        album.songCount in 1..3 && album.duration in 1 until 30 * 60 -> "Single"
+        album.songCount in 4..6 && album.duration in 1 until 30 * 60 -> "EP"
+        else -> "Album"
+    }
+}
+
 private fun kindOf(album: Album): ReleaseKind {
     val types = album.releaseTypes
     return when {
@@ -84,8 +99,10 @@ fun ReleasesScreen(artistId: String) {
     Column(Modifier.fillMaxSize()) {
         BackBar("Releases", centred = true)
         Loaded(loader, Modifier.weight(1f)) { detail ->
-            val groups = remember(detail) {
-                detail.albums
+            // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
+            val found = com.floe.app.ui.components.rememberFoundDates(detail.albums)
+            val groups = remember(detail, found) {
+                detail.albums.map { it.datedWith(found) }
                     .sortedWith(compareByDescending<Album> { it.releaseDate ?: it.year?.toString() ?: "" }.thenBy { it.name.lowercase() })
                     .groupBy(::kindOf)
             }

@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import com.floe.app.ui.components.datedWith
 import androidx.activity.compose.BackHandler
 import com.floe.app.ui.components.songPress
 import com.floe.app.ui.components.AddToPlaylistDialog
@@ -81,11 +82,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -99,8 +100,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,6 +111,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -418,7 +421,7 @@ private fun CollectionHeader(
         }
         SnapFind(scroll, findHeight)
     }
-    Column(Modifier.fillMaxWidth().coverGradient(coverArt).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (encore) 12.dp else 0.dp)) {
+    Column(Modifier.fillMaxWidth().coverGradient(coverArt, below = if (encore) 40.dp else 0.dp).statusBarsPadding().padding(top = if (tight) 19.dp else if (tucked) 21.dp else 64.dp, bottom = if (tight) 15.dp else if (encore) 12.dp else 0.dp)) {
         if (find != null) {
             Box(
                 Modifier
@@ -468,9 +471,11 @@ private fun CollectionHeader(
                 modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp),
             )
         } else if (!by.isNullOrEmpty()) {
+            // Measured against Spotify's albums: the artist's picture 31px under the name's
+            // baseline, the "Album" line 68px under the picture's top, and 15dp on to the actions.
             Row(
                 Modifier
-                    .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = if (tight) 10.33.dp else 8.dp, start = 16.dp, end = 16.dp)
                     .then(if (onBy != null) Modifier.clickable(onClick = onBy) else Modifier),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -501,7 +506,7 @@ private fun CollectionHeader(
             details,
             style = if (encore) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = if (encore) 13.dp else 4.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(top = if (tight) 15.33.dp else if (encore) 13.dp else 4.dp, start = 16.dp, end = 16.dp),
         )
     }
 }
@@ -559,6 +564,7 @@ private fun playingFrom(source: PlaySource): Boolean {
 }
 
 /** Star, menu, then shuffle and the big play button at the end. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun Actions(
     app: FloeApp,
@@ -573,6 +579,9 @@ private fun Actions(
     val playing = playingFrom(source)
     val toggle = shuffleToggle()
     val shuffleOn = app.player.state.collectAsState().value.shuffle
+    // As on Spotify, no ripple circle on these buttons: shuffle has its own push, the plus its
+    // fold, and Share nothing at all.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
     Row(
         // Encore, measured against Spotify: Play 14dp from the edge, shuffle's centre 50dp from Play's.
         Modifier.fillMaxWidth().then(
@@ -585,15 +594,10 @@ private fun Actions(
         Spacer(Modifier.weight(1f))
         if (toggle) {
             // Shuffle is a switch, as in the player: on, Play starts somewhere random and keeps shuffling.
-            // Toggling: the arrows dip and spring back as their colour fades over, and the dot
+            // Toggling: the arrows dip and spring back as their new colour flows through, and the dot
             // pops in under them (or shrinks away).
             val press = remember { androidx.compose.animation.core.Animatable(1f) }
             val scope = rememberCoroutineScope()
-            val tint by androidx.compose.animation.animateColorAsState(
-                if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                androidx.compose.animation.core.tween(220),
-                label = "shuffle-tint",
-            )
             val dot by androidx.compose.animation.core.animateFloatAsState(
                 if (shuffleOn) 1f else 0f,
                 if (shuffleOn) androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f) else androidx.compose.animation.core.tween(150),
@@ -609,11 +613,12 @@ private fun Actions(
                 // Measured against Spotify: the arrows 22dp across in a 1.7dp line, and while on, a
                 // dot 5dp under them.
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        com.floe.app.ui.components.FloeIcons.Shuffle,
+                    com.floe.app.ui.components.FlowingShuffleIcon(
+                        on = shuffleOn,
+                        onColor = MaterialTheme.colorScheme.primary,
+                        offColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
                         modifier = Modifier.size(28.dp).graphicsLayer { scaleX = press.value; scaleY = press.value },
-                        tint = tint,
                     )
                     if (dot > 0.01f) Box(
                         Modifier.align(Alignment.BottomCenter).offset(y = 5.dp).size(4.dp)
@@ -623,7 +628,7 @@ private fun Actions(
                 }
             }
         } else IconButton(onClick = { play(true) }, enabled = enabled) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.width(if (toggle) 2.dp else 8.dp))
         val dock = LocalDockedPlay.current
@@ -639,6 +644,7 @@ private fun Actions(
         } else {
             PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
         }
+    }
     }
 }
 
@@ -677,7 +683,10 @@ fun AlbumScreen(id: String) {
     val hiddenAlbums by app.library.hidden.collectAsState()
     PageLoaded(loader) { page ->
         com.floe.app.api.Renames.version.collectAsState().value
-        val album = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
+        val named = page.album.copy(name = com.floe.app.api.Renames.album(page.album.id, page.album.name))
+        // A Bandcamp album comes without a date: one found elsewhere stands in.
+        val found = com.floe.app.ui.components.rememberFoundDates(listOf(named))
+        val album = named.datedWith(found)
         val songs = page.songs
         val discs = songs.mapNotNull { it.disc }.distinct()
         val source = PlaySource("Album", album.name)
@@ -688,7 +697,7 @@ fun AlbumScreen(id: String) {
             item(key = "header") {
                 CollectionHeader(
                     album.coverArt, album.name,
-                    listOfNotNull("Album", album.year?.toString(), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
+                    listOfNotNull(if (encore) releaseNoun(album) else "Album", com.floe.app.ui.components.releaseShort(album.releaseDate, album.year), album.genre?.takeIf { extra }).joinToString(if (encore) " • " else " · "),
                     by = album.artist,
                     byCoverArt = page.artistCover ?: album.artistId?.let(com.floe.app.api.ServerLinks::artistCover),
                     onBy = album.artistId?.let { a -> { nav.artist(a) } },
@@ -701,7 +710,8 @@ fun AlbumScreen(id: String) {
                         // Encore, as on Spotify: the cover as a small card, then a plus in a ring that
                         // saves it to Your Library and turns to a filled tick.
                         Spacer(Modifier.width(8.dp))
-                        com.floe.app.ui.components.PreviewCard(listOf(album.coverArt) + songs.map { it.coverArt }, Modifier.clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
+                        // Spotify sits the card 4dp above the buttons' middle line.
+                        com.floe.app.ui.components.PreviewCard(listOf(album.coverArt) + songs.map { it.coverArt }, Modifier.offset(y = (-4.33).dp).clip(RoundedCornerShape(5.dp)).clickable { nav.albumPreview(album.id) })
                         Spacer(Modifier.width(16.dp))
                         IconButton(onClick = {
                             app.setStarred(album.id, StarKind.ALBUM, !isStarred)
@@ -721,6 +731,9 @@ fun AlbumScreen(id: String) {
                     }
                 })
             }
+            // Spotify's first song starts 3dp further below the buttons (its own item, so Play stays
+            // in the middle of the actions row).
+            if (encore) item(key = "actions-gap") { Spacer(Modifier.height(3.dp)) }
             var lastDisc: Int? = null
             songs.forEachIndexed { i, song ->
                 if (discs.size > 1 && song.disc != lastDisc) {
@@ -733,20 +746,53 @@ fun AlbumScreen(id: String) {
             }
             if (songs.isEmpty()) item { Empty("No songs", "This album has no songs on the server.") }
             item(key = "footer") {
-                // As on Spotify: the full release date, when the server has it, over the count and length.
-                Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
+                // The full release date, when the server has it, over the count and length (classic look).
+                // Encore, measured against Spotify: "3 songs • 8 min" in white at 16sp, its capitals
+                // 46dp under the last song's artist line.
+                Column(Modifier.padding(start = 16.dp, top = if (encore) 14.dp else 16.dp)) {
                     val released = releaseText(album.releaseDate, album.year)
-                    if (released != null && (extra || album.releaseDate?.contains('-') == true)) {
+                    // Encore has it in the header now, as Spotify does, so only the classic look repeats it here.
+                    if (!encore && released != null && (extra || album.releaseDate?.contains('-') == true)) {
                         Text(released, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
-                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(if (encore) ", " else " · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        listOf(plural(songs.size, "song"), formatLength(songs.sumOf { it.duration })).joinToString(if (encore) " • " else " · "),
+                        style = if (encore) MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp) else MaterialTheme.typography.bodyMedium,
+                        color = if (encore) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (page.more.isNotEmpty()) {
+            if (page.more.isNotEmpty() && encore) {
+                // Encore, measured against Spotify: the heading with Show all at its end, then
+                // cards two to a screen (156dp on a 360dp phone) 13dp under it, each with its
+                // name on up to two lines and "2011 • Album" under it.
+                val showAll = album.artistId?.let { a -> { nav.releases(a) } }
+                item(key = "more-h") {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 25.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("More by ${album.artist}", style = shelfTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (showAll != null) {
+                            Text(
+                                "Show all",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp).clickable(interactionSource = null, indication = null, onClick = showAll),
+                            )
+                        }
+                    }
+                }
+                item(key = "more-r") {
+                    val found = com.floe.app.ui.components.rememberFoundDates(page.more)
+                    val width = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.padding(top = 13.dp, bottom = 15.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(page.more, key = { it.id }) { a -> MoreByCard(a.datedWith(found), width) }
+                    }
+                }
+            } else if (page.more.isNotEmpty()) {
                 shelf("more", "More by ${album.artist}", onShowAll = album.artistId?.let { a -> { nav.artist(a) } }) {
                     items(page.more, key = { it.id }) { AlbumCard(it, width = com.floe.app.ui.components.shelfCardWidth()) }
                 }
@@ -777,7 +823,7 @@ fun AlbumScreen(id: String) {
                 )
             }
             SongSheet(
-                songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false },
+                songs, title = album.name, subtitle = album.artist, coverArt = album.coverArt, onDismiss = { menu = false }, album = album,
                 extraActions = listOf(
                     SheetAction("Share", Icons.Outlined.Share) { com.floe.app.ui.components.shareAlbum(app, context, album) },
                     SheetAction("Change the cover", Icons.Outlined.Image) { nav.artwork("album", album.id) },
@@ -868,7 +914,10 @@ fun ArtistScreen(id: String) {
         val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
         val counts = extras.value?.counts
         val artist = page.detail.artist
-        val albums = page.detail.albums.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })
+        // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
+        val found = com.floe.app.ui.components.rememberFoundDates(page.detail.albums)
+        val albums = page.detail.albums.map { it.datedWith(found) }
+            .sortedWith(compareByDescending<Album> { it.releaseDate ?: it.year?.toString() ?: "" }.thenBy { it.name })
         // With full discographies on: what Deezer has of theirs that your server doesn't, greyed.
         val worldOn by app.settings.worldDiscography.collectAsState()
         val world by androidx.compose.runtime.produceState<List<com.floe.app.api.WorldAlbum>?>(null, artist.name, worldOn) {
@@ -900,6 +949,11 @@ fun ArtistScreen(id: String) {
                 if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the artist") { photoMenu = true }
                 else IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Go to artist radio") },
+                        leadingIcon = { com.floe.app.ui.components.MenuGlyphIcon(com.floe.app.ui.components.MenuGlyph.RADIO) },
+                        onClick = { photoMenu = false; com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(artist)) },
+                    )
                     DropdownMenuItem(
                         text = { Text("Change the photo") },
                         leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
@@ -1163,6 +1217,25 @@ fun ArtistScreen(id: String) {
     }
 }
 
+/** A recommended song under a playlist: tap to hear it, the plus to add it. */
+@Composable
+private fun RecommendedRow(song: Song, modifier: Modifier, onPlay: () -> Unit, onAdd: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(song.coverArt, 48.dp, shape = MaterialTheme.shapes.extraSmall)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onAdd) {
+            com.floe.app.ui.components.PlusCheck(false, size = 24.dp, contentDescription = "Add to this playlist")
+        }
+    }
+}
+
 /** "Follow" or "Following" in a slim outlined pill: liking the artist. */
 @Composable
 private fun FollowButton(following: Boolean, onClick: () -> Unit) {
@@ -1282,7 +1355,7 @@ private fun AboutCard(
                     FollowButton(following, onFollow)
                 }
                 // The server's, else one found on Last.fm, Wikipedia or Bandcamp.
-                val bioLoad = com.floe.app.data.rememberBioLoad(artist.name, info?.biography, ready = info != null)
+                val bioLoad = com.floe.app.data.rememberBioLoad(artist.name, info?.biography, ready = info != null, mbid = info?.musicBrainzId)
                 val bio = bioLoad.bio?.text
                 if (bio != null) {
                     Spacer(Modifier.height(12.dp))
@@ -1365,7 +1438,27 @@ fun PlaylistScreen(id: String) {
         val ordered = remember(detail.songs, sort, query) { sort.apply(detail.songs.withIndex().toList()).filter { matches(it.value, query) } }
         val songs = ordered.map { it.value }
         val mine = playlist.owner.isEmpty() || playlist.owner == app.userOn(playlist.id)
-        val source = PlaySource("Playlist", playlist.name)
+        val source = PlaySource("Playlist", playlist.name, playlist.id)
+        // Songs you've hidden here stay, greyed, and are skipped.
+        val hiddenHere = app.playlistPrefs.hidden.collectAsState().value[playlist.id].orEmpty()
+        val playable = songs.filter { it.id !in hiddenHere }
+        val untasted = playlist.id in app.playlistPrefs.untasted.collectAsState().value
+        // Recommended songs, from the radio engine; Refresh asks again, leaving out what was shown.
+        var recommended by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+        var recRound by remember(playlist.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val shownRecs = remember(playlist.id) { HashSet<String>() }
+        LaunchedEffect(playlist.id, recRound, mine) {
+            if (!mine || detail.songs.isEmpty()) return@LaunchedEffect
+            val api = app.api ?: return@LaunchedEffect
+            val found = runCatching {
+                com.floe.app.player.Radio.songs(
+                    api, com.floe.app.player.Radio.of(playlist, detail.songs),
+                    exclude = detail.songs.mapTo(HashSet()) { it.id } + shownRecs, count = 10,
+                )
+            }.getOrDefault(emptyList())
+            shownRecs += found.map { it.id }
+            recommended = found
+        }
         // Encore: the playlist's menu sits in the bar, in a round button that fades as the bar fills
         // in, as on album pages.
         val tools: @Composable () -> Unit = {
@@ -1403,7 +1496,7 @@ fun PlaylistScreen(id: String) {
                 )
             }
             item(key = "actions") {
-                Actions(app, songs, source, leading = {
+                Actions(app, playable, source, leading = {
                     if (find) {
                         // As on Spotify: the cover as a small card where the menu was.
                         Spacer(Modifier.width(8.dp))
@@ -1441,12 +1534,19 @@ fun PlaylistScreen(id: String) {
                     }
                     return@itemsIndexed
                 }
+                val isHidden = song.id in hiddenHere
                 SongRow(
                     song,
-                    onClick = { app.player.play(songs, i, source = source) },
-                    modifier = Modifier.animateItem(),
+                    onClick = {
+                        if (isHidden) app.say("This song is hidden. Show it from its menu.")
+                        else app.player.play(playable, playable.indexOfFirst { it === song }.coerceAtLeast(0), source = source)
+                    },
+                    modifier = Modifier.animateItem().alpha(if (isHidden) 0.4f else 1f),
                     menuInset = 16.dp,
-                    extraActions = if (mine) listOf(
+                    extraActions = listOf(
+                        if (isHidden) SheetAction("Show song", Icons.Outlined.Visibility) { app.playlistPrefs.setHidden(playlist.id, song.id, false) }
+                        else SheetAction("Hide song", Icons.Outlined.VisibilityOff) { app.playlistPrefs.setHidden(playlist.id, song.id, true) },
+                    ) + if (mine) listOf(
                         SheetAction("Remove from this playlist", Icons.Outlined.RemoveCircleOutline) {
                             app.api?.let { api ->
                                 app.scope.launch {
@@ -1461,12 +1561,55 @@ fun PlaylistScreen(id: String) {
             }
             if (detail.songs.isEmpty()) item { Empty("No songs yet", "Add songs from their menu, with Add to a playlist.") }
             else if (songs.isEmpty()) item { Empty("Nothing matches", "No song here has \"${query.trim()}\" in its title, artist or album.") }
+            // As on Spotify: under a playlist of your own, songs like it to add, and Refresh.
+            if (mine && detail.songs.isNotEmpty() && query.isBlank() && !selecting) {
+                val recs = recommended
+                item(key = "recs-h") {
+                    Column {
+                        PageHeading("Recommended songs")
+                        Text(
+                            "Based on what's in this playlist",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+                if (recs == null) item(key = "recs-wait") {
+                    Text("Finding songs…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                } else if (recs.isEmpty()) item(key = "recs-none") {
+                    Text("Nothing to recommend yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                } else itemsIndexed(recs, key = { _, s -> "rec-" + s.id }) { i, rec ->
+                    RecommendedRow(
+                        rec,
+                        modifier = Modifier.animateItem(),
+                        onPlay = { app.player.play(recs, i, source = PlaySource("Playlist", playlist.name + " recommendations")) },
+                        onAdd = {
+                            recommended = recs - rec
+                            app.api?.let { api ->
+                                app.scope.launch {
+                                    runCatching { api.addToPlaylist(playlist.id, listOf(rec.id)) }
+                                        .onSuccess { app.say("Added to ${playlist.name}"); loader.reload() }
+                                        .onFailure { app.say(it.message ?: "Couldn't add it.") }
+                                }
+                            }
+                        },
+                    )
+                }
+                item(key = "recs-refresh") { SeeButton("Refresh") { recommended = null; recRound++ } }
+            }
         }
         if (menu) {
             SongSheet(
                 songs, title = playlist.name, subtitle = plural(songs.size, "song"), coverArt = playlist.coverArt,
                 onDismiss = { menu = false },
-                extraActions = if (mine) listOfNotNull(
+                extraActions = listOf(
+                    SheetAction("Go to playlist radio", Icons.Outlined.Radio) {
+                        com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(playlist, detail.songs))
+                    },
+                    if (untasted) SheetAction("Include in your taste profile", Icons.Outlined.Insights) { app.playlistPrefs.setUntasted(playlist.id, false) }
+                    else SheetAction("Exclude from your taste profile", Icons.Outlined.Insights) { app.playlistPrefs.setUntasted(playlist.id, true) },
+                ) + if (mine) listOfNotNull(
                     SheetAction("Create cover art", Icons.Outlined.Palette) { nav.coverDesigner(playlist.id) },
                     if (app.artwork.has("playlist:${playlist.id}")) SheetAction("Use the server's cover", Icons.Outlined.Image) {
                         app.artwork.reset("playlist:${playlist.id}")
@@ -2047,6 +2190,31 @@ internal fun SortSheet(options: List<String>, chosen: Int, onPick: (Int) -> Unit
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** A card under "More by" on an album's page, as Spotify's: the cover, the name on up to two lines, then "2011 • Album". */
+@Composable
+private fun MoreByCard(album: Album, width: androidx.compose.ui.unit.Dp) {
+    val nav = LocalNav.current
+    Column(Modifier.width(width).clickable(interactionSource = null, indication = null) { nav.album(album.id) }) {
+        Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
+        Spacer(Modifier.height(8.dp))
+        // Measured: capitals 29px high on a 3x screen, lines 54px apart.
+        Text(
+            album.name,
+            style = com.floe.app.ui.components.cardTitleStyle().copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            color = if (isSource("Album", album.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            listOfNotNull(album.year?.toString(), releaseNoun(album)).joinToString(" • "),
+            style = com.floe.app.ui.components.cardLineStyle().copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

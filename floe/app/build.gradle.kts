@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.yuri054.floe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "1.6.16"
+        versionCode = 81
+        versionName = "1.8.3"
         // Which commit this APK was built from, shown in Settings and crash reports.
         buildConfigField("String", "COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
     }
@@ -86,6 +86,8 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.glance.appwidget)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource)

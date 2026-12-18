@@ -14,12 +14,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +54,7 @@ fun ColumnScope.ServersSettings() {
     val settings = app.settings
     val home by settings.server.collectAsState()
     val others by settings.otherServers.collectAsState()
+    val homeName by settings.homeName.collectAsState()
     val ranks by settings.serverRanks.collectAsState()
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -72,7 +72,7 @@ fun ColumnScope.ServersSettings() {
 
     Text(
         if (others.isEmpty()) "Add another server to play its music here too, alongside your own."
-        else "Music that's on more than one server shows once, from the highest one here. Use the arrows to choose which comes first.",
+        else "Music that's on more than one server shows once, from the highest one here. Use the arrows to choose which comes first, and tap a server to rename it.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -81,8 +81,10 @@ fun ColumnScope.ServersSettings() {
         val other = others.firstOrNull { it.key == key }
         val server = if (key == HOME) home else other?.server
         if (server == null) return@forEachIndexed
-        val name = if (key == HOME) hostOf(server.url) else other?.name?.ifBlank { null } ?: hostOf(server.url)
+        val name = (if (key == HOME) homeName else other?.name)?.ifBlank { null } ?: hostOf(server.url)
         ListItem(
+            // Tap to rename, the signed-in server too; the name shows on artists' pages and here.
+            modifier = Modifier.clickable { renaming = key },
             leadingContent = {
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(32.dp)) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
@@ -90,7 +92,7 @@ fun ColumnScope.ServersSettings() {
                     }
                 }
             },
-            headlineContent = { Text(name) },
+            headlineContent = { Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             supportingContent = {
                 Text(
                     (if (key == HOME) "Signed in · " else "") + server.user + " · " + server.url.removePrefix("https://").removePrefix("http://"),
@@ -102,7 +104,6 @@ fun ColumnScope.ServersSettings() {
                     IconButton(onClick = { move(key, -1) }, enabled = i > 0) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move $name up") }
                     IconButton(onClick = { move(key, 1) }, enabled = i < ranks.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move $name down") }
                     if (key != HOME) {
-                        IconButton(onClick = { renaming = key }) { Icon(Icons.Outlined.Edit, contentDescription = "Rename $name") }
                         IconButton(onClick = { removing = key }) { Icon(Icons.Outlined.Delete, contentDescription = "Remove $name") }
                     }
                 }
@@ -139,11 +140,11 @@ fun ColumnScope.ServersSettings() {
         adding = false
     }
     renaming?.let { key ->
-        var name by remember(key) { mutableStateOf(others.firstOrNull { it.key == key }?.name.orEmpty()) }
+        var name by remember(key) { mutableStateOf(if (key == HOME) homeName else others.firstOrNull { it.key == key }?.name.orEmpty()) }
         AlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text("Name this server") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, placeholder = { Text("Leave empty for its address") }) },
             confirmButton = { TextButton(onClick = { settings.renameServer(key, name.trim()); renaming = null }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
@@ -236,7 +237,7 @@ private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }
 
 /** What a server is called in Settings, by its key ([HOME] for the one signed in to). */
 internal fun serverName(settings: com.floe.app.data.Settings, key: String): String? {
-    if (key == HOME) return settings.server.value?.let { hostOf(it.url) }
+    if (key == HOME) return settings.homeName.value.ifBlank { null } ?: settings.server.value?.let { hostOf(it.url) }
     val other = settings.otherServers.value.firstOrNull { it.key == key } ?: return null
     return other.name.ifBlank { null } ?: hostOf(other.server.url)
 }

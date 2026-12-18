@@ -97,6 +97,17 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
     open suspend fun topSongs(artistName: String, count: Int = 10): List<Song> =
         call("getTopSongs", "artist" to artistName, "count" to count).optJSONObject("topSongs").list("song").map(Song::from)
 
+    /**
+     * Songs like the song, album or artist [id] names (getSimilarSongs): Navidrome answers from
+     * Last.fm when its Last.fm agent is on, and with nothing otherwise.
+     */
+    open suspend fun similarSongs(id: String, count: Int = 50): List<Song> =
+        call("getSimilarSongs", "id" to id, "count" to count).optJSONObject("similarSongs").list("song").map(Song::from)
+
+    /** Songs like the artist [id]'s, from them and artists like them (getSimilarSongs2). */
+    open suspend fun similarSongs2(id: String, count: Int = 50): List<Song> =
+        call("getSimilarSongs2", "id" to id, "count" to count).optJSONObject("similarSongs2").list("song").map(Song::from)
+
     /** What the server knows about an artist from the internet: a biography, links and similar artists. */
     open suspend fun artistInfo(id: String, count: Int = 12): ArtistInfo {
         val o = call("getArtistInfo2", "id" to id, "count" to count).optJSONObject("artistInfo2")

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Settings
@@ -71,6 +72,8 @@ fun SideMenu(close: () -> Unit) {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         }
         Spacer(Modifier.height(12.dp))
+        val unseen by app.newReleases.unseen.collectAsState()
+        MenuItem(Icons.Outlined.Bolt, "What's New", if (unseen > 0) "$unseen new from artists you follow" else "The latest from artists you follow") { go(nav::whatsNew) }
         MenuItem(Icons.Outlined.Insights, "Listening stats", "Top artists, songs and albums") { go(nav::stats) }
         MenuItem(
             Icons.Outlined.AutoAwesome, "Floe Rewind",

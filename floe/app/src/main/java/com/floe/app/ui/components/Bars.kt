@@ -37,7 +37,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,15 +68,17 @@ fun TabHeader(title: String = "Floe", actions: @Composable RowScope.() -> Unit =
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(64.dp)
-            .padding(start = 20.dp, end = 4.dp),
+            // Measured against Spotify's Search (2026-12-16, 3px a dp): its row is 48dp, the
+            // picture 32dp from 16dp in, the title starting 65dp in.
+            .height(48.dp)
+            .padding(start = if (LocalFloeStyle.current.layout.initialAvatar) 16.dp else 20.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Some themes put the account's initial first, standing in for the settings button.
         val initial = LocalFloeStyle.current.layout.initialAvatar
         if (initial) {
-            Avatar()
-            Spacer(Modifier.width(12.dp))
+            Avatar(size = 32.dp)
+            Spacer(Modifier.width(17.dp))
         }
         Box(Modifier.weight(1f)) { AppTitle(title) }
         actions()
@@ -143,6 +144,8 @@ fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, 
         // circle fades and the back arrow moves 7dp toward the edge.
         val filled = LocalBarFilled.current
         val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 7.dp.toPx() }
+        // No ripple circle when pressed, as on Spotify.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
         IconButton(
             onClick = onClick,
             colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
@@ -153,6 +156,7 @@ fun BarButton(icon: ImageVector, description: String, leading: Boolean = false, 
                 // 40dp across, whatever room the button takes for touch (48dp), as Spotify's are.
                 .drawBehind { drawCircle(Color.Black.copy(alpha = 0.35f * (1f - (filled?.invoke() ?: 0f))), radius = 20.dp.toPx()) },
         ) { Icon(icon, contentDescription = description) }
+        }
     } else if (LocalFloeStyle.current.layout.circleButtons) {
         FilledIconButton(
             onClick = onClick,

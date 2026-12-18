@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.ui.unit.isSpecified
+import com.floe.app.ui.components.roundClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -48,7 +49,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -60,8 +61,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
@@ -69,15 +71,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SpeakerGroup
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -147,9 +147,20 @@ import kotlinx.coroutines.launch
  * A player that fills the screen in the song's colour and scrolls on to the lyrics and the
  * artist; the covers of the songs either side slide in with a swipe, and the queue is a sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The Spotify-style player. As on Spotify, pressing its buttons shows nothing: no ripple and no
+ * box behind them (the play button has its own press, a little shrink and grey).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScrollPlayer() {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
+        ScrollPlayerBody()
+    }
+}
+
+@Composable
+private fun ScrollPlayerBody() {
     val app = LocalFloe.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -160,6 +171,7 @@ internal fun ScrollPlayer() {
     var menu by remember { mutableStateOf(false) }
     var sleepDialog by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
+    var creditsOpen by remember { mutableStateOf(false) }
     // Each time the player opens it starts at the top, not where it was left.
     var lyricsOpen by remember { mutableStateOf(false) }
 
@@ -169,7 +181,7 @@ internal fun ScrollPlayer() {
     BackHandler(lyricsOpen) { lyricsOpen = false }
 
     val stage by animateColorAsState(
-        stageColour(rememberCoverColor(song.coverArt)) ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+        stageColour(rememberCoverColor(song.coverArt, shared = true)) ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         tween(700),
         label = "stage",
     )
@@ -279,7 +291,8 @@ internal fun ScrollPlayer() {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 17.dp), contentAlignment = Alignment.Center) {
                         val outer = maxWidth / 2 - 12.dp
                         val inner = outer * 0.526f
-                        ShuffleButton(state.shuffle, Modifier.offset(x = -outer)) { app.player.setShuffle(!state.shuffle) }
+                        if (com.floe.app.api.Audiobooks.isSpoken(song?.id)) SpeedButton(Modifier.offset(x = -outer))
+                        else ShuffleButton(state.shuffle, Modifier.offset(x = -outer), smart = state.smart, onClick = app.player::cycleShuffle)
                         IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
                             Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
                         }
@@ -289,7 +302,7 @@ internal fun ScrollPlayer() {
                         }
                         IconButton(onClick = { sleepDialog = true }, modifier = Modifier.offset(x = outer)) {
                             Icon(
-                                if (sleep != null) Icons.Rounded.Timer else Icons.Outlined.Timer,
+                                com.floe.app.ui.components.FloeIcons.Timer,
                                 contentDescription = if (sleep != null) "Sleep timer is on" else "Sleep timer",
                                 tint = if (sleep != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(27.dp),
@@ -300,14 +313,26 @@ internal fun ScrollPlayer() {
                         val output = com.floe.app.player.rememberOutputDevice()
                         // The device's icon hangs a little past the page's edge, as Spotify's does.
                         Row(
-                            Modifier.weight(1f).offset(x = (-14).dp).clip(CircleShape).clickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
+                            Modifier.weight(1f).offset(x = (-14).dp).roundClickable { app.showConnect() }.padding(horizontal = 8.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val phones = output.kind == com.floe.app.player.OutputDevice.Kind.HEADPHONES
                             Icon(
-                                outputIcon(output),
+                                // On the phone's own speaker Spotify shows its Connect icon, in white;
+                                // green, with the device's icon and name, only once it plays elsewhere.
+                                if (output.isPhone) com.floe.app.ui.components.FloeIcons.Devices else outputIcon(output),
                                 contentDescription = "Playing on ${output.name}. Choose where it plays",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(25.dp),
+                                tint = if (output.isPhone) androidx.compose.material3.LocalContentColor.current else MaterialTheme.colorScheme.primary,
+                                // Spotify draws its headphones smaller here than in the mini
+                                // player: 58 px across against 68 (2026-12-16 screenshots). The
+                                // smaller box keeps its centre and the name where they were.
+                                // Its Connect icon is centred 31 dp in and 0.7 dp higher than
+                                // Floe's old 25 dp speakers.
+                                modifier = when {
+                                    phones -> Modifier.padding(start = 2.75.dp, end = 1.75.dp).offset(y = (-0.8).dp).size(20.5.dp)
+                                    output.isPhone -> Modifier.padding(start = 1.dp).offset(y = (-0.67).dp).size(24.dp)
+                                    else -> Modifier.size(25.dp)
+                                },
                             )
                             if (!output.isPhone) {
                                 Spacer(Modifier.width(5.dp))
@@ -315,11 +340,14 @@ internal fun ScrollPlayer() {
                             }
                         }
                         // Straight to the song's lyrics, beside the queue, where Spotify has its share button.
-                        IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
-                            Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
-                            Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
+                        // An audiobook has neither: no lyrics, and its chapters are on its page.
+                        if (!com.floe.app.api.Audiobooks.isSpoken(song?.id)) {
+                            IconButton(onClick = { lyricsOpen = true }, modifier = Modifier.offset(x = 13.dp)) {
+                                Icon(Icons.Outlined.Lyrics, contentDescription = "Lyrics", modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
+                                Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
+                            }
                         }
                     }
                 }
@@ -343,6 +371,17 @@ internal fun ScrollPlayer() {
                 LyricsCard(lyrics, lift(stage), onOpen = { lyricsOpen = true })
             }
             song.artistId?.let { ArtistCard(it) }
+            // Credits, after About the artist as on Spotify; it eases in once they're known.
+            if (!com.floe.app.api.Audiobooks.isSpoken(song.id)) {
+                val credits = com.floe.app.ui.components.rememberCredits(song)
+                AnimatedVisibility(
+                    visible = credits != null,
+                    enter = fadeIn(tween(CARD_MS, delayMillis = CARD_MS / 3)) +
+                        androidx.compose.animation.expandVertically(tween(CARD_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+                ) {
+                    credits?.let { com.floe.app.ui.components.CreditsCard(song, it, onShowAll = { creditsOpen = true }) }
+                }
+            }
             Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
 
@@ -355,6 +394,7 @@ internal fun ScrollPlayer() {
         }
     }
 
+    if (creditsOpen) com.floe.app.ui.components.CreditsSheet(song, onDismiss = { creditsOpen = false })
     if (queueOpen) QueueSheet(onDismiss = { queueOpen = false }, onTimer = { sleepDialog = true })
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, onDismiss = { menu = false })
     if (sleepDialog) SleepDialog(sleep, onDismiss = { sleepDialog = false })
@@ -540,10 +580,15 @@ private fun TitleRow(song: Song) {
         }
         Spacer(Modifier.width(8.dp))
         val isStarred = starred(song.id, song.starred)
-        IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = Modifier.offset(x = 8.dp)) {
+        // As on Spotify: saved means liked or in one of your playlists; tapping a song saved only in
+        // a playlist shows where, rather than liking it.
+        val listed = com.floe.app.ui.components.inOwnPlaylist(song)
+        var savedIn by remember { mutableStateOf(false) }
+        if (savedIn) com.floe.app.ui.components.AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })
+        IconButton(onClick = { if (listed && !isStarred) savedIn = true else app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = Modifier.offset(x = 8.dp)) {
             // A like pops in; taking it back just fades.
             com.floe.app.ui.components.PlusCheck(
-                isStarred,
+                isStarred || listed,
                 size = 29.dp,
                 contentDescription = if (isStarred) "Unlike" else "Like",
                 ring = MaterialTheme.colorScheme.onSurface,
@@ -553,17 +598,25 @@ private fun TitleRow(song: Song) {
 }
 
 @Composable
-private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ShuffleButton(on: Boolean, modifier: Modifier = Modifier, smart: Boolean = false, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = modifier) {
         Box(contentAlignment = Alignment.Center) {
-            val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "shuffle")
-            Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = if (on) "Shuffle is on" else "Shuffle is off", tint = tint, modifier = Modifier.size(27.dp))
-            // The little dot under it when it's on, hanging below so the arrows stay level with play.
+            com.floe.app.ui.components.FlowingShuffleIcon(
+                on = on,
+                onColor = MaterialTheme.colorScheme.primary,
+                offColor = MaterialTheme.colorScheme.onSurface,
+                contentDescription = if (smart) "Smart Shuffle is on" else if (on) "Shuffle is on" else "Shuffle is off",
+                image = if (smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                // Spotify's arrows sit half a dp above the row's middle.
+                modifier = Modifier.offset(y = (-0.5).dp).size(27.dp),
+            )
+            // The little dot under it when it's on, hanging below so the arrows stay level with play:
+            // 3.5 dp, its middle 15 dp below theirs, as Spotify's.
             val dot by animateFloatAsState(if (on) 1f else 0f, label = "dot")
             Box(
                 Modifier
-                    .offset(y = 14.5.dp)
-                    .size(4.dp)
+                    .offset(y = 15.dp)
+                    .size(3.5.dp)
                     .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot }
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
@@ -682,7 +735,9 @@ private fun LiveLines(lines: List<LyricLine>) {
         label = "live lyrics",
     ) { start ->
         Column {
-            lines.subList(start, (start + 4).coerceAtMost(lines.size)).forEachIndexed { k, line ->
+            // drop/take, not subList: while a song changes, the old lines slide out with their
+            // place in the old song's lyrics, which the new song's may not reach.
+            lines.drop(start).take(4).forEachIndexed { k, line ->
                 val i = start + k
                 val alpha by animateFloatAsState(if (i == current) 1f else if (i < current) 0.55f else 0.4f, tween(300), label = "line")
                 // The line being sung grows a little, with more room around it, as on Spotify.
@@ -712,8 +767,8 @@ private fun ArtistCard(artistId: String) {
     LaunchedEffect(artistId) {
         val api = app.api ?: return@LaunchedEffect
         val a = runCatching { api.artist(artistId).artist }.getOrNull() ?: return@LaunchedEffect
-        val serverBio = runCatching { api.artistInfo(artistId, 0) }.getOrNull()?.biography
-        val bio = runCatching { app.bios.of(a.name, serverBio) }.getOrNull()
+        val info = runCatching { api.artistInfo(artistId, 0) }.getOrNull()
+        val bio = runCatching { app.bios.of(a.name, info?.biography, info?.musicBrainzId) }.getOrNull()
         shown = a to bio
     }
     AnimatedVisibility(
@@ -827,6 +882,12 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
     val app = LocalFloe.current
     val state by app.player.state.collectAsState()
     val bg by animateColorAsState(colour, tween(700), label = "lyrics")
+    // Sharing: choose up to five lines, then share them on a picture.
+    var picked by remember(song.id) { mutableStateOf<Set<Int>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val translation = rememberTranslation(song, load.lyrics)
+    var choosingLanguage by remember { mutableStateOf(false) }
+    BackHandler(picked != null) { picked = null }
     Column(Modifier.fillMaxSize().background(bg).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close the lyrics") }
@@ -834,7 +895,12 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                 Text(song.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song.artist, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(48.dp))
+            if (load.lines.isNotEmpty()) IconButton(onClick = { picked = if (picked == null) emptySet() else null }) {
+                Icon(
+                    if (picked == null) Icons.Outlined.Share else Icons.Rounded.Close,
+                    contentDescription = if (picked == null) "Share lyrics" else "Stop choosing lines",
+                )
+            } else Spacer(Modifier.width(48.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
             val l = load.lyrics
@@ -845,16 +911,39 @@ private fun FullLyrics(song: Song, load: LyricsLoad, colour: Color, onClose: () 
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                else -> SyncedLines(l)
+                else -> SyncedLines(l, picked, onPick = { i ->
+                    val now = picked.orEmpty()
+                    picked = if (i in now) now - i else if (now.size < 5) now + i else now.also { app.say("Up to five lines") }
+                }, translations = translation.lines)
             }
         }
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+        val chosen = picked
+        if (chosen != null) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (chosen.isEmpty()) "Tap the lines to share, up to five" else plural(chosen.size, "line") + " chosen",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    val words = load.lyrics?.lines.orEmpty()
+                    com.floe.app.ui.components.ShareCard.share(app, context, song, chosen.sorted().mapNotNull { words.getOrNull(it)?.text?.takeIf { t -> t.isNotBlank() } })
+                    picked = null
+                },
+                enabled = chosen.isNotEmpty(),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            ) { Text("Share", fontWeight = FontWeight.Bold) }
+        } else Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+            // Translate, bottom left over the seek bar, as on Spotify, when the lyrics are in another language.
+            if (translation.offered) TranslatePill(translation.target, onClick = { choosingLanguage = true }, modifier = Modifier.padding(bottom = 12.dp))
             SeekBar()
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 BigPlayButton(state.playing, state.buffering, app.player::toggle, size = 60)
             }
         }
     }
+    if (choosingLanguage) TranslateSheet(onDismiss = { choosingLanguage = false })
 }
 
 /** The queue as a sheet over the player: what's on, then what plays next, in order. */
@@ -895,7 +984,7 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.shuffle) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
@@ -904,9 +993,17 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
             }
+            // What autoplay added comes under its own heading, after the album or playlist.
+            val firstAuto = upcoming.indexOfFirst { state.queue.getOrNull(it)?.id in state.autoplay }
             LazyColumn(Modifier.weight(1f)) {
-                items(upcoming, key = { i -> "${i}-${state.queue.getOrNull(i)?.id}" }) { i ->
-                    val s = state.queue.getOrNull(i) ?: return@items
+                itemsIndexed(upcoming, key = { _, i -> "${i}-${state.queue.getOrNull(i)?.id}" }) { n, i ->
+                    val s = state.queue.getOrNull(i) ?: return@itemsIndexed
+                    if (n == firstAuto) Text(
+                        "Autoplay: similar music",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
                     Box(Modifier.animateItem()) {
                         QueueRow(
                             s,
@@ -919,6 +1016,8 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                             onDown = { app.player.move(i, i + 1) },
                             onNext = { app.player.move(i, if (i < state.index) state.index else state.index + 1) },
                             onRemove = { app.player.remove(i) },
+                            smart = s.id in state.smartIds,
+                            onKeep = if (app.player.canKeep()) ({ app.player.keepSmart(s) }) else null,
                         )
                     }
                 }
@@ -932,14 +1031,19 @@ private fun QueueSheet(onDismiss: () -> Unit, onTimer: () -> Unit) {
                 }
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetToggle("Shuffle", Icons.Rounded.Shuffle, state.shuffle) { app.player.setShuffle(!state.shuffle) }
+                SheetToggle(
+                    if (state.smart) "Smart Shuffle" else "Shuffle",
+                    if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                    state.shuffle,
+                    app.player::cycleShuffle,
+                )
                 SheetToggle(
                     "Repeat",
                     if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     state.repeat != Player.REPEAT_MODE_OFF,
                     app.player::cycleRepeat,
                 )
-                SheetToggle("Timer", Icons.Outlined.Timer, sleep != null, onTimer)
+                SheetToggle("Timer", com.floe.app.ui.components.FloeIcons.Timer, sleep != null, onTimer)
             }
         }
     }

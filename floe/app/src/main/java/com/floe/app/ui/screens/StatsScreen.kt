@@ -231,7 +231,7 @@ fun RankedList(items: List<Ranked>, round: Boolean = false, onClick: (Ranked) ->
                 Column(Modifier.weight(1f)) {
                     Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOf(r.subtitle, plural(r.plays, "play"), hours(r.minutes)).filter { it.isNotBlank() }.joinToString(" · "),
+                        listOf(r.subtitle, hours(r.minutes), plural(r.plays, "play")).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

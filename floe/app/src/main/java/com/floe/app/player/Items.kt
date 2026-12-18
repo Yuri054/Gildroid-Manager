@@ -16,6 +16,8 @@ object Items {
     private const val TRACK = "floe.track"
     private const val YEAR = "floe.year"
     private const val STARRED = "floe.starred"
+    private const val GENRE = "floe.genre"
+    private const val TAG_GENRE = "floe.tagGenre"
 
     /** A picture you've picked for a coverArt id, in place of the server's (set by the app). */
     @Volatile var artwork: (String) -> String? = { null }
@@ -36,6 +38,9 @@ object Items {
             song.track?.let { putInt(TRACK, it) }
             song.year?.let { putInt(YEAR, it) }
             putBoolean(STARRED, song.starred)
+            // Carried through so listens keep their genre for stats and Rewind.
+            song.genre?.let { putString(GENRE, it) }
+            song.tagGenre?.let { putString(TAG_GENRE, it) }
         }
         val meta = MediaMetadata.Builder()
             .setTitle(song.title)
@@ -57,6 +62,8 @@ object Items {
 
     /** A cover's address for the player: from [ArtworkProvider] when it's there, else the web. */
     fun artworkUri(coverArt: String, server: Server?): Uri? {
+        // An audiobook's cover is an address of its own.
+        if (coverArt.startsWith("https://")) return Uri.parse(coverArt)
         artworkAuthority?.let { return Uri.Builder().scheme("content").authority(it).appendPath("cover").appendPath(coverArt).build() }
         return artwork(coverArt)?.let(Uri::parse) ?: server?.let { Uri.parse(it.coverUrl(coverArt, 600)) }
     }
@@ -76,6 +83,8 @@ object Items {
             track = x?.getInt(TRACK)?.takeIf { it != 0 },
             year = x?.getInt(YEAR)?.takeIf { it != 0 },
             starred = x?.getBoolean(STARRED) ?: false,
+            genre = x?.getString(GENRE),
+            tagGenre = x?.getString(TAG_GENRE),
         )
     }
 
@@ -86,6 +95,21 @@ object Items {
      */
     fun playable(item: MediaItem, server: Server, bitrate: Int): MediaItem {
         val song = song(item)
+        // An audiobook's chapter streams from the Internet Archive, as it is, cached as a
+        // download keeps it so a downloaded chapter plays from the phone.
+        if (com.floe.app.api.Audiobooks.isBook(song.id)) {
+            return of(song, server).buildUpon()
+                .setUri(com.floe.app.api.Audiobooks.streamUrl(song.id))
+                .setCustomCacheKey("${song.id}@0")
+                .build()
+        }
+        // A podcast's episode streams from its own address, kept as a download keeps it.
+        if (com.floe.app.api.Podcasts.isEpisode(song.id)) {
+            return of(song, server).buildUpon()
+                .setUri(com.floe.app.api.Podcasts.streamUrl(song.id))
+                .setCustomCacheKey("${song.id}@0")
+                .build()
+        }
         return of(song, server).buildUpon()
             .setUri(server.streamUrl(song.id, bitrate))
             .setCustomCacheKey("${song.id}@$bitrate")

@@ -38,12 +38,11 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MicExternalOn
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,11 +59,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
@@ -95,6 +105,7 @@ import com.floe.app.ui.components.shelf
 import com.floe.app.ui.components.shelfCardWidth
 import com.floe.app.ui.components.shelfTitleStyle
 import com.floe.app.ui.components.plural
+import com.floe.app.ui.components.fadingEdges
 import com.floe.app.ui.theme.TitleFont
 import java.time.Instant
 import java.time.LocalDate
@@ -109,19 +120,56 @@ import kotlin.math.sin
 // card that opens the year, then shelves made from your listening. Every colour below was read
 // off Spotify's tab; the art is Floe's own.
 
-/** The ripples' bands, outermost first: violet, blue, green, then a pale gold at the middle. */
-private val RIPPLE_BANDS = listOf(Color(0xFF6A4DF2), Color(0xFF5B7DF6), Color(0xFF9CC85A), Color(0xFFF2E28C))
+/** The ripples, from their sides in to their middles: violet, blue, cyan, then green and a pale cream. */
+private val RippleViolet = Color(0xFF5B42D0)
+private val RippleBlue = Color(0xFF6B7FE0)
+private val RippleCyan = Color(0xFF8FD3E8)
+private val RippleGreen = Color(0xFF8DB52A)
+private val RippleCream = Color(0xFFF2E8A8)
 
-/** The big card's words: a soft lavender, the subtitle a shade warmer. */
-private val CardInk = Color(0xFF9C9CF0)
-private val CardSubInk = Color(0xFFA49CEC)
-private val CardBase = Color(0xFF201E21)
+/** The big card's words, and its base under a fine grain: a neutral dark, not a purple. */
+private val CardInk = Color(0xFFA0A0F8)
+private val CardSubInk = Color(0xFFA0A0E8)
+private val CardBase = Color(0xFF1E1E1E)
+
+/** The tiles' art: a near-black square, and the icons' three inks. */
+private val TileBase = Color(0xFF141414)
+private val Lavender = Color(0xFFA0A0F0)
+private val Coral = Color(0xFFF09088)
+private val Lime = Color(0xFFC8E870)
+
+/** The card's rim, going round from its right side: it glows in these and turns. */
+private val RimColors = listOf(
+    Color(0xFF3E3778), Color(0xFF88C8EC), Color(0xFF2A3036), Color(0xFF5A8A88), Color(0xFFE6B75D),
+    Color(0xFFA2DFE2), Color(0xFF577011), Color(0xFF3A4A12), Color(0xFF3E3778),
+)
+private val RimArgb = RimColors.map { it.toArgb() }.toIntArray()
 
 /** "4 listens" on the top songs page. */
 private val ListensInk = Color(0xFFF8988F)
 
 /** The chip's ring and, chosen, its fill. */
 private val ChipColors = listOf(Color(0xFF8A7CF0), Color(0xFF9CC85A), Color(0xFFF2C14E), Color(0xFF86B4F5), Color(0xFF8A7CF0))
+
+/** A fine film grain, as over Spotify's Wrapped art: random light and dark specks, faint, tiled. */
+private val grain: ImageBitmap by lazy {
+    val n = 128
+    val rnd = java.util.Random(7)
+    val px = IntArray(n * n) {
+        val a = rnd.nextInt(30)
+        val v = if (rnd.nextBoolean()) 255 else 0
+        (a shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+private fun DrawScope.drawGrain() = drawRect(ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated)))
+
+/** Softens what's drawn in a layer, on Android 12 and up (older phones draw it as it is). */
+private fun Modifier.soften(radius: androidx.compose.ui.unit.Dp) = graphicsLayer {
+    val r = radius.toPx()
+    renderEffect = BlurEffect(r, r, TileMode.Clamp)
+}
 
 /** Which year Home's Rewind tab is about: this year once it has a Rewind, else the latest that does; null before any. */
 @Composable
@@ -174,7 +222,7 @@ fun RewindChip(selected: Boolean, onClick: () -> Unit) {
                 }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
             "Rewind",
@@ -228,14 +276,14 @@ fun RewindTab(year: Int, modifier: Modifier = Modifier) {
             val tiles = buildList {
                 add(Shortcut("Your Rewind", { YearTileArt(year, side) }) { nav.rewind(year.toString()) })
                 data.months.firstOrNull()?.let { m ->
-                    add(Shortcut("${monthOf(m)} Rewind", { IconTileArt(Icons.Outlined.CalendarMonth, Color(0xFFF2C14E), side) }) { nav.rewind(m.key) })
+                    add(Shortcut("${monthOf(m)} Rewind", { IconTileArt(Icons.Outlined.CalendarMonth, Lavender, side, 1) }) { nav.rewind(m.key) })
                 }
-                add(Shortcut("Your Top Songs $year", { TopSongsArt(year, Modifier.size(side), small = true) }) { nav.topSongs("$year") })
-                add(Shortcut("Your Discoveries", { IconTileArt(Icons.Outlined.Explore, Color(0xFF86E6A0), side) }) { nav.topSongs("$year/discoveries") })
-                add(Shortcut("$year in Music", { IconTileArt(Icons.Outlined.MusicNote, Color(0xFFA99CF5), side) }) { nav.stats() })
-                add(Shortcut("Your Timeline", { IconTileArt(Icons.Outlined.Timeline, Color(0xFFF08A8A), side) }) { nav.topSongs("$year/timeline") })
-                if (data.lastYear) add(Shortcut("${year - 1} Rewind", { IconTileArt(Icons.Outlined.History, Color(0xFF86B4F5), side) }) { nav.rewind((year - 1).toString()) })
-                add(Shortcut("Your Deep Cuts", { IconTileArt(Icons.Outlined.MicExternalOn, Color(0xFFF2C14E), side) }) { nav.topSongs("$year/deep") })
+                add(Shortcut("Your Top Songs $year", { TopSongsArt(year, Modifier.size(side)) }) { nav.topSongs("$year") })
+                add(Shortcut("Your Discoveries", { IconTileArt(Icons.Outlined.Explore, Lime, side, 2) }) { nav.topSongs("$year/discoveries") })
+                add(Shortcut("$year in Music", { IconTileArt(FloeIcons.TwoNotes, Lavender, side, 3) }) { nav.stats() })
+                add(Shortcut("Your Timeline", { IconTileArt(Icons.Outlined.Timeline, Coral, side, 4) }) { nav.topSongs("$year/timeline") })
+                if (data.lastYear) add(Shortcut("${year - 1} Rewind", { IconTileArt(Icons.Outlined.History, Lime, side, 5) }) { nav.rewind((year - 1).toString()) })
+                add(Shortcut("Your Deep Cuts", { IconTileArt(Icons.Outlined.MicExternalOn, Coral, side, 6) }) { nav.topSongs("$year/deep") })
             }.let { if (it.size % 2 == 1) it.dropLast(1) else it }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tiles.chunked(2).forEach { pair ->
@@ -279,167 +327,284 @@ private fun monthOf(p: Period): String = runCatching {
 }.getOrDefault(p.label)
 
 /**
- * The big card: "Your 2026 Rewind" over ripples of colour, from the top and the foot, flowing
- * out, its rim lit in the same colours going round. Measured from Spotify's: 204dp tall, the
- * title's middle 63dp down, the subtitle's 95dp, a white "Let's go" 23dp off the foot.
+ * The big card, measured from Spotify's Wrapped card: 204dp tall, 12dp corners, a neutral dark
+ * base under a fine grain. Soft ripples rise and spread from the middle, top and foot, fading out
+ * to the sides; the words sit between them (the title's middle 66dp down, the subtitle's 95dp),
+ * a white "Let's go" (78x32dp) 24dp off the foot; the rim glows in turning colours.
  */
 @Composable
 fun RewindHero(year: Int, modifier: Modifier = Modifier, onGo: () -> Unit) {
     val t = rememberInfiniteTransition(label = "rewind-hero")
-    val flow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "flow")
-    val turn by t.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "turn")
-    val glow by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "glow")
+    val flow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "flow")
+    val turn by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "turn")
+    val density = LocalDensity.current
     val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(204.dp)
-            .clip(shape)
-            .clipToBounds()
-            .drawBehind {
+    Box(modifier.fillMaxWidth().height(204.dp).clip(shape).clickable(onClick = onGo)) {
+        Box(
+            Modifier.matchParentSize().soften(5.dp).drawBehind {
                 drawRect(CardBase)
-                // The top's arcs are smaller and fainter; the foot's spread nearly edge to edge.
-                bands(Offset(size.width / 2, -size.height * 0.06f), flow, flatX = 1.9f, reach = size.height * 0.42f, alpha = 0.75f)
-                bands(Offset(size.width / 2, size.height * 1.04f), flow, flatX = 2.6f, reach = size.height * 0.62f, alpha = 1f)
-                // A grain over it all, as on Spotify's, kept faint.
-                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent, Color.Black.copy(alpha = 0.08f))))
-            }
-            .border(1.5.dp, Brush.sweepGradient(ChipColors.rotated(turn).map { it.copy(alpha = glow) }), shape)
-            .clickable(onClick = onGo),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val gap = 17.dp.toPx()
+                val x = size.width / 2
+                ripples(Offset(x, 52.dp.toPx()), down = false, from = 20.dp.toPx(), to = 82.dp.toPx(), gap = gap, flow = flow)
+                ripples(Offset(x, 108.dp.toPx()), down = true, from = 12.dp.toPx(), to = 114.dp.toPx(), gap = gap, flow = flow)
+            },
+        )
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                drawGrain()
+                // The rim: a 2dp line in the turning colours, with a faint glow inside it.
+                val cx = size.width / 2
+                val cy = size.height / 2
+                val sweep = android.graphics.SweepGradient(cx, cy, RimArgb, null)
+                sweep.setLocalMatrix(android.graphics.Matrix().apply { setRotate(turn, cx, cy) })
+                val rim = ShaderBrush(sweep)
+                val corner = 12.dp.toPx()
+                for ((w, a) in listOf(6.dp.toPx() to 0.22f, 2.dp.toPx() to 1f)) {
+                    drawRoundRect(
+                        rim,
+                        topLeft = Offset(w / 2, w / 2),
+                        size = Size(size.width - w, size.height - w),
+                        cornerRadius = CornerRadius(corner - w / 2),
+                        alpha = a,
+                        style = Stroke(w),
+                    )
+                }
+            },
+        )
+        Column(Modifier.fillMaxWidth().padding(top = 54.dp, start = 8.dp, end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Spotify's is an ultra-wide, heavy face, low and long; Floe's title face, stretched,
+            // comes close. Sized in dp so a large font setting can't push it off the card.
             Text(
                 "Your $year Rewind",
-                fontSize = 24.sp,
-                lineHeight = 30.sp,
+                fontSize = with(density) { 19.dp.toSp() },
+                lineHeight = with(density) { 24.dp.toSp() },
                 fontFamily = TitleFont,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.4).sp,
-                // Spotify's is a wide face; Figtree, stretched, comes close.
-                style = MaterialTheme.typography.titleLarge.copy(textGeometricTransform = TextGeometricTransform(scaleX = 1.2f)),
+                fontWeight = FontWeight.Black,
+                letterSpacing = with(density) { (-0.2).dp.toSp() },
+                style = MaterialTheme.typography.titleLarge.copy(textGeometricTransform = TextGeometricTransform(scaleX = 1.9f)),
                 color = CardInk,
                 maxLines = 1,
+                softWrap = false,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(4.dp))
-            Text("Dive into your year in listening.", fontSize = 15.sp, color = CardSubInk, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(7.dp))
+            Text("Dive into your year in listening.", fontSize = 14.sp, lineHeight = 20.sp, color = CardSubInk, textAlign = TextAlign.Center, maxLines = 1)
         }
-        Text(
-            "Let's go",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-            modifier = Modifier
+        Box(
+            Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 23.dp)
+                .padding(bottom = 24.dp)
+                .size(78.dp, 32.dp)
                 .clip(CircleShape)
                 .background(Color.White)
-                .clickable(onClick = onGo)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .clickable(onClick = onGo),
+            contentAlignment = Alignment.Center,
+        ) { Text("Let's go", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1) }
+    }
+}
+
+/**
+ * One group of the Wrapped ripples: rings round [centre], [flat] times wider than tall, [gap]
+ * apart, flowing out from [from] to [to] as [flow] goes 0 to 1. Only their lower halves ([down])
+ * or upper ones are drawn, and only near the middle: each ring runs violet at its ends, through
+ * blue and cyan, to green (or, the outermost, a pale cream) where it crosses the middle.
+ */
+private fun DrawScope.ripples(centre: Offset, down: Boolean, from: Float, to: Float, gap: Float, flow: Float, flat: Float = 2f, alpha: Float = 1f) {
+    val mid = if (down) 0.25f else 0.75f
+    fun at(deg: Float) = mid + deg / 360f
+    var k = 0
+    while (true) {
+        val r = from + gap * (k + flow)
+        if (r > to) break
+        k++
+        // Rings fade in as they leave the middle and out as they reach the end.
+        val fade = minOf((r - from) / gap, (to - r) / gap, 1f).coerceIn(0f, 1f) * alpha
+        if (fade <= 0f) continue
+        val out = ((r - from) / (to - from)).coerceIn(0f, 1f)
+        val core = if (out < 0.5f) lerp(RippleCyan, RippleGreen, out * 2) else lerp(RippleGreen, RippleCream, (out - 0.5f) * 2)
+        val brush = Brush.sweepGradient(
+            0f to Color.Transparent,
+            at(-75f) to Color.Transparent,
+            at(-60f) to RippleViolet,
+            at(-42f) to RippleBlue,
+            at(-22f) to RippleCyan,
+            at(0f) to core,
+            at(22f) to RippleCyan,
+            at(42f) to RippleBlue,
+            at(60f) to RippleViolet,
+            at(75f) to Color.Transparent,
+            1f to Color.Transparent,
+            center = centre,
+        )
+        val topLeft = Offset(centre.x - r * flat, centre.y - r)
+        val oval = Size(2 * r * flat, 2 * r)
+        // A wide faint stroke under narrower bright ones, so each band is soft at its edges.
+        for ((w, a) in listOf(1f to 0.2f, 0.62f to 0.45f, 0.3f to 0.9f)) {
+            drawArc(brush, if (down) 0f else 180f, 180f, false, topLeft, oval, alpha = a * fade, style = Stroke(gap * w))
+        }
+    }
+}
+
+/** A tongue of colour lapping in from one edge of a tile: [edge] 0 top, 1 right, 2 foot, 3 left. */
+private class Tongue(val edge: Int, val at: Float, val reach: Float, val spread: Float, val colors: List<Color>)
+
+private val CoolTongue = listOf(RippleViolet, RippleBlue, RippleCyan, RippleGreen)
+private val WarmTongue = listOf(Color(0xFFD0403C), Color(0xFFF2C14E), RippleGreen, RippleCyan)
+private val SeaTongue = listOf(Color(0xFF52A8FF), Color(0xFF0CC48E), Color(0xFF77DFFC), Color(0xFFC8F4FF))
+
+/**
+ * Draws [t]: wavy bands, the first colour reaching furthest in, each next one a little less
+ * far, bulging in round [Tongue.at] along the edge and thinning out either side.
+ */
+private fun DrawScope.tongue(t: Tongue) {
+    val w = size.width
+    val h = size.height
+    rotate(t.edge * 90f, pivot = center) {
+        t.colors.forEachIndexed { i, c ->
+            val depth = t.reach * h * (1f - i.toFloat() / t.colors.size)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(-w * 0.2f, -h * 0.2f)
+                var x = -w * 0.2f
+                while (x <= w * 1.2f) {
+                    val d = (x / w - t.at) / t.spread
+                    val wobble = 1f + 0.2f * sin(x / w * 9f + i * 1.3f + t.at * 7f)
+                    lineTo(x, depth * kotlin.math.exp(-d * d) * wobble)
+                    x += w / 24f
+                }
+                lineTo(w * 1.2f, -h * 0.2f)
+                close()
+            }
+            drawPath(path, c)
+        }
+    }
+}
+
+/** Two tongues for a tile, picked by [seed]: one from the top, one from another edge. */
+private fun tonguesFor(seed: Int): List<Tongue> {
+    val sets = listOf(CoolTongue, WarmTongue, CoolTongue.reversed(), SeaTongue)
+    return listOf(
+        Tongue(0, 0.3f + 0.13f * (seed % 4), 0.26f, 0.38f, sets[seed % sets.size]),
+        Tongue(1 + seed % 3, 0.2f + 0.15f * (seed % 3), 0.22f, 0.3f, sets[(seed + 1) % sets.size]),
+    )
+}
+
+/** A tile's art, as Spotify's Wrapped tiles: near-black, colour lapping in from the edges, grain over it. */
+@Composable
+private fun LiquidArt(modifier: Modifier, tongues: List<Tongue>, under: DrawScope.() -> Unit = {}, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    Box(modifier.clipToBounds()) {
+        Box(
+            Modifier.matchParentSize().soften(1.5.dp).drawBehind {
+                drawRect(TileBase)
+                under()
+                tongues.forEach { tongue(it) }
+            },
+        )
+        Box(Modifier.matchParentSize().drawBehind { drawGrain() }, contentAlignment = Alignment.Center, content = content)
+    }
+}
+
+/** A shortcut's art: Spotify's Wrapped tiles, an outlined [icon] in the middle, [tint]ed. */
+@Composable
+private fun IconTileArt(icon: ImageVector, tint: Color, side: androidx.compose.ui.unit.Dp, seed: Int) {
+    LiquidArt(Modifier.size(side).clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)), tonguesFor(seed)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(side * 0.46f))
+    }
+}
+
+/** "Your Rewind"'s art: small ripples above and below, the year between, slanted, in bands of the ripples' colours. */
+@Composable
+private fun YearTileArt(year: Int, side: androidx.compose.ui.unit.Dp) {
+    val density = LocalDensity.current
+    LiquidArt(
+        Modifier.size(side).clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)),
+        emptyList(),
+        under = {
+            val h = size.height
+            ripples(Offset(size.width / 2, h * 0.4f), down = false, from = h * 0.2f, to = h * 0.62f, gap = h * 0.12f, flow = 0.4f, flat = 1.6f)
+            ripples(Offset(size.width / 2, h * 0.6f), down = true, from = h * 0.2f, to = h * 0.62f, gap = h * 0.12f, flow = 0.4f, flat = 1.6f)
+        },
+    ) {
+        Text(
+            "$year",
+            fontSize = with(density) { (side * 0.3f).toSp() },
+            fontFamily = TitleFont,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+            style = MaterialTheme.typography.titleLarge.copy(
+                brush = Brush.verticalGradient(
+                    0f to Color(0xFFF8C060), 0.38f to Color(0xFFF8C060), 0.5f to Color(0xFF7A9A1E),
+                    0.6f to Color(0xFFDDEFF0), 0.75f to Color(0xFF7A8CF0), 1f to Color(0xFF6A5AE0),
+                ),
+                textGeometricTransform = TextGeometricTransform(scaleX = 0.95f, skewX = -0.22f),
+            ),
         )
     }
 }
 
 /**
- * Soft rings of the Rewind colours spreading from [centre], squashed [flatX] times wider than
- * tall, fading out by [reach]: each a wide faint stroke under a narrower bright one, so the
- * bands look blurred at their edges as Spotify's do.
+ * The Top Songs cover, as Spotify's: "Your Top Songs" in coral on a dark top glowing red at its
+ * corners; colour washing up from the foot behind a tall, slanted, dark year. Sized from the
+ * cover's width (not fixed sp), so the year's four digits fit at any size and font setting.
  */
-private fun DrawScope.bands(centre: Offset, flow: Float, flatX: Float, reach: Float, alpha: Float) {
-    val ring = reach / 6.5f
-    scale(flatX, 1f, pivot = centre) {
-        for (k in 0..7) {
-            val r = (k + flow) * ring
-            val fade = (1f - r / reach).coerceIn(0f, 1f)
-            if (fade <= 0f) continue
-            // Gold at the middle, out through green and blue to violet.
-            val c = RIPPLE_BANDS[(RIPPLE_BANDS.lastIndex - (k % RIPPLE_BANDS.size))]
-            drawCircle(c.copy(alpha = 0.22f * fade * alpha), r, centre, style = Stroke(ring * 0.95f))
-            drawCircle(c.copy(alpha = 0.55f * fade * alpha), r, centre, style = Stroke(ring * 0.55f))
-            drawCircle(c.copy(alpha = 0.85f * fade * alpha), r, centre, style = Stroke(ring * 0.22f))
+@Composable
+fun TopSongsArt(year: Int, modifier: Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val w = maxWidth
+        val density = LocalDensity.current
+        fun wide(of: Float) = with(density) { (w * of).toSp() }
+        LiquidArt(
+            Modifier.fillMaxSize(),
+            listOf(Tongue(2, 0.5f, 0.55f, 0.9f, SeaTongue), Tongue(2, 0.15f, 0.42f, 0.3f, listOf(Color(0xFF0CC48E), Color(0xFF52A8FF)))),
+            under = {
+                drawRect(Color(0xFF212121))
+                for (x in listOf(0f, size.width)) {
+                    val at = Offset(x, 0f)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFA05F5D), Color(0x00A05F5D)), at, size.width * 0.4f), size.width * 0.4f, at)
+                }
+            },
+        ) {
+            Text(
+                "Your Top\nSongs",
+                fontSize = wide(0.15f),
+                lineHeight = wide(0.135f),
+                fontFamily = TitleFont,
+                fontWeight = FontWeight.Black,
+                color = Color(0xFFF4A097),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                softWrap = false,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = w * 0.16f),
+            )
+            Text(
+                "$year",
+                fontSize = wide(0.42f),
+                lineHeight = wide(0.42f),
+                fontFamily = TitleFont,
+                fontWeight = FontWeight.Black,
+                letterSpacing = wide(-0.01f),
+                color = Color(0xFF262626),
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.titleLarge.copy(textGeometricTransform = TextGeometricTransform(scaleX = 0.8f, skewX = -0.2f)),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = w * 0.02f),
+            )
         }
     }
 }
 
-/** A shortcut's art: a dark square with a rim of colour, and an outlined [icon] on it. */
-@Composable
-private fun IconTileArt(icon: ImageVector, tint: Color, side: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier
-            .size(side)
-            .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
-            .drawBehind {
-                drawRect(Color(0xFF181818))
-                val c = Offset(size.width / 2, size.height / 2)
-                drawCircle(Brush.sweepGradient(ChipColors, c), size.width * 0.62f, c, alpha = 0.55f, style = Stroke(size.width * 0.18f))
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF181818), Color(0xFF181818).copy(alpha = 0f)), c, size.width * 0.6f), size.width * 0.6f, c)
-            },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(side * 0.5f)) }
-}
-
-/** "Your Rewind"'s art: the year, big, in the Rewind colours. */
-@Composable
-private fun YearTileArt(year: Int, side: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(side).background(Brush.linearGradient(listOf(Color(0xFF2B2260), Color(0xFF16283F)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "$year",
-            fontSize = (side.value * 0.36f).sp,
-            fontFamily = TitleFont,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-1).sp,
-            style = MaterialTheme.typography.titleLarge.copy(brush = Brush.linearGradient(listOf(Color(0xFFF2E28C), Color(0xFF9CC85A), Color(0xFF86B4F5), Color(0xFFA99CF5)))),
-            maxLines = 1,
-            modifier = Modifier.graphicsLayer { rotationZ = -8f },
-        )
-    }
-}
-
-/** The Top Songs cover: "Your Top Songs" over the year, huge, on a band of colour. */
-@Composable
-fun TopSongsArt(year: Int, modifier: Modifier, small: Boolean = false) {
-    Box(
-        modifier
-            .clipToBounds()
-            .background(Brush.linearGradient(listOf(Color(0xFFE8445A), Color(0xFF6A4DF2), Color(0xFF3FA2F0)))),
-    ) {
-        val scale = if (small) 0.33f else 1f
-        Text(
-            "Your Top\nSongs",
-            fontSize = (22 * scale).sp,
-            lineHeight = (21 * scale).sp,
-            fontFamily = TitleFont,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFFFFD9DE),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = (14 * scale).dp),
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            "$year",
-            fontSize = (64 * scale).sp,
-            lineHeight = (64 * scale).sp,
-            fontFamily = TitleFont,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-3 * scale).sp,
-            color = Color(0xFF1A1830),
-            maxLines = 1,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (6 * scale).dp).graphicsLayer { rotationZ = -6f },
-        )
-    }
-}
-
-/** A cover of words: [title] over a big [big], on [base] with the Rewind ripples. */
+/** A cover of words: [title] over a big [big], on [base] with the Wrapped ripples rising from the foot. */
 @Composable
 private fun WordArt(title: String, big: String, modifier: Modifier, base: Color) {
-    Box(
-        modifier.clipToBounds().drawBehind {
-            drawRect(base)
-            bands(Offset(size.width / 2, size.height * 1.05f), 0.3f, flatX = 1.6f, reach = size.height * 0.8f, alpha = 0.9f)
-        },
-    ) {
+    Box(modifier.clipToBounds()) {
+        Box(
+            Modifier.matchParentSize().soften(3.dp).drawBehind {
+                drawRect(base)
+                val h = size.height
+                ripples(Offset(size.width / 2, h * 0.55f), down = true, from = h * 0.08f, to = h * 0.5f, gap = h * 0.09f, flow = 0.3f, flat = 1.6f)
+            },
+        )
+        Box(Modifier.matchParentSize().drawBehind { drawGrain() })
         Text(
             title,
             fontSize = 22.sp,
@@ -456,6 +621,8 @@ private fun WordArt(title: String, big: String, modifier: Modifier, base: Color)
             fontFamily = TitleFont,
             fontWeight = FontWeight.ExtraBold,
             color = Color.White,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.align(Alignment.Center).padding(top = 24.dp),
         )
     }
@@ -483,7 +650,7 @@ private fun MadeCard(caption: String, onClick: () -> Unit, art: @Composable () -
     }
 }
 
-/** A tall card, as Spotify's editors' stories: ripples of colour behind a [label], a line under it. */
+/** A tall card, as Spotify's editors' stories: Wrapped ripples falling from the top behind a [label], a line under it. */
 @Composable
 private fun StoryCard(label: String, caption: String, seed: Int, onClick: () -> Unit) {
     val bases = listOf(Color(0xFF2A1F5C), Color(0xFF173B33), Color(0xFF4A1C2C), Color(0xFF1B2D52), Color(0xFF3B3216))
@@ -498,13 +665,17 @@ private fun StoryCard(label: String, caption: String, seed: Int, onClick: () -> 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(118f / 177f)
-                .clip(RoundedCornerShape(6.dp))
-                .drawBehind {
-                    drawRect(base)
-                    bands(Offset(size.width / 2, -size.height * 0.04f), 0.5f, flatX = 1.2f, reach = size.height * 0.55f, alpha = 0.8f)
-                },
+                .clip(RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                Modifier.matchParentSize().soften(3.dp).drawBehind {
+                    drawRect(base)
+                    val h = size.height
+                    ripples(Offset(size.width / 2, h * 0.42f), down = false, from = h * 0.06f, to = h * 0.5f, gap = h * 0.07f, flow = 0.5f, flat = 1.3f)
+                },
+            )
+            Box(Modifier.matchParentSize().drawBehind { drawGrain() })
             Text(
                 label,
                 fontSize = 18.sp,
@@ -628,7 +799,7 @@ fun TopSongsScreen(key: String) {
                         .statusBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, top = 120.dp),
                 ) {
-                    TopSongsArt(year, Modifier.size(64.dp).clip(RoundedCornerShape(2.dp)), small = true)
+                    TopSongsArt(year, Modifier.size(64.dp).clip(RoundedCornerShape(2.dp)))
                     Spacer(Modifier.height(16.dp))
                     Text(title, fontSize = 40.sp, lineHeight = 42.sp, fontFamily = TitleFont, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = Color.White)
                     Spacer(Modifier.height(16.dp))
@@ -665,8 +836,9 @@ fun TopSongsScreen(key: String) {
                 }
             }
             item(key = "chips") {
+                val chipScroll = rememberScrollState()
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().fadingEdges(chipScroll, start = 13.dp, end = 13.dp).horizontalScroll(chipScroll).padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SongsView.entries.forEach { v ->

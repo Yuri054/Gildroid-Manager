@@ -41,13 +41,15 @@ private val colors = LruCache<String, Int>(600)
 /**
  * The main colour of a cover, once it's loaded (null until then, or if there's no cover). With
  * [accent], its liveliest real colour instead, for buttons and glows: null too for a cover with
- * no colour to speak of (black, white and grey ones).
+ * no colour to speak of (black, white and grey ones). With [shared], the colour an album shows
+ * everywhere (the player, the mini player and the album's header, each in its own shade, as on
+ * Spotify): its main colour, the one the player has always taken.
  */
 @Composable
-fun rememberCoverColor(coverArt: String?, accent: Boolean = false, header: Boolean = false): Color? {
+fun rememberCoverColor(coverArt: String?, accent: Boolean = false, shared: Boolean = false): Color? {
     val app = LocalFloe.current
     val context = LocalContext.current
-    val key = coverArt?.let { if (header) "header:$it" else if (accent) "accent:$it" else it }
+    val key = coverArt?.let { if (accent && !shared) "accent:$it" else it }
     // NO_COLOUR marks a cover already looked at that has none.
     var color by remember(key) { mutableStateOf(key?.let { colors.get(it) }) }
     LaunchedEffect(key) {
@@ -61,7 +63,7 @@ fun rememberCoverColor(coverArt: String?, accent: Boolean = false, header: Boole
         val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
         val rgb = withContext(Dispatchers.Default) {
             val p = Palette.from(bitmap).maximumColorCount(16).generate()
-            if (header) headerRgb(p) else if (accent) {
+            if (accent && !shared) {
                 listOfNotNull(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.dominantSwatch, p.mutedSwatch)
                     .firstOrNull { colourful(it.rgb) }?.rgb ?: NO_COLOUR
             } else {
@@ -77,25 +79,30 @@ fun rememberCoverColor(coverArt: String?, accent: Boolean = false, header: Boole
 private const val NO_COLOUR = 0
 
 /**
- * A header's colour, as Spotify picks it: the hue that most of the cover's colour is in, made
- * rich and deep (near-full saturation at a lightness of 0.28), so a dull red-brown cover still
- * gives a red header. Covers with hardly any colour stay grey.
+ * A header's colour, from the album's shared colour ([rememberCoverColor] with shared): its hue at
+ * a moderate saturation (0.35 to 0.6, never the near-full one that looks garish) and as light as
+ * it takes to reach the same brightness whatever the hue. Measured against Spotify: Master of
+ * Puppets gave (145, 40, 55), Sorrow and Extinction (39, 72, 103), Hail to the King grey 83, all
+ * around a luminance of 0.075. Covers with hardly any colour stay grey.
  */
-private fun headerRgb(p: Palette): Int? {
-    val swatches = p.swatches.filter { it.hsl[2] in 0.08f..0.92f }
-    if (swatches.isEmpty()) return null
-    val total = swatches.sumOf { it.population }.toFloat()
-    // Each colour counts by how much of the cover it covers and how colourful it looks (its
-    // chroma: near-black and near-white shades count for little however saturated on paper).
-    fun chroma(w: Palette.Swatch) = w.hsl[1] * (1f - kotlin.math.abs(2f * w.hsl[2] - 1f))
-    val hued = swatches.filter { chroma(it) >= 0.08f && it.population >= total * 0.02f }
-    val pick = hued.maxByOrNull { it.population * chroma(it) * chroma(it) }
-    if (pick == null) {
-        val d = p.dominantSwatch ?: return null
-        return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(d.hsl[0], d.hsl[1].coerceAtMost(0.15f), 0.25f))
+private fun headerTone(c: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(c.toArgb(), hsl)
+    val chroma = hsl[1] * (1f - kotlin.math.abs(2f * hsl[2] - 1f))
+    val saturation = if (chroma < 0.06f) hsl[1].coerceAtMost(0.1f) else (hsl[1] * 1.2f).coerceIn(0.35f, 0.6f)
+    return Color(atBrightness(hsl[0], saturation))
+}
+
+/** The colour of [hue] and [saturation] whose luminance is Spotify's header's, about 0.075. */
+private fun atBrightness(hue: Float, saturation: Float): Int {
+    var low = 0f
+    var high = 1f
+    repeat(20) {
+        val mid = (low + high) / 2
+        val c = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hue, saturation, mid))
+        if (androidx.core.graphics.ColorUtils.calculateLuminance(c) < 0.075) low = mid else high = mid
     }
-    val saturation = (pick.hsl[1] * 2.6f).coerceAtMost(0.98f)
-    return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(pick.hsl[0], saturation, 0.28f))
+    return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hue, saturation, (low + high) / 2))
 }
 
 /** Whether a colour has a hue worth showing: not near grey, black or white. */
@@ -155,27 +162,34 @@ fun coverTint(coverArt: String?, base: Color = MaterialTheme.colorScheme.surface
 /** Black or white, whichever reads better on [background]. */
 fun contentOn(background: Color): Color = if (background.luminance() < 0.42f) Color.White else Color(0xFF15191C)
 
-/** A wash of the cover's colour at the top of a screen, fading into the surface. */
+/**
+ * A wash of the cover's colour at the top of a screen, fading into the surface. On Encore it
+ * reaches [below] further than the header itself, over what follows it.
+ */
 @Composable
-fun Modifier.coverGradient(coverArt: String?): Modifier {
+fun Modifier.coverGradient(coverArt: String?, below: androidx.compose.ui.unit.Dp = 0.dp): Modifier {
     val surface = MaterialTheme.colorScheme.surface
     val top = coverHeaderTop(coverArt)
     if (LocalFloeStyle.current.layout.listHeader == "find") {
-        // Encore, measured against Spotify: the colour fades a little slower than evenly.
-        return this.background(Brush.verticalGradient(0f to top, 0.45f to lerp(top, surface, 0.4f), 1f to surface))
+        // Encore, measured against Spotify: an even fade, from the top of the screen to the foot
+        // of the buttons' row under the header (drawn past the header into it).
+        return this.drawBehind {
+            val end = size.height + below.toPx()
+            drawRect(Brush.verticalGradient(listOf(top, surface), startY = 0f, endY = end), size = androidx.compose.ui.geometry.Size(size.width, end))
+        }
     }
     return this.background(Brush.verticalGradient(listOf(top, surface)))
 }
 
 /**
  * The colour at the top of a cover's header. Encore takes the cover's main hue made deep and
- * rich, as Spotify does ([headerRgb]); the other layouts its main colour softened into the page.
+ * rich, as Spotify does ([headerTone]); the other layouts its main colour softened into the page.
  */
 @Composable
 fun coverHeaderTop(coverArt: String?): Color {
     val surface = MaterialTheme.colorScheme.surface
     if (LocalFloeStyle.current.layout.listHeader != "find") return coverTint(coverArt, surface, strength = 1.2f)
-    val colour = rememberCoverColor(coverArt, header = true)
+    val colour = rememberCoverColor(coverArt, shared = true)?.let(::headerTone)
     val top by animateColorAsState(colour ?: surface, tween(500), label = "header colour")
     return top
 }

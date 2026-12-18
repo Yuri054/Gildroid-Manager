@@ -121,7 +121,9 @@ object Stats {
             inside.groupBy(key).filterKeys { !it.isNullOrBlank() }.values
                 .map(describe)
                 .filter { it.plays > 0 }
-                .sortedWith(compareByDescending<Ranked> { it.plays }.thenByDescending { it.minutes }.thenBy { it.title.lowercase() })
+                // By time listened, so a long song played a few times outranks a short one played
+                // a few more; plays break ties.
+                .sortedWith(compareByDescending<Ranked> { it.minutes }.thenByDescending { it.plays }.thenBy { it.title.lowercase() })
                 .take(top)
 
         // The picture for a group: its most played song's cover.

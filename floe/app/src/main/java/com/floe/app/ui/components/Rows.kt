@@ -2,6 +2,10 @@
 
 package com.floe.app.ui.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,13 +44,15 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -226,19 +232,29 @@ fun SongRow(
         val p = downloading
         if (p != null) SongDownloading(p)
         else if (showSaved && saved) SavedTick(song.title) { savedIn = true }
-        IconButton(onClick = { menu = true }) {
+        // No ripple circle when pressed, as on Spotify.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) { IconButton(onClick = { menu = true }) {
             com.floe.app.ui.components.MoreDots("More for ${song.title}", muted = true)
-        }
+        } }
     }
     if (menu) SongSheet(listOf(song), title = song.title, subtitle = song.artist, coverArt = song.coverArt, single = song, extraActions = extraActions, onDismiss = { menu = false })
     if (savedIn) AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })
 }
 
 /** The filled tick on a saved song: a circle in the accent with a dark tick cut into it. */
+/** Whether [song] is in one of your own playlists (loading which songs are, the first time). */
+@Composable
+fun inOwnPlaylist(song: Song): Boolean {
+    val app = LocalFloe.current
+    val inPlaylists by app.inPlaylists.collectAsState()
+    LaunchedEffect(Unit) { app.loadInPlaylists() }
+    return inPlaylists?.get(song.id).isNullOrEmpty() == false
+}
+
 @Composable
 fun SavedTick(title: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).roundClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         PlusCheck(true, size = 16.dp, contentDescription = "Saved: change where $title is saved")
@@ -289,6 +305,8 @@ fun SongSheet(
     onDismiss: () -> Unit,
     single: Song? = null,
     extraActions: List<SheetAction> = emptyList(),
+    /** The album these songs are, for its menu in Spotify's order (Encore). */
+    album: com.floe.app.api.Album? = null,
 ) {
     val app = LocalFloe.current
     val nav = LocalNav.current
@@ -298,6 +316,7 @@ fun SongSheet(
     var addTo by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
+    var credits by remember { mutableStateOf(false) }
     fun close(then: () -> Unit) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     }
@@ -319,15 +338,22 @@ fun SongSheet(
         },
     ) {
         SheetUnderNavBar()
-        // Scrolls rather than being cut short when there's more than fits.
-        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        // Encore, as Spotify's: a long menu opens with its top 40% of the way down the screen, and
+        // pulling it up stretches it to its full length (or near the top); pulling down shrinks it
+        // back, then lets the sheet go. A short menu just opens at its own height.
+        val stretch = if (encore) rememberSheetStretch() else null
+        // As Spotify's: the song's card and the line under it stay put at the top; only the list
+        // under them scrolls, rather than the card being pushed up off the sheet.
+        Column(stretch?.modifier ?: Modifier) {
+        Column(stretch?.let { s -> Modifier.onSizeChanged { s.head = it.height.toFloat() } } ?: Modifier) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = if (encore) 10.dp else 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(coverArt, if (encore) 48.dp else 52.dp, shape = MaterialTheme.shapes.small)
                 Spacer(Modifier.width(if (encore) 12.dp else 14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = if (encore) MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp) else MaterialTheme.typography.titleMedium,
+                        // Spotify's title stands 35px high on a 3x screen: 16sp.
+                        style = if (encore) MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp) else MaterialTheme.typography.titleMedium,
                         fontWeight = if (encore) FontWeight.Medium else FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -340,6 +366,13 @@ fun SongSheet(
                 if (extra) SongDetails(single)
             }
             HorizontalDivider(Modifier.padding(top = 8.dp, bottom = if (encore) 0.dp else 8.dp))
+        }
+        // Scrolls rather than being cut short when there's more than fits.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(
+            (stretch?.let { s -> Modifier.onSizeChanged { s.body = it.height.toFloat() } } ?: Modifier)
+                .navigationBarsPadding().padding(bottom = 8.dp),
+        ) {
             val playNext = {
                 close { app.player.playNext(songs); app.say(if (songs.size == 1) "Plays next" else "${plural(songs.size, "song")} play next") }
             }
@@ -351,12 +384,39 @@ fun SongSheet(
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; addTo = true }
                 Unit
             }
+            // Credits, likewise, rise in the menu's place.
+            val viewCredits = {
+                scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; credits = true }
+                Unit
+            }
             // Renaming, likewise, takes the menu's place.
             val rename = {
                 scope.launch { sheet.hide() }.invokeOnCompletion { showSheet = false; renaming = true }
                 Unit
             }
-            if (encore) {
+            if (encore && album != null) {
+                // An album, in Spotify's order: share, your library, download, its artist, the
+                // queue, a playlist; then Floe's own.
+                val share = extraActions.firstOrNull { it.label == "Share" }
+                share?.let { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+                val saved = starred(album.id, album.starred)
+                SheetItem(if (saved) "Remove from Your Library" else "Add to Your Library", { PlusCheck(saved, size = 22.dp, contentDescription = null) }) {
+                    close {
+                        app.setStarred(album.id, StarKind.ALBUM, !saved)
+                        app.say(if (saved) "Removed from Your Library" else "Added to Your Library")
+                    }
+                }
+                ListDownloadItem("album:${album.id}", songs, ::close)
+                album.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
+                SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
+                SheetItem("Go to album radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) {
+                    close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
+                }
+                SheetItem("Add to playlist", { PlusCheck(false, size = 22.dp, contentDescription = null) }, addToPlaylist)
+                SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
+                SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
+                extraActions.filter { it !== share }.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
+            } else if (encore) {
                 // Spotify's order: save first (Liked songs is in Save in, so there's no Like here),
                 // then removing it from this playlist, the queue, and where it's from.
                 val inPlaylists by app.inPlaylists.collectAsState()
@@ -368,9 +428,12 @@ fun SongSheet(
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 others.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
                 if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
@@ -384,19 +447,28 @@ fun SongSheet(
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                         close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
+                    if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
+                }
+                if (album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
+                    close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
                 }
                 extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }
                 if (single != null) SheetItem("Rename", Icons.Outlined.Edit, rename)
                 if (single != null) CanvasItems(com.floe.app.data.Canvases.songKey(single.id), ::close)
             }
         }
+        }
+        }
     }
     if (addTo) {
         AddToPlaylistDialog(songs, onDone = { addTo = false; onDismiss() })
     }
+    if (credits && single != null) CreditsSheet(single, onDismiss = { credits = false; onDismiss() })
     if (renaming && single != null) {
         val shown = com.floe.app.api.Renames.song(single.id, single.title)
         RenameDialog("Rename song", shown, com.floe.app.api.Renames.songRenamed(single.id), onDismiss = { renaming = false; onDismiss() }) { name ->
@@ -458,6 +530,90 @@ fun RenameDialog(title: String, current: String, renamed: Boolean, onDismiss: ()
             }
         },
     )
+}
+
+/** Downloads [songs] as the list [key] ("album:id"), as the page's download button does, or takes it out. */
+@Composable
+private fun ListDownloadItem(key: String, songs: List<Song>, close: (() -> Unit) -> Unit) {
+    val app = LocalFloe.current
+    val lists by app.downloads.lists.collectAsState()
+    val have by app.downloads.songs.collectAsState()
+    val on = key in lists
+    SheetItem(if (on) "Remove download" else "Download", { DownloadGlyph(on && songs.isNotEmpty() && songs.all { it.id in have }) }) {
+        close {
+            if (on) { app.downloads.remove(key); app.say("Removed from downloads") }
+            else { app.downloads.download(key, songs); app.say("Downloading") }
+        }
+    }
+}
+
+/**
+ * How tall a menu's content stands, as Spotify's sheets: [natural] is its full height, set as it's
+ * laid out; [modifier] holds it at the opening height and lets a drag stretch or shrink it.
+ */
+internal class SheetStretch {
+    /** The pinned card at the top, and the list under it, as laid out. */
+    var head by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var body by androidx.compose.runtime.mutableFloatStateOf(-1f)
+    val natural get() = if (body < 0f) 0f else head + body
+    var height by androidx.compose.runtime.mutableFloatStateOf(-1f)
+    var modifier: Modifier = Modifier
+}
+
+@Composable
+internal fun rememberSheetStretch(): SheetStretch {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val screen = remember(view) { (view.rootView.height.takeIf { it > 0 } ?: view.resources.displayMetrics.heightPixels).toFloat() }
+    val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
+    // Measured against Spotify: the sheet's top 40% of the way down; the handle above the content takes 22dp.
+    val chrome = with(density) { 22.dp.toPx() }
+    val partial = screen * 0.6f - chrome
+    val stretch = remember { SheetStretch().also { it.height = partial } }
+    // Pulled all the way up, Spotify's stops 33dp under the status bar, over the player's title
+    // (206px down a 2340px screen, 2026-12-16 recording); its list scrolls from there.
+    val most = screen - statusTop - with(density) { 33.dp.toPx() } - chrome
+    val natural = stretch.natural
+    val top = if (natural > 0f) minOf(natural, most) else partial
+    val high by androidx.compose.runtime.rememberUpdatedState(top)
+    val low by androidx.compose.runtime.rememberUpdatedState(minOf(partial, top))
+    val connection = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                // Pulled up: the menu grows before its list scrolls.
+                if (available.y >= 0f) return androidx.compose.ui.geometry.Offset.Zero
+                val before = stretch.height.coerceIn(low, high)
+                stretch.height = (before - available.y).coerceAtMost(high)
+                return androidx.compose.ui.geometry.Offset(0f, before - stretch.height)
+            }
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                // Pulled down with its list at the top: it shrinks back, then the sheet itself moves.
+                if (available.y <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+                val before = stretch.height.coerceIn(low, high)
+                stretch.height = (before - available.y).coerceAtLeast(low)
+                return androidx.compose.ui.geometry.Offset(0f, before - stretch.height)
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                val lo = low
+                val hi = high
+                val h = stretch.height.coerceIn(lo, hi)
+                if (hi - lo < 1f) return androidx.compose.ui.unit.Velocity.Zero
+                if (h <= lo + 0.5f && available.y >= 0f) return androidx.compose.ui.unit.Velocity.Zero
+                if (h >= hi - 0.5f && available.y <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+                val target = when {
+                    available.y < -600f -> hi
+                    available.y > 600f -> lo
+                    else -> if (h - lo > (hi - lo) / 2f) hi else lo
+                }
+                androidx.compose.animation.core.animate(h, target, initialVelocity = -available.y) { v, _ -> stretch.height = v }
+                return available
+            }
+        }
+    }
+    stretch.modifier = Modifier
+        .height(with(density) { stretch.height.coerceIn(low, high).toDp() })
+        .nestedScroll(connection)
+    return stretch
 }
 
 /** Download, or Remove download once every one of [songs] is on the phone. */
@@ -523,23 +679,27 @@ fun SheetUnderNavBar() {
 @Composable
 fun AddToPlaylistDialog(songs: List<Song>, onDone: () -> Unit) = SavedInSheet(songs, onDone)
 
-/** An album as a square cover with its name and artist under it. */
+/**
+ * An album as a square cover with its name and artist under it; in a shelf of all sorts
+ * ([labelled]), "Album" in grey above the name, as on Spotify's Jump back in.
+ */
 @Composable
-fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null) {
+fun AlbumCard(album: Album, modifier: Modifier = Modifier, width: Dp? = null, labelled: Boolean = false) {
     val nav = LocalNav.current
     Column((if (width != null) modifier.width(width) else modifier).card(onClick = { nav.album(album.id) })) {
         Cover(album.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = MaterialTheme.shapes.medium)
         Spacer(Modifier.height(8.dp))
+        if (labelled) Text("Album", style = cardLineStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Text(
             album.name,
-            style = MaterialTheme.typography.titleSmall,
+            style = cardTitleStyle(),
             color = if (isSource("Album", album.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             album.artist,
-            style = MaterialTheme.typography.bodySmall,
+            style = cardLineStyle(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

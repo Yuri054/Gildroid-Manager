@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -133,6 +134,8 @@ import com.floe.app.ui.components.themeGlow
 class MainActivity : ComponentActivity() {
     /** Set when the notification asks for the full player. */
     private var openPlayer by mutableStateOf(false)
+    private var openWhatsNew by mutableStateOf(false)
+    private var openPodcast by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // See-through system bars, with no scrim behind the phone's buttons: the tab bar's fade
@@ -145,7 +148,11 @@ class MainActivity : ComponentActivity() {
         requestHighestRefreshRate()
         val app = application as FloeApp
         val settings = app.settings
-        if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
+        if (savedInstanceState == null) {
+            openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
+            openWhatsNew = intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)
+            openPodcast = intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)
+        }
 
         // After a crash, show only the report, without starting anything that might
         // crash again, so it can always be copied. "Continue" starts the app normally.
@@ -173,7 +180,7 @@ class MainActivity : ComponentActivity() {
             FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = com.floe.app.ui.theme.accentBlue(accent)) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
-                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false })
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
@@ -191,6 +198,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
+        if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
+        intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)?.let { openPodcast = it }
     }
 
     /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */
@@ -237,6 +246,13 @@ private const val ROUTE_COLLECTION = "collection"
 private const val ROUTE_REWIND = "rewind/"
 private const val ROUTE_TOP_SONGS = "topsongs/"
 private const val ROUTE_PREMIUM = "premium"
+private const val ROUTE_BOOK = "book/"
+private const val ROUTE_BOOKS = "books/"
+private const val ROUTE_WHATS_NEW = "whats-new"
+private const val ROUTE_EQUALIZER = "equalizer"
+private const val ROUTE_FOLDER = "folder/"
+private const val ROUTE_PODCAST = "podcast/"
+private const val ROUTE_PODCASTS = "podcasts"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -249,7 +265,7 @@ private enum class Tab(
 }
 
 @Composable
-private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit) {
+private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}, openPodcast: String? = null, onPodcastOpened: () -> Unit = {}) {
     val stack = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
@@ -258,6 +274,14 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     // starts at the top, with no search typed in.
     val tabRoot = stack.firstOrNull()
     LaunchedEffect(tabRoot) { Tab.entries.forEach { if (it.route != tabRoot) stateHolder.removeState(it.route) } }
+    // And leaving a page any other way (Back, or a tab tapped) forgets it too: open that album or
+    // playlist again later and it starts at the top. Only what's still behind you on the way back
+    // keeps its place.
+    val visited = remember { mutableSetOf<String>() }
+    val onStack = stack.toList()
+    LaunchedEffect(onStack) {
+        visited.filter { it !in onStack }.forEach { stateHolder.removeState(it); visited.remove(it) }
+    }
     val snackbar = remember { SnackbarHostState() }
     val playerState by app.player.state.collectAsStateWithLifecycle()
 
@@ -271,7 +295,13 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val tabTrail = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
+    // Each tap on the Home tab, so Home can go back to its All chip as Spotify's does.
+    val homeTaps = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // And on the Search tab, so Search can leave its typing page.
+    val searchTaps = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     fun selectTab(route: String) {
+        if (route == ROUTE_HOME) homeTaps.intValue++
+        if (route == ROUTE_SEARCH) searchTaps.intValue++
         stack.clear(); stack.add(route)
         tabTrail.remove(route)
         tabTrail.add(route)
@@ -293,7 +323,19 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     }
     val nav = remember {
         object : Nav {
-            override fun album(id: String) = goTo(ROUTE_ALBUM + id)
+            // An audiobook's chapters name the book as their album: that opens the book.
+            override fun album(id: String) =
+                if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id))
+                else if (com.floe.app.api.Podcasts.isEpisode(id)) goTo(ROUTE_PODCAST + com.floe.app.api.Podcasts.showOf(id))
+                else goTo(ROUTE_ALBUM + id)
+            override fun book(id: String) = goTo(ROUTE_BOOK + id)
+            override fun books(key: String) = goTo(ROUTE_BOOKS + key)
+            override fun whatsNew() = goTo(ROUTE_WHATS_NEW)
+            override fun equalizer() = goTo(ROUTE_EQUALIZER)
+            override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
+            override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
+            override fun podcasts() = goTo(ROUTE_PODCASTS)
+            override fun library() = selectTab(ROUTE_LIBRARY)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
@@ -318,6 +360,12 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun back() = goBack()
         }
     }
+    LaunchedEffect(openWhatsNew) {
+        if (openWhatsNew) { goTo(ROUTE_WHATS_NEW); onWhatsNewOpened() }
+    }
+    LaunchedEffect(openPodcast) {
+        openPodcast?.let { goTo(ROUTE_PODCAST + it); onPodcastOpened() }
+    }
     LaunchedEffect(openPlayer, playerState.current != null) {
         if (openPlayer && playerState.current != null) {
             goTo(ROUTE_NOW)
@@ -335,6 +383,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     val route = stack.subList(0, stack.size - (if (queueOverPlayer) 2 else if (top == ROUTE_NOW) 1 else 0)).lastOrNull { it != ROUTE_NOW } ?: ROUTE_HOME
     val sheetScope = rememberCoroutineScope()
     val sheet = remember { com.floe.app.ui.components.PlayerSheet(sheetScope) }
+    val encoreSheet = LocalFloeStyle.current.layout.listHeader == "find"
+    sheet.quickOpen = encoreSheet
     sheet.onOpen = { goTo(ROUTE_NOW) }
     sheet.onClose = { if (stack.last() == ROUTE_NOW) goBack() }
     LaunchedEffect(sheetOpen) { if (sheet.aimedOpen != sheetOpen) sheet.animateTo(sheetOpen) }
@@ -365,6 +415,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     var naming by remember { mutableStateOf(false) }
     CompositionLocalProvider(
         LocalNav provides nav,
+        com.floe.app.ui.components.LocalHomeTaps provides homeTaps.intValue,
+        com.floe.app.ui.components.LocalSearchTaps provides searchTaps.intValue,
         com.floe.app.ui.components.LocalPlayerSheet provides sheet,
         com.floe.app.ui.components.LocalSideMenu provides if (hasMenu) ({ drawerScope.launch { drawer.open() }; Unit }) else null,
     ) {
@@ -397,22 +449,51 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 if (!full) {
                     val fade = LocalFloeStyle.current.layout.navBar == "fade"
                     // "fade": the bar has no panel of its own, just a darkening toward the bottom.
+                    // Spotify's fade, measured on a blank screen of its (2026-12-16): it hangs from the
+                    // tabs, not the mini player. Clear 32dp above the tabs' top, half dark at that top,
+                    // 0.72 16dp into the tabs, 0.83 by 31dp, then 0.94 at the very bottom.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val navInset = WindowInsets.navigationBars.getBottom(density).toFloat()
                     Column(
                         if (fade) {
-                            Modifier.background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.5f to Color.Black.copy(alpha = 0.86f),
-                                    1f to Color.Black.copy(alpha = 0.9f),
-                                ),
-                            )
+                            Modifier.drawBehind {
+                                val bar = 52.dp.toPx() + navInset
+                                val length = bar + 32.dp.toPx()
+                                val top = size.height - length
+                                fun at(fromTop: Float) = (fromTop / length).coerceIn(0f, 1f)
+                                val stops = listOf(
+                                    0f to 0f,
+                                    at(16.dp.toPx()) to 0.17f,
+                                    at(32.dp.toPx()) to 0.5f,
+                                    at(48.dp.toPx()) to 0.72f,
+                                    at(63.dp.toPx()) to 0.83f,
+                                    maxOf(at(63.dp.toPx()), 1f - 27.dp.toPx() / length) to 0.89f,
+                                    1f to 0.94f,
+                                ).map { (f, a) -> f to Color.Black.copy(alpha = a) }.toTypedArray()
+                                drawRect(
+                                    Brush.verticalGradient(*stops, startY = top, endY = size.height),
+                                    topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                                    size = androidx.compose.ui.geometry.Size(size.width, length),
+                                )
+                            }
                         } else Modifier,
                     ) {
                         if (route != ROUTE_QUEUE) MiniPlayer()
                         if (app.connectOpen.collectAsState().value) com.floe.app.ui.components.ConnectSheet(onDismiss = { app.showConnect(false) })
                         val premium = app.settings.premiumTab.collectAsState().value
                         val tabIcon = 26.dp
-                        val labelAt = if (premium) Modifier.paddingFromBaseline(top = 14.5.dp) else Modifier
+                        // Measured against Spotify's (2026-12-17): the labels were 1dp low at 14.5dp.
+                        val labelAt = if (premium) Modifier.paddingFromBaseline(top = 13.5.dp) else Modifier
+                        // Spotify's tap, measured at 30fps: nothing while held; on letting go the
+                        // whole tab, icon and label, dips to 91% in 100ms and comes back in 130ms,
+                        // already showing its chosen icon.
+                        val tabScope = rememberCoroutineScope()
+                        fun bounce(scale: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) {
+                            tabScope.launch {
+                                scale.animateTo(0.91f, androidx.compose.animation.core.tween(100, easing = androidx.compose.animation.core.LinearEasing))
+                                scale.animateTo(1f, androidx.compose.animation.core.tween(130, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                            }
+                        }
                         if (fade) {
                             // A compact bar of plain icons and small labels, on the fade.
                             // Measured against Spotify: a shorter bar, its labels close above the system bar.
@@ -421,81 +502,47 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
                                 Tab.entries.forEach { tab ->
                                     val selected = stack[0] == tab.route
-                                    val tint by androidx.compose.animation.animateColorAsState(
-                                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        androidx.compose.animation.core.tween(180),
-                                        label = "tab-tint",
-                                    )
-                                    // As on Spotify: no highlight block. The icon shrinks while pressed, then
-                                    // springs back as it turns to its filled form.
-                                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                    val pressed by press.collectIsPressedAsState()
-                                    val scale by androidx.compose.animation.core.animateFloatAsState(
-                                        if (pressed) 0.86f else 1f,
-                                        if (pressed) androidx.compose.animation.core.tween(90)
-                                        else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 700f),
-                                        label = "tab-press",
-                                    )
+                                    // As on Spotify, the colour and the icon change at once.
+                                    val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .padding(top = if (premium) 6.5.dp else 0.dp)
-                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(tab.route) },
+                                            .selectable(selected = selected, interactionSource = null, indication = null, role = Role.Tab) { bounce(scale); selectTab(tab.route) }
+                                            .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = if (premium) Arrangement.Top else Arrangement.Bottom,
                                     ) {
-                                        // Search, as on Spotify: chosen, a dot fills the bold lens, springing out from its middle.
-                                        val dot by androidx.compose.animation.core.animateFloatAsState(
-                                            if (selected && tab == Tab.SEARCH) 1f else 0f,
-                                            if (selected) androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f)
-                                            else androidx.compose.animation.core.tween(140),
-                                            label = "search-dot",
+                                        Icon(
+                                            if (selected) tab.lineSelectedIcon else tab.lineIcon,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(tabIcon),
                                         )
-                                        Box(Modifier.size(tabIcon).graphicsLayer { scaleX = scale; scaleY = scale }) {
-                                            androidx.compose.animation.Crossfade(targetState = selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tab-icon") { on ->
-                                                Icon(
-                                                    if (on) tab.lineSelectedIcon else tab.lineIcon,
-                                                    contentDescription = null,
-                                                    tint = tint,
-                                                    modifier = Modifier.size(tabIcon),
-                                                )
-                                            }
-                                            if (tab == Tab.SEARCH && dot > 0f) {
-                                                androidx.compose.foundation.Canvas(Modifier.size(tabIcon)) {
-                                                    // The lens's middle and the dot's size, in the icon's 24-unit grid.
-                                                    val unit = size.width / 24f
-                                                    drawCircle(tint, radius = 4.3f * unit * dot, center = androidx.compose.ui.geometry.Offset(10.5f * unit, 10.5f * unit))
-                                                }
-                                            }
-                                        }
                                         if (!premium) Spacer(Modifier.height(1.dp))
                                         Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
                                     }
                                 }
                                 if (premium) {
                                     // Premium, Floe's mark where Spotify has theirs; a joke page of absurd plans.
+                                    // The mark 22dp across, as Spotify's (measured 2026-12-17; it was 20.7dp).
                                     val selected = stack[0] == ROUTE_PREMIUM
                                     val tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                    // As the other tabs: no highlight block, the icon shrinks while pressed.
-                                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                    val pressed by press.collectIsPressedAsState()
-                                    val scale by androidx.compose.animation.core.animateFloatAsState(
-                                        if (pressed) 0.86f else 1f,
-                                        if (pressed) androidx.compose.animation.core.tween(90)
-                                        else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 700f),
-                                        label = "premium-press",
-                                    )
+                                    // As the other tabs: the whole tab dips when tapped.
+                                    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .padding(top = 6.5.dp)
-                                            .selectable(selected = selected, interactionSource = press, indication = null, role = Role.Tab) { selectTab(ROUTE_PREMIUM) },
+                                            .selectable(selected = selected, interactionSource = null, indication = null, role = Role.Tab) { bounce(scale); selectTab(ROUTE_PREMIUM) }
+                                            .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
-                                        Box(Modifier.size(tabIcon).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
-                                            Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                                        Box(Modifier.size(tabIcon), contentAlignment = Alignment.Center) {
+                                            Icon(androidx.compose.ui.res.painterResource(com.floe.app.R.drawable.ic_floe_mark), contentDescription = null, tint = tint, modifier = Modifier.size(23.4.dp))
                                         }
                                         Text("Premium", color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = labelAt)
                                     }
@@ -580,6 +627,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                 },
                 label = "screens",
             ) { r ->
+                visited += r
                 stateHolder.SaveableStateProvider(r) {
                     // With a fading tab bar, screens run underneath it and the mini player, and
                     // their lists leave room at the end instead.
@@ -600,6 +648,13 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_GENRE) -> GenreScreen(r.removePrefix(ROUTE_GENRE))
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
+                            r == ROUTE_WHATS_NEW -> com.floe.app.ui.screens.WhatsNewScreen()
+                            r == ROUTE_EQUALIZER -> com.floe.app.ui.screens.EqualizerScreen()
+                            r.startsWith(ROUTE_FOLDER) -> com.floe.app.ui.screens.FolderScreen(r.removePrefix(ROUTE_FOLDER))
+                            r == ROUTE_PODCASTS -> com.floe.app.ui.screens.PodcastsScreen()
+                            r.startsWith(ROUTE_PODCAST) -> com.floe.app.ui.screens.PodcastScreen(r.removePrefix(ROUTE_PODCAST))
+                            r.startsWith(ROUTE_BOOKS) -> com.floe.app.ui.screens.BooksScreen(r.removePrefix(ROUTE_BOOKS))
+                            r.startsWith(ROUTE_BOOK) -> com.floe.app.ui.screens.BookScreen(r.removePrefix(ROUTE_BOOK))
                             r.startsWith(ROUTE_ARTIST) -> ArtistScreen(r.removePrefix(ROUTE_ARTIST))
                             r.startsWith(ROUTE_RELEASES) -> com.floe.app.ui.screens.ReleasesScreen(r.removePrefix(ROUTE_RELEASES))
                             r.startsWith(ROUTE_DESIGN) -> com.floe.app.ui.screens.CoverDesignerScreen(r.removePrefix(ROUTE_DESIGN))
@@ -631,12 +686,15 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
         }
         // The player, over everything, wherever a drag or the route puts it.
         if (sheetShown || sheetOpen) {
-            // As on Spotify: the screen behind darkens as the player comes up, and the player's
-            // top corners round off while it's on the move.
+            // The screen behind darkens as the player is dragged, and the player's top corners
+            // round off while it's on the move. Encore, as Spotify: opened with a tap, nothing
+            // behind darkens (measured flat in a 120fps recording).
             Box(
                 Modifier
                     .fillMaxSize()
-                    .drawBehind { drawRect(Color.Black.copy(alpha = 0.6f * (1f - sheet.hidden.value))) },
+                    .drawBehind {
+                        if (!(encoreSheet && sheet.tapped)) drawRect(Color.Black.copy(alpha = 0.6f * (1f - sheet.hidden.value)))
+                    },
             )
             val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
             Box(

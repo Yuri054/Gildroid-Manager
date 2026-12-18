@@ -149,7 +149,14 @@ class Settings(context: Context) {
     /** Whether the playlists on server [key] show in Floe. */
     fun setServerPlaylists(key: String, on: Boolean) = saveOthers(_others.value.map { if (it.key == key) it.copy(playlists = on) else it })
 
-    fun renameServer(key: String, name: String) = saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
+    fun renameServer(key: String, name: String) {
+        if (key == HOME) { prefs.edit().putString("home_server_name", name.trim()).apply(); _homeName.value = name.trim(); return }
+        saveOthers(_others.value.map { if (it.key == key) it.copy(name = name) else it })
+    }
+
+    private val _homeName = MutableStateFlow(prefs.getString("home_server_name", "").orEmpty())
+    /** What you've named the server you signed in to; empty for its address. */
+    val homeName: StateFlow<String> = _homeName.asStateFlow()
 
     private val _displayName = MutableStateFlow(prefs.getString("display_name", "").orEmpty())
     /** The name shown for you in Floe, set on this phone only; empty to use the server username. */
@@ -242,6 +249,18 @@ class Settings(context: Context) {
     val globalCounts: StateFlow<Boolean> = _globalCounts.asStateFlow()
     fun setGlobalCounts(on: Boolean) { prefs.edit().putBoolean("global_counts", on).apply(); _globalCounts.value = on }
 
+    private val _lyricsLanguage = MutableStateFlow(prefs.getString("lyrics_language", "").orEmpty())
+    /** The language lyrics in another language are translated into (a language tag, "en"); empty for off. Needs the Gemini key. */
+    val lyricsLanguage: StateFlow<String> = _lyricsLanguage.asStateFlow()
+    private val _lyricsLanguages = MutableStateFlow(prefs.getString("lyrics_languages", "").orEmpty().split(',').filter { it.isNotBlank() })
+    /** Languages chosen before for lyrics, latest first, to offer near the top. */
+    val lyricsLanguages: StateFlow<List<String>> = _lyricsLanguages.asStateFlow()
+    fun setLyricsLanguage(tag: String) {
+        _lyricsLanguage.value = tag
+        if (tag.isNotEmpty()) _lyricsLanguages.value = (listOf(tag) + _lyricsLanguages.value.filter { it != tag }).take(4)
+        prefs.edit().putString("lyrics_language", tag).putString("lyrics_languages", _lyricsLanguages.value.joinToString(",")).apply()
+    }
+
     private val _geminiModel = MutableStateFlow(prefs.getString("gemini_model", null) ?: com.floe.app.api.Gemini.DEFAULT_MODEL)
     val geminiModel: StateFlow<String> = _geminiModel.asStateFlow()
     fun setGeminiModel(model: String) { prefs.edit().putString("gemini_model", model).apply(); _geminiModel.value = model }
@@ -291,10 +310,123 @@ class Settings(context: Context) {
     val canvas: StateFlow<Boolean> = _canvas.asStateFlow()
     fun setCanvas(on: Boolean) { prefs.edit().putBoolean("canvas", on).apply(); _canvas.value = on }
 
+    private val _homeHighlight = MutableStateFlow(prefs.getBoolean("home_highlight", false))
+    /**
+     * Whether Home colours the album, playlist or artist that's playing in the accent. Off by
+     * default, as Spotify's Home doesn't; Your Library and the song lists still show it.
+     */
+    val homeHighlight: StateFlow<Boolean> = _homeHighlight.asStateFlow()
+    fun setHomeHighlight(on: Boolean) { prefs.edit().putBoolean("home_highlight", on).apply(); _homeHighlight.value = on }
+
+    private val _audiobooks = MutableStateFlow(prefs.getBoolean("audiobooks", true))
+    /** Free audiobooks from LibriVox: Home's Audiobooks chip and Search's Audiobooks tiles. */
+    val audiobooks: StateFlow<Boolean> = _audiobooks.asStateFlow()
+    fun setAudiobooks(on: Boolean) { prefs.edit().putBoolean("audiobooks", on).apply(); _audiobooks.value = on }
+
+    private val _bookSpeed = MutableStateFlow(prefs.getFloat("bookSpeed", 1f))
+    /** How fast audiobooks play. Music always plays at normal speed. */
+    val bookSpeed: StateFlow<Float> = _bookSpeed.asStateFlow()
+    fun setBookSpeed(speed: Float) { prefs.edit().putFloat("bookSpeed", speed).apply(); _bookSpeed.value = speed }
+
+    private val _libraryGrid = MutableStateFlow(prefs.getBoolean("library_grid", false))
+    /** Your Library as a grid of covers rather than a list (its Library layout sheet). */
+    val libraryGrid: StateFlow<Boolean> = _libraryGrid.asStateFlow()
+    fun setLibraryGrid(on: Boolean) { prefs.edit().putBoolean("library_grid", on).apply(); _libraryGrid.value = on }
+
+    private val _pinsSection = MutableStateFlow(prefs.getBoolean("pins_section", false))
+    /** Whether Your Library shows what's pinned under its own "Pins" heading, laid out by [pinsLayout]. */
+    val pinsSection: StateFlow<Boolean> = _pinsSection.asStateFlow()
+    fun setPinsSection(on: Boolean) { prefs.edit().putBoolean("pins_section", on).apply(); _pinsSection.value = on }
+
+    private val _booksChip = MutableStateFlow(prefs.getBoolean("library_books_chip", true))
+    /** Whether Your Library shows its Audiobooks chip (once a book is saved). */
+    val booksChip: StateFlow<Boolean> = _booksChip.asStateFlow()
+    fun setBooksChip(on: Boolean) { prefs.edit().putBoolean("library_books_chip", on).apply(); _booksChip.value = on }
+
+    private val _libraryShuffle = MutableStateFlow(prefs.getBoolean("library_shuffle", true))
+    /** Whether Your Library shows Shuffle all beside the layout button. */
+    val libraryShuffle: StateFlow<Boolean> = _libraryShuffle.asStateFlow()
+    fun setLibraryShuffle(on: Boolean) { prefs.edit().putBoolean("library_shuffle", on).apply(); _libraryShuffle.value = on }
+
+    private val _eqOn = MutableStateFlow(prefs.getBoolean("eq_on", false))
+    /** Whether the equalizer is on ([com.floe.app.player.Eq]). */
+    val eqOn: StateFlow<Boolean> = _eqOn.asStateFlow()
+    fun setEqOn(on: Boolean) { prefs.edit().putBoolean("eq_on", on).apply(); _eqOn.value = on }
+
+    private val _eqLevels = MutableStateFlow(
+        prefs.getString("eq_levels", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() },
+    )
+    /** Each band's level, in millibels, lowest band first. */
+    val eqLevels: StateFlow<List<Int>> = _eqLevels.asStateFlow()
+
+    private val _eqPreset = MutableStateFlow(prefs.getInt("eq_preset", -1))
+    /** The phone's preset the levels came from, or -1 for your own. */
+    val eqPreset: StateFlow<Int> = _eqPreset.asStateFlow()
+    fun setEq(levels: List<Int>, preset: Int) {
+        prefs.edit().putString("eq_levels", levels.joinToString(",")).putInt("eq_preset", preset).apply()
+        _eqLevels.value = levels; _eqPreset.value = preset
+    }
+
+    private val _gapless = MutableStateFlow(prefs.getBoolean("gapless", true))
+    /**
+     * Gapless playback: songs run straight into each other. Files streamed as they are already
+     * do; with this on, songs the server converts come as Opus (Android 10 and later), which
+     * says how much silence the encoder added so the player can cut it, rather than MP3. Opus is
+     * asked for without a guessed length (see Server.streamUrl), so it can't be skipped through
+     * until it's all on the phone.
+     */
+    val gapless: StateFlow<Boolean> = _gapless.asStateFlow()
+    fun setGapless(on: Boolean) { prefs.edit().putBoolean("gapless", on).apply(); _gapless.value = on }
+
+    private val _daylist = MutableStateFlow(prefs.getBoolean("home_daylist", true))
+    /** Whether Home shows the daylist and its mixes ("Soundtrack your ..."). */
+    val daylist: StateFlow<Boolean> = _daylist.asStateFlow()
+    fun setDaylist(on: Boolean) { prefs.edit().putBoolean("home_daylist", on).apply(); _daylist.value = on }
+
+    private val _releaseAlerts = MutableStateFlow(prefs.getBoolean("release_alerts", false))
+    /** Whether a notification says when an artist you follow puts something out. */
+    val releaseAlerts: StateFlow<Boolean> = _releaseAlerts.asStateFlow()
+    fun setReleaseAlerts(on: Boolean) { prefs.edit().putBoolean("release_alerts", on).apply(); _releaseAlerts.value = on }
+
+    private val _episodeAlerts = MutableStateFlow(prefs.getBoolean("episode_alerts", false))
+    /** Whether a notification says when a podcast you follow puts out an episode. */
+    val episodeAlerts: StateFlow<Boolean> = _episodeAlerts.asStateFlow()
+    fun setEpisodeAlerts(on: Boolean) { prefs.edit().putBoolean("episode_alerts", on).apply(); _episodeAlerts.value = on }
+
+    private val _podcasts = MutableStateFlow(prefs.getBoolean("podcasts", true))
+    /** Podcasts: Home's Podcasts chip, Search's Podcasts tile and followed shows in Your Library. */
+    val podcasts: StateFlow<Boolean> = _podcasts.asStateFlow()
+    fun setPodcasts(on: Boolean) { prefs.edit().putBoolean("podcasts", on).apply(); _podcasts.value = on }
+
+    private val _podcastsChip = MutableStateFlow(prefs.getBoolean("library_podcasts_chip", true))
+    /** Whether Your Library shows its Podcasts chip (once you follow a show). */
+    val podcastsChip: StateFlow<Boolean> = _podcastsChip.asStateFlow()
+    fun setPodcastsChip(on: Boolean) { prefs.edit().putBoolean("library_podcasts_chip", on).apply(); _podcastsChip.value = on }
+
+    private val _autoplay = MutableStateFlow(prefs.getBoolean("autoplay", true))
+    /** Whether an album, playlist or Liked songs that runs out goes on with similar music. */
+    val autoplay: StateFlow<Boolean> = _autoplay.asStateFlow()
+    fun setAutoplay(on: Boolean) { prefs.edit().putBoolean("autoplay", on).apply(); _autoplay.value = on }
+
+    private val _hiddenChip = MutableStateFlow(prefs.getBoolean("library_hidden_chip", true))
+    /** Whether Your Library shows its Hidden chip (once an album is hidden). */
+    val hiddenChip: StateFlow<Boolean> = _hiddenChip.asStateFlow()
+    fun setHiddenChip(on: Boolean) { prefs.edit().putBoolean("library_hidden_chip", on).apply(); _hiddenChip.value = on }
+
+    private val _pinsLayout = MutableStateFlow(prefs.getString("pins_layout", "LIST") ?: "LIST")
+    /** How the Pins section lays out: "LIST", "GRID" or "COMPACT" (four small covers a row). */
+    val pinsLayout: StateFlow<String> = _pinsLayout.asStateFlow()
+    fun setPinsLayout(layout: String) { prefs.edit().putString("pins_layout", layout).apply(); _pinsLayout.value = layout }
+
     private val _premiumTab = MutableStateFlow(prefs.getBoolean("premium_tab", false))
     /** A joke Premium tab of absurd fake plans (a developer option); nothing is ever sold. */
     val premiumTab: StateFlow<Boolean> = _premiumTab.asStateFlow()
     fun setPremiumTab(on: Boolean) { prefs.edit().putBoolean("premium_tab", on).apply(); _premiumTab.value = on }
+
+    private val _deezerPreviews = MutableStateFlow(prefs.getBoolean("deezer_previews", false))
+    /** Whether previews and Rewind play Deezer's 30-second clip where it has the song (a developer option; see [com.floe.app.api.DeezerPreview]). */
+    val deezerPreviews: StateFlow<Boolean> = _deezerPreviews.asStateFlow()
+    fun setDeezerPreviews(on: Boolean) { prefs.edit().putBoolean("deezer_previews", on).apply(); _deezerPreviews.value = on }
 
     private val _floeGenres = MutableStateFlow(prefs.getBoolean("floe_genres", false))
     /** Whether genres Floe set for albums are shown in place of their tags' (a developer option; see [com.floe.app.api.FloeGenres]). */

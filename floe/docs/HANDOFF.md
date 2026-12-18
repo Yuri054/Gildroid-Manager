@@ -5,26 +5,179 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- Released: **Floe 1.6.16** (versionCode 69), tag `floe-v1.6.16`. Launch tests on API 28, 34
+- Released: **Floe 1.8.3** (versionCode 81), tag `floe-v1.8.3` (2026-12-18): an album's date is its original release's (`api/Models.kt releaseDateOf`: OpenSubsonic `originalReleaseDate` first, and only a date in the server's `year`, else the day is looked up by `ReleaseDates`). 1.8.2's launch tests failed on the same five out-of-date smoke checks as 1.8.0. Before: **1.8.2** (versionCode 80), tag `floe-v1.8.2` (2026-12-17): listens keep their genre (`player/Items.kt` used to drop it, so every listen was logged without one; `data/AlbumGenres.kt` looks up the albums of old genre-less listens once and `FloeApp.allPlays` falls back to them), stats and Rewind rank by minutes, one colour per album (`rememberCoverColor(shared = true)` is the player's dominant colour; header tone in `CoverColor.headerTone`, a luminance of 0.075 at saturation 0.35–0.6; Encore header gradient even, reaching 40dp past the header over the actions row), album header spacing and preview card measured against Spotify, Recents scrolls back to the start and includes artists, the mini player and player tick a song saved in a playlist (`inOwnPlaylist`). 1.8.1's launch tests failed only on Save all covers, the collection count and Unhide. Before: **1.8.1** (versionCode 79), tag `floe-v1.8.1`: no ripple circles on Encore (`ui/components/IconButton.kt` wraps Material's IconButton and adds `Modifier.roundClickable`; use them, not material3's), the mini player opens the player in 140ms with no dimming (`PlayerSheet.quickOpen`), tab bar icons, tap dip and labels measured against Spotify, Search's top bar returns on any scroll up, Search tiles and Discover spacing, Discover picks an artist then an album, Home spacing and text sizes. 1.8.0's launch tests ran for the first time in a while and failed on out-of-date checks in `.github/scripts/floe-smoke-test.sh` (vibe mix section, Save all covers, collection count, Unhide, Show everything). Before: **1.8.0** (versionCode 78), tag `floe-v1.8.0`: credits, playlist folders, lyrics translation, podcasts, Deezer previews (developer option), Recents on Home, full release dates for year-only albums, and the Spotify-matched icons, song menu, bottom fade, Search spacing, saved check and Liked cover (2026-12-17). Before: 1.7.2 (versionCode 77). Before: 1.7.1 (versionCode 76); launch tests could not run (Docker Hub refused the Navidrome image again). Before: 1.7.0 (versionCode 75). Its launch tests could not run: Docker Hub refused `docker pull deluan/navidrome` ("authentication required") on 2026-12-16, twice. Before: 1.6.21, 1.6.20, 1.6.19 (launch tests skipped). Before: 1.6.18, 1.6.17 (launch tests skipped), 1.6.16. Launch tests on API 28, 34
   and 36 passed. Gildroid Manager is at **1.3.1** (versionCode 6), tag `v1.3.1`.
-- **On the branch `ccr-f33b3890-6b7omu`, not released yet** (each compiled in CI):
-  - Home chips: choosing one scrolls the row so the chip before it starts the row; the page
-    fades out (150ms) and the next fades in (250ms, after 150ms) (`HomeScreen.kt`).
-  - Lyrics: the server and LRCLIB are asked at once; LRCLIB's exact match and all searches and
-    lyrics.ovh's tries go out in parallel; answers (and "none") are kept on disk in
-    `cacheDir/lyrics` ("none" for a week); the next song's lyrics are prefetched
-    (`data/LyricsRepo.kt`, `api/Lyrics.kt`). Timeouts 6s connect / 8s read.
-  - Lyrics card in the Spotify-style player only shows once lyrics are found; it stays
-    (loading) between two songs while the next is looked up (`ScrollPlayer.kt`).
-  - Player "About the artist" card laid out as Spotify's (see the measurements file);
-    the artist, picture and bio change over together.
-  - Bios from more places (`data/Bios.kt`): server, then Last.fm (if the user set a key),
-    Wikipedia's opening paragraph (tries "Name (band)", "(musician)" and so on, then the bare
-    name, accepting only music pages), then the artist's Bandcamp bio. Kept in prefs "bios"
-    (a month; "none" three days). Used by the player card, the artist page's About card and
-    the About page (which credits the source).
-  - Cards ease open, shut and resize (380ms, FastOutSlowIn).
-  - Release these with the next "Build and release" (would be 1.6.17, versionCode 70).
+- **In 1.8.0 (see `docs/plan2.md`):**
+  - **Credits** (`api/Credits.kt`, `ui/components/CreditsViews.kt`): the scroll player's Credits
+    card and sheet, and "View credits" in the song menu. From MusicBrainz (release search, up to 3
+    release lookups with recording-level relations, then a recording search) merged with
+    OpenSubsonic `contributors`; kept in `filesDir/credits`, "nothing found" for 7 days.
+  - **Playlist folders** (`data/PlaylistFolders.kt`, `ui/screens/FolderScreens.kt`), kept on the
+    phone in prefs "playlist_folders". Library's "+" opens Playlist / Folder; folders nest; deleting
+    one moves its contents up. Dragging is off inside folders.
+  - **Lyrics translation** (`data/LyricsTranslation.kt`, `ui/screens/TranslateViews.kt`): the
+    Translate pill in full lyrics, shown when the song's language (TextClassifier, Android 10+)
+    isn't the target; Gemini translates line for line (needs the Gemini key); cached in
+    `filesDir/translations`. Not on the scroll player's lyrics card.
+  - **Podcasts** (`api/Podcasts.kt`, `data/PodcastStore.kt`, `ui/screens/PodcastScreens.kt`):
+    Apple's directory (search, top charts) and the shows' own RSS feeds. Episode ids are
+    `pod:<show>/<base64 audio URL>`; `Audiobooks.isSpoken` covers books and episodes (speed, no
+    stats/scrobbles/lyrics). Home chip, Library items + Podcasts pill, Search tile, Podcasts page,
+    resume points, downloads, new-episode notifications (ReleaseWorker, prefs "episode_alerts").
+    Settings > Beyond your server > Podcasts turns it all off. Not done: chapters, "keep newest N"
+    download rules; Search results have no Podcasts pill (the Podcasts page has its own search).
+- **In 1.8.0:** developer option "Deezer previews"
+  (prefs "deezer_previews", off; turned off with developer options). `api/DeezerPreview.kt`
+  looks a song up on Deezer by artist and title (3 s timeouts, matched on artist, title without
+  brackets or " - ..." and length within 4 s; kept 20 min as links expire) and the clip players
+  in ArtistPreviewScreen (previews and Discover something new) and RewindScreen play its
+  30-second MP3, else the server's stream as before. User asked for it as a developer option
+  (2026-12-16) because it's probably faster; not measured.
+- **Shipped in 1.7.2** (versionCode 77):
+  - Lyrics crash fixed (ScrollPlayer LiveLines: `drop(start).take(4)`, not subList; the outgoing
+    song's index could pass the new song's line count during AnimatedContent).
+  - **Opus duration fixed.** 1.7.1's gapless Opus broke converted songs: Navidrome sends a
+    converted stream with an estimated Content-Length (`estimateContentLength=true`) and
+    ignores Range, and ExoPlayer's Ogg extractor reads the duration from a seek near the
+    "end", so a 6-minute song showed 1:05 and ended there (user, 2026-12-16). Now Opus is asked
+    for WITHOUT estimateContentLength (MP3 keeps it): no length means OggExtractor uses an
+    unseekable seeker, the duration falls back to the library's (`PlayerConnection.durationMs`),
+    and `seekTo` is ignored (it checks `isCurrentMediaItemSeekable`) until the song is fully
+    cached, when the cache knows the real length. The switch's text says so. Untested on a
+    phone: ask the user to check length and skipping. Toggling gapless empties converted
+    (not "@0") keys from `musicCache` and unfinished converted downloads
+    (`FloeApp.dropConverted`, `Downloads.dropUnfinished`). Once, FloeApp empties converted keys
+    (prefs "opus_purged"), and Downloads drops and re-fetches downloads whose first bytes are
+    "OggS" (`dropOpus`, prefs "opus_checked" in "downloads"), since 1.7.1's were made with a
+    guessed length. If this fails too, fall back to MP3 only (commit 745072b did that).
+- 1.6.17 shipped: Home shelves/chips sized as Spotify's, Rewind tab
+  redrawn after Wrapped, faster cached lyrics, Spotify-style About the artist card, bios from
+  Wikipedia/Bandcamp, card animations. See `docs/notes/spotify-measurements.md`.
+- Plan for the Spotify features Floe lacks (radio, autoplay, Smart Shuffle, new releases, equalizer, widget...): `docs/plan.md` (done). What's left after it (podcasts, folders, credits, translation...): `docs/plan2.md`, not started; all of it goes out together as 1.8.
+- **Shipped in 1.7.1** (versionCode 76):
+  - Settings › Playback (new section, as Spotify's Playback page): "Track transitions" with
+    Gapless playback (prefs "gapless", on), then "Listening controls" with Autoplay and the
+    Equalizer (moved from Streaming). Gapless on makes converted streams Opus on
+    Android 10+ (`Server.convertTo`, set in FloeApp); see Unreleased for the duration fix.
+  - Daylist toggle (Settings › Look › What shows, prefs "home_daylist", on). The daylist is now
+    a shelf as Spotify's "Soundtrack your Wednesday afternoon" (user's screenshot 2026-12-16):
+    `MixCard`s with only a line under the picture (11dp below); the daylist's picture is a glow
+    per part of the day (afternoon yellow→blue as Spotify's) with "daylist" bottom left (16sp
+    bold, 14dp in, 13dp up); then "<Artist> Mix" cards for the 5 artists you play most then.
+- **Shipped in 1.7.0** (versionCode 75):
+  - Library layout sheet: "Audiobooks filter" and "Hidden filter" switches (settings booksChip,
+    hiddenChip; prefs library_books_chip / library_hidden_chip, on by default) hide those pills;
+    a chosen pill that goes away resets to everything. The sheet now scrolls.
+    "Shuffle button" switch (libraryShuffle, prefs library_shuffle) hides Shuffle all by the layout button.
+  - Phase 1 of `docs/plan.md` (compile-checked on the branch 2026-12-16; see its status note): `player/Radio.kt`
+    (similar songs → similar artists' top songs → genre → random; a third own artist, no artist
+    twice in a row). "Go to song/album/playlist/artist radio" in the menus (MenuGlyph.RADIO),
+    source PlaySource("Radio", "<name> Radio"). Autoplay setting (prefs "autoplay", on) and
+    `PlayerConnection.autoplay()`; queue sheet heading "Autoplay: similar music". Smart Shuffle:
+    `cycleShuffle()` off → shuffle → smart (playlists and Liked songs), FloeIcons.SmartShuffle /
+    Sparkle, sparkle on added queue rows. API: `similarSongs` / `similarSongs2`.
+  - Phase 2 of `docs/plan.md` (compile-checked on the branch 2026-12-16; see its status note): What's New and its
+    notifications (new deps: WorkManager 2.10.0, POST_NOTIFICATIONS), the equalizer, and the
+    Now playing widget (new dep: Glance 1.1.1). `WorldAlbum.released` holds Deezer's full date.
+  - Phase 3 of `docs/plan.md` (compile-checked on the branch 2026-12-16; see its status note): hide song and taste
+    exclusion (`PlaylistPrefs`), recommended songs under your playlists, the daylist card on Home,
+    and share cards (song menu "Share as image", lyrics line picker).
+- **Shipped in 1.6.21** (versionCode 74):
+  - Album page "More by" (Encore), measured on the user's screenshot: Show all (14sp bold grey,
+    opens the artist's Releases) at the heading's end; `MoreByCard` 156dp on 360dp ((width-48)/2),
+    13dp under the heading, name 13.5sp/18sp up to 2 lines, "2011 • Album" (dates filled by
+    ReleaseDates). Header says Single/EP/Compilation via `releaseNoun` (ReleasesScreen.kt).
+  - Encore menus (`SongSheet`, Rows.kt) open as Spotify's, measured on the user's 2026-12-16
+    video: a long menu opens with the sheet's top 40% down the screen and a pull up stretches
+    it to its full length (`rememberSheetStretch`: nested scroll grows/shrinks the content's
+    height, flings settle; M3's own partial state is fixed at 50%, so it isn't used). Album
+    menu (`album =` param) in Spotify's order: Share, Add/Remove Your Library (PlusCheck),
+    Download (as the list "album:id"), Go to artist, Add to Queue, Add to playlist, then Play
+    next, Go to Queue and Floe's own. Title 16sp (Spotify 35px cap).
+  - Album header line shows the full release date as Spotify does ("Album • Oct 4, 1990"),
+    from OpenSubsonic releaseDate via `releaseShort` (Common.kt); year alone when that's all.
+    This year's releases show the day alone ("Single • Jan 19"). Encore album footer "3 songs • 8 min"
+    is 16sp white, measured on the user's 2026-12-16 screenshot.
+  - Albums with no full day from their server (a year alone, as most tags give, or nothing, as
+    Bandcamp's Subsonic server) get one from `data/ReleaseDates.kt` (`app.releaseDates`, prefs "release-dates-2" (the old "release-dates" is dropped once, as it could hold singles' dates), misses retried
+    after a week): the album's Bandcamp page guessed as <artist letters>.bandcamp.com/album/<slug>
+    (JSON-LD datePublished, else "released Month d, yyyy"), else MusicBrainz release-group
+    first-release-date (an album's over a same-named single's; `MusicBrainz.releaseDates`, one search per artist, up to 3 pages, 3 tries
+    when busy; a busy miss isn't saved), else Deezer's artist albums matched by PlayCounts.key
+    (earliest per title; Deezer often dates re-uploads: Erang's Tome II 2020 vs MB 2012). Not testable from the container (bandcamp.com
+    not allowed); Deezer checked on Erang. `rememberFoundDates` + `Album.datedWith` (Common.kt)
+    fill them in on the album page, the artist page (sorted by date now) and Releases.
+- **Shipped in 1.6.20** (versionCode 73):
+    A found date must sit in the server's year (and month), so remasters don't stand in; albums
+    with a year skip the Bandcamp guess. Until 2026-12-17 only albums with no year were looked up.
+  - Free audiobooks (LibriVox recordings on the Internet Archive; public domain, no key).
+    `api/Audiobooks.kt`: archive.org advancedsearch (collection:librivoxaudio, English,
+    sorted by downloads; subjects list) and /metadata/<id> (chapters = 64Kbps MP3 files);
+    covers archive.org/services/img/<id>. Chapters are Songs with id "book:<id>/<file>",
+    albumId "book:<id>", coverArt the https cover: `Items.playable` streams them from the
+    Archive; scrobbles, play log, lyrics and likes skip them; `Cover` and `Items.artworkUri`
+    take https covers. `data/BookProgress.kt` (prefs "books") keeps chapter + position per
+    book, noted in `PlaybackService.saveQueue`. UI in `ui/screens/AudiobookScreens.kt`:
+    Home's Audiobooks chip (Continue listening, Popular, subject shelves), Search browse
+    "Audiobooks" tiles (charts + subjects) and an Audiobooks section in results, BooksScreen
+    (route books/<popular|subject|search:words>), BookScreen (route book/<id>; Play/Resume,
+    Start from the beginning, chapters). nav.album("book:…") opens the book. Setting
+    "Free audiobooks" (Beyond your server, Audiobooks), on by default. From the user's
+    2026-12-16 recording of Spotify's audiobooks. Also:
+    - Save to Your Library: `data/SavedBooks.kt` (prefs "saved-books", `app.savedBooks`);
+      PlusCheck on BookScreen; Library gets `LibraryType.BOOK` (key "bk-<id>") and an
+      "Audiobooks" chip shown once a book is saved; its menu removes/pins it (no playlist add).
+    - Downloads: DownloadButton("book:<id>", chapters) on BookScreen. `Downloads.fetch` takes
+      book ids from the Archive at kbps 0 (size guessed at 64 kbps), key "<id>@0", which
+      `Items.playable` now uses as the book cache key.
+    - Speed: `settings.bookSpeed` (0.5–3.5x); `PlaybackService.onMediaItemTransition` sets
+      it for book chapters and 1x for music; `player.setBookSpeed` applies it live.
+      `SpeedButton` / `SpeedSheet` (NowPlayingScreen.kt) take shuffle's place in both players.
+    - Search's top tiles: Audiobooks (navy) takes Recently played's place while the setting
+      is on, as in Spotify; it opens books/all (BackBar + AudiobooksHome).
+    - Sleep: "End of chapter" / "At the end of this chapter" / "Stops after this chapter"
+      when a book is playing (same `sleepAtEndOfSong`).
+- **Shipped in 1.6.19**:
+  - Artist page "Not in your library" drops releases Deezer filed under the artist by name
+    alone: no fans, on a label none of the artist's followed releases uses (Erang: "Unbound"
+    and "유리 숲의 오후", label "erang", vs Katabaz Records). `WorldSearch.strangers`.
+  - Tapping the Home tab goes back to the All chip, and tapping the Search tab while typing
+    leaves the typing page (clears the query), as on Spotify (`LocalHomeTaps`,
+    `LocalSearchTaps`, counted in `selectTab` in `MainActivity.kt`).
+  - Pages forget their scroll once you leave them: the SaveableStateHolder drops the state of
+    every route no longer on the back stack (`visited` in `FloeUi`). Before, an album opened
+    again days later came back scrolled to where you'd left it.
+  - Headphones icon (mini player, Connect) redrawn from Spotify's: half-circle band, flat-
+    topped cups leaning 21°, smooth joins, about 22.7x21.7 of 24 units (`FloeIcons.Headphones`);
+    20.5dp in the full player's device row, as Spotify draws it smaller there.
+- **Shipped in 1.6.18**:
+  - Setting "Highlight what's playing on Home" (Look, What shows), off by default: Home no
+    longer colours the playing album/playlist/artist, as Spotify's doesn't
+    (`Settings.homeHighlight`, `LocalShowPlaying` in `Common.kt`, read by `isSource`).
+  - Settings regrouped: Account, Servers (now with "Look at the server again"), Streaming,
+    Look (sub-headings Theme / What shows / Player / Seasonal), Lyrics, Beyond your server
+    (was Search + Play counts), Stats (was Listening stats + Your collection), Vibe mix,
+    Storage, About (`SettingsScreen.kt`, `SubHeading`).
+  - Bios: a "none found" is only kept when every source answered (errors no longer cache
+    "none" for 3 days); Bandcamp tries name.bandcamp.com first (checked by og:site_name),
+    then search; cache moved to prefs "bios2" so old "none"s are retried (`Bios.kt`).
+  - The signed-in server can be renamed (Settings.homeName; tap any server row to rename,
+    pencil removed so names don't wrap); artist About page says "on <server name>" when
+    you have more than one server (`ServersSettings.kt`, `AboutArtistScreen.kt`).
+  - Bios use MusicBrainz (by the server's musicBrainzId, else an exact-name search): its
+    Wikidata link gives the right Wikipedia article (your language, English, else any) and
+    its Bandcamp link the right page, ahead of the name guesses; last resort, a line of its
+    facts ("… group from Stockholm, Sweden, formed in …"), credited "From MusicBrainz"
+    (`MusicBrainz.artist`, `Bios.find`).
+  - Spotify-style player: no ripple/box when its buttons are pressed (`LocalRippleConfiguration
+    provides null` around `ScrollPlayer`), as Spotify's (2026-12-16 recording).
+  - Your Library's layout button opens a "Library layout" sheet like Spotify's: List/Grid,
+    a "Pins section" switch, and List/Grid/Compact for the pins (dimmed when off). With the
+    section on, the sort row reads "Pins", pinned things show in their own layout, then a
+    sort line ("Recents") and the rest. One LazyVerticalGrid with Fixed(lcm of column
+    counts) and spans holds all layouts (`LayoutSheet`, `Everything`, `CompactEntry`,
+    `SortLine` in `LibraryScreen.kt`; `Settings.libraryGrid/pinsSection/pinsLayout`; the
+    grid/list choice is now kept across launches).
 
 ## How the user works
 
@@ -38,9 +191,10 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 - They usually say **"Build and release"**. "Skip tests" means cancel the launch tests after
   the release is published. Plain "Build and release" means let the tests run and report them
   (the workflow publishes before testing).
-- Don't build or release unless asked. Push work with `[skip ci]` in the message, except a
-  push meant to compile-check a change (there is no Android SDK in the cloud container, so
-  CI is the only compiler). After a compile-check, cancel that commit's leftover runs.
+- Don't build or release unless asked. Push all work with `[skip ci]`: the user finds a CI
+  compile-check after every change too slow (2026-12-16). Do one compile-check of the branch
+  just before a release (there is no Android SDK in the cloud container, so CI is the only
+  compiler), fix what breaks, then release. After a compile-check, cancel its leftover runs.
 - Small fixes get patch versions. No PRs unless asked. Never force-push. Never delete
   releases without explicit approval.
 - Keep one waiting loop at a time; the user noticed when many background polls ran.

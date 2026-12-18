@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import com.floe.app.ui.components.roundClickable
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,13 +54,13 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Favorite
@@ -67,7 +68,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -199,7 +200,7 @@ private fun PlayerScreen() {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            if (showLyrics) {
+            if (showLyrics && !com.floe.app.api.Audiobooks.isSpoken(song?.id)) {
                 LyricsPane(song)
             } else {
                 Cover(
@@ -259,11 +260,16 @@ private fun PlayerScreen() {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { app.player.setShuffle(!state.shuffle) }) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = if (state.shuffle) "Shuffle is on" else "Shuffle is off",
-                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else quiet,
+            if (com.floe.app.api.Audiobooks.isSpoken(state.current?.id)) {
+                SpeedButton()
+            } else IconButton(onClick = app.player::cycleShuffle) {
+                com.floe.app.ui.components.FlowingShuffleIcon(
+                    on = state.shuffle,
+                    onColor = MaterialTheme.colorScheme.primary,
+                    offColor = quiet,
+                    contentDescription = if (state.smart) "Smart Shuffle is on" else if (state.shuffle) "Shuffle is on" else "Shuffle is off",
+                    image = if (state.smart) com.floe.app.ui.components.FloeIcons.SmartShuffle else com.floe.app.ui.components.FloeIcons.Shuffle,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             IconButton(onClick = app.player::previous, modifier = Modifier.size(60.dp)) {
@@ -311,13 +317,16 @@ private fun PlayerScreen() {
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showLyrics) {
+            // An audiobook has neither lyrics nor a queue to show: its chapters are on its page.
+            val book = com.floe.app.api.Audiobooks.isSpoken(song?.id)
+            if (book) Unit
+            else if (showLyrics) {
                 FilledTonalIconButton(onClick = { showLyrics = false }) { Icon(FloeIcons.Lyrics, contentDescription = "Hide the lyrics") }
             } else {
                 IconButton(onClick = { showLyrics = true }) { Icon(FloeIcons.Lyrics, contentDescription = "Lyrics") }
             }
             com.floe.app.ui.components.ConnectButton()
-            IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
+            if (!book) IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
         }
     }
 
@@ -354,18 +363,28 @@ private fun LyricsPane(song: Song) {
                 )
             }
         }
-        else -> SyncedLines(l)
+        else -> {
+            val translation = rememberTranslation(song, l)
+            SyncedLines(l, translations = translation.lines)
+        }
     }
 }
 
 @Composable
-internal fun SyncedLines(lyrics: Lyrics) {
+internal fun SyncedLines(
+    lyrics: Lyrics,
+    /** While choosing lines to share: the ones chosen; a tap then picks rather than seeks. */
+    picked: Set<Int>? = null,
+    onPick: (Int) -> Unit = {},
+    /** Each line's translation, under it, as Spotify's; null for none. */
+    translations: List<String>? = null,
+) {
     val app = LocalFloe.current
     val list = rememberLazyListState()
     val progress = rememberProgress(app.player, everyMs = 200)
     val current = lyrics.lineAt(progress.positionMs)
     LaunchedEffect(current) {
-        if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+        if (picked == null && current >= 0 && !list.isScrollInProgress) list.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
     // The lines fade out toward the top and bottom edges rather than being cut off.
     val fadeTop = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
@@ -396,19 +415,40 @@ internal fun SyncedLines(lyrics: Lyrics) {
             // As on Spotify, the line being sung grows a little and takes more room around it.
             val lit = lyrics.synced && i == current
             val grow by animateFloatAsState(if (lit) 1f else 0f, androidx.compose.animation.core.tween(320), label = "lyric-grow")
-            val alpha by animateFloatAsState(if (on) 1f else if (past) 0.55f else 0.35f, androidx.compose.animation.core.tween(320), label = "lyric-alpha")
+            val alpha by animateFloatAsState(
+                if (picked != null) (if (i in picked) 1f else 0.35f) else if (on) 1f else if (past) 0.55f else 0.35f,
+                androidx.compose.animation.core.tween(320), label = "lyric-alpha",
+            )
             val base = MaterialTheme.typography.headlineSmall
             val scale = 1f + 0.16f * grow
-            Text(
-                line.text.ifBlank { "♪" },
-                style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = line.startMs != null) { line.startMs?.let(app.player::seekTo) }
+                    .clickable(enabled = picked != null || line.startMs != null) {
+                        if (picked != null) onPick(i) else line.startMs?.let(app.player::seekTo)
+                    }
                     .padding(vertical = (6f + 12f * grow).dp),
-            )
+            ) {
+                Text(
+                    line.text.ifBlank { "♪" },
+                    style = base.copy(fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize, lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                )
+                // Its translation, as Spotify's: about two thirds the size, plain, a little dimmer.
+                translations?.getOrNull(i)?.takeIf { it.isNotBlank() && line.text.isNotBlank() && it.trim() != line.text.trim() }?.let { t ->
+                    Text(
+                        t,
+                        style = base.copy(
+                            fontSize = if (base.fontSize.isSpecified) base.fontSize * 0.68f * scale else base.fontSize,
+                            lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * 0.68f * scale else base.lineHeight,
+                        ),
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.85f),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         }
         item {
             Text(
@@ -424,7 +464,14 @@ internal fun SyncedLines(lyrics: Lyrics) {
 @Composable
 internal fun sleepLabel(sleep: SleepTimer?): String {
     if (sleep == null) return "Sleep timer"
-    if (sleep.endOfSong) return "Stops after this song"
+    if (sleep.endOfSong) {
+        val id = LocalFloe.current.player.state.collectAsState().value.current?.id
+        return when {
+            com.floe.app.api.Podcasts.isEpisode(id) -> "Stops after this episode"
+            com.floe.app.api.Audiobooks.isBook(id) -> "Stops after this chapter"
+            else -> "Stops after this song"
+        }
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(sleep) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
     val left = ((sleep.atMs ?: now) - now).coerceAtLeast(0)
@@ -498,6 +545,85 @@ internal fun SeekBar() {
     }
 }
 
+/** Audiobook speeds, as Spotify offers them. */
+internal val bookSpeeds = listOf(0.5f, 0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 2.5f, 3f, 3.5f)
+
+internal fun speedText(speed: Float): String =
+    (if (speed % 1f == 0f) speed.toInt().toString() else "%.1f".format(java.util.Locale.US, speed)) + "x"
+
+/** Shows the audiobook speed, and opens the choices when tapped. Takes shuffle's place. */
+@Composable
+internal fun SpeedButton(modifier: Modifier = Modifier) {
+    val app = LocalFloe.current
+    val speed by app.settings.bookSpeed.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier.size(48.dp).roundClickable { open = true }
+            .semantics { contentDescription = "Playback speed ${speedText(speed)}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            speedText(speed),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (speed != 1f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    if (open) SpeedSheet(speed) { open = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpeedSheet(current: Float, onDismiss: () -> Unit) {
+    val app = LocalFloe.current
+    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = Color(0xFF1F1F1F),
+        contentColor = Color.White,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 10.dp).size(width = 36.dp, height = 4.dp)
+                    .background(Color(0xFF626262), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+            )
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+            Text(
+                "Playback speed",
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
+            )
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3E3E3E)))
+            Spacer(Modifier.height(4.dp))
+            bookSpeeds.forEach { speed ->
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).clickable {
+                        app.player.setBookSpeed(app, speed)
+                        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+                    }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val on = speed == current
+                    Text(
+                        speedText(speed) + if (speed == 1f) " (normal)" else "",
+                        fontSize = 16.sp,
+                        color = if (on) MaterialTheme.colorScheme.primary else Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (on) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
     val app = LocalFloe.current
@@ -516,8 +642,17 @@ internal fun SleepDialog(current: SleepTimer?, onDismiss: () -> Unit) {
                         modifier = Modifier.clickable { app.player.sleepIn(m); onDismiss() },
                     )
                 }
+                val id = app.player.state.value.current?.id
                 ListItem(
-                    headlineContent = { Text("At the end of this song") },
+                    headlineContent = {
+                        Text(
+                            when {
+                                com.floe.app.api.Podcasts.isEpisode(id) -> "At the end of this episode"
+                                com.floe.app.api.Audiobooks.isBook(id) -> "At the end of this chapter"
+                                else -> "At the end of this song"
+                            },
+                        )
+                    },
                     modifier = Modifier.clickable { app.player.sleepAtEndOfSong(); onDismiss() },
                 )
             }
@@ -574,7 +709,7 @@ private fun SleepSheet(current: SleepTimer?, onDismiss: () -> Unit) {
                 "30 minutes" to { app.player.sleepIn(30) },
                 "45 minutes" to { app.player.sleepIn(45) },
                 "1 hour" to { app.player.sleepIn(60) },
-                "End of track" to { app.player.sleepAtEndOfSong() },
+                (app.player.state.value.current?.id.let { if (com.floe.app.api.Podcasts.isEpisode(it)) "End of episode" else if (com.floe.app.api.Audiobooks.isBook(it)) "End of chapter" else "End of track" }) to { app.player.sleepAtEndOfSong() },
             ) + listOfNotNull(if (current != null) "Turn off timer" to { app.player.cancelSleep() } else null)
             choices.forEach { (label, act) ->
                 Box(

@@ -73,8 +73,11 @@ import com.floe.app.api.Playlist
 /** A titled row of things to scroll sideways, with "Show all" when there's more. */
 fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = null, content: LazyListScope.() -> Unit) {
     item(key = "shelf-h-$key") {
+        // Encore, measured against Spotify: the heading 9dp over the covers, and (with the 15dp
+        // under each shelf's row) 58dp from the last line of one shelf to the next heading.
+        val encore = LocalFloeStyle.current.layout.listHeader == "find"
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 20.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = if (encore) 25.dp else 20.dp, bottom = if (encore) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f))
@@ -86,7 +89,7 @@ fun LazyListScope.shelf(key: String, title: String, onShowAll: (() -> Unit)? = n
     }
     item(key = "shelf-r-$key") {
         val encore = LocalFloeStyle.current.layout.listHeader == "find"
-        LazyRow(contentPadding = PaddingValues(horizontal = if (encore) 8.dp else 10.dp)) {
+        LazyRow(Modifier.padding(bottom = if (encore) 15.dp else 0.dp), contentPadding = PaddingValues(horizontal = if (encore) 8.dp else 10.dp)) {
             content()
             if (onShowAll != null && encore) item(key = "show-all") { ShowAllCard(onShowAll) }
         }
@@ -181,16 +184,26 @@ fun ShelfSkeleton() {
 fun IconCover(icon: ImageVector, size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
     val scheme = MaterialTheme.colorScheme
     val wash = LocalFloeStyle.current.layout.likedCover == "wash"
+    // Encore's wash is Spotify's own Liked Songs cover, sampled from its Home (2026-12-17): #450AF5
+    // in the top left to #C4EFD9 in the bottom right, the white heart a third of the way across.
+    val spotify = wash && LocalFloeStyle.current.layout.listHeader == "find"
     Box(
         (if (size != null) modifier.size(size) else modifier)
             .clip(shape)
-            .background(if (wash) washBrush() else Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))),
+            .background(
+                when {
+                    spotify -> Brush.linearGradient(listOf(Color(0xFF450AF5), Color(0xFFC4EFD9)))
+                    wash -> washBrush()
+                    else -> Brush.linearGradient(accentColors(listOf(scheme.primary, scheme.tertiary)))
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon, contentDescription = null,
             tint = if (wash) Color.White else scheme.onPrimary,
-            modifier = Modifier.fillMaxSize(if (wash && icon == Icons.Rounded.Favorite) 0.36f else if (wash) 0.4f else 0.45f),
+            // Material's heart fills 20 of its 24 units across: 0.406 makes Spotify's 0.338.
+            modifier = Modifier.fillMaxSize(if (spotify && icon == Icons.Rounded.Favorite) 0.406f else if (wash && icon == Icons.Rounded.Favorite) 0.36f else if (wash) 0.4f else 0.45f),
         )
     }
 }
@@ -224,7 +237,9 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         if (filled) Box(Modifier.padding(6.dp).clip(MaterialTheme.shapes.small)) { cover() } else cover()
         Text(
             title,
-            style = MaterialTheme.typography.labelLarge,
+            // Encore, measured against Spotify's (2026-12-17): 13sp on 18sp lines; the letters
+            // were 7% too big at 14sp, and two lines 2dp too far apart.
+            style = if (LocalFloeStyle.current.layout.listHeader == "find") MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 18.sp) else MaterialTheme.typography.labelLarge,
             fontWeight = if (LocalFloeStyle.current.layout.initialAvatar) FontWeight.Bold else FontWeight.SemiBold,
             color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
@@ -234,9 +249,21 @@ fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** How wide a shelf's cards are: Encore's covers are 156dp across, as Spotify's are. */
+/** How wide a shelf's cards are: Encore's covers are 144dp across, as Spotify's are (re-measured 2026-12-16). */
 @Composable
-fun shelfCardWidth(): androidx.compose.ui.unit.Dp = if (LocalFloeStyle.current.layout.listHeader == "find") 172.dp else 150.dp
+fun shelfCardWidth(): androidx.compose.ui.unit.Dp = if (LocalFloeStyle.current.layout.listHeader == "find") 160.dp else 150.dp
+
+/** A shelf card's name: on Encore, as Spotify's, 13sp bold on 20sp lines. */
+@Composable
+fun cardTitleStyle(): androidx.compose.ui.text.TextStyle =
+    if (LocalFloeStyle.current.layout.listHeader == "find") MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+    else MaterialTheme.typography.titleSmall
+
+/** A shelf card's grey lines (the artist, "Album"): on Encore, as Spotify's, 13sp on 20sp lines. */
+@Composable
+fun cardLineStyle(): androidx.compose.ui.text.TextStyle =
+    if (LocalFloeStyle.current.layout.listHeader == "find") MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 20.sp)
+    else MaterialTheme.typography.bodySmall
 
 /** How tall Home's quick tiles are (their covers are square at this size). */
 @Composable
@@ -371,11 +398,11 @@ fun CoverCard(
     ) {
         cover(Modifier.fillMaxWidth().aspectRatio(1f))
         Spacer(Modifier.height(8.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = cardTitleStyle(), color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (pinned) PinMark()
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = cardLineStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -401,10 +428,10 @@ fun ArtistCard(artist: Artist, modifier: Modifier = Modifier, width: Dp? = null,
             horizontalAlignment = if (mixed) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             Cover(artist.coverArt, null, Modifier.fillMaxWidth().aspectRatio(1f), shape = CircleShape)
-            Spacer(Modifier.height(10.dp))
-            if (mixed) Text("Artist", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Spacer(Modifier.height(8.dp))
+            if (mixed) Text("Artist", style = cardLineStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(
-                artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                artist.name, style = cardTitleStyle(),
                 color = if (isSource("Artist", artist.name)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = if (mixed) null else androidx.compose.ui.text.style.TextAlign.Center,

@@ -1,6 +1,7 @@
 package com.floe.app.ui.screens
 
 import androidx.compose.foundation.layout.width
+import com.floe.app.ui.components.roundClickable
 import com.floe.app.ui.components.shelfTitleStyle
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -65,7 +66,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -164,6 +165,15 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         focus.clearFocus()
     }
     BackHandler(typing) { leave() }
+    // Tapping the Search tab while typing goes back to Search's own page, as on Spotify.
+    val searchTaps = com.floe.app.ui.components.LocalSearchTaps.current
+    var tapsSeen by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(searchTaps) }
+    LaunchedEffect(searchTaps) {
+        if (searchTaps != tapsSeen) {
+            tapsSeen = searchTaps
+            leave()
+        }
+    }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -194,23 +204,17 @@ fun SearchScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // Spotify's Search: the title row scrolls away with the genres and the field stays at the top.
-    // It only comes back once the genres are back at their top, never as you start scrolling down.
+    // Spotify's Search, measured frame by frame (2026-12-17): the title row and 16dp under it
+    // (64dp) scroll away with the genres and the field stays 8dp under the status bar. Any scroll
+    // back up brings them back first, 1:1 with the finger, before the genres move; no snapping.
     val titleShift = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val titleHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(typing) { titleShift.floatValue = 0f }
     val collapse = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y >= 0f) return androidx.compose.ui.geometry.Offset.Zero
                 val before = titleShift.floatValue
-                titleShift.floatValue = (before + available.y).coerceAtLeast(-titleHeight.intValue.toFloat())
-                return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
-            }
-            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y <= 0f) return androidx.compose.ui.geometry.Offset.Zero
-                val before = titleShift.floatValue
-                titleShift.floatValue = (before + available.y).coerceAtMost(0f)
+                titleShift.floatValue = (before + available.y).coerceIn(-titleHeight.intValue.toFloat(), 0f)
                 return androidx.compose.ui.geometry.Offset(0f, titleShift.floatValue - before)
             }
         }
@@ -231,7 +235,10 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 val shift = titleShift.floatValue.roundToInt()
                                 layout(p.width, (p.height + shift).coerceAtLeast(0)) { p.place(0, shift) }
                             },
-                    ) { TabHeader("Search") }
+                    ) {
+                        // The 16dp under the title goes with it, so the field ends 8dp under the status bar.
+                        Column { TabHeader("Search"); Spacer(Modifier.height(16.dp)) }
+                    }
                 }
             }
         } else {
@@ -379,6 +386,8 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             if (r.albums.isNotEmpty()) {
                                 shelf("albums", "Albums") { items(r.albums, key = { it.id }) { AlbumCard(it, width = 150.dp) } }
                             }
+                            // Free audiobooks whose title or author matches.
+                            if (app.settings.audiobooks.value) item(key = "books") { SearchBooks(query.trim()) }
                         }
                         Filter.SONGS -> {
                             items(r.songs, key = { "s-" + it.id }) { song ->
@@ -698,8 +707,11 @@ private val TILE_NAVY = Color(0xFF1E3264)
 private val TILE_VIOLET = Color(0xFF8400E7)
 private val TILE_LILAC = Color(0xFF9C7FC7)
 private val TILE_ORANGE = Color(0xFFE8730A)
+/** Spotify's Wrapped tiles: #1F1F1F, measured 2026-12-17. */
+private val TILE_WRAPPED = Color(0xFF1F1F1F)
 private val TILE_RED = Color(0xFFE91429)
 private val TILE_BLUE = Color(0xFF0D72EA)
+private val TILE_TEAL = Color(0xFF27856A)
 
 private class BrowseTile(val key: String, val title: String, val colour: Color, val cover: suspend () -> String?, val onClick: () -> Unit)
 
@@ -716,19 +728,30 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     val year = remember { java.time.Year.now().value.toString() }
     val month = remember { java.time.YearMonth.now().toString() }
     var allGenres by rememberSaveable { mutableStateOf(false) }
+    var allBooks by rememberSaveable { mutableStateOf(false) }
+    val booksOn by app.settings.audiobooks.collectAsState()
+    val podcastsOn by app.settings.podcasts.collectAsState()
     fun firstCover(list: AlbumList, at: Int = 0): suspend () -> String? = { app.api?.albumList(list, size = at + 1)?.getOrNull(at)?.coverArt }
     val top = buildList {
         add(BrowseTile("newest", "Recently added", TILE_PINK, firstCover(AlbumList.NEWEST)) { nav.albums(AlbumList.NEWEST.type) })
         add(BrowseTile("frequent", "Most played", TILE_GREEN, firstCover(AlbumList.FREQUENT)) { nav.albums(AlbumList.FREQUENT.type) })
-        add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
+        // Spotify puts Audiobooks here; Recently played stays on Home and in Your Library.
+        if (booksOn) add(BrowseTile("audiobooks", "Audiobooks", TILE_NAVY, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("all") })
+        else add(BrowseTile("recent", "Recently played", TILE_NAVY, firstCover(AlbumList.RECENT)) { nav.albums(AlbumList.RECENT.type) })
+        // Spotify's Podcasts tile: shows you follow and the charts, from Apple's directory.
+        if (podcastsOn) add(BrowseTile("podcasts", "Podcasts", TILE_TEAL, {
+            app.podcasts.followed.value.firstOrNull()?.show?.artwork
+                ?: com.floe.app.api.Podcasts.top(java.util.Locale.getDefault().country.ifEmpty { "US" }).firstOrNull()?.artwork
+        }) { nav.podcasts() })
         add(BrowseTile("liked", "Liked songs", TILE_VIOLET, firstCover(AlbumList.STARRED)) { nav.starredSongs() })
         if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
     }
     val yours = listOf(
-        BrowseTile("rewind", "$year Rewind", TILE_RED, firstCover(AlbumList.FREQUENT, 1)) { nav.rewind(year) },
-        BrowseTile("month", "This month", TILE_ORANGE, firstCover(AlbumList.FREQUENT, 2)) { nav.rewind(month) },
-        BrowseTile("stats", "Your listening", TILE_BLUE, firstCover(AlbumList.RECENT, 1)) { nav.stats() },
-        BrowseTile("collection", "Your collection", TILE_GREEN, firstCover(AlbumList.NEWEST, 1)) { nav.collection() },
+        // As Spotify's Wrapped tiles (2026-12-17): dark grey, the cover's colours do the rest.
+        BrowseTile("rewind", "$year Rewind", TILE_WRAPPED, firstCover(AlbumList.FREQUENT, 1)) { nav.rewind(year) },
+        BrowseTile("month", "This month", TILE_WRAPPED, firstCover(AlbumList.FREQUENT, 2)) { nav.rewind(month) },
+        BrowseTile("stats", "Your listening", TILE_WRAPPED, firstCover(AlbumList.RECENT, 1)) { nav.stats() },
+        BrowseTile("collection", "Your collection", TILE_WRAPPED, firstCover(AlbumList.NEWEST, 1)) { nav.collection() },
     )
     val more = listOf(
         BrowseTile("random", "Discover", TILE_LILAC, firstCover(AlbumList.RANDOM, 1)) { nav.albums(AlbumList.RANDOM.type) },
@@ -738,6 +761,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
     )
     // A handful of the bigger genres to discover, picked afresh each time you come to Search.
     val discover = remember(genres) { genres.orEmpty().take(30).shuffled().take(8) }
+    // Artists already on a Discover card, so the next card picks someone else.
+    val discoverArtists = remember(genres) { HashSet<String>() }
     LazyVerticalGrid(
         GridCells.Fixed(2),
         Modifier.fillMaxSize(),
@@ -745,21 +770,18 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(top, key = { it.key }) { TiltTile(it.title, it.colour, 67.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        items(top, key = { it.key }) { TiltTile(it.title, it.colour, 68.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         if (discover.isNotEmpty()) {
             item(key = "discover-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Discover something new") }
             item(key = "discover", span = { GridItemSpan(maxLineSpan) }) {
                 androidx.compose.foundation.lazy.LazyRow(
-                    // Out to the screen's edges, as the cards run off it.
-                    Modifier.fillMaxWidth().layout { m, c ->
-                        val edge = 16.dp.roundToPx()
-                        val p = m.measure(c.copy(maxWidth = c.maxWidth + edge * 2))
-                        layout(c.maxWidth, p.height) { p.place(-edge, 0) }
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    // Measured against Spotify's (2026-12-17): the cards 77px (25.7dp) apart, and the
+                    // row cut off at the grid's 16dp margins rather than running to the screen's edges.
+                    // Spotify's cards start 7dp further under the heading than the grid's gap.
+                    Modifier.fillMaxWidth().padding(top = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(25.7.dp),
                 ) {
-                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
+                    items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers, discoverArtists) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
                 }
             }
         }
@@ -767,6 +789,19 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
         item(key = "more-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("More for you") }
         items(more, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }
+        // Free audiobooks from LibriVox, as Spotify has its Audiobooks: the charts, then by subject.
+        if (booksOn) {
+            val subjects = com.floe.app.api.Audiobooks.subjects
+            item(key = "books-title", span = { GridItemSpan(maxLineSpan) }) {
+                BrowseHeading("Audiobooks", if (allBooks) "Show less" else "See all") { allBooks = !allBooks }
+            }
+            item(key = "books-popular") {
+                TiltTile("Audiobook charts", TILE_NAVY, 100.dp, "books:popular", covers, { com.floe.app.api.Audiobooks.books(rows = 1).firstOrNull()?.cover }) { nav.books("popular") }
+            }
+            items(if (allBooks) subjects else subjects.take(5), key = { "books:" + it.first }) { (name, query) ->
+                TiltTile(name, genreColour(name), 100.dp, "books:$name", covers, { com.floe.app.api.Audiobooks.books(subject = query, rows = 1).firstOrNull()?.cover }) { nav.books(name) }
+            }
+        }
         when {
             genres == null -> if (failed) item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres", "Your server didn't list any genres.") }
             genres.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Empty("No genres yet", "Genres show up here once your music is tagged with them.") }
@@ -786,7 +821,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
 /** A section's title, and Spotify's small See all at the other end. */
 @Composable
 private fun BrowseHeading(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Spotify's headings sit 21dp under the tiles above: just the grid's 16dp gap.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = shelfTitleStyle(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (action != null) {
             Text(
@@ -794,7 +830,7 @@ private fun BrowseHeading(title: String, action: String? = null, onAction: () ->
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFB3B3B3),
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.roundClickable(onClick = onAction).padding(horizontal = 4.dp, vertical = 6.dp),
             )
         }
     }
@@ -822,11 +858,14 @@ private fun TiltTile(
             .clickable(onClick = onClick),
     ) {
         covers[key]?.let { art ->
+            // Measured against Spotify's (2026-12-17), turned 25°: on the 68dp tiles a 61dp cover,
+            // its top corner 6.7dp under the tile's top and 40dp in from its right edge; on the
+            // 100dp ones an 84dp cover, its top corner 17.5dp down and 36dp in.
             Cover(
-                art, if (tall) 68.dp else 56.dp,
+                art, if (tall) 84.dp else 61.dp,
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(x = 16.dp, y = if (tall) 4.dp else 8.dp)
+                    .offset(x = if (tall) 25.9.dp else 5.5.dp, y = if (tall) 14.3.dp else 10.4.dp)
                     .graphicsLayer { rotationZ = 25f }
                     .shadow(6.dp, RoundedCornerShape(4.dp)),
                 shape = RoundedCornerShape(4.dp),
@@ -836,7 +875,8 @@ private fun TiltTile(
             title,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = 16.sp,
-                lineHeight = 21.sp,
+                // Spotify's tall tiles: 22dp lines, in a narrow column ("2026 / in / Music").
+                lineHeight = if (tall) 22.sp else 21.sp,
                 hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
             ),
@@ -844,18 +884,26 @@ private fun TiltTile(
             color = Color.White,
             maxLines = if (tall) 3 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(0.62f).padding(start = 8.dp, top = 10.dp),
+            modifier = Modifier.fillMaxWidth(if (tall) 0.4f else 0.62f).padding(start = 8.dp, top = 10.dp),
         )
     }
 }
 
 /** A tall card to discover a genre by: one of its covers, the genre's tag along the bottom. */
 @Composable
-private fun DiscoverCard(genre: String, covers: MutableMap<String, String?>, onClick: () -> Unit) {
+private fun DiscoverCard(genre: String, covers: MutableMap<String, String?>, taken: MutableSet<String>, onClick: () -> Unit) {
     val app = LocalFloe.current
     val key = "discover:$genre"
     LaunchedEffect(key) {
-        if (key !in covers) covers[key] = runCatching { app.api?.albumList(AlbumList.BY_GENRE, size = 20, genre = genre)?.randomOrNull()?.coverArt }.getOrNull()
+        if (key !in covers) covers[key] = runCatching {
+            // A random artist of the genre, then one of their albums, so an artist with thirty
+            // albums is as likely as one with one; one not on another card if there is one.
+            val byArtist = app.api?.albumList(AlbumList.BY_GENRE, size = 500, genre = genre).orEmpty()
+                .groupBy { it.artistId ?: it.artist }
+            val artist = byArtist.keys.filter { it !in taken }.randomOrNull() ?: byArtist.keys.randomOrNull()
+            artist?.let { taken += it }
+            byArtist[artist]?.randomOrNull()?.coverArt
+        }.getOrNull()
     }
     Box(
         Modifier
@@ -938,7 +986,7 @@ private fun LightSearchField(
     onFocus: (Boolean) -> Unit,
 ) {
     val bar by androidx.compose.animation.animateColorAsState(if (typing) Color(0xFF1F1F1F) else Color.Transparent, label = "bar")
-    val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 56.dp, label = "field")
+    val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 48.dp, label = "field")
     val ink = if (typing) MaterialTheme.colorScheme.onSurface else Color(0xFF121212)
     Row(
         Modifier
@@ -951,7 +999,7 @@ private fun LightSearchField(
             // Spotify's arrow: 15dp across and tall, in a thinner line than Material's.
             val arrowInk = MaterialTheme.colorScheme.onSurface
             Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack).semantics { contentDescription = "Stop searching" },
+                Modifier.size(48.dp).roundClickable(onClick = onBack).semantics { contentDescription = "Stop searching" },
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
@@ -976,7 +1024,8 @@ private fun LightSearchField(
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 4.dp, bottom = if (typing) 0.dp else 4.dp)
+                // Spotify's box: 48dp, 24dp under the title's row, its tiles 17dp under it.
+                .padding(start = if (typing) 0.dp else 16.dp, end = 16.dp, top = if (typing) 0.dp else 8.dp, bottom = if (typing) 0.dp else 12.7.dp)
                 .height(height)
                 .onFocusChanged { onFocus(it.isFocused) },
             decorationBox = { inner ->
@@ -990,8 +1039,9 @@ private fun LightSearchField(
                     if (typing) {
                         Spacer(Modifier.width(14.dp))
                     } else {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = null, tint = ink) }
-                        Spacer(Modifier.width(4.dp))
+                        // Spotify's magnifier is larger, 20.7dp, 9.3dp in, with its words 40.7dp in.
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = ink, modifier = Modifier.padding(start = 6.dp).size(28.dp))
+                        Spacer(Modifier.width(6.7.dp))
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
@@ -1009,7 +1059,7 @@ private fun LightSearchField(
                     when {
                         searching -> CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(if (typing) 16.dp else 20.dp), strokeWidth = 2.dp, color = ink)
                         query.isNotEmpty() -> Box(
-                            Modifier.size(if (typing) 32.dp else 48.dp).clip(CircleShape).clickable { onQuery("") },
+                            Modifier.size(if (typing) 32.dp else 48.dp).roundClickable { onQuery("") },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = ink, modifier = Modifier.size(if (typing) 20.dp else 24.dp)) }
                         else -> Spacer(Modifier.width(12.dp))
@@ -1086,7 +1136,7 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                     val starredNow = com.floe.app.ui.components.starred(q.id, q.id in liked)
                     val saved = starredNow || (isSong && inPlaylists?.get(q.id).isNullOrEmpty() == false)
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable {
+                        Modifier.size(48.dp).roundClickable {
                             when {
                                 isSong && saved -> savedIn = q.song
                                 else -> app.setStarred(q.id, if (isSong) com.floe.app.api.StarKind.SONG else com.floe.app.api.StarKind.ALBUM, !saved, q.song)
@@ -1104,7 +1154,7 @@ private fun RecentSearches(recents: List<Recent>, onPick: (Recent) -> Unit, onFo
                 }
                 if (encore) {
                     // Spotify's cross: thin and grey.
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { onForget(q) }.semantics { contentDescription = "Forget \"${q.title}\"" }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).roundClickable { onForget(q) }.semantics { contentDescription = "Forget \"${q.title}\"" }, contentAlignment = Alignment.Center) {
                         androidx.compose.foundation.Canvas(Modifier.size(13.dp)) {
                             val w = 1.5.dp.toPx()
                             val grey = Color(0xFFB3B3B3)

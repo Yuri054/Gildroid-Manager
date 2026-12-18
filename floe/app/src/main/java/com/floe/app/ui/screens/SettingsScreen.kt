@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.AllInclusive
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.LinearScale
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.runtime.key
@@ -39,6 +46,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -99,7 +107,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -130,6 +138,29 @@ fun SettingsScreen() {
     val settings = app.settings
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // New release notifications: Android 13 and later ask first.
+    fun setReleaseAlerts(on: Boolean) {
+        settings.setReleaseAlerts(on)
+        com.floe.app.data.ReleaseWorker.reschedule(app)
+    }
+    fun setEpisodeAlerts(on: Boolean) {
+        settings.setEpisodeAlerts(on)
+        com.floe.app.data.ReleaseWorker.reschedule(app)
+    }
+    // Which switch asked for permission: true for new episodes, false for new releases.
+    var askingForEpisodes by remember { mutableStateOf(false) }
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (askingForEpisodes) setEpisodeAlerts(granted) else setReleaseAlerts(granted)
+        if (!granted) app.say("Floe needs permission to send notifications for this")
+    }
+    fun needsAsking(on: Boolean) = on && android.os.Build.VERSION.SDK_INT >= 33 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+    fun toggleReleaseAlerts(on: Boolean) {
+        if (needsAsking(on)) { askingForEpisodes = false; askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else setReleaseAlerts(on)
+    }
+    fun toggleEpisodeAlerts(on: Boolean) {
+        if (needsAsking(on)) { askingForEpisodes = true; askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else setEpisodeAlerts(on)
+    }
     // Listening history to a file you pick, and back.
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -216,6 +247,7 @@ fun SettingsScreen() {
     }
     val cacheMb by settings.cacheMb.collectAsState()
     val scrobble by settings.scrobble.collectAsState()
+    val autoplay by settings.autoplay.collectAsState()
     val connectReceive by settings.connectReceive.collectAsState()
     val theme by settings.themeMode.collectAsState()
     val dynamic by settings.dynamicColor.collectAsState()
@@ -268,8 +300,17 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { dialog = "signout" },
             )
         },
-        SettingsSection("Servers", Icons.Outlined.Dns, "Play from more than one server • Which comes first") {
+        SettingsSection("Servers", Icons.Outlined.Dns, "Play from more than one server • Which comes first • Look again") {
             ServersSettings()
+            ListItem(
+                headlineContent = { Text("Look at the server again") },
+                supportingContent = { Text("Checks again which playlists are really albums. Your renames, covers, likes, stats and saved songs stay") },
+                modifier = Modifier.clickable {
+                    // Only what Floe worked out from the server; nothing you made or chose.
+                    app.getSharedPreferences("playlist_albums", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    app.say("Your library will look again next time it opens")
+                },
+            )
         },
         SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Report what you play • Play from other devices") {
             ListItem(
@@ -307,198 +348,41 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
             )
         },
-        SettingsSection("Lyrics", Icons.Outlined.Lyrics, "Find lyrics online • Search by lyrics") {
+        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Gapless playback • Autoplay • Equalizer") {
+            // As Spotify's Playback page: track transitions, then listening controls.
+            SubHeading("Track transitions")
+            val gapless by settings.gapless.collectAsState()
             ListItem(
-                headlineContent = { Text("Find lyrics online") },
-                supportingContent = { Text("When the server has no timed lyrics, look on LRCLIB (and lyrics.ovh for words without times). Sends the song's artist, title, album and length") },
-                leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
-                modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
-            )
-            // Lyrics gathered onto the phone, so Search can find songs by their words.
-            val indexed by app.lyricsIndex.count.collectAsState()
-            val collecting by app.lyricsIndex.progress.collectAsState()
-            ListItem(
-                headlineContent = { Text("Search by lyrics") },
+                headlineContent = { Text("Gapless playback") },
                 supportingContent = {
                     Text(
-                        when {
-                            collecting.running && collecting.total == 0 -> "Listing your songs…"
-                            collecting.running -> "Collecting lyrics: ${collecting.done} of ${collecting.total} songs looked at. Tap to stop"
-                            indexed > 0 -> "${plural(indexed, "song")} searchable by their words. Tap to look for more"
-                            else -> "Collect your songs' lyrics onto this phone so Search finds songs by their words. Songs you open the lyrics of are added as you go"
-                        },
+                        "Removes any gaps or pauses that may occur in between tracks. Songs your server converts come as Opus, " +
+                            "and can't be skipped through until they've loaded" +
+                            if (android.os.Build.VERSION.SDK_INT >= 29) "" else " (needs Android 10, so this phone still gets MP3)",
                     )
                 },
-                leadingContent = { Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null) },
-                trailingContent = {
-                    if (collecting.running) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            progress = { if (collecting.total > 0) collecting.done / collecting.total.toFloat() else 0f },
-                            modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
-                        )
-                    } else if (indexed > 0) {
-                        TextButton(onClick = { scope.launch { app.lyricsIndex.clear() } }) { Text("Clear") }
-                    }
-                },
-                modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
+                leadingContent = { Icon(Icons.Outlined.LinearScale, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = gapless, onCheckedChange = settings::setGapless) },
+                modifier = Modifier.clickable { settings.setGapless(!gapless) },
+            )
+            SubHeading("Listening controls")
+            ListItem(
+                headlineContent = { Text("Autoplay") },
+                supportingContent = { Text("When an album, playlist or Liked songs ends, keep going with similar music") },
+                leadingContent = { Icon(Icons.Outlined.AllInclusive, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoplay, onCheckedChange = settings::setAutoplay) },
+                modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
+            )
+            val eqOn by settings.eqOn.collectAsState()
+            ListItem(
+                headlineContent = { Text("Equalizer") },
+                supportingContent = { Text(if (eqOn) "On" else "Off") },
+                leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = nav::equalizer),
             )
         },
-        SettingsSection("Your collection", Icons.Outlined.BarChart, "How much music • How it grew • Formats") {
-            ListItem(
-                headlineContent = { Text("Your collection") },
-                supportingContent = { Text("What's on your server: how much, how it grew over time, when it's from, genres, formats and record holders") },
-                leadingContent = { Icon(Icons.Outlined.BarChart, contentDescription = null) },
-                modifier = Modifier.clickable { nav.collection() },
-            )
-        },
-        SettingsSection("Listening stats", Icons.Outlined.Insights, "Keep stats • Back up and restore") {
-            ListItem(
-                headlineContent = { Text("Keep listening stats") },
-                supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
-                leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
-                modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
-            )
-            ListItem(
-                headlineContent = { Text("Back up listening history") },
-                supportingContent = { Text("Saves every listen to a file you choose, to keep or move to another phone") },
-                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
-                modifier = Modifier.clickable { backup.launch("Floe listening history ${java.time.LocalDate.now()}.json") },
-            )
-            ListItem(
-                headlineContent = { Text("Restore listening history") },
-                supportingContent = { Text("Adds the listens from a backup that aren't here yet") },
-                leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
-                modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Clear listening history") },
-                supportingContent = { Text("Empties Your stats and every Floe Rewind") },
-                leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "clear-stats" },
-            )
-        },
-        SettingsSection("Search", Icons.Outlined.Public, "Music beyond your server") {
-            val world by settings.searchWorld.collectAsState()
-            ListItem(
-                headlineContent = { Text("Music beyond your server") },
-                supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = world, onCheckedChange = settings::setSearchWorld) },
-                modifier = Modifier.clickable { settings.setSearchWorld(!world) },
-            )
-            val discography by settings.worldDiscography.collectAsState()
-            ListItem(
-                headlineContent = { Text("Full discographies") },
-                supportingContent = { Text("Artist pages also show, greyed, the releases your server doesn't have, from Deezer. Tap one to preview its songs, find it on Bandcamp, or add it to Albums you want on Home. Sends the artist's name to Deezer") },
-                leadingContent = { Icon(Icons.Outlined.LibraryMusic, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = discography, onCheckedChange = settings::setWorldDiscography) },
-                modifier = Modifier.clickable { settings.setWorldDiscography(!discography) },
-            )
-        },
-        SettingsSection("Play counts", Icons.Outlined.Public, "Last.fm • ListenBrainz") {
-            val globalCounts by settings.globalCounts.collectAsState()
-            val lastfmKey by settings.lastfmKey.collectAsState()
-            ListItem(
-                headlineContent = { Text("Use online play counts") },
-                supportingContent = {
-                    Text(
-                        if (globalCounts) "On: artist pages show how often songs are played around the world, most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key"
-                        else "Off: only your own plays are shown, and nothing is sent"
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
-                modifier = Modifier.clickable { settings.setGlobalCounts(!globalCounts) },
-            )
-            if (globalCounts) ListItem(
-                headlineContent = { Text("Last.fm API key") },
-                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
-                modifier = Modifier.clickable { dialog = "lastfm-key" },
-            )
-        },
-        SettingsSection("Vibe mix", Icons.Outlined.AutoAwesome, "Gemini API key • Model") {
-            ListItem(
-                headlineContent = { Text("Gemini API key") },
-                supportingContent = {
-                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe" else "Set (ends ${geminiKey.takeLast(4)})")
-                },
-                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "gemini-key" },
-            )
-            if (geminiKey.isNotBlank()) {
-                ListItem(
-                    headlineContent = { Text("Gemini model") },
-                    supportingContent = { Text(geminiModel) },
-                    modifier = Modifier.clickable { dialog = "gemini-model" },
-                )
-            }
-            Text(
-                "To make a mix, your song titles, artists, albums and genres, and the vibe you describe, are sent to Google's Gemini API under your key. The key stays on this phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        },
-        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
-            StorageManager()
-            ListItem(
-                headlineContent = { Text("Save all covers") },
-                supportingContent = {
-                    val p = coverProgress
-                    Text(
-                        when {
-                            p?.problem != null -> p.problem
-                            p != null && p.running && p.total == 0 -> "Listing your albums…"
-                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
-                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
-                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
-                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
-                            else -> "Fetches every album and artist cover ahead, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
-                        },
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                trailingContent = {
-                    com.floe.app.ui.components.FloeSwitch(checked = saveCovers, onCheckedChange = { on ->
-                        settings.setSaveCovers(on)
-                        if (on) app.covers.start() else app.covers.stop()
-                    })
-                },
-                modifier = Modifier.clickable {
-                    settings.setSaveCovers(!saveCovers)
-                    if (!saveCovers) app.covers.start() else app.covers.stop()
-                },
-            )
-            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
-                val p = coverProgress!!
-                LinearProgressIndicator(
-                    progress = { p.done.toFloat() / p.total },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
-            if (shown.memory + shown.phone + shown.downloaded > 0) {
-                Text(
-                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
-                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
-                )
-            }
-            ListItem(
-                headlineContent = { Text("Look at the server again") },
-                supportingContent = { Text("Checks again which playlists are really albums. Your renames, covers, likes, stats and saved songs stay") },
-                modifier = Modifier.clickable {
-                    // Only what Floe worked out from the server; nothing you made or chose.
-                    app.getSharedPreferences("playlist_albums", android.content.Context.MODE_PRIVATE).edit().clear().apply()
-                    app.say("Your library will look again next time it opens")
-                },
-            )
-        },
-        SettingsSection("Look", Icons.Outlined.Style, "Theme • Light or dark • Extra details • Christmas") {
+        SettingsSection("Look", Icons.Outlined.Style, "Theme • Colours • App icon • What shows • Player • Christmas") {
+            SubHeading("Theme")
             ListItem(
                 headlineContent = { Text("Theme") },
                 supportingContent = { Text(appTheme.name) },
@@ -580,30 +464,6 @@ fun SettingsScreen() {
                 },
                 leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
             )
-            val extraDetails by settings.extraDetails.collectAsState()
-            ListItem(
-                headlineContent = { Text("Extra details") },
-                supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
-                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
-                modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
-            )
-            val canvas by settings.canvas.collectAsState()
-            ListItem(
-                headlineContent = { Text("Background videos") },
-                supportingContent = { Text("Loop a song's video behind the player, where you've added one from its menu or its album's") },
-                leadingContent = { Icon(Icons.Outlined.Movie, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = canvas, onCheckedChange = settings::setCanvas) },
-                modifier = Modifier.clickable { settings.setCanvas(!canvas) },
-            )
-            val christmas by settings.christmas.collectAsState()
-            ListItem(
-                headlineContent = { Text("Christmas") },
-                supportingContent = { Text("Snow drifts down over Floe and fairy lights twinkle along the top") },
-                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = christmas, onCheckedChange = settings::setChristmas) },
-                modifier = Modifier.clickable { settings.setChristmas(!christmas) },
-            )
             ListItem(
                 headlineContent = { Text("Import a theme") },
                 supportingContent = { Text("Use a Floe theme file") },
@@ -616,6 +476,268 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.IosShare, contentDescription = null) },
                 modifier = Modifier.clickable { exportTheme.launch("${appTheme.id}.json") },
             )
+            SubHeading("What shows")
+            val daylistOn by settings.daylist.collectAsState()
+            ListItem(
+                headlineContent = { Text("Daylist on Home") },
+                supportingContent = { Text("A mix for this time of day, and mixes of the artists you play then, from your listening history") },
+                leadingContent = { Icon(Icons.Outlined.WbSunny, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = daylistOn, onCheckedChange = settings::setDaylist) },
+                modifier = Modifier.clickable { settings.setDaylist(!daylistOn) },
+            )
+            val homeHighlight by settings.homeHighlight.collectAsState()
+            ListItem(
+                headlineContent = { Text("Highlight what's playing on Home") },
+                supportingContent = { Text("Colour the album, playlist or artist that's playing in the accent on Home. Spotify's Home doesn't; Your Library and song lists always show it") },
+                leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = homeHighlight, onCheckedChange = settings::setHomeHighlight) },
+                modifier = Modifier.clickable { settings.setHomeHighlight(!homeHighlight) },
+            )
+            val extraDetails by settings.extraDetails.collectAsState()
+            ListItem(
+                headlineContent = { Text("Extra details") },
+                supportingContent = { Text("Song lengths on every theme, the genre on album pages, and a song's format, plays and more in its menu") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = extraDetails, onCheckedChange = settings::setExtraDetails) },
+                modifier = Modifier.clickable { settings.setExtraDetails(!extraDetails) },
+            )
+            SubHeading("Player")
+            val canvas by settings.canvas.collectAsState()
+            ListItem(
+                headlineContent = { Text("Background videos") },
+                supportingContent = { Text("Loop a song's video behind the player, where you've added one from its menu or its album's") },
+                leadingContent = { Icon(Icons.Outlined.Movie, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = canvas, onCheckedChange = settings::setCanvas) },
+                modifier = Modifier.clickable { settings.setCanvas(!canvas) },
+            )
+            SubHeading("Seasonal")
+            val christmas by settings.christmas.collectAsState()
+            ListItem(
+                headlineContent = { Text("Christmas") },
+                supportingContent = { Text("Snow drifts down over Floe and fairy lights twinkle along the top") },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = christmas, onCheckedChange = settings::setChristmas) },
+                modifier = Modifier.clickable { settings.setChristmas(!christmas) },
+            )
+        },
+        SettingsSection("Lyrics", Icons.Outlined.Lyrics, "Find lyrics online • Search by lyrics") {
+            ListItem(
+                headlineContent = { Text("Find lyrics online") },
+                supportingContent = { Text("When the server has no timed lyrics, look on LRCLIB (and lyrics.ovh for words without times). Sends the song's artist, title, album and length") },
+                leadingContent = { Icon(Icons.Outlined.Lyrics, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = lyricsOnline, onCheckedChange = settings::setLyricsOnline) },
+                modifier = Modifier.clickable { settings.setLyricsOnline(!lyricsOnline) },
+            )
+            // Lyrics gathered onto the phone, so Search can find songs by their words.
+            val indexed by app.lyricsIndex.count.collectAsState()
+            val collecting by app.lyricsIndex.progress.collectAsState()
+            ListItem(
+                headlineContent = { Text("Search by lyrics") },
+                supportingContent = {
+                    Text(
+                        when {
+                            collecting.running && collecting.total == 0 -> "Listing your songs…"
+                            collecting.running -> "Collecting lyrics: ${collecting.done} of ${collecting.total} songs looked at. Tap to stop"
+                            indexed > 0 -> "${plural(indexed, "song")} searchable by their words. Tap to look for more"
+                            else -> "Collect your songs' lyrics onto this phone so Search finds songs by their words. Songs you open the lyrics of are added as you go"
+                        },
+                    )
+                },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null) },
+                trailingContent = {
+                    if (collecting.running) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { if (collecting.total > 0) collecting.done / collecting.total.toFloat() else 0f },
+                            modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
+                        )
+                    } else if (indexed > 0) {
+                        TextButton(onClick = { scope.launch { app.lyricsIndex.clear() } }) { Text("Clear") }
+                    }
+                },
+                modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
+            )
+        },
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks • Podcasts") {
+            SubHeading("Search")
+            val world by settings.searchWorld.collectAsState()
+            ListItem(
+                headlineContent = { Text("Music beyond your server") },
+                supportingContent = { Text("Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = world, onCheckedChange = settings::setSearchWorld) },
+                modifier = Modifier.clickable { settings.setSearchWorld(!world) },
+            )
+            SubHeading("What's New")
+            val releaseAlerts by settings.releaseAlerts.collectAsState()
+            ListItem(
+                headlineContent = { Text("New release notifications") },
+                supportingContent = { Text("Once a day, Floe looks for new releases from the artists you follow and tells you about them. Needs Music beyond your server for ones your server doesn't have; sends the artists' names to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.NotificationsNone, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = releaseAlerts, onCheckedChange = ::toggleReleaseAlerts) },
+                modifier = Modifier.clickable { toggleReleaseAlerts(!releaseAlerts) },
+            )
+            SubHeading("Audiobooks")
+            val audiobooks by settings.audiobooks.collectAsState()
+            ListItem(
+                headlineContent = { Text("Free audiobooks") },
+                supportingContent = { Text("An Audiobooks chip on Home and Audiobooks in Search: public-domain recordings by LibriVox volunteers, streamed from the Internet Archive. Floe remembers where you stopped in each; they stay out of your stats. Sends what you search for to the Internet Archive") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = audiobooks, onCheckedChange = settings::setAudiobooks) },
+                modifier = Modifier.clickable { settings.setAudiobooks(!audiobooks) },
+            )
+            SubHeading("Podcasts")
+            val podcasts by settings.podcasts.collectAsState()
+            ListItem(
+                headlineContent = { Text("Podcasts") },
+                supportingContent = { Text("A Podcasts chip on Home, Podcasts in Search and the shows you follow in Your Library. Shows come from Apple Podcasts' directory and play straight from their own feeds. Sends what you search for to Apple") },
+                leadingContent = { Icon(Icons.Outlined.Podcasts, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = podcasts, onCheckedChange = { settings.setPodcasts(it); com.floe.app.data.ReleaseWorker.reschedule(app) }) },
+                modifier = Modifier.clickable { settings.setPodcasts(!podcasts); com.floe.app.data.ReleaseWorker.reschedule(app) },
+            )
+            if (podcasts) {
+                val episodeAlerts by settings.episodeAlerts.collectAsState()
+                ListItem(
+                    headlineContent = { Text("New episode notifications") },
+                    supportingContent = { Text("Once a day, Floe checks the shows you follow and tells you about new episodes") },
+                    leadingContent = { Icon(Icons.Outlined.NotificationsNone, contentDescription = null) },
+                    trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = episodeAlerts, onCheckedChange = ::toggleEpisodeAlerts) },
+                    modifier = Modifier.clickable { toggleEpisodeAlerts(!episodeAlerts) },
+                )
+            }
+            SubHeading("Artist pages")
+            val discography by settings.worldDiscography.collectAsState()
+            ListItem(
+                headlineContent = { Text("Full discographies") },
+                supportingContent = { Text("Artist pages also show, greyed, the releases your server doesn't have, from Deezer. Tap one to preview its songs, find it on Bandcamp, or add it to Albums you want on Home. Sends the artist's name to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.LibraryMusic, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = discography, onCheckedChange = settings::setWorldDiscography) },
+                modifier = Modifier.clickable { settings.setWorldDiscography(!discography) },
+            )
+            val globalCounts by settings.globalCounts.collectAsState()
+            val lastfmKey by settings.lastfmKey.collectAsState()
+            ListItem(
+                headlineContent = { Text("Use online play counts") },
+                supportingContent = {
+                    Text(
+                        if (globalCounts) "On: artist pages show how often songs are played around the world, most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key"
+                        else "Off: only your own plays are shown, and nothing is sent"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = globalCounts, onCheckedChange = settings::setGlobalCounts) },
+                modifier = Modifier.clickable { settings.setGlobalCounts(!globalCounts) },
+            )
+            if (globalCounts) ListItem(
+                headlineContent = { Text("Last.fm API key") },
+                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
+                modifier = Modifier.clickable { dialog = "lastfm-key" },
+            )
+        },
+        SettingsSection("Stats", Icons.Outlined.Insights, "Keep stats • Back up and restore • Your collection") {
+            SubHeading("Your listening")
+            ListItem(
+                headlineContent = { Text("Keep listening stats") },
+                supportingContent = { Text("A log of what you play, kept only on this phone, for Your stats and Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = keepStats, onCheckedChange = settings::setKeepStats) },
+                modifier = Modifier.clickable { settings.setKeepStats(!keepStats) },
+            )
+            ListItem(
+                headlineContent = { Text("Back up listening history") },
+                supportingContent = { Text("Saves every listen to a file you choose, to keep or move to another phone") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                modifier = Modifier.clickable { backup.launch("Floe listening history ${java.time.LocalDate.now()}.json") },
+            )
+            ListItem(
+                headlineContent = { Text("Restore listening history") },
+                supportingContent = { Text("Adds the listens from a backup that aren't here yet") },
+                leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
+                modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            )
+            ListItem(
+                headlineContent = { Text("Clear listening history") },
+                supportingContent = { Text("Empties Your stats and every Floe Rewind") },
+                leadingContent = { Icon(Icons.Outlined.DeleteSweep, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "clear-stats" },
+            )
+            SubHeading("Your server")
+            ListItem(
+                headlineContent = { Text("Your collection") },
+                supportingContent = { Text("What's on your server: how much, how it grew over time, when it's from, genres, formats and record holders") },
+                leadingContent = { Icon(Icons.Outlined.BarChart, contentDescription = null) },
+                modifier = Modifier.clickable { nav.collection() },
+            )
+        },
+        SettingsSection("Vibe mix", Icons.Outlined.AutoAwesome, "Gemini API key • Model") {
+            ListItem(
+                headlineContent = { Text("Gemini API key") },
+                supportingContent = {
+                    Text(if (geminiKey.isBlank()) "Not set. Add your own key to make mixes from a described vibe and to translate lyrics" else "Set (ends ${geminiKey.takeLast(4)})")
+                },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "gemini-key" },
+            )
+            if (geminiKey.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text("Gemini model") },
+                    supportingContent = { Text(geminiModel) },
+                    modifier = Modifier.clickable { dialog = "gemini-model" },
+                )
+            }
+            Text(
+                "To make a mix, your song titles, artists, albums and genres, and the vibe you describe, are sent to Google's Gemini API under your key. The key stays on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        },
+        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
+            StorageManager()
+            ListItem(
+                headlineContent = { Text("Save all covers") },
+                supportingContent = {
+                    val p = coverProgress
+                    Text(
+                        when {
+                            p?.problem != null -> p.problem
+                            p != null && p.running && p.total == 0 -> "Listing your albums…"
+                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
+                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
+                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
+                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
+                            else -> "Fetches every album and artist cover ahead, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
+                        },
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                trailingContent = {
+                    com.floe.app.ui.components.FloeSwitch(checked = saveCovers, onCheckedChange = { on ->
+                        settings.setSaveCovers(on)
+                        if (on) app.covers.start() else app.covers.stop()
+                    })
+                },
+                modifier = Modifier.clickable {
+                    settings.setSaveCovers(!saveCovers)
+                    if (!saveCovers) app.covers.start() else app.covers.stop()
+                },
+            )
+            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
+                val p = coverProgress!!
+                LinearProgressIndicator(
+                    progress = { p.done.toFloat() / p.total },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
+            if (shown.memory + shown.phone + shown.downloaded > 0) {
+                Text(
+                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
+                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                )
+            }
         },
         SettingsSection("About", Icons.Outlined.Info, "Floe ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.COMMIT}") {
             // Seven taps on the version open Developer options, as on Android itself.
@@ -635,7 +757,7 @@ fun SettingsScreen() {
             )
         },
     ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Premium tab") {
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Deezer previews • Premium tab") {
             val method by settings.shareMethod.collectAsState()
             val public by settings.publicAddress.collectAsState()
             ListItem(
@@ -732,6 +854,14 @@ fun SettingsScreen() {
                     app.say("Floe genres removed")
                 },
             )
+            val deezerPreviews by settings.deezerPreviews.collectAsState()
+            ListItem(
+                headlineContent = { Text("Deezer previews") },
+                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
+                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
+            )
             val premiumTab by settings.premiumTab.collectAsState()
             ListItem(
                 headlineContent = { Text("Premium tab") },
@@ -742,12 +872,13 @@ fun SettingsScreen() {
             )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
-                supportingContent = { Text("Hides this section. Share goes back to Spotify links, and genres to your tags'") },
+                supportingContent = { Text("Hides this section. Share goes back to Spotify links, genres to your tags', and previews to your server") },
                 leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
                 modifier = Modifier.clickable {
                     settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
                     if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
                     settings.setPremiumTab(false)
+                    settings.setDeezerPreviews(false)
                     settings.setDeveloper(false)
                 },
             )
@@ -1020,6 +1151,18 @@ private fun GeminiModelDialog(key: String, current: String, onDone: () -> Unit, 
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
+}
+
+/** A small heading inside a group of settings, to split a long one into parts. */
+@Composable
+private fun SubHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     )
 }
 

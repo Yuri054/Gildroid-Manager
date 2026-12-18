@@ -63,6 +63,7 @@ class Downloads(private val app: FloeApp) {
         }
         // What was still to come when Floe last stopped carries on, and again when the server's back.
         resume()
+        dropOpus()
         app.scope.launch {
             com.floe.app.api.Reach.offline.collect { if (!it) resume() }
         }
@@ -71,6 +72,44 @@ class Downloads(private val app: FloeApp) {
     private fun resume() {
         val lengths = readLengths()
         _lists.value.values.flatten().distinct().filter { it !in _songs.value }.forEach { enqueue(it, lengths[it] ?: 0) }
+    }
+
+    /**
+     * Floe 1.7.1 had converted songs sent as Opus with a guessed length, and the player misjudged
+     * how long those were (a six-minute song ending at a minute), so songs downloaded that way
+     * are fetched again. Looked for once.
+     */
+    private fun dropOpus() {
+        if (prefs.getBoolean("opus_checked", false)) return
+        app.scope.launch(Dispatchers.IO) {
+            val lengths = readLengths()
+            val bad = _songs.value.filter { (id, kbps) ->
+                kbps > 0 && runCatching {
+                    val span = cache.getCachedSpans(key(id, kbps)).firstOrNull { it.position == 0L && it.isCached }
+                    val head = ByteArray(4)
+                    span?.file?.inputStream()?.use { it.read(head) } == 4 && String(head, Charsets.ISO_8859_1) == "OggS"
+                }.getOrDefault(false)
+            }
+            if (bad.isNotEmpty()) {
+                bad.forEach { (id, kbps) -> runCatching { cache.removeResource(key(id, kbps)) } }
+                _songs.update { it - bad.keys }
+                saveSongs()
+                bad.keys.forEach { enqueue(it, lengths[it] ?: 0) }
+            }
+            prefs.edit().putBoolean("opus_checked", true).apply()
+        }
+    }
+
+    /**
+     * Throws away what came of converted songs still downloading, when what the server converts
+     * to changes, so a song isn't finished in another format; they start again.
+     */
+    fun dropUnfinished() {
+        val done = _songs.value
+        runCatching {
+            cache.keys.toList().filter { k -> k.substringAfterLast('@') != "0" && k.substringBeforeLast('@') !in done }
+                .forEach { cache.removeResource(it) }
+        }
     }
 
     /** The quality [id] is kept at, or null when it isn't downloaded. */
@@ -137,8 +176,12 @@ class Downloads(private val app: FloeApp) {
     private fun fetch(id: String, seconds: Int) {
         val wanted = _lists.value.values.any { id in it }
         if (!wanted || id in _songs.value) { _progress.update { it - id }; return }
-        val server = app.settings.server.value ?: run { _progress.update { it - id }; return }
-        val kbps = app.settings.downloadBitrate.value
+        val pod = com.floe.app.api.Podcasts.isEpisode(id)
+        val book = com.floe.app.api.Audiobooks.isBook(id) || pod
+        val server = app.settings.server.value
+        if (server == null && !book) { _progress.update { it - id }; return }
+        // An audiobook's chapter comes from the Internet Archive as it is, near 64 kbps.
+        val kbps = if (book) 0 else app.settings.downloadBitrate.value
         val k = key(id, kbps)
         val upstream = DefaultHttpDataSource.Factory()
             .setUserAgent("Floe/${BuildConfig.VERSION_NAME}")
@@ -146,9 +189,10 @@ class Downloads(private val app: FloeApp) {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
         val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).createDataSource()
-        val spec = DataSpec.Builder().setUri(server.streamUrl(id, kbps)).setKey(k).build()
+        val url = if (pod) com.floe.app.api.Podcasts.streamUrl(id) else if (book) com.floe.app.api.Audiobooks.streamUrl(id) else server!!.streamUrl(id, kbps)
+        val spec = DataSpec.Builder().setUri(url).setKey(k).build()
         // A converted song may not say how long it is; its length and quality tell near enough.
-        val guess = if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
+        val guess = if (book && seconds > 0) seconds * 64 * 125L else if (kbps > 0 && seconds > 0) seconds * kbps * 125L else 0L
         var last = 0f
         try {
             // A converted song is sent with its size guessed ahead, so the server often ends it

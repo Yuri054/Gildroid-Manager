@@ -39,6 +39,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +95,21 @@ interface Nav {
     fun rewind(period: String)
     /** Your top songs of a year: "2026", or "2026/discoveries", "2026/timeline", "2026/deep". */
     fun topSongs(key: String)
+    /** A free audiobook's page, by its Internet Archive id. */
+    fun book(id: String)
+    /** A list of free audiobooks: "popular", a subject's name, or "search:<words>". */
+    fun books(key: String)
+    /** What's New: releases from the artists you follow. */
+    fun whatsNew()
+    fun equalizer()
+    /** The Your Library tab. */
+    fun library() {}
+    /** A folder of playlists in Your Library, kept on the phone. */
+    fun folder(id: String)
+    /** A podcast's page, by its id ([com.floe.app.api.Show.id]). */
+    fun podcast(id: String)
+    /** Podcasts to find: search and the charts. */
+    fun podcasts()
     fun nowPlaying()
     fun queue()
     fun settings()
@@ -98,6 +117,12 @@ interface Nav {
 }
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
+
+/** How many times the Home tab has been tapped: Home goes back to All when it changes. */
+val LocalHomeTaps = androidx.compose.runtime.compositionLocalOf { 0 }
+
+/** How many times the Search tab has been tapped: Search leaves its typing page when it changes. */
+val LocalSearchTaps = androidx.compose.runtime.compositionLocalOf { 0 }
 
 /** Opens the side menu, where the theme has one (the avatar then opens it); null where it doesn't. */
 val LocalSideMenu = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
@@ -126,8 +151,8 @@ fun tabTitleStyle(): androidx.compose.ui.text.TextStyle =
 @Composable
 fun shelfTitleStyle(): androidx.compose.ui.text.TextStyle =
     if (LocalFloeStyle.current.layout.initialAvatar) {
-        // Measured against Spotify: about 21sp, bold.
-        MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp)
+        // Measured against Spotify (2026-12-16 recording): 19.5sp, bold; "Your playlists" 115dp across.
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 19.5.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp)
     } else {
         MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
@@ -144,19 +169,27 @@ fun Pill(label: String, selected: Boolean, compact: Boolean = false, onClick: ()
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (selected) scheme.primary else if (encore && !compact) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (encore) (if (compact) 10.dp else 16.dp) else 14.dp, vertical = 7.dp),
+            // Home's chips are 32dp tall on Spotify.
+            .padding(horizontal = if (encore) (if (compact) 10.dp else 16.dp) else 14.dp, vertical = if (encore && !compact) 6.dp else 7.dp),
     ) {
         Text(
             label,
-            style = if (encore && compact) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp) else MaterialTheme.typography.labelLarge,
+            // Home's on Encore: 13.5sp, measured against Spotify's (2026-12-17; 14sp was 4% big).
+            style = if (encore && compact) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+            else if (encore) MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp)
+            else MaterialTheme.typography.labelLarge,
             color = if (selected) scheme.onPrimary else scheme.onSurface,
         )
     }
 }
 
+/** Whether [isSource] may say yes here: Home turns it off unless "Highlight what's playing" is on. */
+val LocalShowPlaying = androidx.compose.runtime.compositionLocalOf { true }
+
 /** Whether what's playing was started from [kind] [name] (an album, a playlist), playing or paused. */
 @Composable
 fun isSource(kind: String, name: String): Boolean {
+    if (!LocalShowPlaying.current) return false
     val state by LocalFloe.current.player.state.collectAsState()
     val s = state.source
     return s != null && s.kind == kind && s.name == name
@@ -231,6 +264,50 @@ fun releaseText(date: String?, year: Int?): String? {
     }
 }
 
+/**
+ * Release dates found for those of [albums] the server gives no full day for (see ReleaseDates), by
+ * album id: those found before at once, the rest as they come.
+ */
+@Composable
+fun rememberFoundDates(albums: List<com.floe.app.api.Album>): Map<String, String> {
+    val app = LocalFloe.current
+    val lacking = androidx.compose.runtime.remember(albums) { albums.filter(app.releaseDates::lacks) }
+    val start = androidx.compose.runtime.remember(lacking) { lacking.mapNotNull { a -> app.releaseDates.cached(a)?.let { a.id to it } }.toMap() }
+    val found = androidx.compose.runtime.produceState(start, lacking) {
+        val m = start.toMutableMap()
+        for (a in lacking) {
+            if (a.id in m) continue
+            app.releaseDates.of(a)?.let { m[a.id] = it; value = m.toMap() }
+        }
+    }
+    return found.value
+}
+
+/** This album with the date [found] for it, when its server gave no full day. */
+fun com.floe.app.api.Album.datedWith(found: Map<String, String>): com.floe.app.api.Album =
+    if ((releaseDate?.length ?: 0) < 10) found[id]?.let { copy(releaseDate = it, year = it.take(4).toIntOrNull()) } ?: this else this
+
+/**
+ * The release date for an album's header, short as Spotify writes it ("Oct 4, 1990" in English,
+ * in the phone's own way elsewhere); the month and year, or the year, when that's all there is.
+ */
+fun releaseShort(date: String?, year: Int?): String? {
+    val parts = date?.split("-")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+    val locale = java.util.Locale.getDefault()
+    return runCatching {
+        when (parts.size) {
+            0 -> year?.toString()
+            1 -> "${parts[0]}"
+            2 -> java.time.YearMonth.of(parts[0], parts[1]).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", locale))
+            // As Spotify: this year's releases by the day alone ("Jan 19").
+            else -> java.time.LocalDate.of(parts[0], parts[1], parts[2]).let { day ->
+                if (day.year == java.time.Year.now().value) day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
+                else day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+            }
+        }
+    }.getOrElse { parts.firstOrNull()?.toString() ?: year?.toString() }
+}
+
 fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
 /** An album cover from the server, with a note in its place until it loads (or if there's none). */
@@ -258,14 +335,24 @@ fun Cover(
         // On Encore, as on Spotify, a cover on its way shows an outline of a picture; the note
         // is for one that has no picture.
         var gaveUp by remember(coverArt, picked) { mutableStateOf(false) }
-        val coming = LocalFloeStyle.current.layout.listHeader == "find" && server != null && coverArt != null && !gaveUp
+        // An audiobook's cover is an address of its own, from the Internet Archive.
+        val direct = coverArt?.startsWith("https://") == true
+        val coming = LocalFloeStyle.current.layout.listHeader == "find" && (server != null || direct) && coverArt != null && !gaveUp
         Icon(
             if (coming) Icons.Outlined.Image else Icons.Rounded.MusicNote,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.fillMaxSize(if (coming) 0.36f else 0.4f),
         )
-        if (server != null && coverArt != null) {
+        if (direct) {
+            AsyncImage(
+                model = coverArt,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onError = { gaveUp = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (server != null && coverArt != null) {
             // A picked picture first (a smaller copy, then as picked). Then the server's: any size
             // already on the phone, so a saved cover shows at once even if it's not the size
             // asked for, and only then the network (the size asked for, then the ones Save all
@@ -458,3 +545,29 @@ fun Avatar(size: androidx.compose.ui.unit.Dp = 34.dp, onClick: (() -> Unit)? = n
  * padding so its last items can still be scrolled clear.
  */
 val LocalBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/**
+ * Fades a horizontally scrolling row out at its edges rather than cutting it off sharply: the
+ * start over [start] and the end over [end] (0 for none), each only once there's more of the
+ * row that way, growing in over the first stretch of scrolling so nothing jumps.
+ */
+fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState, start: Dp = 24.dp, end: Dp = 24.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fs = start.toPx()
+        val fe = end.toPx()
+        val a = if (fs > 0f) (scroll.value / fs).coerceIn(0f, 1f) else 0f
+        val b = if (fe > 0f) ((scroll.maxValue - scroll.value) / fe).coerceIn(0f, 1f) else 0f
+        if (a > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - a), 1f to Color.Black, startX = 0f, endX = fs),
+            size = androidx.compose.ui.geometry.Size(fs, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        if (b > 0f) drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - b), startX = size.width - fe, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - fe, 0f),
+            size = androidx.compose.ui.geometry.Size(fe, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }

@@ -26,13 +26,12 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -251,16 +250,17 @@ private fun VibeBody(
                         if (toggle) {
                             // A switch, as on playlists: on, Play starts somewhere random and keeps shuffling.
                             IconButton(onClick = { app.player.setShuffle(!shuffleOn) }) {
-                                Icon(
-                                    com.floe.app.ui.components.FloeIcons.Shuffle,
+                                com.floe.app.ui.components.FlowingShuffleIcon(
+                                    on = shuffleOn,
+                                    onColor = MaterialTheme.colorScheme.primary,
+                                    offColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     contentDescription = if (shuffleOn) "Turn shuffle off" else "Turn shuffle on",
-                                    tint = if (shuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(28.dp),
                                 )
                             }
                         } else {
                             IconButton(onClick = { app.player.play(m.songs, shuffle = true, source = source) }) {
-                                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
+                                Icon(com.floe.app.ui.components.FloeIcons.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(28.dp))
                             }
                         }
                         Spacer(Modifier.width(8.dp))

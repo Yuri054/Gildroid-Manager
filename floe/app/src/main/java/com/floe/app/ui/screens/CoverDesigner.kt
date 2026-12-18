@@ -53,9 +53,8 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.floe.app.ui.components.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -631,7 +630,7 @@ private fun BackgroundPanel(stops: List<CoverStop>, fill: CoverFill, onStops: (L
                     Icon(Icons.Rounded.Add, "Add a colour", tint = Color.White)
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { onStops(randomStops()); at = 0 }) { Icon(Icons.Rounded.Shuffle, "Random colours", tint = Color.White) }
+                IconButton(onClick = { onStops(randomStops()); at = 0 }) { Icon(com.floe.app.ui.components.FloeIcons.Shuffle, "Random colours", tint = Color.White) }
             }
         } else {
             Row(

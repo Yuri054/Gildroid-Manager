@@ -118,6 +118,8 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        // The equalizer, on the player's sound.
+        Eq.attach(player.audioSessionId, app.settings)
 
         val open = PendingIntent.getActivity(
             this, 0,
@@ -265,6 +267,9 @@ class PlaybackService : MediaLibraryService() {
             val player = session?.player ?: return
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
+            // Audiobooks play at their chosen speed; music always at normal speed.
+            val speed = if (com.floe.app.api.Audiobooks.isSpoken(song.id)) app.settings.bookSpeed.value else 1f
+            if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
             // A song skipped just after passing the mark is still sent, before the next starts.
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
             logListen(finished = true)
@@ -274,15 +279,21 @@ class PlaybackService : MediaLibraryService() {
             scrobbles.start(song.id, song.duration, logStarted, player.isPlaying)
             if (player.playWhenReady) nowPlaying(song.id)
             saveQueue()
+            updateWidget()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateWidget()
             scrobbles.setPlaying(isPlaying)
             if (!isPlaying) { saveQueue(); logListen() }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (playWhenReady) scrobbles.songId?.let(::nowPlaying)
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            Eq.attach(audioSessionId, app.settings)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -306,11 +317,21 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Writes the listen going on to the play log (over its row, if it has one); [finished] lets the row go. */
+    /** Whether the queue came from a playlist you've left out of your taste. */
+    private fun fromUntastedPlaylist(): Boolean {
+        val p = getSharedPreferences("player", MODE_PRIVATE)
+        if (p.getString("sourceKind", null) != "Playlist") return false
+        val id = p.getString("sourceId", null) ?: return false
+        return id in app.playlistPrefs.untasted.value
+    }
+
     private fun logListen(finished: Boolean = false) {
         val song = logSong ?: return
+        // Audiobooks stay out of your listening stats.
+        if (com.floe.app.api.Audiobooks.isSpoken(song.id)) return
         val session = logSession
         val listened = scrobbles.playedMs()
-        if (app.settings.keepStats.value && listened >= 2_000) {
+        if (app.settings.keepStats.value && listened >= 2_000 && !fromUntastedPlaylist()) {
             val play = com.floe.app.data.Play(
                 song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.tagGenre,
                 song.duration, logStarted, listened, scrobbles.counts(),
@@ -321,13 +342,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun nowPlaying(id: String) {
-        if (!app.settings.scrobble.value) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = false) } }
     }
 
     private fun submit(id: String, startedAt: Long) {
-        if (!app.settings.scrobble.value) return
+        if (!app.settings.scrobble.value || com.floe.app.api.Audiobooks.isSpoken(id)) return
         val api: Subsonic = app.api ?: return
         scope.launch { runCatching { api.scrobble(id, submission = true, time = startedAt) } }
     }
@@ -340,6 +361,20 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val songs = (0 until count).map { Items.song(player.getMediaItemAt(it)) }
+        // In an audiobook, where you are in it, so it carries on there next time.
+        songs.getOrNull(player.currentMediaItemIndex)?.let { now ->
+            if (com.floe.app.api.Audiobooks.isBook(now.id)) {
+                val last = !player.hasNextMediaItem()
+                val ended = last && player.playbackState == Player.STATE_ENDED
+                app.books.note(now, if (ended) 0 else player.currentPosition, ended)
+            }
+            // In a podcast's episode, likewise; one played to its end counts as heard.
+            if (com.floe.app.api.Podcasts.isEpisode(now.id)) {
+                val ended = player.playbackState == Player.STATE_ENDED
+                val length = player.duration.takeIf { it > 0 } ?: (now.duration * 1000L)
+                app.podcasts.note(now, if (ended) length else player.currentPosition, length)
+            }
+        }
         val queue = SavedQueue(songs, player.currentMediaItemIndex.coerceIn(0, count - 1), player.currentPosition)
         if (now) app.queueStore.save(queue) else scope.launch(Dispatchers.IO) { app.queueStore.save(queue) }
     }
@@ -355,7 +390,22 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The home screen widget: what's on, and whether it's playing. */
+    private fun updateWidget(stopping: Boolean = false) {
+        val player = session?.player ?: return
+        val item = player.currentMediaItem
+        val m = item?.mediaMetadata
+        com.floe.app.widget.WidgetState.save(
+            app,
+            com.floe.app.widget.WidgetState.Now(
+                m?.title?.toString(), m?.artist?.toString(), m?.artworkUri?.toString(),
+                playing = !stopping && player.isPlaying,
+            ),
+        )
+    }
+
     override fun onDestroy() {
+        updateWidget(stopping = true)
         handler.removeCallbacks(tick)
         saveQueue(now = true)
         logListen(finished = true)
@@ -366,6 +416,7 @@ class PlaybackService : MediaLibraryService() {
             release()
         }
         session = null
+        Eq.release()
         scope.cancel()
         super.onDestroy()
     }

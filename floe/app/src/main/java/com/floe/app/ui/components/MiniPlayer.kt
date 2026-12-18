@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,11 +98,12 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val song = state.current ?: return
     val kind = LocalFloeStyle.current.layout.miniPlayer
     val plain = kind == "plain"
+    val encore = LocalFloeStyle.current.layout.listHeader == "find"
     // "deep": a dark shade of the cover's colour, always with light text, like a lit panel.
     val deep = kind == "deep"
     val check = LocalFloeStyle.current.layout.player == "scroll"
     val tinted = coverTint(song.coverArt, MaterialTheme.colorScheme.surfaceContainerHighest, strength = 1.4f)
-    val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, accent = true) ?: rememberCoverColor(song.coverArt)) else null
+    val shade = if (deep) deepShade(rememberCoverColor(song.coverArt, shared = true)) else null
     val deepBackground by androidx.compose.animation.animateColorAsState(shade ?: MaterialTheme.colorScheme.surfaceContainerHigh, label = "mini")
     val background = when {
         plain -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -114,6 +115,12 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     var drag by remember { mutableFloatStateOf(0f) }
     val sheet = LocalPlayerSheet.current
     val isStarred = starred(song.id, song.starred)
+    // As on Spotify: saved means liked or in one of your playlists; tapping a song saved only in a
+    // playlist shows where, rather than liking it.
+    val listed = inOwnPlaylist(song)
+    val saved = isStarred || listed
+    var savedIn by remember { mutableStateOf(false) }
+    if (savedIn) AddToPlaylistDialog(listOf(song), onDone = { savedIn = false })
     // With a cover accent, the heart and progress line take the song's colour.
     val accent = if (LocalFloeStyle.current.layout.coverAccent) coverAccent(song.coverArt) else null
 
@@ -153,7 +160,12 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     )
                 } ?: Modifier,
             )
-            .clickable { nav.nowPlaying() },
+            // Encore: no ripple across the bar when it's tapped, as Spotify's has none; the player
+            // just comes up.
+            .then(
+                if (encore) Modifier.clickable(interactionSource = null, indication = null) { nav.nowPlaying() }
+                else Modifier.clickable { nav.nowPlaying() },
+            ),
     ) {
         CompositionLocalProvider(LocalContentColor provides content) {
             Column {
@@ -220,10 +232,10 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     val buttonSize = if (deep) Modifier.size(40.dp) else Modifier
                     // Where it plays (Floe Connect), as on Spotify's.
                     ConnectButton(buttonSize, size = 24.dp, showDevice = deep)
-                    IconButton(onClick = { app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = buttonSize) {
+                    IconButton(onClick = { if (check && listed && !isStarred) savedIn = true else app.setStarred(song.id, StarKind.SONG, !isStarred, song) }, modifier = buttonSize) {
                         // With the scrolling player, the plus that becomes a tick, as on its like button.
                         if (check) PlusCheck(
-                            isStarred,
+                            saved,
                             size = 22.dp,
                             contentDescription = if (isStarred) "Unlike" else "Like",
                             ring = LocalContentColor.current,

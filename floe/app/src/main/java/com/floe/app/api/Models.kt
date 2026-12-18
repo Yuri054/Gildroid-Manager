@@ -30,6 +30,11 @@ data class Song(
     val starredAt: String = "",
     /** The genre as the song's tag gives it, whatever Floe shows (see [FloeGenres]); what's kept on the phone. */
     val tagGenre: String? = genre,
+    /**
+     * Who else made it, where the server says (OpenSubsonic `contributors`, from the file's tags):
+     * each a role ("composer", "producer", "performer"), its detail ("guitar") and a name. For credits.
+     */
+    val contributors: List<Contributor> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -71,9 +76,19 @@ data class Song(
             playCount = o.optInt("playCount"),
             size = o.optLong("size"),
             starredAt = o.optString("starred").takeIf { it.firstOrNull()?.isDigit() == true }.orEmpty(),
+            contributors = o.optJSONArray("contributors")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    val c = a.optJSONObject(i) ?: return@mapNotNull null
+                    val name = c.optJSONObject("artist")?.optString("name").orEmpty()
+                    if (name.isBlank()) null else Contributor(c.optString("role"), c.optString("subRole"), name, c.optJSONObject("artist")?.str("id"))
+                }
+            }.orEmpty(),
         )
     }
 }
+
+/** One of a [Song]'s [Song.contributors]. */
+data class Contributor(val role: String, val subRole: String, val name: String, val artistId: String? = null)
 
 data class Album(
     val id: String,
@@ -113,17 +128,7 @@ data class Album(
             starred = o.has("starred"),
             created = o.optString("created"),
             starredAt = o.optString("starred"),
-            releaseDate = o.optJSONObject("releaseDate")?.let { d ->
-                val y = d.optInt("year")
-                val m = d.optInt("month")
-                val day = d.optInt("day")
-                when {
-                    y <= 0 -> null
-                    m !in 1..12 -> "$y"
-                    day !in 1..31 -> "%d-%02d".format(y, m)
-                    else -> "%d-%02d-%02d".format(y, m, day)
-                }
-            },
+            releaseDate = releaseDateOf(o),
             releaseTypes = o.optJSONArray("releaseTypes")?.let { arr -> List(arr.length()) { arr.optString(it).trim().lowercase() }.filter { it.isNotEmpty() } }.orEmpty(),
             compilation = o.optBoolean("isCompilation"),
         ).also { AlbumCovers.note(it.id, it.coverArt) }
@@ -226,4 +231,28 @@ internal fun JSONObject?.list(key: String): List<JSONObject> {
         is JSONObject -> listOf(v)
         else -> emptyList()
     }
+}
+
+/**
+ * An album's release date as the server gives it: the original release's (OpenSubsonic
+ * `originalReleaseDate`) before this edition's, and only if it's in the year the server lists, so a
+ * remaster tagged with its own date (...And Justice for All, 1988, tagged 2018-11-02) shows the
+ * original's year, and its day is looked up instead ([com.floe.app.data.ReleaseDates]).
+ */
+private fun releaseDateOf(o: JSONObject): String? {
+    fun date(d: JSONObject?): String? {
+        d ?: return null
+        val y = d.optInt("year")
+        val m = d.optInt("month")
+        val day = d.optInt("day")
+        return when {
+            y <= 0 -> null
+            m !in 1..12 -> "$y"
+            day !in 1..31 -> "%d-%02d".format(y, m)
+            else -> "%d-%02d-%02d".format(y, m, day)
+        }
+    }
+    val year = o.optInt("year")
+    return listOfNotNull(date(o.optJSONObject("originalReleaseDate")), date(o.optJSONObject("releaseDate")))
+        .firstOrNull { year <= 0 || it.startsWith("$year") }
 }
