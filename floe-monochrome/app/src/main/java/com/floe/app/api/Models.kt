@@ -188,6 +188,12 @@ data class Playlist(
     /** Whether other people on the server can see it. */
     val public: Boolean = false,
 ) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("name", name); put("songCount", songCount); put("duration", duration)
+        coverArt?.let { put("coverArt", it) }
+        put("owner", owner); put("comment", comment); put("changed", changed); put("public", public)
+    }
+
     companion object {
         fun from(o: JSONObject) = Playlist(
             id = o.getString("id"),

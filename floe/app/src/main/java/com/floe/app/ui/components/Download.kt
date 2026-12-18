@@ -57,14 +57,22 @@ import kotlin.math.sin
  * A downloaded list is kept up to date with [songs] as they change.
  */
 @Composable
-fun DownloadButton(key: String, songs: List<Song>, modifier: Modifier = Modifier, size: Dp = 23.dp) {
+fun DownloadButton(
+    key: String,
+    songs: List<Song>,
+    modifier: Modifier = Modifier,
+    size: Dp = 23.dp,
+    /** The list's name and cover, for Your Library's Downloaded. */
+    title: String? = null,
+    cover: String? = null,
+) {
     val app = LocalFloe.current
     val lists by app.downloads.lists.collectAsState()
     val have = app.downloads.songs.collectAsState()
     val coming = app.downloads.progress.collectAsState()
     val ids = remember(songs) { songs.map { it.id }.distinct() }
     val on = key in lists
-    LaunchedEffect(on, ids) { if (on && ids.isNotEmpty()) app.downloads.download(key, songs) }
+    LaunchedEffect(on, ids) { if (on && ids.isNotEmpty()) app.downloads.download(key, songs, title, cover) }
     val fraction by remember(ids) {
         derivedStateOf {
             if (ids.isEmpty()) 0f else {
@@ -103,7 +111,7 @@ fun DownloadButton(key: String, songs: List<Song>, modifier: Modifier = Modifier
             }
             if (on) asking = true else {
                 scope.launch { drop.snapTo(0f); drop.animateTo(1f, tween(460, easing = FastOutSlowInEasing)) }
-                app.downloads.download(key, songs)
+                app.downloads.download(key, songs, title, cover)
             }
         },
         enabled = songs.isNotEmpty(),

@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -124,12 +125,14 @@ import com.floe.app.ui.components.plural
 import com.floe.app.ui.components.rememberLoader
 import com.floe.app.ui.theme.TitleFont
 import com.floe.app.ui.theme.TitleWeight
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), PODCASTS("Podcasts"), AUDIOBOOKS("Audiobooks"), HIDDEN("Hidden") }
+private enum class Kind(val label: String) { PLAYLISTS("Playlists"), ALBUMS("Albums"), ARTISTS("Artists"), DOWNLOADED("Downloaded"), PODCASTS("Podcasts"), AUDIOBOOKS("Audiobooks"), HIDDEN("Hidden") }
 
 private enum class LibrarySort(val label: String) { RECENTS("Recents"), ALPHABETICAL("Alphabetical"), CUSTOM("Custom order") }
 
@@ -234,11 +237,13 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             val anyHidden = app.library.hidden.collectAsState().value.isNotEmpty() && app.settings.hiddenChip.collectAsState().value
             val anyBooks = app.savedBooks.books.collectAsState().value.isNotEmpty() && app.settings.booksChip.collectAsState().value
             val anyShows = app.podcasts.followed.collectAsState().value.isNotEmpty() && app.settings.podcasts.collectAsState().value && app.settings.podcastsChip.collectAsState().value
-            LaunchedEffect(anyHidden, anyBooks, anyShows) {
-                if ((kind == Kind.HIDDEN && !anyHidden) || (kind == Kind.AUDIOBOOKS && !anyBooks) || (kind == Kind.PODCASTS && !anyShows)) kind = null
+            // Downloaded shows once something is, so it can be found without a connection.
+            val anyDownloads = app.downloads.lists.collectAsState().value.isNotEmpty()
+            LaunchedEffect(anyHidden, anyBooks, anyShows, anyDownloads) {
+                if ((kind == Kind.HIDDEN && !anyHidden) || (kind == Kind.AUDIOBOOKS && !anyBooks) || (kind == Kind.PODCASTS && !anyShows) || (kind == Kind.DOWNLOADED && !anyDownloads)) kind = null
             }
             Kind.entries.forEach { k ->
-                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden) && (k != Kind.AUDIOBOOKS || anyBooks) && (k != Kind.PODCASTS || anyShows)) {
+                if ((kind == null || kind == k) && (k != Kind.HIDDEN || anyHidden) && (k != Kind.AUDIOBOOKS || anyBooks) && (k != Kind.PODCASTS || anyShows) && (k != Kind.DOWNLOADED || anyDownloads)) {
                     if (LocalFloeStyle.current.layout.chipsHeader) {
                         Pill(k.label, selected = kind == k, compact = true) { kind = if (kind == k) null else k }
                     } else {
@@ -358,6 +363,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             kind == Kind.ALBUMS && q.isEmpty() -> AlbumGrid(if (alphabetical) AlbumList.BY_NAME else AlbumList.RECENT, Modifier.fillMaxSize(), asList = !grid)
             kind == Kind.ARTISTS -> AllArtists(alphabetical, grid, q)
             kind == Kind.HIDDEN -> HiddenAlbums(alphabetical, grid, q)
+            kind == Kind.DOWNLOADED -> DownloadedMusic(alphabetical, q)
             else -> Everything(
                 kind, sort, grid, q,
                 // Not while finding: then it's one list of whatever matches.
@@ -407,11 +413,19 @@ private fun Everything(
     val nav = LocalNav.current
     val loader = rememberLoader {
         val api = app.api ?: error("Not signed in.")
-        coroutineScope {
-            val playlists = async { api.playlists() }
-            val starred = async { runCatching { api.starred() }.getOrNull() }
-            val lists = playlists.await()
-            LibraryLists(lists, importedAlbums(app, api, lists)) to starred.await()
+        // Your Library as it last loaded, kept on the phone by Floe itself, stands in when
+        // neither the server nor its kept answers give one, so it still opens offline.
+        try {
+            coroutineScope {
+                val playlists = async { api.playlists() }
+                val starred = async { runCatching { api.starred() }.getOrNull() }
+                val lists = playlists.await()
+                LibraryLists(lists, importedAlbums(app, api, lists)) to starred.await()
+            }.also { got -> withContext(Dispatchers.IO) { LibrarySnapshot.save(app, got) } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            withContext(Dispatchers.IO) { LibrarySnapshot.read(app) } ?: throw e
         }
     }
     val order by app.library.order.collectAsState()
@@ -745,6 +759,87 @@ private fun fits(kind: Kind?, type: LibraryType) = when (kind) {
     Kind.AUDIOBOOKS -> type == LibraryType.BOOK
     Kind.PODCASTS -> type == LibraryType.PODCAST
     Kind.HIDDEN -> false
+    Kind.DOWNLOADED -> false
+}
+
+/**
+ * What's downloaded, from the phone alone, so it shows and plays without a connection: the
+ * downloaded lists (they open their pages, which show what the server last said), then every
+ * downloaded song, newest list first or A to Z.
+ */
+@Composable
+private fun DownloadedMusic(alphabetical: Boolean, query: String = "") {
+    val app = LocalFloe.current
+    val nav = LocalNav.current
+    val lists by app.downloads.lists.collectAsState()
+    val have by app.downloads.songs.collectAsState()
+    val coming by app.downloads.progress.collectAsState()
+    val info by app.downloads.info.collectAsState()
+    val names by app.downloads.names.collectAsState()
+    val dot = if (LocalFloeStyle.current.layout.listHeader == "find") " • " else " · "
+    if (lists.isEmpty()) {
+        Empty("Nothing downloaded yet", "Tap the arrow on an album, a playlist or Liked songs to keep it on this phone. It shows here, and plays without a connection.")
+        return
+    }
+    // Lists in the order they were downloaded, newest first; songs downloaded one by one aren't lists.
+    val listKeys = lists.keys.filter { it == "liked" || it.startsWith("album:") || it.startsWith("playlist:") }.reversed()
+    fun counted(key: String): String {
+        val ids = lists[key].orEmpty()
+        val done = ids.count { it in have }
+        return if (done >= ids.size) plural(ids.size, "song") else "$done of ${ids.size} downloaded"
+    }
+    val items = listKeys.mapNotNull { key ->
+        val name = names[key]
+        when {
+            key == "liked" -> LibraryItem("dl-liked", LibraryType.LIKED, "", "Liked songs", "Playlist$dot" + counted(key), null, "", PlaySource("Your library", "Liked songs"), open = nav::starredSongs)
+            key.startsWith("album:") -> {
+                val id = key.removePrefix("album:")
+                val first = lists[key].orEmpty().firstNotNullOfOrNull { info[it] }
+                val title = name?.title ?: first?.album ?: return@mapNotNull null
+                LibraryItem("dl-$key", LibraryType.ALBUM, id, title, listOfNotNull("Album", first?.artist?.ifEmpty { null }, counted(key)).joinToString(dot), name?.cover ?: first?.coverArt, "", PlaySource("Album", title)) { nav.album(id) }
+            }
+            else -> {
+                val id = key.removePrefix("playlist:")
+                val title = name?.title ?: return@mapNotNull null
+                LibraryItem("dl-$key", LibraryType.PLAYLIST, id, title, "Playlist$dot" + counted(key), name?.cover, "", PlaySource("Playlist", title)) { nav.playlist(id) }
+            }
+        }
+    }.filter { found(query, it.title, it.subtitle) }
+    // Every downloaded song Floe knows the details of; the order lists put them in, else A to Z.
+    val order = lists.values.reversed().flatten().distinct()
+    val songs = order.filter { it in have }.mapNotNull { info[it] }
+        .filter { found(query, it.title, it.artist, it.album) }
+        .let { if (alphabetical) it.sortedBy { s -> s.title.lowercase() } else it }
+    val unknown = have.keys.count { it !in info }
+    val source = PlaySource("Your library", "Downloaded")
+    EntryGrid(false) {
+        items(items, key = { it.key }) { e ->
+            EntryView(e, grid = false, pinned = false, press = rememberLibraryPress(e.key, onTap = e.open, onMenu = {}, onDragStart = null))
+        }
+        item(key = "dl-songs", span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Songs" + if (songs.isNotEmpty()) " (${songs.size})" else "",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+                )
+                if (songs.isNotEmpty()) TextButton(onClick = { app.player.play(songs, shuffle = true, source = source) }) { Text("Shuffle") }
+            }
+        }
+        if (coming.isNotEmpty() || unknown > 0) item(key = "dl-note", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                listOfNotNull(
+                    if (coming.isNotEmpty()) "${plural(coming.size, "song")} still downloading" else null,
+                    if (unknown > 0) "${plural(unknown, "downloaded song")} will show once Floe has looked them up" else null,
+                ).joinToString(". "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        itemsIndexed(songs, key = { _, s -> "dl-s-" + s.id }) { i, s ->
+            com.floe.app.ui.components.SongRow(s, onClick = { app.player.play(songs, i, source = source) })
+        }
+    }
 }
 
 /** The albums you've hidden, newest hidden last unless sorted A to Z; the menu unhides them. */
@@ -920,6 +1015,46 @@ fun NewPlaylistDialog(onDone: () -> Unit, folder: String? = null) {
 /** Your playlists, and the albums some of them are copies of (by playlist id). */
 private class LibraryLists(val playlists: List<com.floe.app.api.Playlist>, val albums: Map<String, com.floe.app.api.Album>)
 
+/** Your Library's playlists and likes as they last loaded, in filesDir/library.json. */
+private object LibrarySnapshot {
+    private fun file(app: com.floe.app.FloeApp) = java.io.File(app.filesDir, "library.json")
+
+    fun save(app: com.floe.app.FloeApp, got: Pair<LibraryLists, com.floe.app.api.Starred?>) {
+        runCatching {
+            val (lists, starred) = got
+            val o = org.json.JSONObject()
+                .put("playlists", org.json.JSONArray(lists.playlists.map { it.toJson() }))
+                .put("albums", org.json.JSONObject().apply { lists.albums.forEach { (k, v) -> put(k, v.toJson()) } })
+            if (starred != null) o.put(
+                "starred",
+                org.json.JSONObject()
+                    .put("artists", org.json.JSONArray(starred.artists.map { it.toJson() }))
+                    .put("albums", org.json.JSONArray(starred.albums.map { it.toJson() }))
+                    .put("songs", org.json.JSONArray(starred.songs.map { it.toJson() })),
+            )
+            val f = file(app)
+            val tmp = java.io.File(f.path + ".tmp")
+            tmp.writeText(o.toString())
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        }
+    }
+
+    fun read(app: com.floe.app.FloeApp): Pair<LibraryLists, com.floe.app.api.Starred?>? = runCatching {
+        val o = org.json.JSONObject(file(app).readText())
+        fun <T> list(a: org.json.JSONArray?, f: (org.json.JSONObject) -> T): List<T> =
+            if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> runCatching { f(a.getJSONObject(i)) }.getOrNull() }
+        val albums = o.optJSONObject("albums")?.let { m -> m.keys().asSequence().associateWith { com.floe.app.api.Album.from(m.getJSONObject(it)) } }.orEmpty()
+        val starred = o.optJSONObject("starred")?.let { s ->
+            com.floe.app.api.Starred(
+                list(s.optJSONArray("artists"), com.floe.app.api.Artist::from),
+                list(s.optJSONArray("albums"), com.floe.app.api.Album::from),
+                list(s.optJSONArray("songs"), com.floe.app.api.Song::from),
+            )
+        }
+        LibraryLists(list(o.optJSONArray("playlists"), com.floe.app.api.Playlist::from), albums) to starred
+    }.getOrNull()
+}
+
 /**
  * Playlists that are an album over again: Navidrome makes a playlist of any playlist file in your
  * music folders, and albums often come with one. Same name, same number of songs: it's the album.
@@ -933,11 +1068,16 @@ private suspend fun importedAlbums(app: com.floe.app.FloeApp, api: com.floe.app.
             val a = if (saved != null && saved[0] == p.changed) {
                 if (saved.size >= 5) com.floe.app.api.Album(saved[1], com.floe.app.api.Renames.album(saved[1], saved[2]), artist = saved[3], coverArt = saved[4].ifEmpty { null }, songCount = p.songCount) else null
             } else {
-                val match = runCatching { api.search(p.name, artists = 0, albums = 10, songs = 0).albums }.getOrNull()
+                val asked = runCatching { api.search(p.name, artists = 0, albums = 10, songs = 0).albums }
+                val match = asked.getOrNull()
                     ?.firstOrNull { it.name.trim().equals(p.name.trim(), ignoreCase = true) && it.songCount == p.songCount && p.songCount > 0 }
-                // Kept even when the search fails, so a broken search isn't tried on every visit.
-                val line = if (match == null) p.changed else listOf(p.changed, match.id, match.name, match.artist, match.coverArt.orEmpty()).joinToString("\t")
-                prefs.edit().putString(p.id, line).apply()
+                // Kept even when the search fails, so a broken search isn't tried on every visit;
+                // but not when it couldn't be asked at all (offline, or reading from the phone).
+                val unasked = asked.exceptionOrNull().let { it is java.io.IOException && it !is com.floe.app.api.SubsonicException }
+                if (!unasked) {
+                    val line = if (match == null) p.changed else listOf(p.changed, match.id, match.name, match.artist, match.coverArt.orEmpty()).joinToString("\t")
+                    prefs.edit().putString(p.id, line).apply()
+                }
                 match
             }
             a?.let { p.id to it }

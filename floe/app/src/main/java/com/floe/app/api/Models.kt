@@ -113,6 +113,20 @@ data class Album(
     /** The genre as the album's tags give it, whatever Floe shows (see [FloeGenres]). */
     val tagGenre: String? = genre,
 ) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("name", name); put("artist", artist)
+        artistId?.let { put("artistId", it) }
+        coverArt?.let { put("coverArt", it) }
+        put("songCount", songCount); put("duration", duration)
+        year?.let { put("year", it) }
+        tagGenre?.let { put("genre", it) }
+        if (starred) put("starred", starredAt.ifEmpty { "yes" })
+        if (created.isNotEmpty()) put("created", created)
+        releaseDate?.let { put("releaseDate", it) }
+        if (releaseTypes.isNotEmpty()) put("releaseTypes", org.json.JSONArray(releaseTypes))
+        if (compilation) put("isCompilation", true)
+    }
+
     companion object {
         fun from(o: JSONObject): Album = Album(
             id = o.getString("id"),
@@ -128,7 +142,7 @@ data class Album(
             starred = o.has("starred"),
             created = o.optString("created"),
             starredAt = o.optString("starred"),
-            releaseDate = releaseDateOf(o),
+            releaseDate = releaseDateOf(o) ?: o.str("releaseDate"),
             releaseTypes = o.optJSONArray("releaseTypes")?.let { arr -> List(arr.length()) { arr.optString(it).trim().lowercase() }.filter { it.isNotEmpty() } }.orEmpty(),
             compilation = o.optBoolean("isCompilation"),
         ).also { AlbumCovers.note(it.id, it.coverArt) }
@@ -143,6 +157,12 @@ data class Artist(
     val starred: Boolean = false,
     val starredAt: String = "",
 ) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("name", name); put("albumCount", albumCount)
+        coverArt?.let { put("coverArt", it) }
+        if (starred) put("starred", starredAt.ifEmpty { "yes" })
+    }
+
     companion object {
         fun from(o: JSONObject) = Artist(
             id = o.getString("id"),
@@ -168,6 +188,12 @@ data class Playlist(
     /** Whether other people on the server can see it. */
     val public: Boolean = false,
 ) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("name", name); put("songCount", songCount); put("duration", duration)
+        coverArt?.let { put("coverArt", it) }
+        put("owner", owner); put("comment", comment); put("changed", changed); put("public", public)
+    }
+
     companion object {
         fun from(o: JSONObject) = Playlist(
             id = o.getString("id"),

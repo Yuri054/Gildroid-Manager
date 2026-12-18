@@ -736,7 +736,7 @@ fun AlbumScreen(id: String) {
                             app.say(if (isStarred) "Removed from Your Library" else "Added to Your Library")
                         }) { com.floe.app.ui.components.PlusCheck(isStarred, size = 22.dp, contentDescription = if (isStarred) "Remove from Your Library" else "Add to Your Library") }
                         // Measured against Spotify: the download ring's centre 48dp after the plus's.
-                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs)
+                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs, title = album.name, cover = album.coverArt)
                         // Then Share, as on Spotify, another 48dp along.
                         val shareContext = androidx.compose.ui.platform.LocalContext.current
                         IconButton(onClick = { com.floe.app.ui.components.shareAlbum(app, shareContext, album) }) {
@@ -745,7 +745,7 @@ fun AlbumScreen(id: String) {
                     } else {
                         StarButton(isStarred, "album") { app.setStarred(album.id, StarKind.ALBUM, !isStarred, album = album) }
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the album") }
-                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs)
+                        com.floe.app.ui.components.DownloadButton("album:${album.id}", songs, title = album.name, cover = album.coverArt)
                     }
                 })
             }
@@ -1630,7 +1630,7 @@ fun PlaylistScreen(id: String) {
                         )
                         // Measured against Spotify: the download ring's centre 84dp in, 34dp after the card.
                         Spacer(Modifier.width(10.dp))
-                        com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs)
+                        com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs, title = playlist.name, cover = playlist.coverArt)
                     } else {
                         IconButton(onClick = { menu = true }) { com.floe.app.ui.components.MoreDots("More for the playlist") }
                     }
@@ -1641,7 +1641,7 @@ fun PlaylistScreen(id: String) {
                             tint = if (sort != PlaylistSort.CUSTOM) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
                     }
-                    if (!find) com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs)
+                    if (!find) com.floe.app.ui.components.DownloadButton("playlist:${playlist.id}", detail.songs, title = playlist.name, cover = playlist.coverArt)
                 }, end = 20.dp)
             }
             if (find && mine) {

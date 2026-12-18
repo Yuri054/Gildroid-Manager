@@ -54,6 +54,19 @@ class Downloads(private val app: FloeApp) {
     private val _progress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
 
+    /** What each downloaded song is (title, artist, album, cover…), so Your Library can list them offline. */
+    private val _info = MutableStateFlow<Map<String, Song>>(emptyMap())
+    val info: StateFlow<Map<String, Song>> = _info.asStateFlow()
+    private val infoFile = File(app.filesDir, "downloaded-songs.json")
+    private val infoLock = Any()
+
+    /** A downloaded list's name and cover, for Your Library's Downloaded. */
+    data class ListName(val title: String, val cover: String?)
+
+    private val _names = MutableStateFlow(readNames())
+    /** Downloaded lists' names and covers, by their key ("album:id", "playlist:id"). */
+    val names: StateFlow<Map<String, ListName>> = _names.asStateFlow()
+
     private val queue = Channel<Pair<String, Int>>(Channel.UNLIMITED)
     private var warned = false
 
@@ -66,6 +79,87 @@ class Downloads(private val app: FloeApp) {
         dropOpus()
         app.scope.launch {
             com.floe.app.api.Reach.offline.collect { if (!it) resume() }
+        }
+        // What the downloaded songs are, then what's missing for songs downloaded before Floe
+        // kept that: from the server's answers kept on the phone, else from the server.
+        app.scope.launch {
+            _info.value = kotlinx.coroutines.withContext(Dispatchers.IO) { readInfo() }
+            fillIn()
+            com.floe.app.api.Reach.offline.collect { if (!it) fillIn() }
+        }
+    }
+
+    /** Keeps what [songs] are, for Your Library's Downloaded. */
+    private fun note(songs: List<Song>) {
+        val fresh = songs.filter { _info.value[it.id] != it }
+        if (fresh.isEmpty()) return
+        _info.update { it + fresh.associateBy { s -> s.id } }
+        val all = _info.value
+        app.scope.launch(Dispatchers.IO) {
+            synchronized(infoLock) {
+                runCatching {
+                    val o = JSONObject()
+                    all.forEach { (id, s) -> o.put(id, s.toJson()) }
+                    val tmp = File(infoFile.path + ".tmp")
+                    tmp.writeText(o.toString())
+                    if (!tmp.renameTo(infoFile)) { infoFile.delete(); tmp.renameTo(infoFile) }
+                }
+            }
+        }
+    }
+
+    private fun readInfo(): Map<String, Song> = runCatching {
+        val o = JSONObject(infoFile.readText())
+        o.keys().asSequence().mapNotNull { k -> runCatching { k to Song.from(o.getJSONObject(k)) }.getOrNull() }.toMap()
+    }.getOrDefault(emptyMap())
+
+    private fun nameList(key: String, title: String?, cover: String?) {
+        if (title.isNullOrBlank()) return
+        val n = ListName(title, cover)
+        if (_names.value[key] == n) return
+        _names.update { it + (key to n) }
+        val o = JSONObject()
+        _names.value.forEach { (k, v) -> o.put(k, JSONObject().put("title", v.title).put("cover", v.cover.orEmpty())) }
+        prefs.edit().putString("names", o.toString()).apply()
+    }
+
+    private fun readNames(): Map<String, ListName> = runCatching {
+        val o = JSONObject(prefs.getString("names", "{}")!!)
+        o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { ListName(it.getString("title"), it.optString("cover").ifEmpty { null }) } }
+    }.getOrDefault(emptyMap())
+
+    private var filling = false
+
+    /**
+     * Finds out what downloaded songs are when Floe doesn't know yet (songs downloaded before it
+     * kept that): a list's songs from the server's answers kept on the phone, else from the
+     * server; a song downloaded on its own from the server, when it can be reached.
+     */
+    private suspend fun fillIn() {
+        if (filling) return
+        val api = app.api ?: return
+        filling = true
+        try {
+            for ((key, ids) in _lists.value) {
+                if (ids.all { it in _info.value } && (key in _names.value || !(key.startsWith("album:") || key.startsWith("playlist:")))) continue
+                suspend fun ask(): Pair<List<Song>, ListName?>? = when {
+                    key == "liked" -> api.starred().songs to null
+                    key.startsWith("album:") -> api.album(key.removePrefix("album:")).let { it.songs to ListName(it.album.name, it.album.coverArt) }
+                    key.startsWith("playlist:") -> api.playlist(key.removePrefix("playlist:")).let { it.songs to ListName(it.playlist.name, it.playlist.coverArt) }
+                    else -> null
+                }
+                val got = runCatching { kotlinx.coroutines.withContext(com.floe.app.api.FromPhoneOnly) { ask() } }.getOrNull()
+                    ?: if (com.floe.app.api.Reach.offline.value) null else runCatching { ask() }.getOrNull()
+                got ?: continue
+                note(got.first.filter { it.id in ids })
+                got.second?.let { nameList(key, it.title, it.cover) }
+            }
+            if (com.floe.app.api.Reach.offline.value) return
+            val alone = _lists.value.filterKeys { it.startsWith("song:") }.values.flatten()
+                .filter { it !in _info.value && !com.floe.app.api.Audiobooks.isBook(it) && !com.floe.app.api.Podcasts.isEpisode(it) }
+            for (id in alone) runCatching { api.song(id) }.getOrNull()?.let { note(listOf(it)) }
+        } finally {
+            filling = false
         }
     }
 
@@ -116,8 +210,10 @@ class Downloads(private val app: FloeApp) {
     fun bitrateOf(id: String): Int? = _songs.value[id]
 
     /** Downloads [songs] as the list [key], or brings a downloaded list up to date with them. */
-    fun download(key: String, songs: List<Song>) {
+    fun download(key: String, songs: List<Song>, title: String? = null, cover: String? = null) {
         if (songs.isEmpty()) return
+        note(songs)
+        nameList(key, title, cover)
         val ids = songs.map { it.id }.distinct()
         if (_lists.value[key] == ids && ids.all { it in _songs.value || it in _progress.value }) return
         _lists.update { it + (key to ids) }
@@ -131,6 +227,7 @@ class Downloads(private val app: FloeApp) {
     fun downloadSongs(songs: List<Song>) {
         val one = songs.distinctBy { it.id }
         if (one.isEmpty()) return
+        note(one)
         _lists.update { l -> l + one.associate { "song:${it.id}" to listOf(it.id) } }
         saveLists()
         saveLengths(one)

@@ -5,6 +5,17 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18), in both apps: Library offline.** A Downloaded filter in
+  Your Library (`LibraryScreen.DownloadedMusic`, shown once anything is downloaded) lists the
+  downloaded lists and every downloaded song from the phone alone. `Downloads` now keeps each
+  downloaded song's details (`filesDir/downloaded-songs.json`, `Downloads.info`) and list names
+  and covers (prefs "downloads" key "names"; `DownloadButton` passes them); songs downloaded
+  before this are looked up once (`Downloads.fillIn`: kept server answers first, then the
+  server). Your Library's playlists and likes are also kept by Floe (`LibrarySnapshot`,
+  `filesDir/library.json`) and stand in when neither the server nor its kept answers give
+  them. `importedAlbums` no longer records "not an album" when its search couldn't be asked
+  (offline, or the phone-only pass), which used to stick. The exact cause of the blank Library
+  offline wasn't reproduced (no device here). Not compiled yet.
 - **Not released yet (2026-12-18): Settings reorganized** (as in Floe Monochrome). New sections:
   Sharing (Share as, public address) and Genres (Floe genres). Deezer previews moved to Beyond
   your server. Developer options keeps only the Premium tab, and turning it off no longer
