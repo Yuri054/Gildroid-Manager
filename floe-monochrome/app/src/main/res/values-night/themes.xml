@@ -1,0 +1,13 @@
+<resources>
+    <!-- The window background matches the app's surface, so there's no flash on start. -->
+    <style name="Theme.Floe" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+    <!-- Monochrome's Turnstile check: transparent, no title, no animation. -->
+    <style name="Theme.Floe.Check" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

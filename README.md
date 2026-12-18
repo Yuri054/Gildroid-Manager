@@ -9,6 +9,7 @@ them up to date. All Kotlin, Jetpack Compose and Material 3, with Material You t
 |---|---|---|---|
 | **Gildroid Manager** | Installs and updates every Gildroid app from GitHub releases | [`app/`](app/) | `v1.3` … |
 | **[Floe](floe/)** | A music player for your Navidrome or Subsonic server, Spotify-style | [`floe/`](floe/) | `floe-v…` |
+| **[Floe Monochrome](floe-monochrome/)** | Floe as a separate app, with Monochrome streaming | [`floe-monochrome/`](floe-monochrome/) | `floe-monochrome-v…` |
 | **[Gildroid Home](home/)** | A home screen (launcher) built around the Gildroid apps | [`home/`](home/) | `home-v…` |
 | **[Lingwah](lingwah/)** | Learn German and French with flashcards, the Anki way | [`lingwah/`](lingwah/) | `lingwah-v…` |
 | **[Mule](mule/)** | A guitar companion: tuner, riffs, pitch finder and metronome | [`mule/`](mule/) | `mule-v…` |
@@ -29,7 +30,7 @@ app/              Gildroid Manager (the root Gradle project)
 catalog-v2.json   The app list the manager reads (catalog.json: for manager 1.0 and 1.1)
 release-notes/    The manager's release notes, by versionCode
 themes/           Gildroid-styled themes for the Symfonium music player
-floe/ home/ lingwah/ mule/ ordelees/ scribidib/
+floe/ floe-monochrome/ home/ lingwah/ mule/ ordelees/ scribidib/
                   One Gradle project per app, each with app/, release-notes/ and a README
 .github/workflows/build.yml (the manager) and one workflow per app
 ```

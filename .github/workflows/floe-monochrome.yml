@@ -1,0 +1,246 @@
+# Floe Monochrome lives in floe-monochrome/: a separate app from Floe (its own package,
+# io.github.yuri054.floe.monochrome) that can stream through Monochrome's music API. Every
+# push that touches it: run the unit tests and build a release APK. "Run workflow" also
+# publishes it as GitHub release floe-monochrome-v<versionName>, which Gildroid Manager
+# installs and updates it from. Never marked "latest".
+#
+# Signed with the same repository secrets as Gildroid Manager.
+name: Floe Monochrome
+
+on:
+  push:
+    paths:
+      - "floe-monochrome/**"
+      - ".github/workflows/floe-monochrome.yml"
+      - ".github/scripts/floe-smoke-test.sh"
+  pull_request:
+    paths:
+      - "floe-monochrome/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: floe-monochrome-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+defaults:
+  run:
+    working-directory: floe-monochrome
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the app version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "TAG=floe-monochrome-v$VERSION" >> "$GITHUB_ENV"
+          echo "Floe Monochrome $VERSION (code $CODE)"
+
+      - name: Check that this version isn't released yet
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Bump versionCode and versionName in floe-monochrome/app/build.gradle.kts first."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: floe-monochrome
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      # The artwork picker reads these services' answers; this shows whether their shapes still match.
+      - name: Check the artwork sources answer as expected
+        continue-on-error: true
+        run: |
+          ua="Floe-CI (Android music player build check)"
+          curl -sfA "$ua" "https://api.deezer.com/search/album?q=blue%20joni%20mitchell&limit=2" | jq -c '[.data[] | {title, cover_xl}]'
+          curl -sfA "$ua" "https://api.deezer.com/search/artist?q=joni%20mitchell&limit=2" | jq -c '[.data[] | {name, picture_xl}]'
+          curl -sfA "$ua" "https://itunes.apple.com/search?term=blue%20joni%20mitchell&entity=album&limit=2" | jq -c '[.results[] | {collectionName, artworkUrl100}]'
+          id=$(curl -sfA "$ua" "https://musicbrainz.org/ws/2/release-group/?query=releasegroup:%22Blue%22%20AND%20artist:%22Joni%20Mitchell%22&fmt=json&limit=1" | jq -r '."release-groups"[0].id')
+          echo "MusicBrainz release group: $id"
+          curl -sfLA "$ua" "https://coverartarchive.org/release-group/$id" | jq -c '[.images[] | {front, image, t500: .thumbnails."500"}]'
+          curl -sfA "$ua" "https://en.wikipedia.org/w/rest.php/v1/search/page?q=joni%20mitchell&limit=2" | jq -c '[.pages[].key]'
+          curl -sfA "$ua" "https://en.wikipedia.org/api/rest_v1/page/summary/Joni_Mitchell" | jq -c '{title, originalimage}'
+          curl -sfA "$ua" "https://lrclib.net/api/get?artist_name=Joni%20Mitchell&track_name=River&album_name=Blue&duration=244" | jq -c '{instrumental, synced: (.syncedLyrics // "" | .[0:60]), plain: (.plainLyrics // "" | .[0:40])}'
+
+      - name: Set up signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Signing secrets are missing. Add them under Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+            echo "::warning::No signing secrets; this build uses a temporary debug key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build release APK
+        run: |
+          ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "FloeMonochrome-$VERSION.apk"
+          ls -l "FloeMonochrome-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloeMonochrome-${{ env.VERSION }}-${{ github.sha }}
+          path: floe-monochrome/FloeMonochrome-${{ env.VERSION }}.apk
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          NOTES="release-notes/$CODE.md"
+          [ -f "$NOTES" ] || { echo "Floe Monochrome $VERSION" > "$RUNNER_TEMP/notes.md"; NOTES="$RUNNER_TEMP/notes.md"; }
+          gh release create "$TAG" "FloeMonochrome-$VERSION.apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Floe Monochrome $VERSION" --notes-file "$NOTES" --latest=false
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+  # Starts a real Navidrome server with a few generated songs, then on an emulator signs
+  # in to it with the release APK, browses, plays an album, keeps playing in the
+  # background, visits every screen, and fails if the app crashes.
+  launch-test:
+    needs: build
+    runs-on: ubuntu-latest
+    # A crashed emulator otherwise leaves the job waiting for it for hours.
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: .
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [28, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: FloeMonochrome-*
+          path: apk
+          merge-multiple: true
+      - name: Start a Navidrome server with three songs
+        run: |
+          set -e
+          ALBUM="music/Test Artist/Test Album"
+          mkdir -p "$ALBUM" navidrome-data
+          docker pull -q deluan/navidrome:latest
+          ff() { docker run --rm -v "$PWD/music:/music" --entrypoint ffmpeg deluan/navidrome:latest -hide_banner -loglevel error "$@"; }
+          for i in 1 2 3; do
+            ff -f lavfi -i "sine=frequency=$((220 * i)):duration=240" -ac 2 -b:a 128k \
+              -metadata title="Song $i" -metadata artist="Test Artist" -metadata album_artist="Test Artist" \
+              -metadata album="Test Album" -metadata track="$i" -metadata date=2024 -metadata genre="Ambient" \
+              "/music/Test Artist/Test Album/0$i - Song $i.mp3"
+          done
+          # Song 2 is FLAC, like many real libraries (the seek test plays it), with synced lyrics
+          # in its tags for the player's lyrics view.
+          rm -f "$ALBUM/02 - Song 2.mp3" 2>/dev/null || sudo rm -f "$ALBUM/02 - Song 2.mp3"
+          ff -f lavfi -i "sine=frequency=440:duration=240" -ac 2 -c:a flac \
+            -metadata title="Song 2" -metadata artist="Test Artist" -metadata album_artist="Test Artist" \
+            -metadata album="Test Album" -metadata track="2" -metadata date=2024 -metadata genre="Ambient" \
+            -metadata LYRICS=$'[00:00.00]Floe sings the first line\n[00:30.00]and later the second' \
+            "/music/Test Artist/Test Album/02 - Song 2.flac"
+          ff -f lavfi -i "color=c=0x23698C:s=600x600" -frames:v 1 "/music/Test Artist/Test Album/cover.jpg"
+          ls -l "$ALBUM"
+          docker run -d --name navidrome -p 4533:4533 \
+            -v "$PWD/music:/music:ro" -v "$PWD/navidrome-data:/data" \
+            -e ND_LOGLEVEL=info deluan/navidrome:latest
+          for i in $(seq 60); do curl -sf http://localhost:4533/ping >/dev/null && break; sleep 1; done
+          curl -sf -X POST http://localhost:4533/auth/createAdmin -H 'Content-Type: application/json' \
+            -d '{"username":"floe","password":"floetest"}' >/dev/null
+          API="u=floe&p=floetest&v=1.16.1&c=ci&f=json"
+          curl -sf "http://localhost:4533/rest/startScan?$API" >/dev/null || true
+          for i in $(seq 60); do
+            STATUS=$(curl -sf "http://localhost:4533/rest/getScanStatus?$API" || true)
+            echo "$STATUS" | grep -q '"scanning":false' && echo "$STATUS" | grep -qE '"count":[3-9]' && break
+            sleep 2
+          done
+          echo "$STATUS"
+          curl -sf "http://localhost:4533/rest/getAlbumList2?$API&type=newest" | head -c 600; echo
+      - name: Start a second server, with the test album too, 30 more and a playlist
+        run: |
+          set -e
+          # The same Test Album (shown once from the first server), then "Other Artist" with 30
+          # short albums: long enough lists to scroll and come back to.
+          mkdir -p music2 navidrome2-data
+          cp -r "music/Test Artist" music2/
+          docker run --rm -v "$PWD/music2:/music" --entrypoint sh deluan/navidrome:latest -c '
+            for n in $(seq 1 30); do
+              i=$(printf %02d $n)
+              d="/music/Other Artist/Album $i"; mkdir -p "$d"
+              ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=$((300 + n * 7)):duration=2" -ac 2 -b:a 96k \
+                -metadata title="Track $i" -metadata artist="Other Artist" -metadata album_artist="Other Artist" \
+                -metadata album="Album $i" -metadata track=1 -metadata date=$((1990 + n)) -metadata genre="Drone" \
+                "$d/01 - Track $i.mp3"
+            done'
+          docker run -d --name navidrome2 -p 4534:4533 \
+            -v "$PWD/music2:/music:ro" -v "$PWD/navidrome2-data:/data" \
+            -e ND_LOGLEVEL=info deluan/navidrome:latest
+          for i in $(seq 60); do curl -sf http://localhost:4534/ping >/dev/null && break; sleep 1; done
+          curl -sf -X POST http://localhost:4534/auth/createAdmin -H 'Content-Type: application/json' \
+            -d '{"username":"floe","password":"floetest"}' >/dev/null
+          API="u=floe&p=floetest&v=1.16.1&c=ci&f=json"
+          curl -sf "http://localhost:4534/rest/startScan?$API" >/dev/null || true
+          for i in $(seq 90); do
+            STATUS=$(curl -sf "http://localhost:4534/rest/getScanStatus?$API" || true)
+            echo "$STATUS" | grep -q '"scanning":false' && echo "$STATUS" | grep -qE '"count":3[3-9]' && break
+            sleep 2
+          done
+          echo "$STATUS"
+          # A playlist that should stay out of Floe until its playlists are turned on.
+          SONG=$(curl -sf "http://localhost:4534/rest/search3?$API&query=Track&songCount=1" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
+          curl -sf "http://localhost:4534/rest/createPlaylist?$API&name=Mix%201&songId=$SONG" | head -c 300; echo
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: PKG=io.github.yuri054.floe.monochrome .github/scripts/floe-smoke-test.sh apk/*.apk
+      - name: Navidrome's log
+        if: always()
+        run: |
+          docker logs navidrome 2>&1 | tail -60 || true
+          docker logs navidrome2 2>&1 | tail -30 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: floe-monochrome-launch-test-api${{ matrix.api-level }}
+          path: |
+            logcat.txt
+            shot-*.png

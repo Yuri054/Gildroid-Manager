@@ -84,6 +84,15 @@ class ReleasesTest {
         assertEquals(emptyList<String>(), Releases.pickAll(list, "other-").map { it.version })
     }
 
+    @Test fun floeAndFloeMonochromeKeepTheirOwnReleases() {
+        val json = """[
+            {"tag_name": "floe-monochrome-v1.8.3", "assets": []},
+            {"tag_name": "floe-v1.6.16", "assets": []}
+        ]"""
+        assertEquals(listOf("1.6.16"), Releases.pickAll(json, "floe-").map { it.version })
+        assertEquals(listOf("1.8.3"), Releases.pickAll(json, "floe-monochrome-").map { it.version })
+    }
+
     @Test fun noMatchingRelease() {
         assertNull(Releases.pickLatest(list, "other-"))
         assertNull(Releases.pickLatest("[]", ""))

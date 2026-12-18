@@ -5,7 +5,7 @@
 # Leaves logcat.txt and shot-*.png for the workflow.
 set -u
 APK="$1"
-PKG=io.github.yuri054.floe
+PKG="${PKG:-io.github.yuri054.floe}"
 adb install -r "$APK" || exit 1
 adb logcat -c
 adb shell am start -W -n "$PKG/com.floe.app.MainActivity"

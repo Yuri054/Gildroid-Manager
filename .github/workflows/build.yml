@@ -24,12 +24,15 @@ on:
       - ".github/workflows/ordelees-data.yml"
       - ".github/scripts/ordelees-smoke-test.sh"
       - ".github/scripts/home-smoke-test.sh"
+      - "floe-monochrome/**"
+      - ".github/workflows/floe-monochrome.yml"
   pull_request:
     paths-ignore:
       - "scribidib/**"
       - "lingwah/**"
       - "home/**"
       - "ordelees/**"
+      - "floe-monochrome/**"
   workflow_dispatch:
 
 permissions:

@@ -150,6 +150,20 @@ object Catalog {
             accent = 0xFF23698CL,
             tagPrefix = "floe-",
         ),
+        CatalogApp(
+            id = "floe-monochrome",
+            name = "Floe Monochrome",
+            summary = "Floe with Monochrome streaming, beside the normal Floe",
+            description = "Floe, as a separate app you can install beside it, with its own data. " +
+                "It adds a developer option to stream music that isn't on your Navidrome or " +
+                "Subsonic server through Monochrome's music API, with Monochrome albums and " +
+                "artists in search, saved, downloaded and added to playlists like the rest of " +
+                "your library.",
+            repo = "Yuri054/Gildroid-Manager",
+            packageName = "io.github.yuri054.floe.monochrome",
+            accent = 0xFF3C3C3CL,
+            tagPrefix = "floe-monochrome-",
+        ),
         self,
     )
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Many music servers live at home, on plain http (http://192.168.1.20:4533) or behind a
+  certificate you made yourself. Floe allows both: http where you typed http, and
+  certificates you've installed on the phone, as well as the usual ones.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
