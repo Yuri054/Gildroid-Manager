@@ -172,7 +172,14 @@ class PlaybackService : MediaLibraryService() {
                     gate.withPermit {
                         val downloaded = app.downloads.bitrateOf(item.mediaId)
                         val quality = downloaded ?: bitrate
-                        if (com.floe.app.api.Monochrome.isTrack(item.mediaId)) {
+                        // A Monochrome song a server ranked above Monochrome has (Settings >
+                        // Servers) plays from that server, unless it's downloaded from Monochrome.
+                        val copy = if (downloaded == null && com.floe.app.api.Monochrome.isTrack(item.mediaId)) serverCopy(item) else null
+                        if (copy != null) {
+                            Items.playable(item, server, quality, server.streamUrl(copy.id, quality)).buildUpon()
+                                .setCustomCacheKey("${copy.id}@$quality")
+                                .build()
+                        } else if (com.floe.app.api.Monochrome.isTrack(item.mediaId)) {
                             // A song downloaded to the phone has every byte under its own cache
                             // key already, so it can start without asking Monochrome for a URL.
                             // With Monochrome's API the link is asked for as the song opens
@@ -193,6 +200,25 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
             }.awaitAll()
+        }
+    }
+
+    /**
+     * The same song as the Monochrome song [item] on one of your servers ranked above Monochrome
+     * in Settings > Servers, the highest first; null when none has it. Found with one search for
+     * its title, given a few seconds at most so playback isn't held up.
+     */
+    private suspend fun serverCopy(item: MediaItem): com.floe.app.api.Song? {
+        val settings = app.settings
+        val ranks = settings.serverRanks.value
+        if (ranks.firstOrNull() == com.floe.app.data.MONOCHROME_RANK) return null
+        val api = app.api ?: return null
+        val song = Items.song(item)
+        return kotlinx.coroutines.withTimeoutOrNull(4_000) {
+            val found = runCatching { api.search(song.title, artists = 0, albums = 0, songs = 20).songs }.getOrNull().orEmpty()
+                .filter { settings.aboveMonochrome(com.floe.app.api.ServerLinks.keyOf(it.id)) }
+            com.floe.app.api.Monochrome.ServerLibrary(songs = found).copiesOf(song)
+                .minByOrNull { settings.rankOf(com.floe.app.api.ServerLinks.keyOf(it.id)) }
         }
     }
 

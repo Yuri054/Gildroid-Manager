@@ -41,6 +41,7 @@ import com.floe.app.api.Server
 import com.floe.app.api.Subsonic
 import com.floe.app.api.SubsonicException
 import com.floe.app.data.HOME
+import com.floe.app.data.MONOCHROME_RANK
 import com.floe.app.ui.components.LocalFloe
 import kotlinx.coroutines.launch
 
@@ -55,7 +56,10 @@ fun ColumnScope.ServersSettings() {
     val home by settings.server.collectAsState()
     val others by settings.otherServers.collectAsState()
     val homeName by settings.homeName.collectAsState()
-    val ranks by settings.serverRanks.collectAsState()
+    val allRanks by settings.serverRanks.collectAsState()
+    val monochrome by settings.monochrome.collectAsState()
+    // Monochrome has a place here while it's on.
+    val ranks = allRanks.filter { it != MONOCHROME_RANK || monochrome }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -71,13 +75,35 @@ fun ColumnScope.ServersSettings() {
     }
 
     Text(
-        if (others.isEmpty()) "Add another server to play its music here too, alongside your own."
-        else "Music that's on more than one server shows once, from the highest one here. Use the arrows to choose which comes first, and tap a server to rename it.",
+        when {
+            monochrome -> "Music that's on more than one server, or on Monochrome too, shows and plays once, from the highest one here. Use the arrows to choose which comes first, and tap a server to rename it."
+            others.isEmpty() -> "Add another server to play its music here too, alongside your own."
+            else -> "Music that's on more than one server shows once, from the highest one here. Use the arrows to choose which comes first, and tap a server to rename it."
+        },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
     ranks.forEachIndexed { i, key ->
+        if (key == MONOCHROME_RANK) {
+            ListItem(
+                leadingContent = { RankBadge(i) },
+                headlineContent = { Text("Monochrome") },
+                supportingContent = {
+                    Text(
+                        if (i == 0) "First: its copies show and play in place of your servers'"
+                        else "Its music shows and plays where the servers above don't have it",
+                    )
+                },
+                trailingContent = {
+                    Row {
+                        IconButton(onClick = { move(key, -1) }, enabled = i > 0) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move Monochrome up") }
+                        IconButton(onClick = { move(key, 1) }, enabled = i < ranks.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move Monochrome down") }
+                    }
+                },
+            )
+            return@forEachIndexed
+        }
         val other = others.firstOrNull { it.key == key }
         val server = if (key == HOME) home else other?.server
         if (server == null) return@forEachIndexed
@@ -85,13 +111,7 @@ fun ColumnScope.ServersSettings() {
         ListItem(
             // Tap to rename, the signed-in server too; the name shows on artists' pages and here.
             modifier = Modifier.clickable { renaming = key },
-            leadingContent = {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(32.dp)) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            },
+            leadingContent = { RankBadge(i) },
             headlineContent = { Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             supportingContent = {
                 Text(
@@ -164,6 +184,16 @@ fun ColumnScope.ServersSettings() {
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** A source's place in the order, from 1. */
+@Composable
+private fun RankBadge(i: Int) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(32.dp)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Text("${i + 1}", style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

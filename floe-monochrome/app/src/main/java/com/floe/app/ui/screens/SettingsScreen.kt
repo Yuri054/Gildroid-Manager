@@ -338,6 +338,73 @@ fun SettingsScreen() {
                 },
             )
         },
+        SettingsSection("Monochrome", Icons.Outlined.Public, "On or off • Access • Session server • Cache") {
+            fun setMonochrome(on: Boolean) {
+                settings.setMonochrome(on)
+                // Monochrome's songs are kept as guests in playlists; switching it changes how
+                // the API is put together, so screens should ask again.
+                app.refreshApi()
+                // Read the library while it's on, so search has it ready to hide what you own.
+                if (on) scope.launch(Dispatchers.IO) { runCatching { app.serverLibrary() } }
+                app.say(if (on) "Monochrome is on" else "Monochrome is off")
+            }
+            ListItem(
+                headlineContent = { Text("Monochrome") },
+                supportingContent = {
+                    Text("Search and play music your server doesn't have, through Monochrome (monochrome.st). Music on your servers and Monochrome both shows and plays once, from whichever comes first under Servers (your servers, until you move Monochrome up). Albums you want, search beyond your server and full discographies are off while this is on. Sends your searches to Monochrome")
+                },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(monochrome, { setMonochrome(it) }) },
+                modifier = Modifier.clickable { setMonochrome(!monochrome) },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Monochrome access") },
+                supportingContent = {
+                    Text(
+                        if (monochromeAccess == "api") {
+                            "Monochrome's API, with a session from your session server" +
+                                (runCatching { java.net.URL(monochromeSessionUrl).host }.getOrNull()?.let { " ($it)" } ?: ": none set yet")
+                        } else "The website's way: the same Cloudflare check as Monochrome's web player",
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Key, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "monochrome-access" },
+            )
+            if (monochrome && monochromeAccess == "api") ListItem(
+                headlineContent = { Text("Session server") },
+                supportingContent = {
+                    Text(monochromeSessionUrl.ifBlank { "Not set. Your API key stays on your own server, which gives Floe sessions" })
+                },
+                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "monochrome-server" },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Music from Monochrome") },
+                supportingContent = { Text("Its catalog, streams and similar artists come from Monochrome. Open monochrome.st") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://monochrome.st") } },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Monochrome cache") },
+                supportingContent = {
+                    Text("Keeps Monochrome albums and artists you've opened on the phone, with their covers, so their names, dates and pictures show again without the network. Save all covers also fetches them ahead")
+                },
+                leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
+                trailingContent = {
+                    com.floe.app.ui.components.FloeSwitch(monochromeCache, { settings.setMonochromeCache(it) })
+                },
+                modifier = Modifier.clickable { settings.setMonochromeCache(!monochromeCache) },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Clear Monochrome cache") },
+                supportingContent = { Text("Forgets the Monochrome albums, artists and song details kept on the phone") },
+                leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    com.floe.app.api.Monochrome.clearCache()
+                    app.say("Monochrome cache cleared")
+                },
+            )
+        },
         SettingsSection("Streaming", Icons.Outlined.Equalizer, "Wi-Fi, mobile and download quality • Report what you play • Play from other devices") {
             ListItem(
                 headlineContent = { Text("Quality on Wi-Fi") },
@@ -584,14 +651,43 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
             )
         },
-        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks • Podcasts") {
+        SettingsSection("Sharing", Icons.Outlined.Share, "Share as • Public address") {
+            val method by settings.shareMethod.collectAsState()
+            val public by settings.publicAddress.collectAsState()
+            ListItem(
+                headlineContent = { Text("Share as") },
+                supportingContent = { Text("${method.label}: ${method.about}") },
+                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "share-method" },
+            )
+            ListItem(
+                headlineContent = { Text("Public address") },
+                supportingContent = {
+                    Text(
+                        if (public.isBlank()) "Not set: links from your server use the address Floe signs in with, which only works for people who can reach it. With Tailscale, run \"tailscale funnel 4533\" on the server and put its https://….ts.net address here"
+                        else "$public. Links from your server open here"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "public-address" },
+            )
+            if (public.isNotBlank()) ListItem(
+                headlineContent = { Text("Check the public address") },
+                supportingContent = { Text("Asks it for your server, as someone else would") },
+                leadingContent = { Icon(Icons.Outlined.NetworkCheck, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    scope.launch { app.say(checkPublicAddress(public)) }
+                },
+            )
+        },
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Deezer previews • Free audiobooks • Podcasts") {
             SubHeading("Search")
             val world by settings.searchWorld.collectAsState()
             ListItem(
                 headlineContent = { Text("Music beyond your server") },
                 supportingContent = {
                     Text(
-                        if (monochrome) "Off while Monochrome is on. Turn Monochrome off under Developer options to use it again"
+                        if (monochrome) "Off while Monochrome is on. Turn Monochrome off in Settings › Monochrome to use it again"
                         else "Search also shows popular songs and artists your server doesn't have, from Deezer (MusicBrainz if it's down), to open in Spotify. Sends what you search for to them",
                     )
                 },
@@ -686,6 +782,15 @@ fun SettingsScreen() {
                 supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
                 modifier = Modifier.clickable { dialog = "lastfm-key" },
             )
+            SubHeading("Previews")
+            val deezerPreviews by settings.deezerPreviews.collectAsState()
+            ListItem(
+                headlineContent = { Text("Deezer previews") },
+                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
+                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
+            )
         },
         SettingsSection("Backup", Icons.Outlined.Backup, "Back up everything • Restore here or in $otherFloe") {
             ListItem(
@@ -759,120 +864,7 @@ fun SettingsScreen() {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         },
-        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers • Monochrome cache") {
-            StorageManager()
-            ListItem(
-                headlineContent = { Text("Save all covers") },
-                supportingContent = {
-                    val p = coverProgress
-                    Text(
-                        when {
-                            p?.problem != null -> p.problem
-                            p != null && p.running && p.total == 0 -> "Listing your albums…"
-                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
-                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
-                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
-                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
-                            else -> "Fetches every album and artist cover ahead, including Monochrome's when its cache is on, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
-                        },
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                trailingContent = {
-                    com.floe.app.ui.components.FloeSwitch(checked = saveCovers, onCheckedChange = { on ->
-                        settings.setSaveCovers(on)
-                        if (on) app.covers.start() else app.covers.stop()
-                    })
-                },
-                modifier = Modifier.clickable {
-                    settings.setSaveCovers(!saveCovers)
-                    if (!saveCovers) app.covers.start() else app.covers.stop()
-                },
-            )
-            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
-                val p = coverProgress!!
-                LinearProgressIndicator(
-                    progress = { p.done.toFloat() / p.total },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            if (monochrome) ListItem(
-                headlineContent = { Text("Monochrome cache") },
-                supportingContent = {
-                    Text("Keeps Monochrome albums and artists you've opened on the phone, with their covers, so their names, dates and pictures show again without the network. Save all covers also fetches them ahead")
-                },
-                leadingContent = { Icon(Icons.Outlined.SdStorage, contentDescription = null) },
-                trailingContent = {
-                    com.floe.app.ui.components.FloeSwitch(monochromeCache, { settings.setMonochromeCache(it) })
-                },
-                modifier = Modifier.clickable { settings.setMonochromeCache(!monochromeCache) },
-            )
-            if (monochrome) ListItem(
-                headlineContent = { Text("Clear Monochrome cache") },
-                supportingContent = { Text("Forgets the Monochrome albums, artists and song details kept on the phone") },
-                leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                modifier = Modifier.clickable {
-                    com.floe.app.api.Monochrome.clearCache()
-                    app.say("Monochrome cache cleared")
-                },
-            )
-            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
-            if (shown.memory + shown.phone + shown.downloaded > 0) {
-                Text(
-                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
-                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
-                )
-            }
-        },
-        SettingsSection("About", Icons.Outlined.Info, "Floe ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.COMMIT}") {
-            // Seven taps on the version open Developer options, as on Android itself.
-            var taps by remember { mutableStateOf(0) }
-            ListItem(
-                headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
-                supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
-                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                modifier = Modifier.clickable(interactionSource = null, indication = null) {
-                    if (developer) { app.say("Developer options are already on"); return@clickable }
-                    taps++
-                    when {
-                        taps >= 7 -> { settings.setDeveloper(true); app.say("Developer options are on") }
-                        taps >= 4 -> app.say("${7 - taps} more to go")
-                    }
-                },
-            )
-        },
-    ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Deezer previews • Monochrome • Premium tab") {
-            val method by settings.shareMethod.collectAsState()
-            val public by settings.publicAddress.collectAsState()
-            ListItem(
-                headlineContent = { Text("Share as") },
-                supportingContent = { Text("${method.label}: ${method.about}") },
-                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "share-method" },
-            )
-            ListItem(
-                headlineContent = { Text("Public address") },
-                supportingContent = {
-                    Text(
-                        if (public.isBlank()) "Not set: links from your server use the address Floe signs in with, which only works for people who can reach it. With Tailscale, run \"tailscale funnel 4533\" on the server and put its https://….ts.net address here"
-                        else "$public. Links from your server open here"
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "public-address" },
-            )
-            if (public.isNotBlank()) ListItem(
-                headlineContent = { Text("Check the public address") },
-                supportingContent = { Text("Asks it for your server, as someone else would") },
-                leadingContent = { Icon(Icons.Outlined.NetworkCheck, contentDescription = null) },
-                modifier = Modifier.clickable {
-                    scope.launch { app.say(checkPublicAddress(public)) }
-                },
-            )
+        SettingsSection("Genres", Icons.Outlined.Sell, "Floe genres") {
             // Floe's own genres: kept only on the phone, shown in place of the tags' while on.
             val floeGenres by settings.floeGenres.collectAsState()
             val genreVersion by com.floe.app.api.FloeGenres.version.collectAsState()
@@ -910,7 +902,7 @@ fun SettingsScreen() {
                         Text(
                             when {
                                 step != null -> "${step.step}" + (if (step.total > 0) ": ${step.done} of ${step.total}" else if (step.done > 0) ": ${step.done}" else "")
-                                !geminiSet -> "Needs your Gemini API key (under Vibe mixes). Only artists' and albums' names are sent"
+                                !geminiSet -> "Needs your Gemini API key (under Vibe mix). Only artists' and albums' names are sent"
                                 known == 0 -> "Looks up every album. Only artists' and albums' names are sent, to Last.fm, Deezer and Gemini"
                                 else -> "$tagged of $known albums have a Floe genre"
                             },
@@ -942,14 +934,74 @@ fun SettingsScreen() {
                     app.say("Floe genres removed")
                 },
             )
-            val deezerPreviews by settings.deezerPreviews.collectAsState()
+        },
+        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
+            StorageManager()
             ListItem(
-                headlineContent = { Text("Deezer previews") },
-                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
-                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
+                headlineContent = { Text("Save all covers") },
+                supportingContent = {
+                    val p = coverProgress
+                    Text(
+                        when {
+                            p?.problem != null -> p.problem
+                            p != null && p.running && p.total == 0 -> "Listing your albums…"
+                            p != null && p.running -> "Saving covers… ${p.done} of ${p.total}"
+                            p != null && p.total > 0 -> "All ${p.total - p.failed} saved" +
+                                (if (p.fetched > 0) ", ${p.fetched} new" else "") +
+                                (if (p.failed > 0) ". ${p.failed} couldn't be fetched" else "")
+                            else -> "Fetches every album and artist cover ahead, including Monochrome's when its cache is on, so they show at once and offline. Checks for new ones when Floe starts on Wi-Fi"
+                        },
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                trailingContent = {
+                    com.floe.app.ui.components.FloeSwitch(checked = saveCovers, onCheckedChange = { on ->
+                        settings.setSaveCovers(on)
+                        if (on) app.covers.start() else app.covers.stop()
+                    })
+                },
+                modifier = Modifier.clickable {
+                    settings.setSaveCovers(!saveCovers)
+                    if (!saveCovers) app.covers.start() else app.covers.stop()
+                },
             )
+            if (coverProgress?.running == true && (coverProgress?.total ?: 0) > 0) {
+                val p = coverProgress!!
+                LinearProgressIndicator(
+                    progress = { p.done.toFloat() / p.total },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            val shown by com.floe.app.data.CoverSources.counts.collectAsState()
+            if (shown.memory + shown.phone + shown.downloaded > 0) {
+                Text(
+                    "Since Floe opened: ${shown.phone} covers from the phone, ${shown.downloaded} downloaded" +
+                        (if (shown.memory > 0) ", ${shown.memory} already showing" else ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                )
+            }
+        },
+        SettingsSection("About", Icons.Outlined.Info, "Floe ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.COMMIT}") {
+            // Seven taps on the version open Developer options, as on Android itself.
+            var taps by remember { mutableStateOf(0) }
+            ListItem(
+                headlineContent = { Text("Floe ${BuildConfig.VERSION_NAME}") },
+                supportingContent = { Text("A music player for Navidrome and Subsonic servers. Part of the Gildroid family. Build ${BuildConfig.COMMIT}") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                modifier = Modifier.clickable(interactionSource = null, indication = null) {
+                    if (developer) { app.say("Developer options are already on"); return@clickable }
+                    taps++
+                    when {
+                        taps >= 7 -> { settings.setDeveloper(true); app.say("Developer options are on") }
+                        taps >= 4 -> app.say("${7 - taps} more to go")
+                    }
+                },
+            )
+        },
+    ) + listOfNotNull(
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Premium tab") {
             val premiumTab by settings.premiumTab.collectAsState()
             ListItem(
                 headlineContent = { Text("Premium tab") },
@@ -958,62 +1010,12 @@ fun SettingsScreen() {
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(premiumTab, settings::setPremiumTab) },
                 modifier = Modifier.clickable { settings.setPremiumTab(!premiumTab) },
             )
-            fun setMonochrome(on: Boolean) {
-                settings.setMonochrome(on)
-                // Monochrome's songs are kept as guests in playlists; switching it changes how
-                // the API is put together, so screens should ask again.
-                app.refreshApi()
-                // Read the library while it's on, so search has it ready to hide what you own.
-                if (on) scope.launch(Dispatchers.IO) { runCatching { app.serverLibrary() } }
-                app.say(if (on) "Monochrome is on" else "Monochrome is off")
-            }
-            ListItem(
-                headlineContent = { Text("Monochrome") },
-                supportingContent = {
-                    Text("Search and play music your server doesn't have, through Monochrome (monochrome.st). Music you already have is hidden from its results, and Albums you want, search beyond your server and full discographies are off while this is on. Sends your searches to Monochrome")
-                },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(monochrome, { setMonochrome(it) }) },
-                modifier = Modifier.clickable { setMonochrome(!monochrome) },
-            )
-            if (monochrome) ListItem(
-                headlineContent = { Text("Monochrome access") },
-                supportingContent = {
-                    Text(
-                        if (monochromeAccess == "api") {
-                            "Monochrome's API, with a session from your session server" +
-                                (runCatching { java.net.URL(monochromeSessionUrl).host }.getOrNull()?.let { " ($it)" } ?: ": none set yet")
-                        } else "The website's way: the same Cloudflare check as Monochrome's web player",
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Key, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "monochrome-access" },
-            )
-            if (monochrome && monochromeAccess == "api") ListItem(
-                headlineContent = { Text("Session server") },
-                supportingContent = {
-                    Text(monochromeSessionUrl.ifBlank { "Not set. Your API key stays on your own server, which gives Floe sessions" })
-                },
-                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "monochrome-server" },
-            )
-            if (monochrome) ListItem(
-                headlineContent = { Text("Music from Monochrome") },
-                supportingContent = { Text("Its catalog, streams and similar artists come from Monochrome. Open monochrome.st") },
-                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://monochrome.st") } },
-            )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
-                supportingContent = { Text("Hides this section. Share goes back to Spotify links, genres to your tags', previews to your server and Monochrome off") },
+                supportingContent = { Text("Hides this section and the Premium tab") },
                 leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
                 modifier = Modifier.clickable {
-                    settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
-                    if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
                     settings.setPremiumTab(false)
-                    settings.setDeezerPreviews(false)
-                    settings.setMonochrome(false)
-                    app.refreshApi()
                     settings.setDeveloper(false)
                 },
             )

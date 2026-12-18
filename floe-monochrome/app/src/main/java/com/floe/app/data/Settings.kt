@@ -31,6 +31,9 @@ fun sizeLabel(mb: Int) = when {
 /** The key of the server you signed in to, in [Settings.serverRanks]. */
 const val HOME = "home"
 
+/** Monochrome's place in [Settings.serverRanks] (shown in Settings while Monochrome is on). */
+const val MONOCHROME_RANK = "monochrome"
+
 class Settings(context: Context) {
     private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("floe", Context.MODE_PRIVATE)
@@ -122,11 +125,26 @@ class Settings(context: Context) {
 
     /** [ranks] with every server in it once, and nothing that's gone; new servers go last. */
     private fun fixRanks(ranks: List<String>): List<String> {
-        val all = listOf(HOME) + _othersOrRead().map { it.key }
+        // Monochrome is last until it's moved, so your servers come first.
+        val all = listOf(HOME) + _othersOrRead().map { it.key } + MONOCHROME_RANK
         return (ranks.filter { it in all } + all).distinct()
     }
 
     private fun _othersOrRead(): List<LinkedServer> = runCatching { _others.value }.getOrNull() ?: readOthers()
+
+    /**
+     * Whether music from the server [key] ("" or [HOME] for the one signed in to, as
+     * [com.floe.app.api.ServerLinks.keyOf] gives it) comes before Monochrome's.
+     */
+    fun aboveMonochrome(key: String): Boolean {
+        val r = _ranks.value
+        val i = r.indexOf(if (key.isEmpty()) HOME else key)
+        val m = r.indexOf(MONOCHROME_RANK)
+        return i >= 0 && (m < 0 || i < m)
+    }
+
+    /** Where [key] stands in [serverRanks] ("" is the signed-in server); unknown keys last. */
+    fun rankOf(key: String): Int = _ranks.value.indexOf(if (key.isEmpty()) HOME else key).let { if (it < 0) Int.MAX_VALUE else it }
 
     fun setServerRanks(ranks: List<String>) {
         val fixed = fixRanks(ranks)

@@ -195,16 +195,33 @@ fun SearchScreen(modifier: Modifier = Modifier) {
             if (mono) {
                 val found = monoSearch?.await()
                 if (found != null) {
+                    // Music on a server and on Monochrome shows once, from whichever comes first
+                    // in Settings > Servers (Monochrome is last until it's moved).
+                    val s = app.settings
+                    fun above(id: String) = s.aboveMonochrome(com.floe.app.api.ServerLinks.keyOf(id))
                     val hidden = app.library.hidden.value
                     val have = com.floe.app.api.Monochrome.ServerLibrary(
-                        songs = library?.await().orEmpty() + base?.songs.orEmpty() + lyricHits.map { it.song },
-                        albums = base?.albums.orEmpty() + hidden.values.map { com.floe.app.api.Album(it.id, it.name, it.artist) },
-                        artists = base?.artists.orEmpty(),
+                        songs = (library?.await().orEmpty() + base?.songs.orEmpty() + lyricHits.map { it.song }).filter { above(it.id) },
+                        albums = base?.albums.orEmpty().filter { above(it.id) } + hidden.values.map { com.floe.app.api.Album(it.id, it.name, it.artist) },
+                        artists = base?.artists.orEmpty().filter { above(it.id) },
                     )
+                    val monoHas = com.floe.app.api.Monochrome.ServerLibrary(found.songs, found.albums, found.artists, keep = { true })
+                    val mine = SearchResults(
+                        artists = base?.artists.orEmpty().filter { above(it.id) || !monoHas.hasArtist(it) },
+                        albums = base?.albums.orEmpty().filter { above(it.id) || !monoHas.hasAlbum(it) },
+                        songs = base?.songs.orEmpty().filter { above(it.id) || !monoHas.hasSong(it) },
+                    )
+                    val theirs = SearchResults(
+                        artists = found.artists.filterNot { have.hasArtist(it) }.take(5),
+                        albums = found.albums.filterNot { have.hasAlbum(it) }.take(6),
+                        songs = found.songs.filterNot { have.hasSong(it) }.take(10),
+                    )
+                    // Monochrome's come first when it's ranked above the signed-in server.
+                    val (first, second) = if (s.aboveMonochrome("")) mine to theirs else theirs to mine
                     results = SearchResults(
-                        artists = base?.artists.orEmpty() + found.artists.filterNot { have.hasArtist(it) }.take(5),
-                        albums = base?.albums.orEmpty() + found.albums.filterNot { have.hasAlbum(it) }.take(6),
-                        songs = base?.songs.orEmpty() + found.songs.filterNot { have.hasSong(it) }.take(10),
+                        artists = first.artists + second.artists,
+                        albums = first.albums + second.albums,
+                        songs = first.songs + second.songs,
                     )
                 }
             } else if (app.settings.searchWorld.value) {

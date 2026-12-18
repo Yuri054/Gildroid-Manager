@@ -5,6 +5,19 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18): Monochrome in Settings > Servers, and Settings reorganized.**
+  `Settings.serverRanks` now always holds `MONOCHROME_RANK` ("monochrome", last by default; the
+  Servers list shows it while Monochrome is on; `FloeApp.api` drops it when building
+  `MergedSubsonic`). `Settings.aboveMonochrome(key)`/`rankOf(key)` decide: Search shows a song,
+  album or artist that's on both from whichever ranks higher (`SearchScreen`, using
+  `Monochrome.ServerLibrary(keep = …)`), and a Monochrome song a higher-ranked server has plays
+  from that server (`PlaybackService.serverCopy`: one title search, 4s at most, matched on title,
+  artist and length by `ServerLibrary.copiesOf`; downloaded Monochrome songs stay on the phone).
+  Server songs never switch to Monochrome when it ranks higher (that would stream what you
+  already have). Settings: new sections Monochrome (switch, access, session server, cache,
+  credit; out of Developer options and Storage), Sharing (Share as, public address) and Genres
+  (Floe genres); Deezer previews moved to Beyond your server. Developer options keeps only the
+  Premium tab. Floe's own Settings is unchanged. Not compiled yet.
 - **Not released yet (2026-12-18): Monochrome's official API as a second way in.** Settings >
   Developer options > Monochrome access: "website" (as before: `tracks.monochrome.st` catalog,
   Turnstile session through `MonochromeSession`/`MonochromeCheckActivity`) or "api"

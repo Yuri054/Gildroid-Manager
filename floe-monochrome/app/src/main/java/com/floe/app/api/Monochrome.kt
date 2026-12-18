@@ -965,32 +965,48 @@ object Monochrome {
      * What's on the user's server, reduced for comparing with Monochrome's catalog: song and
      * album title keys with their artists, and artist names. A song, album or artist from
      * Monochrome that [hasSong] / [hasAlbum] / [hasArtist] says is here is not shown again.
+     * Only what [keep] takes counts: the server's music, unless told otherwise (Monochrome's own
+     * results, to find which of the server's it has when it comes first).
      */
     class ServerLibrary(
         songs: List<Song> = emptyList(),
         albums: List<Album> = emptyList(),
         artists: List<Artist> = emptyList(),
+        keep: (String) -> Boolean = { !isId(it) },
     ) {
+        private val byTitle = HashMap<String, MutableList<Song>>()
         private val songArtists = HashMap<String, MutableSet<String>>()
         private val albumArtists = HashMap<String, MutableSet<String>>()
         private val artistNames = HashSet<String>()
 
         init {
-            songs.filterNot { isId(it.id) }.forEach { s ->
+            songs.filter { keep(it.id) }.forEach { s ->
                 val title = PlayCounts.key(s.title)
                 val artists = artistTokens(s.artist)
+                if (title.isNotEmpty()) byTitle.getOrPut(title) { ArrayList() } += s
                 if (title.isNotEmpty() && artists.isNotEmpty()) songArtists.getOrPut(title) { HashSet() } += artists
                 val album = PlayCounts.key(s.album)
                 if (album.isNotEmpty() && artists.isNotEmpty()) albumArtists.getOrPut(album) { HashSet() } += artists
                 artistNames += artists
             }
-            albums.filterNot { isId(it.id) }.forEach { a ->
+            albums.filter { keep(it.id) }.forEach { a ->
                 val title = PlayCounts.key(a.name)
                 val artists = artistTokens(a.artist)
                 if (title.isNotEmpty() && artists.isNotEmpty()) albumArtists.getOrPut(title) { HashSet() } += artists
                 artistNames += artists
             }
-            artists.filterNot { isId(it.id) }.forEach { a -> artistNames += artistTokens(a.name) }
+            artists.filter { keep(it.id) }.forEach { a -> artistNames += artistTokens(a.name) }
+        }
+
+        /** The songs here that are [song] (same title, a shared artist, much the same length). */
+        fun copiesOf(song: Song): List<Song> {
+            val title = PlayCounts.key(song.title)
+            val artists = artistTokens(song.artist)
+            if (title.isEmpty() || artists.isEmpty()) return emptyList()
+            return byTitle[title].orEmpty().filter { s ->
+                artistTokens(s.artist).any { it in artists } &&
+                    (song.duration <= 0 || s.duration <= 0 || kotlin.math.abs(song.duration - s.duration) <= 15)
+            }
         }
 
         fun hasSong(song: Song): Boolean {
