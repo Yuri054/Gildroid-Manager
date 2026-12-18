@@ -896,11 +896,11 @@ internal suspend fun withMonochromeReleases(app: FloeApp, detail: com.floe.app.a
     val hidden = app.library.hidden.value.values.map { Album(it.id, it.name, it.artist) }
     val serverFirst = app.settings.aboveMonochrome(com.floe.app.api.ServerLinks.keyOf(detail.artist.id))
     val albums = if (serverFirst) {
-        val have = mc.ServerLibrary(albums = detail.albums + hidden)
+        val have = com.floe.app.api.Monochrome.ServerLibrary(albums = detail.albums + hidden)
         detail.albums + theirs.filterNot { have.hasAlbum(it) }
     } else {
-        val monoHas = mc.ServerLibrary(albums = theirs, keep = { true })
-        val shown = mc.ServerLibrary(albums = hidden)
+        val monoHas = com.floe.app.api.Monochrome.ServerLibrary(albums = theirs, keep = { true })
+        val shown = com.floe.app.api.Monochrome.ServerLibrary(albums = hidden)
         theirs.filterNot { shown.hasAlbum(it) } + detail.albums.filterNot { monoHas.hasAlbum(it) }
     }
     return com.floe.app.api.ArtistDetail(detail.artist, albums)
