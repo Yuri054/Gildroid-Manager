@@ -36,11 +36,11 @@ object FloeBackup {
     private val SKIP_PREFS = setOf("widget", "monochrome-session")
     private val SKIP_PREF_PREFIXES = listOf("androidx.", "WebView", "com.google.", "_")
 
-    /** Keys a restore leaves as they are here: this install's identity and what's really on the phone. */
+    /** Keys a restore leaves as they are here: this install's identity, what's really on the phone, and its launcher icon (each app has its own). */
     private val KEEP_LOCAL = mapOf(
         "connect" to setOf("id"),
         "downloads" to setOf("songs", "opus_checked"),
-        "floe" to setOf("opus_purged"),
+        "floe" to setOf("opus_purged", "app_icon"),
     )
 
     /**

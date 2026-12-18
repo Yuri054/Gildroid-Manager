@@ -460,7 +460,7 @@ fun SettingsScreen() {
                     leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
                 )
             }
-            // Floe's launcher icon: Snow or Polar night.
+            // The launcher icon: Monochrome (the first), Snow or Polar night.
             val appIcon by settings.appIcon.collectAsState()
             ListItem(
                 headlineContent = { Text("App icon") },
@@ -469,6 +469,7 @@ fun SettingsScreen() {
                         Text("Your home screen may take a moment to show the new one")
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             listOf(
+                                Triple("mono", "Monochrome", 0xFF6E747B to com.floe.app.R.drawable.ic_launcher_foreground_mono),
                                 Triple("snow", "Snow", 0xFF3FA9F5 to com.floe.app.R.drawable.ic_launcher_foreground),
                                 Triple("polar", "Polar night", 0xFF111418 to com.floe.app.R.drawable.ic_launcher_foreground_polar),
                             ).forEach { (id, name, look) ->

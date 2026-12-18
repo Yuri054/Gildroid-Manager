@@ -213,8 +213,8 @@ class Settings(context: Context) {
     val accent: StateFlow<String> = _accent.asStateFlow()
     fun setAccent(id: String) { prefs.edit().putString("accent_colour", id).apply(); _accent.value = id }
 
-    private val _appIcon = MutableStateFlow(prefs.getString("app_icon", null) ?: "snow")
-    /** Floe's launcher icon: "snow" (white floes on ice blue) or "polar" (ice-blue floes on near-black). */
+    private val _appIcon = MutableStateFlow(prefs.getString("app_icon", null) ?: "mono")
+    /** The launcher icon: "mono" (light gray floes on gray, Floe Monochrome's own), "snow" (white floes on ice blue) or "polar" (ice-blue floes on near-black). */
     val appIcon: StateFlow<String> = _appIcon.asStateFlow()
     fun setAppIcon(id: String) {
         if (id == _appIcon.value) return
@@ -222,7 +222,7 @@ class Settings(context: Context) {
         _appIcon.value = id
         // One launcher entry at a time; the other is switched off. The launcher may take a moment.
         val pm = app.packageManager
-        listOf("snow" to "com.floe.app.IconSnow", "polar" to "com.floe.app.IconPolar").forEach { (key, cls) ->
+        listOf("mono" to "com.floe.app.IconMono", "snow" to "com.floe.app.IconSnow", "polar" to "com.floe.app.IconPolar").forEach { (key, cls) ->
             runCatching {
                 pm.setComponentEnabledSetting(
                     android.content.ComponentName(app.packageName, cls),

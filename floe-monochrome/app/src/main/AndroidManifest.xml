@@ -21,8 +21,8 @@
     <application
         android:name=".FloeApp"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_mono"
+        android:roundIcon="@mipmap/ic_launcher_mono"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
@@ -42,13 +42,26 @@
             android:exported="false"
             android:theme="@style/Theme.Floe.Check" />
 
-        <!-- Floe's launcher icons, one shown at a time (Settings, Appearance, App icon). -->
+        <!-- Floe's launcher icons, one shown at a time (Settings, Appearance, App icon). Floe
+             Monochrome starts with its own, light gray floes on gray. -->
+        <activity-alias
+            android:name=".IconMono"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_mono"
+            android:roundIcon="@mipmap/ic_launcher_mono"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias
             android:name=".IconSnow"
             android:targetActivity=".MainActivity"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
