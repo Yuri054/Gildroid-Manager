@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -52,19 +52,20 @@ import kotlin.math.roundToInt
 @Composable
 fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp, label: (Int) -> String?) {
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     val total by remember { derivedStateOf { state.layoutInfo.totalItemsCount } }
     val visibleCount by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.size } }
     // Only lists long enough to want it.
     if (total < 15 || total * 2 <= visibleCount * 3) return
-    val fraction by remember {
-        derivedStateOf {
-            val info = state.layoutInfo
-            val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(1)
-            (state.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
-        }
+    // Where the list is, smoothly: part-way through its top row counts, so the handle glides
+    // with the list instead of jumping a row at a time.
+    val fraction by remember { derivedStateOf { scrollFraction(state) } }
+    // While dragging, the list follows the handle: one job scrolls to the latest place asked for,
+    // skipping any it hadn't got to, rather than a new one for every move of the finger.
+    var wanted by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(state) {
+        snapshotFlow { wanted }.collect { f -> if (f != null) scrollTo(state, f) }
     }
     var shown by remember { mutableStateOf(false) }
     val moving = state.isScrollInProgress || dragging
@@ -78,13 +79,16 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
     val thumb = 47.dp
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottomInset)) {
         val track = with(density) { (maxHeight - thumb).toPx() }.coerceAtLeast(1f)
-        val at = if (dragging) dragFraction else fraction
-        val y = (at * track).roundToInt()
-        val text = if (total > 0) label(((if (dragging) dragFraction else fraction) * (total - 1)).roundToInt()) else null
+        // The label changes only when the item it names does, not on every frame.
+        val labelIndex by remember(total) {
+            derivedStateOf { if (total > 0) ((if (dragging) dragFraction else fraction) * (total - 1)).roundToInt() else -1 }
+        }
+        val text = if (labelIndex >= 0) label(labelIndex) else null
         Row(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset { IntOffset(0, y) }
+                // Read as it's placed, so moving the handle redraws nothing else.
+                .offset { IntOffset(0, ((if (dragging) dragFraction else fraction) * track).roundToInt()) }
                 .graphicsLayer { this.alpha = alpha },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -113,13 +117,12 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
                     .pointerInput(track) {
                         detectVerticalDragGestures(
                             onDragStart = { dragging = true; dragFraction = fraction },
-                            onDragEnd = { dragging = false },
-                            onDragCancel = { dragging = false },
+                            onDragEnd = { dragging = false; wanted = null },
+                            onDragCancel = { dragging = false; wanted = null },
                         ) { change, dy ->
                             change.consume()
                             dragFraction = (dragFraction + dy / track).coerceIn(0f, 1f)
-                            val target = (dragFraction * (state.layoutInfo.totalItemsCount - 1)).roundToInt()
-                            scope.launch { state.scrollToItem(target.coerceAtLeast(0)) }
+                            wanted = dragFraction
                         }
                     }
                     .clearAndSetSemantics { },
@@ -135,4 +138,33 @@ fun FastScroller(state: LazyGridState, bottomInset: androidx.compose.ui.unit.Dp,
             }
         }
     }
+}
+
+/** The first visible row: how many items across it has and how tall it is (with the gap under it), in pixels. */
+private fun topRow(state: LazyGridState): Pair<Int, Float>? {
+    val info = state.layoutInfo
+    val first = info.visibleItemsInfo.firstOrNull() ?: return null
+    val across = info.visibleItemsInfo.count { it.offset.y == first.offset.y }.coerceAtLeast(1)
+    val tall = (first.size.height + info.mainAxisItemSpacing).toFloat().coerceAtLeast(1f)
+    return across to tall
+}
+
+/** How far down the list is, from 0 to 1, counting how far its top row has gone under the top. */
+private fun scrollFraction(state: LazyGridState): Float {
+    val info = state.layoutInfo
+    val (across, tall) = topRow(state) ?: return 0f
+    val at = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / tall * across
+    val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(1)
+    return (at / last).coerceIn(0f, 1f)
+}
+
+/** Scrolls to [fraction] of the way down, part-way into a row where it falls between rows. */
+private suspend fun scrollTo(state: LazyGridState, fraction: Float) {
+    val info = state.layoutInfo
+    val (across, tall) = topRow(state) ?: return
+    val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(0)
+    val at = fraction * last
+    val row = floor(at / across).toInt() * across
+    val into = ((at - row) / across * tall).roundToInt()
+    state.scrollToItem(row.coerceIn(0, (info.totalItemsCount - 1).coerceAtLeast(0)), into)
 }
