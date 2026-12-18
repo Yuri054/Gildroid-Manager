@@ -69,6 +69,11 @@ private class AboutData(val detail: ArtistDetail, val info: ArtistInfo?)
 fun AboutArtistScreen(id: String) {
     val app = LocalFloe.current
     val loader = rememberLoader(id) {
+        // A Monochrome artist: its details from Monochrome; the biography is found by name.
+        if (com.floe.app.api.Monochrome.isArtist(id)) {
+            val d = com.floe.app.api.Monochrome.artist(id).detail
+            return@rememberLoader AboutData(d, monochromeInfo(d.artist.name))
+        }
         val api = app.api ?: error("Not signed in.")
         coroutineScope {
             val info = async { runCatching { api.artistInfo(id, 0) }.getOrNull() }
@@ -107,7 +112,8 @@ private fun About(data: AboutData, plays: List<Play>?) {
     val others by app.settings.otherServers.collectAsState()
     val homeName by app.settings.homeName.collectAsState()
     val place = remember(albums, artist.id, others, homeName) {
-        if (others.isEmpty()) "your server" else {
+        if (com.floe.app.api.Monochrome.isArtist(artist.id)) "Monochrome"
+        else if (others.isEmpty()) "your server" else {
             val keys = (albums.map { it.id }.ifEmpty { listOf(artist.id) })
                 .map { com.floe.app.api.ServerLinks.keyOf(it).ifEmpty { com.floe.app.data.HOME } }.distinct()
             if (keys.size == 1) serverName(app.settings, keys[0]) ?: "your server" else "your servers"

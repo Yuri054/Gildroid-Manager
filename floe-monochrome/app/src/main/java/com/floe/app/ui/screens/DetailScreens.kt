@@ -901,6 +901,7 @@ private suspend fun monochromePopular(app: FloeApp, id: String, name: String, al
     val mc = com.floe.app.api.Monochrome
     val top = async { runCatching { mc.artist(id).topSongs }.getOrDefault(emptyList()) }
     val searched = async { runCatching { mc.artistSongs(id, name) }.getOrDefault(emptyList()) }
+    val similar = async { monochromeSimilar(app, id, name) }
     val byId = albums.associateBy { it.id }
     // Their own albums, singles and EPs: not compilations.
     val own = albums.filterNot { it.compilation }.map { it.id }.toSet()
@@ -937,8 +938,37 @@ private suspend fun monochromePopular(app: FloeApp, id: String, name: String, al
             val have = counted.map(::key).toSet()
             (counted + pool.filter { key(it) !in have }).take(10)
         }
-    ArtistExtras(ranked, emptyList(), null, counts)
+    ArtistExtras(ranked, similar.await(), monochromeInfo(name), counts)
 }
+
+/**
+ * Fans also like, for a Monochrome artist: Deezer's related artists found on Monochrome
+ * ([com.floe.app.api.Monochrome.similar]), each swapped for your server's artist of that name
+ * when you have them, so their page is your own.
+ */
+private suspend fun monochromeSimilar(app: FloeApp, id: String, name: String): List<com.floe.app.api.Artist> = coroutineScope {
+    val found = runCatching { com.floe.app.api.Monochrome.similar(id, name) }.getOrDefault(emptyList())
+    val api = app.api ?: return@coroutineScope found
+    found.map { a ->
+        async {
+            val want = com.floe.app.api.ArtworkSources.plainName(a.name)
+            runCatching { api.search(a.name, artists = 3, albums = 0, songs = 0).artists }.getOrNull()
+                ?.firstOrNull { com.floe.app.api.ArtworkSources.plainName(it.name) == want } ?: a
+        }
+    }.map { it.await() }.distinctBy { it.id }
+}
+
+/**
+ * What stands in for the server's artist info for a Monochrome artist: no biography of its own
+ * (the About card finds one on Last.fm, Wikipedia or Bandcamp by name) and a Last.fm link.
+ */
+internal fun monochromeInfo(name: String, similar: List<com.floe.app.api.Artist> = emptyList()) =
+    com.floe.app.api.ArtistInfo(
+        biography = null,
+        lastFmUrl = "https://www.last.fm/music/" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
+        musicBrainzId = null,
+        similar = similar,
+    )
 
 /** Whether [s] is a remastered or otherwise later version ("Peace Sells - 2004 Remaster"). */
 private fun remastered(s: Song): Boolean = com.floe.app.api.LyricsSources.bareTitle(s.title) != s.title
@@ -1289,7 +1319,7 @@ fun ArtistScreen(id: String) {
                     items(page.similar, key = { it.id }) { ArtistCard(it, width = if (find) 150.dp else 130.dp) }
                 }
             }
-            if (find && !mono) item(key = "about") {
+            if (find) item(key = "about") {
                 AboutCard(
                     artist, albums.firstOrNull()?.coverArt, page.info, isStarred,
                     summary = listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
@@ -1434,7 +1464,7 @@ private fun AboutCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(artist.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("$summary on your server", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("$summary on ${if (com.floe.app.api.Monochrome.isArtist(artist.id)) "Monochrome" else "your server"}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.width(8.dp))
                     FollowButton(following, onFollow)

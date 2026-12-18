@@ -197,14 +197,28 @@ object ArtworkSources {
      * Deezer's photo of the artist called [name] (letter case, accents and "The" aside), or null
      * when Deezer has none by that name. Throws when Deezer can't be asked.
      */
-    suspend fun deezerArtistPhoto(name: String): String? {
-        fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().removePrefix("the ").trim()
-        val want = plain(name)
+    suspend fun deezerArtistPhoto(name: String): String? = deezerArtist(name)?.second
+
+    /** Deezer's id for the artist called [name] (as [deezerArtistPhoto] matches) and their photo, or null. */
+    suspend fun deezerArtist(name: String): Pair<Long, String?>? {
+        val want = plainName(name)
         if (want.isEmpty()) return null
-        return deezerArtists(get("https://api.deezer.com/search/artist?q=${enc(name)}&limit=10"))
-            .firstOrNull { plain(it.title) == want }?.url
+        val list = JSONObject(get("https://api.deezer.com/search/artist?q=${enc(name)}&limit=10")).list("data")
+        val o = list.firstOrNull { plainName(it.optString("name")) == want } ?: return null
+        val photo = o.str("picture_xl")?.takeIf { "/artist//" !in it }
+        return o.optLong("id").takeIf { it > 0 }?.let { it to photo }
     }
+
+    /** Artists Deezer says fans of the artist [deezerId] also like: their names and photos, the closest first. */
+    suspend fun deezerRelated(deezerId: Long, limit: Int = 20): List<Pair<String, String?>> =
+        JSONObject(get("https://api.deezer.com/artist/$deezerId/related?limit=$limit")).list("data").mapNotNull { o ->
+            val name = o.optString("name").trim().ifEmpty { return@mapNotNull null }
+            name to o.str("picture_xl")?.takeIf { "/artist//" !in it }
+        }
+
+    /** A name as compared: letter case, accents, punctuation and a leading "The" aside. */
+    fun plainName(s: String): String = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().removePrefix("the ").trim()
 
     /** Artist photos for [query]; with the artist's [musicBrainzId], TheAudioDB and Wikidata can find them exactly. */
     suspend fun artists(query: String, musicBrainzId: String? = null): List<ArtworkOption> = coroutineScope {

@@ -264,6 +264,43 @@ object Monochrome {
     }
 
     /**
+     * Artists fans of [artistId] (a Floe `mc:` id) called [name] also like, as Monochrome's
+     * artists: Deezer's related artists, each found on Monochrome by exactly that name, with
+     * Deezer's photo of them (kept for their own page too). Kept on the phone for a week.
+     */
+    suspend fun similar(artistId: String, name: String, limit: Int = 12): List<Artist> = coroutineScope {
+        val raw = rawArtist(artistId)
+        val p = photos
+        val now = System.currentTimeMillis()
+        p?.getString("similar:$raw", null)?.let { line ->
+            runCatching {
+                val o = JSONObject(line)
+                if (now - o.optLong("at") < 7L * 24 * 60 * 60 * 1000) {
+                    val a = o.getJSONArray("artists")
+                    return@coroutineScope (0 until a.length()).map { i ->
+                        a.getJSONObject(i).let { x -> Artist(x.getString("id"), x.getString("name"), 0, x.optString("coverArt").ifEmpty { null }) }
+                    }
+                }
+            }
+        }
+        val deezer = ArtworkSources.deezerArtist(name) ?: return@coroutineScope emptyList()
+        val related = ArtworkSources.deezerRelated(deezer.first, limit * 2)
+        val found = related.map { (who, photo) ->
+            async {
+                val body = bodyOrNull("/search/artists?q=${enc(who)}&limit=5&offset=0") ?: return@async null
+                val want = ArtworkSources.plainName(who)
+                val a = searchArtists(body).firstOrNull { ArtworkSources.plainName(it.name) == want } ?: return@async null
+                if (photo != null) p?.edit()?.putString(rawArtist(a.id), "$now|$photo")?.apply()
+                a.copy(coverArt = photo ?: a.coverArt)
+            }
+        }.mapNotNull { it.await() }.filter { it.id != artistId }.distinctBy { it.id }.take(limit)
+        p?.edit()?.putString("similar:$raw", JSONObject().put("at", now).put("artists", JSONArray().apply {
+            found.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("coverArt", it.coverArt.orEmpty())) }
+        }).toString())?.apply()
+        found
+    }
+
+    /**
      * Songs by the artist [artistId] (a Floe `mc:` id) called [name], found by searching for
      * [query] (their name, or their name and a song's title): more than the few Monochrome lists
      * as an artist's top songs, and usually the album versions of them.
