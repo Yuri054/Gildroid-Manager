@@ -39,12 +39,12 @@ scroll_to() {
   local size w h i
   size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
   echo "Screen $size; scrolling to \"$1\""
-  for i in $(seq 1 12); do
+  for i in $(seq 1 24); do
     dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
     adb shell input swipe $(( w / 2 )) $(( h * 6 / 10 )) $(( w / 2 )) $(( h * 3 / 10 )) 400; sleep 2
   done
   # Pages reopen where they were left, so it may be above.
-  for i in $(seq 1 24); do
+  for i in $(seq 1 36); do
     dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
     adb shell input swipe $(( w / 2 )) $(( h * 3 / 10 )) $(( w / 2 )) $(( h * 6 / 10 )) 400; sleep 2
   done
