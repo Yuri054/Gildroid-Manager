@@ -248,6 +248,7 @@ object Credits {
 
     private suspend fun read(key: String): SongCredits? = withContext(Dispatchers.IO) {
         val f = file(key) ?: return@withContext null
+        if (!f.isFile) com.floe.app.data.SharedCache.fill("f/credits/${f.name}", f)
         if (!f.isFile) return@withContext null
         runCatching {
             val o = JSONObject(f.readText())

@@ -229,6 +229,26 @@ fun SettingsScreen() {
                 .onFailure { app.say(it.message ?: "Couldn't restore that backup.") }
         }
     }
+    // Everything set up here, to one file you pick, and back: in this app or the other Floe app.
+    val otherFloe = if (context.packageName == com.floe.app.data.SharedCache.MONOCHROME) "Floe" else "Floe Monochrome"
+    val backupAll = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't write the backup there.")
+                    out.use { com.floe.app.data.FloeBackup.export(app, it) }
+                }
+            }
+                .onSuccess { app.say("Backed up your settings, ${plural(it.listens, "listen")} and ${plural(it.files, "file")}") }
+                .onFailure { app.say(it.message ?: "Couldn't make the backup.") }
+        }
+    }
+    var restoreFrom by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restoreAll = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreFrom = uri
+    }
+    var restoring by remember { mutableStateOf(false) }
     val server by settings.server.collectAsState()
     val wifi by settings.wifiBitrate.collectAsState()
     val mobile by settings.mobileBitrate.collectAsState()
@@ -633,6 +653,20 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { dialog = "lastfm-key" },
             )
         },
+        SettingsSection("Backup", Icons.Outlined.Backup, "Back up everything • Restore here or in $otherFloe") {
+            ListItem(
+                headlineContent = { Text("Back up everything") },
+                supportingContent = { Text("Your sign-in, every setting, your listening history, likes and playlists kept on the phone, themes, covers and background videos you picked, in one file. Restore it on another phone, or in $otherFloe to move to it") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                modifier = Modifier.clickable(enabled = !restoring) { backupAll.launch(com.floe.app.data.FloeBackup.fileName(context)) },
+            )
+            ListItem(
+                headlineContent = { Text(if (restoring) "Restoring…" else "Restore a backup") },
+                supportingContent = { Text("From this app or $otherFloe. Replaces the settings here, adds the listens that aren't here yet, and starts again. Downloaded lists download again") },
+                leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
+                modifier = Modifier.clickable(enabled = !restoring) { restoreAll.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+            )
+        },
         SettingsSection("Stats", Icons.Outlined.Insights, "Keep stats • Back up and restore • Your collection") {
             SubHeading("Your listening")
             ListItem(
@@ -904,6 +938,26 @@ fun SettingsScreen() {
         }
     }
 
+    restoreFrom?.let { uri ->
+        Confirm(
+            "Restore this backup?",
+            "Your sign-in and settings here are replaced by the backup's, its listens are added to yours, and the app starts again.",
+            "Restore",
+            onDismiss = { restoreFrom = null },
+        ) {
+            restoring = true
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+                        input.use { com.floe.app.data.FloeBackup.import(app, it) }
+                    }
+                }
+                    .onSuccess { com.floe.app.data.FloeBackup.restart(context) }
+                    .onFailure { restoring = false; app.say(it.message ?: "Couldn't restore that backup.") }
+            }
+        }
+    }
     when (dialog) {
         "app-theme" -> ThemePicker(app.themes, onDismiss = { dialog = null })
         "wifi" -> Choice("Quality on Wi-Fi", BITRATES, wifi, ::bitrateLabel, note = BITRATE_NOTE) { if (it != null) settings.setWifiBitrate(it); dialog = null }

@@ -20,10 +20,33 @@ class CoverKeys(private val disk: () -> DiskCache?) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed(request)
+        val given = request.diskCacheKey
         val key = coverCacheKey(url)
-        if (key == url || request.diskCacheKey != null) return chain.proceed(request)
-        if (checked.add(key)) withContext(Dispatchers.IO) { runCatching { adopt(url, key) } }
+        if (key == url || given != null) {
+            // Kept under its address or a name of its own: only the other Floe app's copy to look for.
+            val k = given ?: url
+            if (checked.add(k)) withContext(Dispatchers.IO) { runCatching { fromSibling(k) } }
+            return chain.proceed(request)
+        }
+        if (checked.add(key)) withContext(Dispatchers.IO) { runCatching { adopt(url, key); fromSibling(key) } }
         return chain.proceed(request.newBuilder().diskCacheKey(key).build())
+    }
+
+    /** Copies the other Floe app's cover kept under [key], if this app hasn't got one (see [SharedCache]). */
+    private fun fromSibling(key: String) {
+        val cache = disk() ?: return
+        cache.openSnapshot(key)?.use { return }
+        val name = SharedCache.coverFileName(key)
+        val data = SharedCache.read("f/covers/$name.1")?.takeIf { it.isNotEmpty() } ?: return
+        val metadata = SharedCache.read("f/covers/$name.0") ?: ByteArray(0)
+        val editor = cache.openEditor(key) ?: return
+        try {
+            cache.fileSystem.write(editor.metadata) { write(metadata) }
+            cache.fileSystem.write(editor.data) { write(data) }
+            editor.commit()
+        } catch (e: Exception) {
+            editor.abort()
+        }
     }
 
     /** Covers saved before were kept under their address: move one over, so it needn't be fetched again. */

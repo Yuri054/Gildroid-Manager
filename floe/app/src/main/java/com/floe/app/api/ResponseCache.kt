@@ -18,8 +18,12 @@ class ResponseCache(private val dir: File) {
         return File(dir, "$hash.json")
     }
 
-    fun read(method: String, params: List<Pair<String, Any?>>): String? =
-        runCatching { file(method, params).takeIf { it.isFile }?.readText() }.getOrNull()
+    fun read(method: String, params: List<Pair<String, Any?>>): String? = runCatching {
+        val f = file(method, params)
+        // Not here yet: the other Floe app may have it, if it's signed in to the same server as the same user.
+        if (!f.isFile && dir.name == "responses") com.floe.app.data.SharedCache.fill("f/responses/${f.name}", f, sameServer = true)
+        f.takeIf { it.isFile }?.readText()
+    }.getOrNull()
 
     fun write(method: String, params: List<Pair<String, Any?>>, body: String) {
         runCatching {

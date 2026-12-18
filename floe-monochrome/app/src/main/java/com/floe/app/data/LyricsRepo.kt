@@ -89,6 +89,7 @@ class LyricsRepo(private val app: FloeApp) {
     private suspend fun fromDisk(key: String): Known? = withContext(Dispatchers.IO) {
         runCatching {
             val f = fileOf(key)
+            if (!f.isFile) SharedCache.fill("c/lyrics/${f.name}", f)
             if (!f.isFile) return@runCatching null
             val o = JSONObject(f.readText())
             if (o.optString("key") != key) return@runCatching null

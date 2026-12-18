@@ -386,7 +386,15 @@ class FloeApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // The other Floe app reading this one's caches runs this process: nothing else starts.
+        if (com.floe.app.data.SharedCache.isProviderProcess()) return
         CrashLog.install(this)
+        com.floe.app.data.SharedCache.init(this)
+        scope.launch {
+            settings.server.collect { s ->
+                withContext(Dispatchers.IO) { com.floe.app.data.SharedCache.setSignIn(this@FloeApp, s?.url, s?.user) }
+            }
+        }
         // Monochrome playback sessions need a WebView to get their Turnstile check; its
         // album/artist details and covers are kept on the phone while that's chosen in Settings.
         com.floe.app.api.Monochrome.init(this, monochromeCache)

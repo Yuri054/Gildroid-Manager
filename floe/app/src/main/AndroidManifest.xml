@@ -13,6 +13,11 @@
     <!-- Only before Android 10, to save a Rewind card to Pictures; later ones need no permission for that. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- The other Floe app, to share caches with. -->
+    <queries>
+        <package android:name="io.github.yuri054.floe.monochrome" />
+    </queries>
+
     <application
         android:name=".FloeApp"
         android:allowBackup="true"
@@ -82,6 +87,15 @@
         <provider
             android:name=".player.ArtworkProvider"
             android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+
+        <!-- Floe and Floe Monochrome read each other's covers, server answers, lyrics and credits
+             (data/SharedCache.kt). It answers only the other app, signed with the same key, and
+             runs in a process of its own, so being asked doesn't start this app. -->
+        <provider
+            android:name=".data.SharedCacheProvider"
+            android:authorities="${applicationId}.sharedcache"
+            android:process=":share"
             android:exported="true" />
 
         <!-- Floe in Android Auto: browse your music and see what's playing, with covers. -->
