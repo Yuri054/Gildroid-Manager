@@ -398,6 +398,8 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Monochrome playback sessions need a WebView to get their Turnstile check; its
         // album/artist details and covers are kept on the phone while that's chosen in Settings.
         com.floe.app.api.Monochrome.init(this, monochromeCache)
+        // A photo you picked for a Monochrome artist stays; otherwise a better one may be found for them.
+        com.floe.app.api.Monochrome.hasPickedPhoto = { artwork.of(it) != null }
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()

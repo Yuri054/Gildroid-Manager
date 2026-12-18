@@ -5,6 +5,14 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18): Monochrome artist pages made like server ones.** Popular
+  (`DetailScreens.monochromePopular`) pools Monochrome's top songs with a search for the artist
+  (`Monochrome.artistSongs`), keeps one version of each song (their own album's, not a
+  compilation's or a remaster, else the earliest), searches for the album version of top songs
+  found only on compilations, fills in album names, and ranks by online play counts, which
+  also gives "N listeners". The header photo is Deezer's photo of the artist with exactly that
+  name (`Monochrome.photoFor`, prefs "monochrome-photos"), as TIDAL's picture is often a logo;
+  a photo the user picked stays. Not compiled yet.
 - **Not released yet (2026-12-18), in both Floe and Floe Monochrome:** Settings > Backup.
   "Back up everything" writes one zip (`data/FloeBackup.kt`: every settings file, listening
   history, and the files folder minus caches); "Restore a backup" reads one from either app,

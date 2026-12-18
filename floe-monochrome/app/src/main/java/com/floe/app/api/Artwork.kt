@@ -193,6 +193,19 @@ object ArtworkSources {
         interleave(sources.awaitAll()).distinctBy { it.url }
     }
 
+    /**
+     * Deezer's photo of the artist called [name] (letter case, accents and "The" aside), or null
+     * when Deezer has none by that name. Throws when Deezer can't be asked.
+     */
+    suspend fun deezerArtistPhoto(name: String): String? {
+        fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().removePrefix("the ").trim()
+        val want = plain(name)
+        if (want.isEmpty()) return null
+        return deezerArtists(get("https://api.deezer.com/search/artist?q=${enc(name)}&limit=10"))
+            .firstOrNull { plain(it.title) == want }?.url
+    }
+
     /** Artist photos for [query]; with the artist's [musicBrainzId], TheAudioDB and Wikidata can find them exactly. */
     suspend fun artists(query: String, musicBrainzId: String? = null): List<ArtworkOption> = coroutineScope {
         val sources = listOf(

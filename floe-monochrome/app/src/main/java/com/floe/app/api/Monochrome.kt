@@ -50,6 +50,42 @@ object Monochrome {
     fun init(context: Context, store: MonochromeStore? = null) {
         if (sessions == null) sessions = MonochromeSession(context)
         this.store = store
+        if (photos == null) photos = context.getSharedPreferences("monochrome-photos", Context.MODE_PRIVATE)
+    }
+
+    /** Photos found for Monochrome's artists (see [photoFor]), by Monochrome's artist id. */
+    @Volatile private var photos: android.content.SharedPreferences? = null
+
+    /** Whether the user picked a picture of their own in place of [coverArt] (set by the app). */
+    @Volatile var hasPickedPhoto: (String) -> Boolean = { false }
+
+    /**
+     * A photo of the artist, as the server's artists have. Monochrome's own artist pictures are
+     * TIDAL's, which for many bands is their logo (Megadeth's is), so Deezer's photo of the
+     * artist with exactly that name is used where there is one. Kept on the phone; a miss is
+     * asked about again after a week.
+     */
+    private suspend fun photoFor(raw: String, name: String): String? {
+        val p = photos ?: return null
+        val now = System.currentTimeMillis()
+        p.getString(raw, null)?.let { line ->
+            val at = line.substringBefore('|').toLongOrNull() ?: 0L
+            val url = line.substringAfter('|', "")
+            if (url.isNotEmpty()) return url
+            if (now - at < 7L * 24 * 60 * 60 * 1000) return null
+        }
+        val found = runCatching { ArtworkSources.deezerArtistPhoto(name) }
+        // Only a real answer is kept, so being offline doesn't count as a miss.
+        found.onSuccess { p.edit().putString(raw, "$now|${it.orEmpty()}").apply() }
+        return found.getOrNull()
+    }
+
+    /** [r] with Deezer's photo of the artist, unless the user picked one in place of Monochrome's. */
+    private suspend fun withPhoto(raw: String, r: ArtistResult): ArtistResult {
+        val a = r.detail.artist
+        if (a.coverArt?.let(hasPickedPhoto) == true) return r
+        val photo = photoFor(raw, a.name) ?: return r
+        return r.copy(detail = ArtistDetail(a.copy(coverArt = photo), r.detail.albums))
     }
 
     /** What a search on Monochrome found. */
@@ -224,7 +260,21 @@ object Monochrome {
             if (started == null) withContext(Dispatchers.IO) { store?.saveArtist(raw, found) }
             rememberSongs(found.topSongs)
         }
-        return applyArtist(found)
+        return withPhoto(raw, applyArtist(found))
+    }
+
+    /**
+     * Songs by the artist [artistId] (a Floe `mc:` id) called [name], found by searching for
+     * [query] (their name, or their name and a song's title): more than the few Monochrome lists
+     * as an artist's top songs, and usually the album versions of them.
+     */
+    suspend fun artistSongs(artistId: String, name: String, query: String = name): List<Song> {
+        val body = bodyOrNull("/search/tracks?q=${enc(query)}&limit=25&offset=0") ?: return emptyList()
+        val songs = searchTracks(body).filter { s ->
+            s.artistId == artistId || s.artist.split(", ").any { it.equals(name, ignoreCase = true) }
+        }
+        rememberSongs(songs)
+        return songs.map(::withGenre)
     }
 
     /** Keeps song details in memory for adding to playlists; the full pages keep them across starts. */

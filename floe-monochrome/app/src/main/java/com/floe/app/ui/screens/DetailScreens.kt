@@ -888,6 +888,61 @@ private class ArtistPage(
     val info: com.floe.app.api.ArtistInfo?,
 )
 
+/**
+ * A Monochrome artist's Popular, made as a server artist's is. Monochrome lists only a few top
+ * songs, often from compilations or remasters ("Peace Sells - 2004 Remaster" on a hits album),
+ * with no album name, so: its top songs and a search for the artist are pooled; each song is
+ * kept once, in its own album's version where there is one (else the original, unremastered,
+ * earliest); album names and covers are filled in from their releases; and with online play
+ * counts on, they're ranked by how often they're played around the world, which also gives
+ * the artist's listeners.
+ */
+private suspend fun monochromePopular(app: FloeApp, id: String, name: String, albums: List<Album>): ArtistExtras = coroutineScope {
+    val mc = com.floe.app.api.Monochrome
+    val top = async { runCatching { mc.artist(id).topSongs }.getOrDefault(emptyList()) }
+    val searched = async { runCatching { mc.artistSongs(id, name) }.getOrDefault(emptyList()) }
+    val byId = albums.associateBy { it.id }
+    // Their own albums, singles and EPs: not compilations.
+    val own = albums.filterNot { it.compilation }.map { it.id }.toSet()
+    fun filled(s: Song): Song {
+        val a = s.albumId?.let(byId::get) ?: return s
+        return s.copy(album = s.album.ifBlank { a.name }, year = s.year ?: a.year)
+    }
+    fun key(s: Song) = com.floe.app.api.PlayCounts.key(s.title).ifEmpty { s.id }
+    val topSongs = top.await()
+    val firstPool = (topSongs + searched.await()).map(::filled)
+    // A top song found only on a compilation or as a remaster: look for its album version.
+    val wanting = firstPool.distinctBy(::key).take(10).filter { s ->
+        firstPool.none { key(it) == key(s) && it.albumId in own && !remastered(it) }
+    }
+    val more = wanting.map { s ->
+        async { runCatching { mc.artistSongs(id, name, "$name ${com.floe.app.api.LyricsSources.bareTitle(s.title)}") }.getOrDefault(emptyList()) }
+    }.flatMap { it.await() }.map(::filled)
+    val all = firstPool + more
+    val order = all.map(::key).distinct()
+    val pool = all.groupBy(::key).values.map { same ->
+        same.withIndex().minWith(
+            compareBy<IndexedValue<Song>>(
+                { if (it.value.albumId in own) 0 else 1 },
+                { if (remastered(it.value)) 1 else 0 },
+                { it.value.year ?: 9999 },
+                { it.index },
+            ),
+        ).value
+    }.sortedBy { order.indexOf(key(it)) }
+    val counts = runCatching { app.globalCounts.of(id, name, pool, null) }.getOrNull()
+    val ranked = if (counts == null || counts.songs.isEmpty()) pool.take(10)
+        else {
+            val counted = pool.filter { counts.songs[it.id] != null }.sortedByDescending { counts.songs[it.id] }
+            val have = counted.map(::key).toSet()
+            (counted + pool.filter { key(it) !in have }).take(10)
+        }
+    ArtistExtras(ranked, emptyList(), null, counts)
+}
+
+/** Whether [s] is a remastered or otherwise later version ("Peace Sells - 2004 Remaster"). */
+private fun remastered(s: Song): Boolean = com.floe.app.api.LyricsSources.bareTitle(s.title) != s.title
+
 @Composable
 fun ArtistScreen(id: String) {
     val app = LocalFloe.current
@@ -906,10 +961,7 @@ fun ArtistScreen(id: String) {
     val name = loader.value?.artist?.name
     val extras = rememberLoader(id, name) {
         if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList(), null)
-        if (mono) return@rememberLoader ArtistExtras(
-            runCatching { com.floe.app.api.Monochrome.artist(id).topSongs }.getOrDefault(emptyList()),
-            emptyList(), null,
-        )
+        if (mono) return@rememberLoader monochromePopular(app, id, name, loader.value?.albums.orEmpty())
         val api = app.api ?: error("Not signed in.")
         coroutineScope {
             val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
