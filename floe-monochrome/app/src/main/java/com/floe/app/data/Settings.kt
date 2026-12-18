@@ -317,6 +317,27 @@ class Settings(context: Context) {
         _monochrome.value = on
     }
 
+    private val _monochromeAccess = MutableStateFlow(prefs.getString("monochrome_access", null) ?: "website")
+    /**
+     * How Floe gets Monochrome's playback session: "website", with the same Cloudflare check
+     * as Monochrome's web player, or "api", from the user's own session server holding their
+     * Monochrome API key (keys mustn't be kept in apps), using Monochrome's official API.
+     */
+    val monochromeAccess: StateFlow<String> = _monochromeAccess.asStateFlow()
+    fun setMonochromeAccess(id: String) { prefs.edit().putString("monochrome_access", id).apply(); _monochromeAccess.value = id }
+
+    private val _monochromeSessionUrl = MutableStateFlow(prefs.getString("monochrome_session_url", "").orEmpty())
+    /** The address of the user's session server, for [monochromeAccess] "api". */
+    val monochromeSessionUrl: StateFlow<String> = _monochromeSessionUrl.asStateFlow()
+    private val _monochromeSessionToken = MutableStateFlow(prefs.getString("monochrome_session_token", "").orEmpty())
+    /** The password the session server asks for (sent as "Authorization: Bearer"), or empty. */
+    val monochromeSessionToken: StateFlow<String> = _monochromeSessionToken.asStateFlow()
+    fun setMonochromeSessionServer(url: String, token: String) {
+        prefs.edit().putString("monochrome_session_url", url.trim()).putString("monochrome_session_token", token.trim()).apply()
+        _monochromeSessionUrl.value = url.trim()
+        _monochromeSessionToken.value = token.trim()
+    }
+
     private val _monochromeCache = MutableStateFlow(prefs.getBoolean("monochrome_cache", true))
     /**
      * Keep Monochrome's albums, artists and their covers on the phone, so they show again

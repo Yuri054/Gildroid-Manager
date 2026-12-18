@@ -70,7 +70,7 @@ class MonochromeStore(context: Context, private val enabled: () -> Boolean) {
         val top = (0 until list("topSongs").length()).mapNotNull { i ->
             list("topSongs").optJSONObject(i)?.let { runCatching { Song.from(it) }.getOrNull() }
         }
-        Monochrome.ArtistResult(ArtistDetail(a, albumsList), top)
+        Monochrome.ArtistResult(ArtistDetail(a, albumsList), top, o.optString("bio").ifBlank { null })
     }
 
     fun saveArtist(id: String, result: Monochrome.ArtistResult) = synchronized(lock) {
@@ -79,6 +79,7 @@ class MonochromeStore(context: Context, private val enabled: () -> Boolean) {
             .put("artist", result.detail.artist.toJson())
             .put("albums", JSONArray().apply { result.detail.albums.forEach { put(it.toJson()) } })
             .put("topSongs", JSONArray().apply { result.topSongs.forEach { put(it.toJson()) } })
+            .put("bio", result.bio.orEmpty())
         writeDetail("artist-${key(id)}.json", o)
         rememberLocked(result.detail.albums, listOf(result.detail.artist), result.topSongs)
         saveIndexLocked()

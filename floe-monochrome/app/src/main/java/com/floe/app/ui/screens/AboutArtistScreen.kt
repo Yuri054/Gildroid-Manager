@@ -71,8 +71,8 @@ fun AboutArtistScreen(id: String) {
     val loader = rememberLoader(id) {
         // A Monochrome artist: its details from Monochrome; the biography is found by name.
         if (com.floe.app.api.Monochrome.isArtist(id)) {
-            val d = com.floe.app.api.Monochrome.artist(id).detail
-            return@rememberLoader AboutData(d, monochromeInfo(d.artist.name))
+            val r = com.floe.app.api.Monochrome.artist(id)
+            return@rememberLoader AboutData(r.detail, monochromeInfo(r.detail.artist.name, bio = r.bio))
         }
         val api = app.api ?: error("Not signed in.")
         coroutineScope {

@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicReference
  * hidden box: it shows a check when Cloudflare asks for one and otherwise passes with
  * nothing on screen.
  */
-class MonochromeSession(context: Context) {
+class MonochromeSession(context: Context) : MonochromeSessions {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("monochrome-session", Context.MODE_PRIVATE)
     private val gate = Mutex()
@@ -45,7 +45,7 @@ class MonochromeSession(context: Context) {
      * Turnstile check failed or the session exchange didn't answer). Failures are held back
      * for a little while so playing a queue doesn't open the check for every song.
      */
-    suspend fun get(force: Boolean = false): String? {
+    override suspend fun get(force: Boolean): String? {
         if (!force) current()?.let { return it }
         return gate.withLock {
             if (!force) current()?.let { return@withLock it }
@@ -69,7 +69,7 @@ class MonochromeSession(context: Context) {
     }
 
     /** Forgets the stored session (after a 401 from the play endpoint). */
-    fun invalidate() {
+    override fun invalidate() {
         cached = null
         expiresAt = 0L
         prefs.edit().remove("session").remove("expires").apply()

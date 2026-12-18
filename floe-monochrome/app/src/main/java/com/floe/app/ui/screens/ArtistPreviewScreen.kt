@@ -257,7 +257,7 @@ private fun Feed(feed: PreviewFeed) {
         // Monochrome's clip starts at its beginning, from the URL its API resolves.
         val url = if (mono) {
             com.floe.app.api.Monochrome.resolveStream(song.id, bitrate) ?: run {
-                app.say("Monochrome couldn't start that preview. Its Cloudflare check may need another try.")
+                app.say(com.floe.app.api.Monochrome.cantStart("preview"))
                 return null
             }
         } else {

@@ -899,7 +899,7 @@ private class ArtistPage(
  */
 private suspend fun monochromePopular(app: FloeApp, id: String, name: String, albums: List<Album>): ArtistExtras = coroutineScope {
     val mc = com.floe.app.api.Monochrome
-    val top = async { runCatching { mc.artist(id).topSongs }.getOrDefault(emptyList()) }
+    val page = async { runCatching { mc.artist(id) }.getOrNull() }
     val searched = async { runCatching { mc.artistSongs(id, name) }.getOrDefault(emptyList()) }
     val similar = async { monochromeSimilar(app, id, name) }
     val byId = albums.associateBy { it.id }
@@ -910,7 +910,7 @@ private suspend fun monochromePopular(app: FloeApp, id: String, name: String, al
         return s.copy(album = s.album.ifBlank { a.name }, year = s.year ?: a.year)
     }
     fun key(s: Song) = com.floe.app.api.PlayCounts.key(s.title).ifEmpty { s.id }
-    val topSongs = top.await()
+    val topSongs = page.await()?.topSongs.orEmpty()
     val firstPool = (topSongs + searched.await()).map(::filled)
     // A top song found only on a compilation or as a remaster: look for its album version.
     val wanting = firstPool.distinctBy(::key).take(10).filter { s ->
@@ -938,7 +938,7 @@ private suspend fun monochromePopular(app: FloeApp, id: String, name: String, al
             val have = counted.map(::key).toSet()
             (counted + pool.filter { key(it) !in have }).take(10)
         }
-    ArtistExtras(ranked, similar.await(), monochromeInfo(name), counts)
+    ArtistExtras(ranked, similar.await(), monochromeInfo(name, bio = page.await()?.bio), counts)
 }
 
 /**
@@ -959,12 +959,13 @@ private suspend fun monochromeSimilar(app: FloeApp, id: String, name: String): L
 }
 
 /**
- * What stands in for the server's artist info for a Monochrome artist: no biography of its own
- * (the About card finds one on Last.fm, Wikipedia or Bandcamp by name) and a Last.fm link.
+ * What stands in for the server's artist info for a Monochrome artist: the biography Monochrome's
+ * API gives, if any (otherwise the About card finds one on Last.fm, Wikipedia or Bandcamp by
+ * name) and a Last.fm link.
  */
-internal fun monochromeInfo(name: String, similar: List<com.floe.app.api.Artist> = emptyList()) =
+internal fun monochromeInfo(name: String, similar: List<com.floe.app.api.Artist> = emptyList(), bio: String? = null) =
     com.floe.app.api.ArtistInfo(
-        biography = null,
+        biography = bio,
         lastFmUrl = "https://www.last.fm/music/" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
         musicBrainzId = null,
         similar = similar,

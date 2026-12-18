@@ -104,7 +104,9 @@ class PlaybackService : MediaLibraryService() {
         }
         val source = CacheDataSource.Factory()
             .setCache(app.musicCache)
-            .setUpstreamDataSourceFactory(DefaultDataSource.Factory(this, mediaHttp))
+            .setUpstreamDataSourceFactory(
+                DefaultDataSource.Factory(this, MonochromeApiSource.Factory(mediaHttp) { app.say(it) }),
+            )
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         // Downloaded songs first, read only: they're kept by Downloads, not as they play.
         val downloaded = CacheDataSource.Factory()
@@ -173,13 +175,15 @@ class PlaybackService : MediaLibraryService() {
                         if (com.floe.app.api.Monochrome.isTrack(item.mediaId)) {
                             // A song downloaded to the phone has every byte under its own cache
                             // key already, so it can start without asking Monochrome for a URL.
-                            val url = if (downloaded != null) {
-                                com.floe.app.api.Monochrome.unresolvedStreamUrl(item.mediaId, 0)
+                            // With Monochrome's API the link is asked for as the song opens
+                            // (MonochromeApiSource): its links don't last long enough to wait in a queue.
+                            val url = if (downloaded != null || com.floe.app.api.Monochrome.useApi()) {
+                                com.floe.app.api.Monochrome.unresolvedStreamUrl(item.mediaId, if (downloaded != null) 0 else quality)
                             } else {
                                 com.floe.app.api.Monochrome.resolveStream(item.mediaId, quality)
                             }
                             if (url == null) {
-                                app.say("Monochrome couldn't start that song. Its Cloudflare check may need another try.")
+                                app.say(com.floe.app.api.Monochrome.cantStart("song"))
                                 throw java.io.IOException("Monochrome couldn't resolve a stream")
                             }
                             Items.playable(item, server, quality, url)

@@ -183,4 +183,26 @@ class MonochromeTest {
         assertFalse(empty.hasSong(mono))
         assertNull(Monochrome.parseRelease("""{"title":""}"""))
     }
+
+    @Test fun theApiPlayAddressIsReadBack() {
+        assertEquals("123" to "high", Monochrome.unresolvedOf(Monochrome.unresolvedStreamUrl("mc:t:123", 320)))
+        assertEquals("123" to "lossless", Monochrome.unresolvedOf(Monochrome.unresolvedStreamUrl("mc:t:123", 0)))
+        assertNull(Monochrome.unresolvedOf(Monochrome.playApiUrl("mc:t:123", "lossless", "tok")))
+        assertNull(Monochrome.unresolvedOf("https://cdn.example/v2/play/123?q=low"))
+        assertEquals(
+            "https://conductor.monochrome.st/v2/play/1?q=low&s=tok&failed=r1",
+            Monochrome.playApiUrl("mc:t:1", "low", "tok", failed = "r1"),
+        )
+    }
+
+    @Test fun anApiArtistHasSinglesAndABiography() {
+        val body = """{"artistId":"27","name":"Daft Punk",
+            "biography":"French duo with [wimpLink artistId=\"1\"]Thomas[/wimpLink].<br/>Formed in 1993.",
+            "albums":[{"releaseId":"1","title":"Discovery","releaseType":"ALBUM"}],
+            "singles":[{"releaseId":"2","title":"One More Time","releaseType":"SINGLE"}],
+            "compilations":[{"releaseId":"3","title":"Musique","releaseType":"COMPILATION"}]}"""
+        val r = Monochrome.parseArtist(body)!!
+        assertEquals(listOf("Discovery", "One More Time", "Musique"), r.detail.albums.map { it.name })
+        assertEquals("French duo with Thomas.\nFormed in 1993.", r.bio)
+    }
 }

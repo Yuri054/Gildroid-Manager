@@ -2,10 +2,13 @@ package com.floe.app.api
 
 import android.content.Context
 import com.floe.app.data.MonochromeStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,6 +27,16 @@ import java.util.concurrent.ConcurrentHashMap
  * Things found here carry `mc:` ids ([TRACK_PREFIX], [ALBUM_PREFIX], [ARTIST_PREFIX]), so a
  * screen can tell them from the server's and ask this object rather than the Subsonic API.
  * Nothing is ever sent to the user's server for them.
+ *
+ * Two ways in ([com.floe.app.data.Settings.monochromeAccess], set into [useApi]):
+ * - "website": the catalog at `tracks.monochrome.st` and a playback session got through the
+ *   same Cloudflare check as Monochrome's web player ([MonochromeSession]).
+ * - "api": Monochrome's official API (docs.monochrome.st) at `conductor.monochrome.st`, with a
+ *   session from the user's own session server, which holds their API key
+ *   ([MonochromeKeySession]; the key itself never comes to the phone, as Monochrome's usage
+ *   policy asks). Catalog under `/catalog`, streams from `/v2/play` with each one's outcome
+ *   reported at `/v2/report` ([report]) and a failed source retried with `failed=` ([retryStream]),
+ *   and similar artists from `/v2/discover`. A 429 is waited out as long as Retry-After says.
  */
 object Monochrome {
     private const val BASE = "https://tracks.monochrome.st"
@@ -41,6 +54,26 @@ object Monochrome {
     private const val KEEP_MS = 5 * 60_000L
 
     @Volatile private var sessions: MonochromeSession? = null
+    @Volatile private var keySessions: MonochromeKeySession? = null
+
+    /** Whether to use Monochrome's official API rather than the website's way (set by the app). */
+    @Volatile var useApi: () -> Boolean = { false }
+
+    /** The user's session server's address and password, for the API (set by the app). */
+    @Volatile var apiServer: () -> Pair<String, String>? = { null }
+
+    /** The API's session source, for Settings to test and show problems. */
+    val keySession: MonochromeKeySession? get() = keySessions
+
+    private fun sessionSource(): MonochromeSessions? = if (useApi()) keySessions else sessions
+
+    /** Reports to Monochrome go out on their own, so playback never waits for them. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The API's stream links handed out, by URL: their `rid` and whether they're lossless, for [report]. */
+    private val handedOut = ConcurrentHashMap<String, Handed>()
+
+    private class Handed(val rid: String, val lossless: Boolean, val at: Long = System.currentTimeMillis())
     @Volatile private var store: MonochromeStore? = null
 
     /** Albums, artists and songs already seen, so a playlist can find a Monochrome song's details again. */
@@ -49,6 +82,7 @@ object Monochrome {
     /** Gives the API the app context it needs to get a playback session through Turnstile. */
     fun init(context: Context, store: MonochromeStore? = null) {
         if (sessions == null) sessions = MonochromeSession(context)
+        if (keySessions == null) keySessions = MonochromeKeySession(context) { apiServer() }
         this.store = store
         if (photos == null) photos = context.getSharedPreferences("monochrome-photos", Context.MODE_PRIVATE)
     }
@@ -88,11 +122,20 @@ object Monochrome {
         return r.copy(detail = ArtistDetail(a.copy(coverArt = photo), r.detail.albums))
     }
 
+    /** [a] with Deezer's photo of them, as on their own page, unless the user picked one. */
+    private suspend fun withPhoto(a: Artist): Artist {
+        if (a.coverArt?.let(hasPickedPhoto) == true) return a
+        return a.copy(coverArt = photoFor(rawArtist(a.id), a.name) ?: a.coverArt)
+    }
+
     /** What a search on Monochrome found. */
     data class Results(val songs: List<Song> = emptyList(), val albums: List<Album> = emptyList(), val artists: List<Artist> = emptyList())
 
-    /** An artist's page: their details, releases, and their best-known songs if Monochrome lists them. */
-    data class ArtistResult(val detail: ArtistDetail, val topSongs: List<Song> = emptyList())
+    /**
+     * An artist's page: their details, releases, their best-known songs if Monochrome lists them,
+     * and the biography its API gives.
+     */
+    data class ArtistResult(val detail: ArtistDetail, val topSongs: List<Song> = emptyList(), val bio: String? = null)
 
     private val releases = ConcurrentHashMap<String, Pair<Long, AlbumDetail>>()
     private val artists = ConcurrentHashMap<String, Pair<Long, ArtistResult>>()
@@ -107,8 +150,9 @@ object Monochrome {
     fun rawArtist(id: String): String = id.removePrefix(ARTIST_PREFIX)
 
     /** The Conductor play endpoint a track's stream is asked from, with the current session. */
-    internal fun playApiUrl(songId: String, quality: String, session: String): String =
-        "$CONDUCTOR/v2/play/${enc(rawTrack(songId))}?q=${enc(quality)}&s=${enc(session)}"
+    internal fun playApiUrl(songId: String, quality: String, session: String, failed: String? = null): String =
+        "$CONDUCTOR/v2/play/${enc(rawTrack(songId))}?q=${enc(quality)}&s=${enc(session)}" +
+            failed?.let { "&failed=${enc(it)}" }.orEmpty()
 
     /**
      * Monochrome's play endpoint's quality names. Floe's "Original" is lossless; a set
@@ -148,52 +192,180 @@ object Monochrome {
     /**
      * Resolves a track (a Floe `mc:` id or Monochrome's own) to a playable audio URL.
      *
-     * Monochrome's current API needs a session: `/v2/play/{id}?q=...&s=<session>` answers
-     * with the audio URL. If the session is rejected it is renewed once. Null when it
-     * can't be resolved (no session, no catalog entry, or the host is down).
+     * Both ways ask `/v2/play/{id}?q=...&s=<session>`, which answers with the audio URL. If the
+     * session is rejected it is renewed once. With the website's session the URL carries the
+     * session too; the API's links are short-lived and need none, and are kept with their `rid`
+     * for [report]. The API also says when a quality has no source (404): a lower one is asked
+     * for then. [failed] is the `rid` of a link that didn't play, so Monochrome picks another
+     * source. Null when it can't be resolved (no session, no catalog entry, or the host is down).
      */
-    suspend fun resolveStream(songId: String, bitrate: Int = 0): String? {
-        val manager = sessions ?: return null
-        val raw = rawTrack(songId)
+    suspend fun resolveStream(songId: String, bitrate: Int = 0, failed: String? = null): String? =
+        resolve(rawTrack(songId), qualityFor(bitrate), failed)
+
+    private suspend fun resolve(raw: String, asked: String, failed: String?): String? {
+        val api = useApi()
+        val manager = (if (api) keySessions else sessions) ?: return null
         if (raw.isBlank()) return null
-        val quality = qualityFor(bitrate)
+        var quality = asked
         var session = manager.get() ?: return null
         var refreshed = false
+        var busy = 0
         var attempts = 0
         while (attempts++ < 6) {
-            val reply = playReply(raw, quality, session)
+            val reply = playReply(raw, quality, session, if (api) failed else null, api)
             if (reply.code in 200..299) {
                 val url = reply.url?.takeIf { it.isNotBlank() } ?: return null
-                return withSession(absolute(url), session)
+                if (!api) return withSession(absolute(url), session)
+                val link = absolute(url)
+                reply.rid?.let { remember(link, Handed(it, reply.lossless)) }
+                links["$raw@$asked"] = link to reply.expiresAtMs
+                return link
             }
-            if (reply.code == 401 && !refreshed) {
-                refreshed = true
-                manager.invalidate()
-                session = manager.get(force = true) ?: return null
-            } else if (reply.code == 429) {
-                delay(reply.retryAfterSec.coerceIn(1L, 5L) * 1000L)
-            } else {
-                return null
+            when {
+                reply.code == 401 && !refreshed -> {
+                    refreshed = true
+                    manager.invalidate()
+                    session = manager.get(force = true) ?: return null
+                }
+                reply.code == 429 || reply.code == 503 -> {
+                    // Monochrome asks clients to wait as long as it says, not to retry sooner.
+                    if (++busy > 2) return null
+                    val wait = if (api) reply.retryAfterSec.coerceIn(1L, 30L) else reply.retryAfterSec.coerceIn(1L, 5L)
+                    delay(wait * 1000L)
+                }
+                api && reply.code == 404 && quality != "low" -> quality = if (quality == "lossless") "high" else "low"
+                else -> return null
             }
         }
         return null
     }
 
-    private class PlayReply(val code: Int, val url: String?, val retryAfterSec: Long = 0L)
+    /** The API's stream links by `<track>@<quality>`, with when they run out, so a seek doesn't ask again. */
+    private val links = ConcurrentHashMap<String, Pair<String, Long>>()
 
-    private suspend fun playReply(id: String, quality: String, session: String): PlayReply = withContext(Dispatchers.IO) {
-        val conn = URL(playApiUrl(id, quality, session)).openConnection() as HttpURLConnection
+    /**
+     * The track and quality of a play address that wasn't resolved ([unresolvedStreamUrl]), which
+     * with the API is what the player is given; null for any other address.
+     */
+    fun unresolvedOf(url: String): Pair<String, String>? {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        if (u.host != "conductor.monochrome.st") return null
+        val path = u.rawPath ?: return null
+        if (!path.startsWith("/v2/play/")) return null
+        val params = u.rawQuery.orEmpty().split('&').filter { it.isNotEmpty() }.associate {
+            it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+        }
+        if ("s" in params) return null
+        val raw = java.net.URLDecoder.decode(path.removePrefix("/v2/play/"), "UTF-8")
+        if (raw.isBlank() || '/' in raw) return null
+        return raw to (params["q"]?.takeIf { it.isNotBlank() } ?: "lossless")
+    }
+
+    /**
+     * A stream link from the API for the track [raw] at [quality]: the one handed out already if
+     * it has a little while left, else a new one ([fresh]: always a new one, after a 410).
+     */
+    suspend fun apiStream(raw: String, quality: String, fresh: Boolean = false): String? {
+        val key = "$raw@$quality"
+        val kept = links[key]
+        if (kept != null) {
+            if (!fresh && kept.second - 20_000L > System.currentTimeMillis()) return kept.first
+            links.remove(key)
+            handedOut.remove(kept.first)
+        }
+        return resolve(raw, quality, null)
+    }
+
+    private fun remember(link: String, h: Handed) {
+        if (handedOut.size > 200) {
+            val old = System.currentTimeMillis() - 6 * 60 * 60_000L
+            handedOut.entries.removeIf { it.value.at < old }
+        }
+        handedOut[link] = h
+    }
+
+    /** What to tell the user when a [what] ("song", "preview") won't start, by the way Floe gets in. */
+    fun cantStart(what: String): String =
+        if (useApi()) "Monochrome couldn't start that $what" + (keySessions?.problem?.let { ": $it" } ?: ".")
+        else "Monochrome couldn't start that $what. Its Cloudflare check may need another try."
+
+    /** Whether [url] is a stream link the API handed out (and not reported on yet). */
+    fun isApiStream(url: String): Boolean = handedOut.containsKey(url)
+
+    /**
+     * Tells Monochrome how its stream link [url] went, as its API asks of clients: whether it
+     * played, how long it took to start ([ms]) and, if known, whether it was lossless. Sent once
+     * per link, in the background; nothing for links the API didn't hand out.
+     */
+    fun report(url: String, ok: Boolean, ms: Long, lossless: Boolean? = null) {
+        val h = handedOut.remove(url) ?: return
+        background.launch { sendReport(h.rid, ok, ms, lossless ?: h.lossless) }
+    }
+
+    /**
+     * After the API's link [failedUrl] didn't play: reports it, and asks for another source of
+     * the track [raw] (`failed=<rid>`). Null when there's none.
+     */
+    suspend fun retryStream(raw: String, quality: String, failedUrl: String, ms: Long = 0L): String? {
+        links.remove("$raw@$quality")
+        val h = handedOut.remove(failedUrl) ?: return resolve(raw, quality, null)
+        background.launch { sendReport(h.rid, false, ms, h.lossless) }
+        return resolve(raw, quality, h.rid)
+    }
+
+    private suspend fun sendReport(rid: String, ok: Boolean, ms: Long, lossless: Boolean) {
+        val session = keySessions?.get()
+        val url = "$CONDUCTOR/v2/report/${enc(rid)}" + session?.let { "?s=${enc(it)}" }.orEmpty()
+        val body = JSONObject().put("ok", ok).put("ms", ms.coerceAtLeast(0L)).put("lossless", lossless).toString()
+        runCatching {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+            conn.setRequestProperty("Content-Type", "text/plain")
+            try {
+                conn.outputStream.use { it.write(body.toByteArray()) }
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    private class PlayReply(
+        val code: Int,
+        val url: String?,
+        val retryAfterSec: Long = 0L,
+        val rid: String? = null,
+        val lossless: Boolean = false,
+        val expiresAtMs: Long = 0L,
+    )
+
+    private suspend fun playReply(id: String, quality: String, session: String, failed: String?, api: Boolean): PlayReply = withContext(Dispatchers.IO) {
+        val conn = URL(playApiUrl(id, quality, session, failed)).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 15_000
-        conn.setRequestProperty("User-Agent", BROWSER_UA)
         conn.setRequestProperty("Accept", "application/json")
-        conn.setRequestProperty("Referer", "$WEB_ORIGIN/")
+        if (api) {
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+        } else {
+            conn.setRequestProperty("User-Agent", BROWSER_UA)
+            conn.setRequestProperty("Referer", "$WEB_ORIGIN/")
+        }
         try {
             val code = conn.responseCode
             if (code in 200..299) {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
-                val got = runCatching { JSONObject(text).optString("url") }.getOrNull()
-                PlayReply(code, got?.takeIf { it.isNotBlank() })
+                val o = runCatching { JSONObject(text) }.getOrNull()
+                val got = o?.optString("url")
+                PlayReply(
+                    code, got?.takeIf { it.isNotBlank() },
+                    rid = o?.optString("rid")?.takeIf { it.isNotBlank() },
+                    lossless = o?.optBoolean("lossless") ?: false,
+                    expiresAtMs = expiry(o?.opt("exp")),
+                )
             } else {
                 PlayReply(code, null, conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0L)
             }
@@ -203,6 +375,22 @@ object Monochrome {
             PlayReply(0, null)
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /** When a stream link runs out: `exp` in seconds or milliseconds; five minutes when it isn't given. */
+    private fun expiry(v: Any?): Long {
+        val n = when (v) {
+            is Number -> v.toLong()
+            is String -> v.trim().toLongOrNull() ?: 0L
+            else -> 0L
+        }
+        val now = System.currentTimeMillis()
+        return when {
+            n <= 0L -> now + 5 * 60_000L
+            n > 100_000_000_000L -> n
+            n > 1_000_000_000L -> n * 1000L
+            else -> now + n * 1000L // a number of seconds from now
         }
     }
 
@@ -283,9 +471,27 @@ object Monochrome {
                 }
             }
         }
+        val fromApi = if (useApi()) {
+            runCatching {
+                searchArtists(apiGet("/v2/discover/artist/${enc(raw)}/similar?name=${enc(name)}&limit=${limit.coerceIn(1, 24)}", prefix = ""))
+            }.getOrDefault(emptyList())
+                .filter { it.id != artistId }.distinctBy { it.id }.take(limit)
+                .map { async { withPhoto(it) } }.map { it.await() }
+        } else emptyList()
+        val found = fromApi.ifEmpty { deezerSimilar(artistId, name, limit) }
+        p?.edit()?.putString("similar:$raw", JSONObject().put("at", now).put("artists", JSONArray().apply {
+            found.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("coverArt", it.coverArt.orEmpty())) }
+        }).toString())?.apply()
+        found
+    }
+
+    /** Deezer's related artists of [name], each found on Monochrome by exactly that name, with Deezer's photo. */
+    private suspend fun deezerSimilar(artistId: String, name: String, limit: Int): List<Artist> = coroutineScope {
+        val p = photos
+        val now = System.currentTimeMillis()
         val deezer = ArtworkSources.deezerArtist(name) ?: return@coroutineScope emptyList()
         val related = ArtworkSources.deezerRelated(deezer.first, limit * 2)
-        val found = related.map { (who, photo) ->
+        related.map { (who, photo) ->
             async {
                 val body = bodyOrNull("/search/artists?q=${enc(who)}&limit=5&offset=0") ?: return@async null
                 val want = ArtworkSources.plainName(who)
@@ -294,10 +500,6 @@ object Monochrome {
                 a.copy(coverArt = photo ?: a.coverArt)
             }
         }.mapNotNull { it.await() }.filter { it.id != artistId }.distinctBy { it.id }.take(limit)
-        p?.edit()?.putString("similar:$raw", JSONObject().put("at", now).put("artists", JSONArray().apply {
-            found.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("coverArt", it.coverArt.orEmpty())) }
-        }).toString())?.apply()
-        found
     }
 
     /**
@@ -397,7 +599,9 @@ object Monochrome {
         // Monochrome usually leaves an artist's genres empty too. If it has any, they stand in
         // for its releases that don't give one; otherwise Floe genres fills them in.
         val artistGenre = genreOf(obj) ?: genreOf(data)
-        val releaseList = (listAt(data, "releases") + listAt(data, "albums") + listAt(obj, "releases") + listAt(obj, "albums"))
+        val releaseKeys = listOf("releases", "albums", "singles", "eps", "compilations")
+        val releaseList = (releaseKeys.flatMap { listAt(data, it) } + releaseKeys.flatMap { listAt(obj, it) } +
+            listOfNotNull(data.optJSONObject("latestRelease"), obj.optJSONObject("latestRelease")))
             .mapNotNull { album(it, fallbackArtist = found.name, fallbackArtistId = raw, fallbackGenre = artistGenre) }
             .distinctBy { it.id }
         val top = (listAt(data, "tracks") + listAt(data, "topTracks") + listAt(data, "popularTracks") +
@@ -417,7 +621,28 @@ object Monochrome {
                 releaseList,
             ),
             top,
+            bioOf(obj) ?: bioOf(data),
         )
+    }
+
+    /**
+     * The biography the API gives, as plain text. TIDAL's biographies mark links as
+     * `[wimpLink artistId="…"]Name[/wimpLink]` and break lines with `<br/>`.
+     */
+    private fun bioOf(o: JSONObject): String? {
+        val raw = when (val v = o.opt("biography") ?: o.opt("bio")) {
+            is String -> v
+            is JSONObject -> v.text("text", "content", "summary")
+            else -> ""
+        }.trim()
+        if (raw.isEmpty() || raw == "null") return null
+        return raw
+            .replace(Regex("""\[/?wimpLink[^\]]*]"""), "")
+            .replace(Regex("""(?i)<br\s*/?>"""), "\n")
+            .replace(Regex("""<[^>]+>"""), "")
+            .replace(Regex("""\n{3,}"""), "\n\n")
+            .trim()
+            .ifEmpty { null }
     }
 
     /** Genres or tags Monochrome gives, if it has any; many artists have an empty list. */
@@ -673,16 +898,54 @@ object Monochrome {
         return if (ms > 4_000L) (ms / 1000L).toInt() else ms.toInt()
     }
 
-    private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
-        val conn = URL(BASE + path).openConnection() as HttpURLConnection
+    /** A catalog page: from the API's `/catalog` with the API, else from `tracks.monochrome.st`. */
+    private suspend fun get(path: String): String {
+        if (useApi()) return apiGet(path.replace("&offset=0", ""))
+        val r = fetch(BASE + path)
+        if (r.code !in 200..299) throw IOException("Monochrome answered ${r.code}")
+        return r.body
+    }
+
+    /**
+     * A page of Monochrome's official API ([prefix] + [path]), with the session from the user's
+     * session server. A rejected session is renewed once; a 429 is waited out as long as
+     * Retry-After asks (up to half a minute, twice at most) rather than asked again sooner.
+     */
+    private suspend fun apiGet(path: String, prefix: String = "/catalog"): String {
+        val manager = keySessions ?: throw IOException("Monochrome isn't ready")
+        var session = manager.get()
+            ?: throw IOException("No Monochrome session: ${manager.problem ?: "the session server didn't give one"}")
+        var refreshed = false
+        var busy = 0
+        while (true) {
+            val url = CONDUCTOR + prefix + path + (if ('?' in path) "&" else "?") + "s=" + enc(session)
+            val r = fetch(url)
+            when {
+                r.code in 200..299 -> return r.body
+                r.code == 401 && !refreshed -> {
+                    refreshed = true
+                    manager.invalidate()
+                    session = manager.get(force = true)
+                        ?: throw IOException("No Monochrome session: ${manager.problem ?: "the session server didn't give one"}")
+                }
+                (r.code == 429 || r.code == 503) && busy++ < 2 -> delay(r.retryAfterSec.coerceIn(1L, 30L) * 1000L)
+                else -> throw IOException("Monochrome answered ${r.code}")
+            }
+        }
+    }
+
+    private class Fetched(val code: Int, val body: String, val retryAfterSec: Long)
+
+    private suspend fun fetch(url: String): Fetched = withContext(Dispatchers.IO) {
+        val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8_000
         conn.readTimeout = 15_000
         conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.setRequestProperty("Accept", "application/json")
         try {
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("Monochrome answered $code")
-            conn.inputStream.bufferedReader().use { it.readText() }
+            val body = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
+            Fetched(code, body, conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0L)
         } finally {
             conn.disconnect()
         }

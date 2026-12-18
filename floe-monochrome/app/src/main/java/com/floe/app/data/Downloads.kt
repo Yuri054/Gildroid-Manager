@@ -195,10 +195,16 @@ class Downloads(private val app: FloeApp) {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).createDataSource()
+        // With Monochrome's API, its link is asked for as the download opens, and how it went is
+        // reported (see MonochromeApiSource).
+        val api = mono && com.floe.app.api.Monochrome.useApi()
+        val source = CacheDataSource.Factory().setCache(cache)
+            .setUpstreamDataSourceFactory(if (api) com.floe.app.player.MonochromeApiSource.Factory(upstream) else upstream)
+            .createDataSource()
         val url = when {
             pod -> com.floe.app.api.Podcasts.streamUrl(id)
             book -> com.floe.app.api.Audiobooks.streamUrl(id)
+            api -> com.floe.app.api.Monochrome.unresolvedStreamUrl(id, 0)
             mono -> com.floe.app.api.Monochrome.resolveStream(id, 0)
                 ?: throw java.io.IOException("Monochrome didn't stream that song")
             else -> server!!.streamUrl(id, kbps)

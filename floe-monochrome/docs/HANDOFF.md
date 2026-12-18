@@ -5,6 +5,23 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18): Monochrome's official API as a second way in.** Settings >
+  Developer options > Monochrome access: "website" (as before: `tracks.monochrome.st` catalog,
+  Turnstile session through `MonochromeSession`/`MonochromeCheckActivity`) or "api"
+  (`Settings.monochromeAccess`, prefs keys `monochrome_access`, `monochrome_session_url`,
+  `monochrome_session_token`; set into `Monochrome.useApi`/`apiServer` from `FloeApp`). Monochrome's
+  usage policy forbids putting an API key in an app, so the key lives on the user's own
+  session server (`floe-monochrome/session-server/monochrome_session_server.py`, stdlib Python),
+  which Floe POSTs to with `Authorization: Bearer <password>` and gets `{session, expires}` back
+  (`api/MonochromeKeySession.kt`; renewed 30 min early or on 401). In API mode: catalog from
+  `conductor.monochrome.st/catalog/...` (`Monochrome.apiGet`), artist bio, singles and
+  compilations, and similar artists from `/v2/discover/artist/{id}/similar` (Deezer as a fallback).
+  Playback hands the player the unresolved `/v2/play/{id}?q=` address, and
+  `player/MonochromeApiSource.kt` asks for the link when the song opens (links are short-lived;
+  kept per track and quality for seeks). It reports each outcome to `/v2/report/{rid}`, and on
+  failure asks again with `failed=rid` (410 gets a fresh link), three tries in all. Downloads use
+  the same source. A 429 waits for Retry-After (at most 30s, twice). A 404 at one quality steps
+  down. Settings credits Monochrome with a link to monochrome.st. Not compiled yet.
 - **Not released yet (2026-12-18): Monochrome artist pages made like server ones.** Popular
   (`DetailScreens.monochromePopular`) pools Monochrome's top songs with a search for the artist
   (`Monochrome.artistSongs`), keeps one version of each song (their own album's, not a

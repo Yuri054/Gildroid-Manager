@@ -53,6 +53,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.BarChart
@@ -137,6 +138,7 @@ fun SettingsScreen() {
     val nav = com.floe.app.ui.components.LocalNav.current
     val settings = app.settings
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     // New release notifications: Android 13 and later ask first.
     fun setReleaseAlerts(on: Boolean) {
@@ -280,6 +282,8 @@ fun SettingsScreen() {
     val developer by settings.developer.collectAsState()
     val monochrome by settings.monochrome.collectAsState()
     val monochromeCache by settings.monochromeCache.collectAsState()
+    val monochromeAccess by settings.monochromeAccess.collectAsState()
+    val monochromeSessionUrl by settings.monochromeSessionUrl.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     var used by remember { mutableLongStateOf(-1L) }
     var cacheChanged by remember { mutableStateOf(false) }
@@ -966,11 +970,38 @@ fun SettingsScreen() {
             ListItem(
                 headlineContent = { Text("Monochrome") },
                 supportingContent = {
-                    Text("Search and play music your server doesn't have, through Monochrome's music API (tracks.monochrome.st). Music you already have is hidden from its results, and Albums you want, search beyond your server and full discographies are off while this is on. Sends your searches to Monochrome")
+                    Text("Search and play music your server doesn't have, through Monochrome (monochrome.st). Music you already have is hidden from its results, and Albums you want, search beyond your server and full discographies are off while this is on. Sends your searches to Monochrome")
                 },
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(monochrome, { setMonochrome(it) }) },
                 modifier = Modifier.clickable { setMonochrome(!monochrome) },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Monochrome access") },
+                supportingContent = {
+                    Text(
+                        if (monochromeAccess == "api") {
+                            "Monochrome's API, with a session from your session server" +
+                                (runCatching { java.net.URL(monochromeSessionUrl).host }.getOrNull()?.let { " ($it)" } ?: ": none set yet")
+                        } else "The website's way: the same Cloudflare check as Monochrome's web player",
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Key, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "monochrome-access" },
+            )
+            if (monochrome && monochromeAccess == "api") ListItem(
+                headlineContent = { Text("Session server") },
+                supportingContent = {
+                    Text(monochromeSessionUrl.ifBlank { "Not set. Your API key stays on your own server, which gives Floe sessions" })
+                },
+                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "monochrome-server" },
+            )
+            if (monochrome) ListItem(
+                headlineContent = { Text("Music from Monochrome") },
+                supportingContent = { Text("Its catalog, streams and similar artists come from Monochrome. Open monochrome.st") },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://monochrome.st") } },
             )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
@@ -1083,6 +1114,16 @@ fun SettingsScreen() {
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
             )
         }
+        "monochrome-access" -> MonochromeAccessDialog(monochromeAccess, onDone = { dialog = null }) { id ->
+            settings.setMonochromeAccess(id)
+            // What was kept came the other way; screens ask again.
+            app.refreshApi()
+            dialog = if (id == "api" && settings.monochromeSessionUrl.value.isBlank()) "monochrome-server" else null
+        }
+        "monochrome-server" -> MonochromeServerDialog(
+            settings.monochromeSessionUrl.value, settings.monochromeSessionToken.value,
+            onDone = { dialog = null },
+        ) { url, token -> settings.setMonochromeSessionServer(url, token) }
         "lastfm-key" -> LastfmKeyDialog(settings.lastfmKey.value, onDone = { dialog = null }) { settings.setLastfmKey(it); app.globalCounts.forget() }
         "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
         "gemini-model" -> GeminiModelDialog(geminiKey, geminiModel, onDone = { dialog = null }) { settings.setGeminiModel(it) }
@@ -1231,6 +1272,107 @@ private fun LastfmKeyDialog(current: String, onDone: () -> Unit, onSave: (String
             if (current.isNotBlank()) TextButton(onClick = { onSave(""); onDone() }) { Text("Remove") }
             else TextButton(onClick = onDone) { Text("Cancel") }
         },
+    )
+}
+
+/** How Floe gets in to Monochrome: the website's check, or its official API. */
+@Composable
+private fun MonochromeAccessDialog(current: String, onDone: () -> Unit, onChoose: (String) -> Unit) {
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Monochrome access") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                listOf(
+                    Triple("website", "Website check", "As Monochrome's web player does: a Cloudflare check (usually unseen) gets a playback session, and the catalog comes from tracks.monochrome.st. Nothing to set up."),
+                    Triple("api", "API key", "Monochrome's official API, with your own API key. Monochrome asks that a key never goes in an app, so it stays on a small server of your own that hands Floe sessions (floe-monochrome/session-server in Floe's repository). Steadier: no check, and Monochrome picks another source when one fails."),
+                ).forEach { (id, label, about) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = id == current, role = Role.RadioButton, onClick = { onChoose(id) })
+                            .padding(vertical = 8.dp),
+                    ) {
+                        RadioButton(selected = id == current, onClick = null)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                            Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                TextButton(onClick = { uri.openUri("https://docs.monochrome.st") }, modifier = Modifier.padding(top = 4.dp)) {
+                    Text("Monochrome's API and how to get a key")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
+    )
+}
+
+/**
+ * The user's session server for Monochrome's API: its address and the password it asks for.
+ * "Test" asks it for a session there and then.
+ */
+@Composable
+private fun MonochromeServerDialog(url: String, token: String, onDone: () -> Unit, onSave: (String, String) -> Unit) {
+    var address by remember { mutableStateOf(url) }
+    var password by remember { mutableStateOf(token) }
+    var shown by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Session server") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "The address Floe asks for a Monochrome session, on a server of yours that holds your API key. Floe sends it a POST, with the password as \"Authorization: Bearer\", and expects Monochrome's own {\"session\", \"expires\"} back. The key itself never comes to the phone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    address, { address = it; result = null },
+                    label = { Text("Address") },
+                    placeholder = { Text("https://example.com/monochrome/session") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                OutlinedTextField(
+                    password, { password = it; result = null },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { shown = !shown }) {
+                            Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (shown) "Hide" else "Show")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    TextButton(
+                        enabled = !testing && address.isNotBlank(),
+                        onClick = {
+                            onSave(address, password)
+                            testing = true
+                            result = null
+                            scope.launch {
+                                // Settings reaches the player's copy on the main thread first.
+                                kotlinx.coroutines.yield()
+                                val sessions = com.floe.app.api.Monochrome.keySession
+                                val problem = if (sessions == null) "Monochrome isn't ready" else sessions.test()
+                                result = problem ?: "It works: Monochrome gave a session"
+                                testing = false
+                            }
+                        },
+                    ) { Text(if (testing) "Testing…" else "Test") }
+                    result?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 8.dp)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(address, password); onDone() }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
 }
 

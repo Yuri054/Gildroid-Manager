@@ -400,6 +400,21 @@ class FloeApp : Application(), ImageLoaderFactory {
         com.floe.app.api.Monochrome.init(this, monochromeCache)
         // A photo you picked for a Monochrome artist stays; otherwise a better one may be found for them.
         com.floe.app.api.Monochrome.hasPickedPhoto = { artwork.of(it) != null }
+        // How Floe gets in to Monochrome: the website's check, or its API with a session from the
+        // user's own session server. Set from here so the player's threads never read Settings.
+        scope.launch {
+            var lastServer: Pair<String, String>? = null
+            combine(settings.monochromeAccess, settings.monochromeSessionUrl, settings.monochromeSessionToken) { access, url, token ->
+                Triple(access == "api", url.trim(), token)
+            }.collect { (api, url, token) ->
+                val server = url.takeIf { it.isNotEmpty() }?.let { it to token }
+                com.floe.app.api.Monochrome.useApi = { api }
+                com.floe.app.api.Monochrome.apiServer = { server }
+                // A session from another server, or with another key, isn't asked to stand in.
+                if (lastServer != null && lastServer != server) com.floe.app.api.Monochrome.keySession?.invalidate()
+                lastServer = server
+            }
+        }
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()

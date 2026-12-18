@@ -48,7 +48,12 @@ object FloeBackup {
      * backup from Floe doesn't turn Monochrome off. (Floe keeps them too, unused, so they come
      * back when you move back to Floe Monochrome.)
      */
-    private val KEEP_IF_MISSING = mapOf("floe" to setOf("monochrome", "monochrome_cache", "developer"))
+    private val KEEP_IF_MISSING = mapOf(
+        "floe" to setOf(
+            "monochrome", "monochrome_cache", "developer",
+            "monochrome_access", "monochrome_session_url", "monochrome_session_token",
+        ),
+    )
 
     /** In the files folder: what's fetched again or belongs to this install. covers/ is only partly kept (see [keptCover]). */
     private val SKIP_FILES = setOf(
