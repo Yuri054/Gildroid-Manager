@@ -17,7 +17,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   already have). Settings: new sections Monochrome (switch, access, session server, cache,
   credit; out of Developer options and Storage), Sharing (Share as, public address) and Genres
   (Floe genres); Deezer previews moved to Beyond your server. Developer options keeps only the
-  Premium tab. Floe's own Settings is unchanged. Not compiled yet.
+  Premium tab. Floe's Settings got the same reorganization (without the Monochrome section). Not compiled yet.
 - **Not released yet (2026-12-18): Monochrome's official API as a second way in.** Settings >
   Developer options > Monochrome access: "website" (as before: `tracks.monochrome.st` catalog,
   Turnstile session through `MonochromeSession`/`MonochromeCheckActivity`) or "api"

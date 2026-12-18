@@ -577,7 +577,36 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { if (collecting.running) app.lyricsIndex.stop() else app.lyricsIndex.collect() },
             )
         },
-        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Free audiobooks • Podcasts") {
+        SettingsSection("Sharing", Icons.Outlined.Share, "Share as • Public address") {
+            val method by settings.shareMethod.collectAsState()
+            val public by settings.publicAddress.collectAsState()
+            ListItem(
+                headlineContent = { Text("Share as") },
+                supportingContent = { Text("${method.label}: ${method.about}") },
+                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "share-method" },
+            )
+            ListItem(
+                headlineContent = { Text("Public address") },
+                supportingContent = {
+                    Text(
+                        if (public.isBlank()) "Not set: links from your server use the address Floe signs in with, which only works for people who can reach it. With Tailscale, run \"tailscale funnel 4533\" on the server and put its https://….ts.net address here"
+                        else "$public. Links from your server open here"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "public-address" },
+            )
+            if (public.isNotBlank()) ListItem(
+                headlineContent = { Text("Check the public address") },
+                supportingContent = { Text("Asks it for your server, as someone else would") },
+                leadingContent = { Icon(Icons.Outlined.NetworkCheck, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    scope.launch { app.say(checkPublicAddress(public)) }
+                },
+            )
+        },
+        SettingsSection("Beyond your server", Icons.Outlined.Public, "Search beyond your server • New release notifications • Full discographies • Online play counts • Deezer previews • Free audiobooks • Podcasts") {
             SubHeading("Search")
             val world by settings.searchWorld.collectAsState()
             ListItem(
@@ -652,6 +681,15 @@ fun SettingsScreen() {
                 supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
                 modifier = Modifier.clickable { dialog = "lastfm-key" },
             )
+            SubHeading("Previews")
+            val deezerPreviews by settings.deezerPreviews.collectAsState()
+            ListItem(
+                headlineContent = { Text("Deezer previews") },
+                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
+                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
+                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
+            )
         },
         SettingsSection("Backup", Icons.Outlined.Backup, "Back up everything • Restore here or in $otherFloe") {
             ListItem(
@@ -725,6 +763,77 @@ fun SettingsScreen() {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         },
+        SettingsSection("Genres", Icons.Outlined.Sell, "Floe genres") {
+            // Floe's own genres: kept only on the phone, shown in place of the tags' while on.
+            val floeGenres by settings.floeGenres.collectAsState()
+            val genreVersion by com.floe.app.api.FloeGenres.version.collectAsState()
+            val tagging by app.genreTagger.progress.collectAsState()
+            val geminiSet = settings.geminiKey.collectAsState().value.isNotBlank()
+            val (known, tagged) = remember(genreVersion) { com.floe.app.api.FloeGenres.count to com.floe.app.api.FloeGenres.tagged }
+            ListItem(
+                headlineContent = { Text("Floe genres") },
+                supportingContent = {
+                    Text(
+                        "Genres for your albums from what Last.fm and Deezer say, sorted by Gemini onto one list, shown in place of your tags. " +
+                            "Only on this phone: your server and files are never changed, and turning this off puts every genre back as tagged"
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Sell, contentDescription = null) },
+                trailingContent = {
+                    com.floe.app.ui.components.FloeSwitch(floeGenres, { on ->
+                        settings.setFloeGenres(on)
+                        app.refreshApi()
+                        app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
+                    })
+                },
+                modifier = Modifier.clickable {
+                    val on = !floeGenres
+                    settings.setFloeGenres(on)
+                    app.refreshApi()
+                    app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
+                },
+            )
+            if (floeGenres) {
+                val step = tagging
+                ListItem(
+                    headlineContent = { Text(if (step != null) "Stop" else if (known == 0) "Set genres for my albums" else "Set genres for new albums") },
+                    supportingContent = {
+                        Text(
+                            when {
+                                step != null -> "${step.step}" + (if (step.total > 0) ": ${step.done} of ${step.total}" else if (step.done > 0) ": ${step.done}" else "")
+                                !geminiSet -> "Needs your Gemini API key (under Vibe mix). Only artists' and albums' names are sent"
+                                known == 0 -> "Looks up every album. Only artists' and albums' names are sent, to Last.fm, Deezer and Gemini"
+                                else -> "$tagged of $known albums have a Floe genre"
+                            },
+                        )
+                    },
+                    leadingContent = {
+                        if (step != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(enabled = step != null || geminiSet) {
+                        if (step != null) app.genreTagger.stop() else app.genreTagger.start()
+                    },
+                )
+                if (known > 0 && step == null) ListItem(
+                    headlineContent = { Text("Set every album's genre again") },
+                    supportingContent = { Text("Looks them all up afresh. Genres you set by hand are redone too") },
+                    leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                    modifier = Modifier.clickable(enabled = geminiSet) { app.genreTagger.start(again = true) },
+                )
+            }
+            if (known > 0) ListItem(
+                headlineContent = { Text("Remove Floe genres") },
+                supportingContent = { Text("Deletes every genre Floe set, from this phone. Your tags were never changed") },
+                leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    app.genreTagger.stop()
+                    com.floe.app.api.FloeGenres.removeAll()
+                    app.refreshApi()
+                    app.say("Floe genres removed")
+                },
+            )
+        },
         SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
             StorageManager()
             ListItem(
@@ -791,111 +900,7 @@ fun SettingsScreen() {
             )
         },
     ) + listOfNotNull(
-        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Share method • Public address • Floe genres • Deezer previews • Premium tab") {
-            val method by settings.shareMethod.collectAsState()
-            val public by settings.publicAddress.collectAsState()
-            ListItem(
-                headlineContent = { Text("Share as") },
-                supportingContent = { Text("${method.label}: ${method.about}") },
-                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "share-method" },
-            )
-            ListItem(
-                headlineContent = { Text("Public address") },
-                supportingContent = {
-                    Text(
-                        if (public.isBlank()) "Not set: links from your server use the address Floe signs in with, which only works for people who can reach it. With Tailscale, run \"tailscale funnel 4533\" on the server and put its https://….ts.net address here"
-                        else "$public. Links from your server open here"
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                modifier = Modifier.clickable { dialog = "public-address" },
-            )
-            if (public.isNotBlank()) ListItem(
-                headlineContent = { Text("Check the public address") },
-                supportingContent = { Text("Asks it for your server, as someone else would") },
-                leadingContent = { Icon(Icons.Outlined.NetworkCheck, contentDescription = null) },
-                modifier = Modifier.clickable {
-                    scope.launch { app.say(checkPublicAddress(public)) }
-                },
-            )
-            // Floe's own genres: kept only on the phone, shown in place of the tags' while on.
-            val floeGenres by settings.floeGenres.collectAsState()
-            val genreVersion by com.floe.app.api.FloeGenres.version.collectAsState()
-            val tagging by app.genreTagger.progress.collectAsState()
-            val geminiSet = settings.geminiKey.collectAsState().value.isNotBlank()
-            val (known, tagged) = remember(genreVersion) { com.floe.app.api.FloeGenres.count to com.floe.app.api.FloeGenres.tagged }
-            ListItem(
-                headlineContent = { Text("Floe genres") },
-                supportingContent = {
-                    Text(
-                        "Genres for your albums from what Last.fm and Deezer say, sorted by Gemini onto one list, shown in place of your tags. " +
-                            "Only on this phone: your server and files are never changed, and turning this off puts every genre back as tagged"
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Sell, contentDescription = null) },
-                trailingContent = {
-                    com.floe.app.ui.components.FloeSwitch(floeGenres, { on ->
-                        settings.setFloeGenres(on)
-                        app.refreshApi()
-                        app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
-                    })
-                },
-                modifier = Modifier.clickable {
-                    val on = !floeGenres
-                    settings.setFloeGenres(on)
-                    app.refreshApi()
-                    app.say(if (on) "Floe genres on" else "Genres are as your tags give them again")
-                },
-            )
-            if (floeGenres) {
-                val step = tagging
-                ListItem(
-                    headlineContent = { Text(if (step != null) "Stop" else if (known == 0) "Set genres for my albums" else "Set genres for new albums") },
-                    supportingContent = {
-                        Text(
-                            when {
-                                step != null -> "${step.step}" + (if (step.total > 0) ": ${step.done} of ${step.total}" else if (step.done > 0) ": ${step.done}" else "")
-                                !geminiSet -> "Needs your Gemini API key (under Vibe mixes). Only artists' and albums' names are sent"
-                                known == 0 -> "Looks up every album. Only artists' and albums' names are sent, to Last.fm, Deezer and Gemini"
-                                else -> "$tagged of $known albums have a Floe genre"
-                            },
-                        )
-                    },
-                    leadingContent = {
-                        if (step != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
-                    },
-                    modifier = Modifier.clickable(enabled = step != null || geminiSet) {
-                        if (step != null) app.genreTagger.stop() else app.genreTagger.start()
-                    },
-                )
-                if (known > 0 && step == null) ListItem(
-                    headlineContent = { Text("Set every album's genre again") },
-                    supportingContent = { Text("Looks them all up afresh. Genres you set by hand are redone too") },
-                    leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
-                    modifier = Modifier.clickable(enabled = geminiSet) { app.genreTagger.start(again = true) },
-                )
-            }
-            if (known > 0) ListItem(
-                headlineContent = { Text("Remove Floe genres") },
-                supportingContent = { Text("Deletes every genre Floe set, from this phone. Your tags were never changed") },
-                leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                modifier = Modifier.clickable {
-                    app.genreTagger.stop()
-                    com.floe.app.api.FloeGenres.removeAll()
-                    app.refreshApi()
-                    app.say("Floe genres removed")
-                },
-            )
-            val deezerPreviews by settings.deezerPreviews.collectAsState()
-            ListItem(
-                headlineContent = { Text("Deezer previews") },
-                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
-                leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
-                trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
-                modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
-            )
+        if (!developer) null else SettingsSection("Developer options", Icons.Outlined.Code, "Premium tab") {
             val premiumTab by settings.premiumTab.collectAsState()
             ListItem(
                 headlineContent = { Text("Premium tab") },
@@ -906,13 +911,10 @@ fun SettingsScreen() {
             )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },
-                supportingContent = { Text("Hides this section. Share goes back to Spotify links, genres to your tags', and previews to your server") },
+                supportingContent = { Text("Hides this section and the Premium tab") },
                 leadingContent = { Icon(Icons.Outlined.CodeOff, contentDescription = null) },
                 modifier = Modifier.clickable {
-                    settings.setShareMethod(com.floe.app.data.ShareMethod.SPOTIFY)
-                    if (settings.floeGenres.value) { app.genreTagger.stop(); settings.setFloeGenres(false); app.refreshApi() }
                     settings.setPremiumTab(false)
-                    settings.setDeezerPreviews(false)
                     settings.setDeveloper(false)
                 },
             )

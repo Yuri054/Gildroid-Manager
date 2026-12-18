@@ -9,11 +9,11 @@ import com.floe.app.api.Song
 import com.floe.app.data.ShareMethod
 import kotlinx.coroutines.launch
 
-/** Shares [song] the way Settings > Developer options says (a Spotify link unless changed). */
+/** Shares [song] the way Settings > Sharing says (a Spotify link unless changed). */
 fun shareSong(app: FloeApp, context: Context, song: Song) =
     share(app, context, "${song.title} by ${song.artist}", song.id) { spotify -> ShareLinks.song(song.title, song.artist, spotify) }
 
-/** Shares [album] the way Settings > Developer options says. */
+/** Shares [album] the way Settings > Sharing says. */
 fun shareAlbum(app: FloeApp, context: Context, album: Album) =
     share(app, context, "${album.name} by ${album.artist}", album.id) { spotify -> ShareLinks.album(album.name, album.artist, spotify) }
 

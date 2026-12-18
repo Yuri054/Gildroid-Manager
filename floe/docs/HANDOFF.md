@@ -5,6 +5,10 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-18): Settings reorganized** (as in Floe Monochrome). New sections:
+  Sharing (Share as, public address) and Genres (Floe genres). Deezer previews moved to Beyond
+  your server. Developer options keeps only the Premium tab, and turning it off no longer
+  resets the share method, Floe genres or previews. Not compiled yet.
 - **Not released yet (2026-12-18), in both Floe and Floe Monochrome:** Settings > Backup.
   "Back up everything" writes one zip (`data/FloeBackup.kt`: every settings file, listening
   history, and the files folder minus caches); "Restore a backup" reads one from either app,
