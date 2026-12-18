@@ -5,6 +5,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Floe Monochrome 1.9.0** (versionCode 82), tag `floe-monochrome-v1.9.0` (2026-12-18): everything listed below as "Not released yet" went out in it.
 - **Not released yet (2026-12-18), in both apps: Library offline.** A Downloaded filter in
   Your Library (`LibraryScreen.DownloadedMusic`, shown once anything is downloaded) lists the
   downloaded lists and every downloaded song from the phone alone. `Downloads` now keeps each
