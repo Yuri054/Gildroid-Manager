@@ -183,6 +183,8 @@ class Downloads(private val app: FloeApp) {
         // An audiobook's chapter comes from the Internet Archive as it is, near 64 kbps.
         val kbps = if (book) 0 else app.settings.downloadBitrate.value
         val k = key(id, kbps)
+        // The other Floe app may have it downloaded already: copied from there, it needs no network.
+        if (fromSibling(id, sameServer = !book)) { _progress.update { it - id }; return }
         val upstream = DefaultHttpDataSource.Factory()
             .setUserAgent("Floe/${BuildConfig.VERSION_NAME}")
             .setAllowCrossProtocolRedirects(true)
@@ -232,6 +234,30 @@ class Downloads(private val app: FloeApp) {
             else if (!warned) { warned = true; app.scope.launch { app.say("Couldn't download some songs. They'll be tried again next time.") } }
         } finally {
             _progress.update { it - id }
+        }
+    }
+
+    /**
+     * Copies song [id] from the other Floe app's downloads, if it has it (see
+     * [SharedDownloadsProvider]), at the quality it was kept at there; true if it's here now.
+     */
+    private fun fromSibling(id: String, sameServer: Boolean): Boolean {
+        val kbps = SharedCache.siblingDownload(id, sameServer) ?: return false
+        val k = key(id, kbps)
+        return try {
+            val source = CacheDataSource.Factory().setCache(cache)
+                .setUpstreamDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(app))
+                .createDataSource()
+            CacheWriter(source, DataSpec.Builder().setUri(SharedCache.siblingDownloadUri(id, kbps)).setKey(k).build(), null, null).cache()
+            if (_lists.value.values.any { id in it }) {
+                _songs.update { it + (id to kbps) }
+                saveSongs()
+            } else runCatching { cache.removeResource(k) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 

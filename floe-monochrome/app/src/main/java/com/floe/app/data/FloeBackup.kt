@@ -20,7 +20,8 @@ import java.util.zip.ZipOutputStream
  * same format, so a backup from one restores in the other: you can move between them with it.
  *
  * Not in it: what can be fetched again (covers, songs kept as they played, server answers,
- * lyrics, credits). Downloaded lists are, and their songs download again after a restore.
+ * lyrics, credits). Downloaded lists are: after a restore their songs are copied from the
+ * other Floe app when it has them (see [SharedDownloadsProvider]), or download again.
  *
  * The file is a zip: manifest.json, prefs/<name>.json (one per settings file, values typed),
  * plays.json ([PlayBackup]'s format) and files/… (from the app's files folder).

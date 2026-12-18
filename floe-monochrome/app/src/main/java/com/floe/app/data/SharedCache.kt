@@ -16,7 +16,9 @@ import java.security.MessageDigest
  * Floe and Floe Monochrome share what they've fetched: when one hasn't got a cover, a server
  * answer, lyrics or credits yet, it asks the other (if that's installed) before the network,
  * and keeps a copy. Each reads the other's through [SharedCacheProvider], which answers only
- * the other app, signed with the same key, and only with those caches.
+ * the other app, signed with the same key, and only with those caches. Downloaded songs are
+ * shared the same way, through [SharedDownloadsProvider]: one app downloading a song first
+ * copies it from the other's downloads, if it has it.
  */
 object SharedCache {
     const val FLOE = "io.github.yuri054.floe"
@@ -66,6 +68,35 @@ object SharedCache {
             if (!tmp.renameTo(dest)) { dest.delete(); tmp.renameTo(dest) }
             dest.isFile
         }.getOrDefault(false)
+    }
+
+    /**
+     * The quality the other app keeps song [id] downloaded at, or null if it hasn't got it. A
+     * song from your server ([sameServer]) is only taken from it when it's signed in to the same
+     * server as the same user, as song ids are the server's.
+     */
+    fun siblingDownload(id: String, sameServer: Boolean): Int? {
+        val c = context ?: return null
+        if (!available(c)) return null
+        if (sameServer && !sameSignIn()) return null
+        val uri = Uri.parse("content://${sibling(c)}.shareddownloads").buildUpon().appendPath("q").appendPath(id).build()
+        return runCatching {
+            c.contentResolver.query(uri, null, null, null, null)?.use { if (it.moveToFirst()) it.getInt(0) else null }
+        }.getOrNull()
+    }
+
+    /** Where to read the other app's download of [id], kept at [kbps]. */
+    fun siblingDownloadUri(id: String, kbps: Int): Uri {
+        val c = context ?: error("Not started")
+        return Uri.parse("content://${sibling(c)}.shareddownloads").buildUpon().appendPath("d").appendPath("$id@$kbps").build()
+    }
+
+    /** Whether whoever is calling this app's provider is the other Floe app, signed with the same key. */
+    fun trusted(c: Context): Boolean {
+        val caller = Binder.getCallingUid()
+        return caller != Process.myUid() &&
+            c.packageManager.getPackagesForUid(caller).orEmpty().any { it == FLOE || it == MONOCHROME } &&
+            c.packageManager.checkSignatures(caller, Process.myUid()) == PackageManager.SIGNATURE_MATCH
     }
 
     /** Notes who's signed in here (null when no one), for [sameSignIn] in the other app. */
@@ -119,11 +150,7 @@ class SharedCacheProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         if (mode != "r") throw SecurityException("Read only")
         val c = context ?: return null
-        val caller = Binder.getCallingUid()
-        val trusted = caller != Process.myUid() &&
-            c.packageManager.getPackagesForUid(caller).orEmpty().any { it == SharedCache.FLOE || it == SharedCache.MONOCHROME } &&
-            c.packageManager.checkSignatures(caller, Process.myUid()) == PackageManager.SIGNATURE_MATCH
-        if (!trusted) throw SecurityException("Not shared with this app")
+        if (!SharedCache.trusted(c)) throw SecurityException("Not shared with this app")
         val path = uri.path?.trimStart('/') ?: throw java.io.FileNotFoundException()
         if (allowed.none { it.matches(path) }) throw java.io.FileNotFoundException(path)
         val base = if (path.startsWith("c/")) c.cacheDir else c.filesDir

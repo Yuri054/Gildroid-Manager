@@ -106,6 +106,13 @@
             android:process=":share"
             android:exported="true" />
 
+        <!-- Downloaded songs, for the other Floe app to copy instead of downloading them again
+             (data/SharedDownloads.kt). Same rules; in the main process, which owns the downloads. -->
+        <provider
+            android:name=".data.SharedDownloadsProvider"
+            android:authorities="${applicationId}.shareddownloads"
+            android:exported="true" />
+
         <!-- Floe in Android Auto: browse your music and see what's playing, with covers. -->
         <meta-data
             android:name="com.google.android.gms.car.application"

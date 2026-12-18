@@ -691,7 +691,7 @@ fun SettingsScreen() {
             )
             ListItem(
                 headlineContent = { Text(if (restoring) "Restoring…" else "Restore a backup") },
-                supportingContent = { Text("From this app or $otherFloe. Replaces the settings here, adds the listens that aren't here yet, and starts again. Downloaded lists download again") },
+                supportingContent = { Text("From this app or $otherFloe. Replaces the settings here, adds the listens that aren't here yet, and starts again. Downloaded songs are copied from $otherFloe if it has them, or download again") },
                 leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
                 modifier = Modifier.clickable(enabled = !restoring) { restoreAll.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
             )
