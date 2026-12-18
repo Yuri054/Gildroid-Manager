@@ -5,7 +5,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet (2026-12-18): server artists filled in from Monochrome.** With Monochrome
+- **Floe Monochrome 1.9.1** (versionCode 83), tag `floe-monochrome-v1.9.1` (2026-12-18): server artists filled in from Monochrome (below), and the launch test scrolls further for Settings sections.
+- **In 1.9.1: server artists filled in from Monochrome.** With Monochrome
   on, a server artist's page and Releases add Monochrome's releases of the artist with the same
   name (`DetailScreens.withMonochromeReleases`, via `Monochrome.findArtist`, kept a week in prefs
   "monochrome-photos"), or show them in place of the server's when Monochrome ranks higher in
