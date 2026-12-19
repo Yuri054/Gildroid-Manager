@@ -5,8 +5,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Floe Monochrome 1.9.2** (versionCode 84), tag `floe-monochrome-v1.9.2` (2026-12-19): Monochrome discovery and the Spotify-style taste work below (both "Not released yet" entries for 1.9.2 went out in it; compiled and unit-tested).
 - **Floe Monochrome 1.9.1** (versionCode 83), tag `floe-monochrome-v1.9.1` (2026-12-18): server artists filled in from Monochrome (below), and the launch test scrolls further for Settings sections.
-- **Not released yet (2026-12-19), for 1.9.2: how Spotify does it.** Plays now record who chose
+- **In 1.9.2: how Spotify does it.** Plays now record who chose
   the song (`Play.context`: "yours", "radio", "autoplay"; plays.db version 2 adds the column;
   `PlaybackService.contextOf`, from the player's autoplay and Smart Shuffle ids and the queue's
   source kind), and `Taste` counts an early skip only when Floe chose the song. `Taste` keeps a
@@ -22,7 +23,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   they're skipped early or marked Not interested. Autoplay now also goes on after a Monochrome
   song (it stopped there before). Playlists left out of the taste profile were already kept out
   of the play log; their songs no longer count as liked either.
-- **Not released yet (2026-12-19): Monochrome discovery.** With Monochrome on, music you
+- **In 1.9.2: Monochrome discovery.** With Monochrome on, music you
   haven't played comes from Monochrome: `api/MonochromeDiscover.kt` (radio, albums like some
   songs, artists like yours, genres and Explore). With the API it asks `/v2/discover/*`; the
   website way has none, so it does what monochrome.st does: Deezer's artist radio, related
@@ -38,7 +39,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   Monochrome songs, albums and artists. Home adds "Made for you" mixes (`data/ForYou.kt`:
   your mix plus one per top genre), "New on Monochrome in <genre>", "Albums for you" and
   "Artists you might like" (kept 12 hours, pull down to refresh). Search's browse page adds
-  "Explore Monochrome" genre tiles opening `ExploreScreen` (route `explore/`). Not compiled yet.
+  "Explore Monochrome" genre tiles opening `ExploreScreen` (route `explore/`).
 - **In 1.9.1: server artists filled in from Monochrome.** With Monochrome
   on, a server artist's page and Releases add Monochrome's releases of the artist with the same
   name (`DetailScreens.withMonochromeReleases`, via `Monochrome.findArtist`, kept a week in prefs
