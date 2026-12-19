@@ -82,6 +82,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -1125,6 +1126,17 @@ fun ArtistScreen(id: String) {
                         text = { Text("Go to artist radio") },
                         leadingIcon = { com.floe.app.ui.components.MenuGlyphIcon(com.floe.app.ui.components.MenuGlyph.RADIO) },
                         onClick = { photoMenu = false; com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(artist)) },
+                    )
+                    // As Spotify's "Don't play this artist": kept out of radio, mixes and recommendations.
+                    val blocked = com.floe.app.data.NotInterested.isArtist(artist.name)
+                    DropdownMenuItem(
+                        text = { Text(if (blocked) "Recommend this artist again" else "Don't recommend this artist") },
+                        leadingIcon = { Icon(Icons.Outlined.Block, contentDescription = null) },
+                        onClick = {
+                            photoMenu = false
+                            com.floe.app.data.NotInterested.setArtist(artist.name, !blocked)
+                            app.say(if (blocked) "Floe can recommend ${artist.name} again" else "Got it. Floe won't pick ${artist.name} for you")
+                        },
                     )
                     DropdownMenuItem(
                         text = { Text("Change the photo") },

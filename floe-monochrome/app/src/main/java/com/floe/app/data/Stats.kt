@@ -27,6 +27,12 @@ data class Play(
     val counted: Boolean,
     /** The genre the song's tag gave when it was played, whatever [genre] shows now (see [com.floe.app.api.FloeGenres]). */
     val tagGenre: String? = genre,
+    /**
+     * Who chose it: "yours" (your own album, playlist, likes or search), "radio" (a radio or mix
+     * Floe made), "autoplay" (added by autoplay or Smart Shuffle), or null for listens from
+     * before this was kept. A skip means more when Floe chose the song (see [Taste]).
+     */
+    val context: String? = null,
 )
 
 /** A stretch of time to look at, from [start] (inclusive) to [end] (exclusive), in epoch ms. */

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -296,6 +297,21 @@ private fun SongDetails(song: Song) {
  * What you can do with [songs]: play next, add to the queue or a playlist, and, for a
  * [single] song, star it or go to its album or artist.
  */
+/** "Not interested" for [song]: kept out of radio, mixes and recommendations ([com.floe.app.data.NotInterested]); skips it if it's on. */
+private fun notInterested(app: com.floe.app.FloeApp, song: Song) {
+    val now = !com.floe.app.data.NotInterested.isSong(song)
+    com.floe.app.data.NotInterested.setSong(song, now)
+    if (now && app.player.state.value.current?.id == song.id) app.player.next()
+    app.say(if (now) "Got it. Floe won't pick this song for you" else "Floe can pick this song for you again")
+}
+
+/** "Not interested" for [album], as for a song. */
+private fun notInterestedAlbum(app: com.floe.app.FloeApp, album: Album) {
+    val now = !com.floe.app.data.NotInterested.isAlbum(album)
+    com.floe.app.data.NotInterested.setAlbum(album, now)
+    app.say(if (now) "Got it. Floe won't recommend this album" else "Floe can recommend this album again")
+}
+
 @Composable
 fun SongSheet(
     songs: List<Song>,
@@ -415,6 +431,9 @@ fun SongSheet(
                 SheetItem("Go to album radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) {
                     close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
                 }
+                SheetItem(if (com.floe.app.data.NotInterested.isAlbum(album)) "Interested again" else "Not interested", Icons.Outlined.Block) {
+                    close { notInterestedAlbum(app, album) }
+                }
                 SheetItem("Add to playlist", { PlusCheck(false, size = 22.dp, contentDescription = null) }, addToPlaylist)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
@@ -432,6 +451,9 @@ fun SongSheet(
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
                 if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) {
+                    SheetItem(if (com.floe.app.data.NotInterested.isSong(single)) "Interested again" else "Not interested", Icons.Outlined.Block) { close { notInterested(app, single) } }
+                }
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
@@ -453,6 +475,9 @@ fun SongSheet(
                         close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
                     if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) {
+                        SheetItem(if (com.floe.app.data.NotInterested.isSong(single)) "Interested again" else "Not interested", Icons.Outlined.Block) { close { notInterested(app, single) } }
+                    }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }

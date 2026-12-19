@@ -394,6 +394,16 @@ class PlaybackService : MediaLibraryService() {
         return id in app.playlistPrefs.untasted.value
     }
 
+    /** Who chose the song [id]: autoplay or Smart Shuffle, a radio or mix, or you ([com.floe.app.data.Play.context]). */
+    private fun contextOf(id: String): String {
+        val s = app.player.state.value
+        return when {
+            id in s.autoplay || id in s.smartIds -> "autoplay"
+            getSharedPreferences("player", MODE_PRIVATE).getString("sourceKind", null) == "Radio" -> "radio"
+            else -> "yours"
+        }
+    }
+
     private fun logListen(finished: Boolean = false) {
         val song = logSong ?: return
         // Audiobooks stay out of your listening stats.
@@ -404,6 +414,7 @@ class PlaybackService : MediaLibraryService() {
             val play = com.floe.app.data.Play(
                 song.id, song.title, song.artist, song.artistId, song.album, song.albumId, song.coverArt, song.tagGenre,
                 song.duration, logStarted, listened, scrobbles.counts(),
+                context = contextOf(song.id),
             )
             app.scope.launch(logWriter) { runCatching { logRows[session] = app.plays.save(play, logRows[session]) } }
         }

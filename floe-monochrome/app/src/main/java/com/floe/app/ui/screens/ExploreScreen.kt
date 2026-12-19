@@ -60,10 +60,11 @@ fun ExploreScreen(key: String) {
         val taste = Taste.of(app)
         val hidden = app.library.hidden.value.keys
         val found = MonochromeDiscover.explore(genre?.id ?: 0, force).also { force = false }
+        val no = com.floe.app.data.NotInterested
         MonochromeDiscover.Explore(
-            found.newAlbums.filter { it.id !in hidden && !taste.skips(it.artist) }.sortedByDescending { taste.heardArtist(it.artist) },
-            found.albums.filter { it.id !in hidden && !taste.skips(it.artist) },
-            found.songs.filter { !taste.skips(it.artist) },
+            found.newAlbums.filter { it.id !in hidden && !taste.skips(it.artist) && !no.blocksAlbum(it) }.sortedByDescending { taste.heardArtist(it.artist) },
+            found.albums.filter { it.id !in hidden && !taste.skips(it.artist) && !no.blocksAlbum(it) },
+            found.songs.filter { !taste.skips(it.artist) && !no.blocks(it) },
         )
     }
     val title = askedName ?: "Hot & new"

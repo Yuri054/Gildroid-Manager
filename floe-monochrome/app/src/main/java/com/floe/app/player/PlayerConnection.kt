@@ -283,8 +283,9 @@ class PlayerConnection(
         val s = _state.value
         val current = s.current ?: return
         if (triedFor == current.id || c.repeatMode != Player.REPEAT_MODE_OFF) return
-        // Monochrome's music isn't on the server, so the server can't suggest what comes next.
-        if (com.floe.app.api.Monochrome.isId(current.id)) return
+        // Monochrome's music isn't on the server: what comes next after it is Monochrome's
+        // recommendations, so only while Monochrome is on.
+        if (com.floe.app.api.Monochrome.isId(current.id) && !com.floe.app.api.Monochrome.enabled()) return
         val app = context.applicationContext as? com.floe.app.FloeApp ?: return
         val source = s.source ?: return
         val radio = source.kind == "Radio"

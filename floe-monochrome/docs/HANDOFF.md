@@ -6,6 +6,22 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 ## Where things stand
 
 - **Floe Monochrome 1.9.1** (versionCode 83), tag `floe-monochrome-v1.9.1` (2026-12-18): server artists filled in from Monochrome (below), and the launch test scrolls further for Settings sections.
+- **Not released yet (2026-12-19), for 1.9.2: how Spotify does it.** Plays now record who chose
+  the song (`Play.context`: "yours", "radio", "autoplay"; plays.db version 2 adds the column;
+  `PlaybackService.contextOf`, from the player's autoplay and Smart Shuffle ids and the queue's
+  source kind), and `Taste` counts an early skip only when Floe chose the song. `Taste` keeps a
+  short term (last 28 days, `recentSongs/Artists/Genres`, `lately`) apart from the long term
+  (`songs`, `allTime`); Home's mixes are lately's and an All-time Mix, the album and artist
+  shelves come from the long term, new releases from lately's genre. `data/NotInterested.kt`
+  (songs, albums by title and id, artists; prefs "not-interested") is checked by `Radio.songs`,
+  `ForYou`, Explore and `Taste.skips`; menus: song sheet, album sheet, artist page, and a clear
+  row in Settings › Monochrome. Explore/exploit: `ForYou.explorePicks` picks best-known songs of
+  artists two steps from yours, kept in prefs "monochrome-discover" key "explored", sprinkled
+  into mixes and (through `Radio.explorer`) radio, autoplay and Smart Shuffle;
+  `Taste.exploreRate` (5% to 25%, 15% to start) rises as they're listened to and falls as
+  they're skipped early or marked Not interested. Autoplay now also goes on after a Monochrome
+  song (it stopped there before). Playlists left out of the taste profile were already kept out
+  of the play log; their songs no longer count as liked either.
 - **Not released yet (2026-12-19): Monochrome discovery.** With Monochrome on, music you
   haven't played comes from Monochrome: `api/MonochromeDiscover.kt` (radio, albums like some
   songs, artists like yours, genres and Explore). With the API it asks `/v2/discover/*`; the

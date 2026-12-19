@@ -70,6 +70,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Sell
@@ -402,6 +403,25 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable {
                     com.floe.app.api.Monochrome.clearCache()
                     app.say("Monochrome cache cleared")
+                },
+            )
+            // Songs, albums and artists you've said you're not interested in.
+            val notSongs by com.floe.app.data.NotInterested.songs.collectAsState()
+            val notAlbums by com.floe.app.data.NotInterested.albums.collectAsState()
+            val notArtists by com.floe.app.data.NotInterested.artists.collectAsState()
+            val notCount = notSongs.size / 2 + notAlbums.size / 2 + notArtists.size
+            ListItem(
+                headlineContent = { Text("Not interested") },
+                supportingContent = {
+                    Text(
+                        if (notCount == 0) "Songs, albums and artists you mark Not interested stay out of radio, mixes and recommendations. None yet"
+                        else "$notCount kept out of radio, mixes and recommendations. Tap to let Floe pick them again",
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Block, contentDescription = null) },
+                modifier = Modifier.clickable(enabled = notCount > 0) {
+                    com.floe.app.data.NotInterested.clear()
+                    app.say("Floe can pick everything again")
                 },
             )
         },

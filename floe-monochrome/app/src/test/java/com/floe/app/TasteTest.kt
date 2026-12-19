@@ -12,9 +12,9 @@ class TasteTest {
     private val day = 24 * 60 * 60 * 1000L
 
     /** A play of [song] by [artist], [daysAgo], hearing [seconds] of a 200-second song. */
-    private fun play(song: String, artist: String, daysAgo: Int, seconds: Int) =
-        Play(song, "Title $song", artist, "ar-$artist", "$artist LP", "al-$artist", null, "Rock", 200,
-            now - daysAgo * day, seconds * 1000L, counted = seconds >= 80)
+    private fun play(song: String, artist: String, daysAgo: Int, seconds: Int, context: String? = null, genre: String = "Rock") =
+        Play(song, "Title $song", artist, "ar-$artist", "$artist LP", "al-$artist", null, genre, 200,
+            now - daysAgo * day, seconds * 1000L, counted = seconds >= 80, context = context)
 
     @Test fun stoppingAtAThirdStillCountsAsLiking() {
         // Someone who usually stops around 35%: their 35% plays count in full.
@@ -51,5 +51,34 @@ class TasteTest {
         val plays = (1..5).map { play("fav", "A", it, 40) } + play("once", "B", 1, 200)
         val t = Taste.build(plays, emptyList(), now)
         assertTrue(t.songs.indexOfFirst { it.id == "fav" } < t.songs.indexOfFirst { it.id == "once" })
+    }
+
+    @Test fun skippingYourOwnPicksIsNotNow() {
+        // Early skips in your own playlist don't count against; the same skips of Floe's picks do.
+        val own = (1..8).map { play("x$it", "Moody", it, 4, context = "yours") }
+        assertFalse(Taste.build(own, emptyList(), now).skips("Moody"))
+        val floe = (1..8).map { play("x$it", "Moody", it, 4, context = "radio") }
+        assertTrue(Taste.build(floe, emptyList(), now).skips("Moody"))
+    }
+
+    @Test fun lateAndAllTimeAreKeptApart() {
+        val old = (1..12).map { play("o$it", "Old Fave", 200 + it, 150, genre = "Jazz") }
+        val new = (1..12).map { play("n$it", "New Thing", it, 150, genre = "Techno") }
+        val t = Taste.build(old + new, emptyList(), now)
+        assertTrue(t.recentArtists.none { it.second == "Old Fave" })
+        assertTrue(t.recentArtists.any { it.second == "New Thing" })
+        assertTrue(t.lately.all { it.artist == "New Thing" })
+        assertTrue(t.allTime.all { it.artist == "Old Fave" })
+        assertTrue(t.recentGenres.first() == "Techno")
+    }
+
+    @Test fun exploringMoreWhenItLands() {
+        val start = Taste.build(emptyList(), emptyList(), now).exploreRate
+        val landed = (1..6).map { play("e$it", "Far", it, 150) }
+        val missed = (1..6).map { play("e$it", "Far", it, 3, context = "radio") }
+        val ids = (1..6).map { "e$it" }.toSet()
+        assertTrue(Taste.build(landed, emptyList(), now, explored = ids).exploreRate > start)
+        assertTrue(Taste.build(missed, emptyList(), now, explored = ids).exploreRate < start)
+        assertTrue(Taste.build(emptyList(), emptyList(), now, explored = ids, exploredRejected = 6).exploreRate < start)
     }
 }

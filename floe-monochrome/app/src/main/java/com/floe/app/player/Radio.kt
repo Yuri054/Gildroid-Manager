@@ -62,6 +62,12 @@ object Radio {
         )
     }
 
+    /**
+     * Exploratory picks for a radio of so many songs ([com.floe.app.data.ForYou.exploreFor]),
+     * set by FloeApp; they go in among the rest while Monochrome is on.
+     */
+    @Volatile var explorer: (suspend (Int) -> List<Song>)? = null
+
     // What's been heard lately, so a radio doesn't bring it straight back.
     private val heard = LinkedHashMap<String, Long>()
     private const val HOUR = 60 * 60_000L
@@ -100,7 +106,8 @@ object Radio {
         val own = seed.artists.mapNotNullTo(HashSet()) { it.first } + seed.artists.map { it.second.lowercase() }
         fun Song.isOwn() = (artistId != null && artistId in own) || artist.lowercase() in own
         val found = LinkedHashMap<String, Song>()
-        fun take(songs: List<Song>) = songs.forEach { if (it.id !in skip && it.id !in found) found[it.id] = it }
+        // Nothing you've marked Not interested (the song, its album or its artist).
+        fun take(songs: List<Song>) = songs.forEach { if (it.id !in skip && it.id !in found && !com.floe.app.data.NotInterested.blocks(it)) found[it.id] = it }
 
         // Monochrome's songs like it, asked at the same time as the server.
         val ids = seed.songs.map { it.id } + seed.songIds + listOfNotNull(seed.albumId) + seed.artists.mapNotNull { it.first }
@@ -119,6 +126,7 @@ object Radio {
                 com.floe.app.api.MonochromeDiscover.radio(seeds, count).filter { it.id !in skip && it.id !in exclude }
             }.getOrDefault(emptyList())
         }
+        val exploring = explorer?.takeIf { com.floe.app.api.Monochrome.enabled() }?.let { e -> async { runCatching { e(count) }.getOrDefault(emptyList()) } }
         var mono: List<Song>? = null
         suspend fun monoSongs(): List<Song> = mono ?: (fromMono?.await().orEmpty()).also { mono = it }
         fun enough() = found.values.count { !it.isOwn() } + (mono?.size ?: 0) >= count
@@ -155,7 +163,7 @@ object Radio {
         // Monochrome's share: a third, two thirds for its own music, or whatever the server can't fill.
         // A song the server has too plays from the server.
         val have = com.floe.app.api.Monochrome.ServerLibrary(songs = found.values.toList())
-        val extra = monoSongs().filter { !have.hasSong(it) }
+        val extra = monoSongs().filter { !have.hasSong(it) && !com.floe.app.data.NotInterested.blocks(it) }
         val monoCount = if (extra.isEmpty()) 0 else minOf(extra.size, maxOf(count * (if (monoSeed) 2 else 1) / 3, count - found.size))
         val serverCount = count - monoCount
 
@@ -176,7 +184,10 @@ object Radio {
             val wantMono = theirs.isNotEmpty() && (mixed.isEmpty() || used.toDouble() / (out.size + 1) < monoCount.toDouble() / total)
             if (wantMono) { out += theirs.removeAt(0); used++ } else out += mixed.removeAt(0)
         }
-        spread(out)
+        // Then a few exploratory picks among them.
+        val queued = out.mapTo(HashSet()) { it.id }
+        val picks = exploring?.await().orEmpty().filter { it.id !in skip && it.id !in queued && !com.floe.app.data.NotInterested.blocks(it) }
+        com.floe.app.data.ForYou.sprinkle(spread(out), picks)
     }
 
     /** [songs] with no artist twice in a row, where that can be done. */

@@ -232,6 +232,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     // Music from Monochrome for you, while it's on: kept on the phone, looked for twice a day
     // or when Home is pulled down; and mixes of what you play, made when they're tapped.
     var forYouTick by remember { mutableStateOf(0) }
+    val notAlbums by com.floe.app.data.NotInterested.albums.collectAsState()
+    val notArtists by com.floe.app.data.NotInterested.artists.collectAsState()
+    // Read here so Home looks again when either changes.
+    @Suppress("UNUSED_VARIABLE") val notInterestedCount = notAlbums.size + notArtists.size
     val forYou by androidx.compose.runtime.produceState(remember(mono) { if (mono) com.floe.app.data.ForYou.kept(app) else null }, mono, forYouTick) {
         if (!mono) { value = null; return@produceState }
         value = com.floe.app.data.ForYou.kept(app) ?: value
@@ -425,11 +429,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     forYou?.takeIf { albums }?.let { fy ->
-                        albumShelf("mono-new", "New on Monochrome" + (fy.newGenre?.let { " in $it" } ?: ""), fy.newAlbums.filter { it.id !in hidden }) {
+                        // What you've since marked Not interested goes at once.
+                        fun shown(list: List<Album>) = list.filter { it.id !in hidden && !com.floe.app.data.NotInterested.blocksAlbum(it) }
+                        albumShelf("mono-new", "New on Monochrome" + (fy.newGenre?.let { " in $it" } ?: ""), shown(fy.newAlbums)) {
                             nav.explore(com.floe.app.ui.screens.exploreKey(null, fy.newGenre))
                         }
-                        albumShelf("mono-albums", "Albums for you", fy.albums.filter { it.id !in hidden }, null)
-                        artistShelf("mono-artists", "Artists you might like", fy.artists)
+                        albumShelf("mono-albums", "Albums for you", shown(fy.albums), null)
+                        artistShelf("mono-artists", "Artists you might like", fy.artists.filter { !com.floe.app.data.NotInterested.isArtist(it.name) })
                     }
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
