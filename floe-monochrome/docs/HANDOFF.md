@@ -12,8 +12,11 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   website way has none, so it does what monochrome.st does: Deezer's artist radio, related
   artists, charts and editors' picks, each song or album found on Monochrome by searching
   (matches kept a month in prefs "monochrome-photos"). `data/Taste.kt` works out what you like
-  from the play log (recent plays count most, early skips count against, mostly-skipped artists
-  are left out), liked songs and their genres. `Radio.songs` now mixes Monochrome in (a third,
+  from the play log, liked songs, playlists, followed artists and their genres. The user often
+  skips songs they like at about 40%, so a play counts in proportion to how much was heard,
+  against the user's own median (full credit at 0.6 x median, between 10% and 40%); songs played
+  on 3+ days get extra; only skips under 15 seconds count against, and an artist is left out only
+  after 5+ such skips, nearly all their plays, with no like, playlist song or follow (`TasteTest`). `Radio.songs` now mixes Monochrome in (a third,
   two thirds for a Monochrome seed, all when the server has nothing), so song/album/artist/
   playlist radio, autoplay, smart shuffle and the daylist get it; radio is now offered for
   Monochrome songs, albums and artists. Home adds "Made for you" mixes (`data/ForYou.kt`:
