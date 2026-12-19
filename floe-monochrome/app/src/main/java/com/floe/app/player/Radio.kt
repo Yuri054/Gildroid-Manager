@@ -112,7 +112,7 @@ object Radio {
         // Monochrome's songs like it, asked at the same time as the server.
         val ids = seed.songs.map { it.id } + seed.songIds + listOfNotNull(seed.albumId) + seed.artists.mapNotNull { it.first }
         val monoSeed = ids.isNotEmpty() && ids.all { com.floe.app.api.Monochrome.isId(it) }
-        val fromMono = if (!com.floe.app.api.Monochrome.enabled()) null else async {
+        val fromMono: kotlinx.coroutines.Deferred<List<Song>>? = if (!com.floe.app.api.Monochrome.enabled()) null else async {
             runCatching {
                 val seeds = seed.songs.ifEmpty {
                     // An artist's radio starts from their best-known songs on Monochrome.
@@ -126,7 +126,7 @@ object Radio {
                 com.floe.app.api.MonochromeDiscover.radio(seeds, count).filter { it.id !in skip && it.id !in exclude }
             }.getOrDefault(emptyList())
         }
-        val exploring = explorer?.takeIf { com.floe.app.api.Monochrome.enabled() }?.let { e -> async { runCatching { e(count) }.getOrDefault(emptyList()) } }
+        val exploring: kotlinx.coroutines.Deferred<List<Song>>? = explorer?.takeIf { com.floe.app.api.Monochrome.enabled() }?.let { e -> async { runCatching { e(count) }.getOrDefault(emptyList<Song>()) } }
         var mono: List<Song>? = null
         suspend fun monoSongs(): List<Song> = mono ?: (fromMono?.await().orEmpty()).also { mono = it }
         fun enough() = found.values.count { !it.isOwn() } + (mono?.size ?: 0) >= count
