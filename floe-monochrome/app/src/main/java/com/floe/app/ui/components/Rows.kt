@@ -322,9 +322,8 @@ fun SongSheet(
     }
     val encore = LocalFloeStyle.current.layout.listHeader == "find"
     // Monochrome's music is kept by Floe itself (likes, playlists, downloads) rather than on
-    // a server; radio still needs the server's songs, so it isn't offered.
+    // a server. Its radio comes from Monochrome's recommendations.
     val mono = songs.isNotEmpty() && songs.all { com.floe.app.api.Monochrome.isId(it.id) }
-    val monoAlbum = album?.let { com.floe.app.api.Monochrome.isId(it.id) } == true
     if (showSheet) ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
@@ -413,10 +412,8 @@ fun SongSheet(
                 ListDownloadItem("album:${album.id}", songs, ::close)
                 album.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
-                if (!monoAlbum) {
-                    SheetItem("Go to album radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) {
-                        close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
-                    }
+                SheetItem("Go to album radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) {
+                    close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
                 }
                 SheetItem("Add to playlist", { PlusCheck(false, size = 22.dp, contentDescription = null) }, addToPlaylist)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
@@ -434,7 +431,7 @@ fun SongSheet(
                 SheetItem("Add to Queue", { MenuGlyphIcon(MenuGlyph.ADD_TO_QUEUE) }, addToQueue)
                 SheetItem("Play next", { MenuGlyphIcon(MenuGlyph.PLAY_NEXT) }, playNext)
                 SheetItem("Go to Queue", { MenuGlyphIcon(MenuGlyph.QUEUE) }) { close { nav.queue() } }
-                if (single != null && !mono && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                if (single != null && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", { MenuGlyphIcon(MenuGlyph.RADIO) }) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                 single?.albumId?.let { id -> SheetItem("Go to album", { MenuGlyphIcon(MenuGlyph.ALBUM) }) { close { nav.album(id) } } }
                 single?.artistId?.let { id -> SheetItem("Go to artist", { MenuGlyphIcon(MenuGlyph.ARTIST) }) { close { nav.artist(id) } } }
                 if (single != null) SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
@@ -455,14 +452,14 @@ fun SongSheet(
                     SheetItem(if (isStarred) "Unlike" else "Like", if (isStarred) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder) {
                         close { app.setStarred(single.id, StarKind.SONG, !isStarred, single) }
                     }
-                    if (single != null && !mono && !com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
+                    if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Go to song radio", Icons.Outlined.Radio) { close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(single)) } }
                     single.albumId?.let { id -> SheetItem("Go to album", Icons.Outlined.Album) { close { nav.album(id) } } }
                     single.artistId?.let { id -> SheetItem("Go to artist", Icons.Outlined.Person) { close { nav.artist(id) } } }
                     SheetItem("Share", Icons.Outlined.Share) { close { shareSong(app, context, single) } }
                     if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("Share as image", Icons.Outlined.Image) { close { ShareCard.share(app, context, single) } }
                     if (!com.floe.app.api.Audiobooks.isSpoken(single.id)) SheetItem("View credits", Icons.Outlined.Info, viewCredits)
                 }
-                if (!mono && album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
+                if (album != null) SheetItem("Go to album radio", Icons.Outlined.Radio) {
                     close { com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(album, songs)) }
                 }
                 extraActions.forEach { a -> SheetItem(a.label, a.icon) { close(a.onClick) } }

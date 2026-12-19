@@ -6,6 +6,20 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 ## Where things stand
 
 - **Floe Monochrome 1.9.1** (versionCode 83), tag `floe-monochrome-v1.9.1` (2026-12-18): server artists filled in from Monochrome (below), and the launch test scrolls further for Settings sections.
+- **Not released yet (2026-12-19): Monochrome discovery.** With Monochrome on, music you
+  haven't played comes from Monochrome: `api/MonochromeDiscover.kt` (radio, albums like some
+  songs, artists like yours, genres and Explore). With the API it asks `/v2/discover/*`; the
+  website way has none, so it does what monochrome.st does: Deezer's artist radio, related
+  artists, charts and editors' picks, each song or album found on Monochrome by searching
+  (matches kept a month in prefs "monochrome-photos"). `data/Taste.kt` works out what you like
+  from the play log (recent plays count most, early skips count against, mostly-skipped artists
+  are left out), liked songs and their genres. `Radio.songs` now mixes Monochrome in (a third,
+  two thirds for a Monochrome seed, all when the server has nothing), so song/album/artist/
+  playlist radio, autoplay, smart shuffle and the daylist get it; radio is now offered for
+  Monochrome songs, albums and artists. Home adds "Made for you" mixes (`data/ForYou.kt`:
+  your mix plus one per top genre), "New on Monochrome in <genre>", "Albums for you" and
+  "Artists you might like" (kept 12 hours, pull down to refresh). Search's browse page adds
+  "Explore Monochrome" genre tiles opening `ExploreScreen` (route `explore/`). Not compiled yet.
 - **In 1.9.1: server artists filled in from Monochrome.** With Monochrome
   on, a server artist's page and Releases add Monochrome's releases of the artist with the same
   name (`DetailScreens.withMonochromeReleases`, via `Monochrome.findArtist`, kept a week in prefs

@@ -101,6 +101,8 @@ interface Nav {
     fun books(key: String)
     /** What's New: releases from the artists you follow. */
     fun whatsNew()
+    /** Monochrome's new and popular music in a genre: a key from [com.floe.app.ui.screens.exploreKey]. */
+    fun explore(key: String) {}
     fun equalizer()
     /** The Your Library tab. */
     fun library() {}

@@ -979,6 +979,51 @@ object Monochrome {
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
+    // ---------------------------------------------------------------- for MonochromeDiscover
+
+    /** Whether Monochrome is on in Settings, for the radio and recommendations. */
+    @Volatile var enabled: () -> Boolean = { false }
+
+    /** A page of the official API outside `/catalog` ("/v2/discover/..."), or null without the API or when it fails. */
+    internal suspend fun apiOrNull(path: String): String? {
+        if (!useApi()) return null
+        return try {
+            apiGet(path, prefix = "")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** A catalog page ("/search/tracks?..."), by whichever way in is chosen, or null when it fails. */
+    internal suspend fun catalogOrNull(path: String): String? = bodyOrNull(path)
+
+    /** Deezer's public API at [path] ("/artist/27/radio"), or null when it fails or answers an error. */
+    internal suspend fun deezer(path: String): JSONObject? = try {
+        val r = fetch("https://api.deezer.com$path")
+        if (r.code in 200..299) JSONObject(r.body).takeIf { !it.has("error") } else null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The releases listed under [key] in a reply. */
+    internal fun releasesIn(body: String, key: String): List<Album> = runCatching {
+        val root = JSONObject(body)
+        listAt(root.optJSONObject("data") ?: root, key).mapNotNull { album(it) }.map(::withGenre)
+    }.getOrDefault(emptyList())
+
+    /** The tracks listed under [key] in a reply, kept for playlists and likes. */
+    internal fun tracksIn(body: String, key: String): List<Song> = runCatching {
+        val root = JSONObject(body)
+        listAt(root.optJSONObject("data") ?: root, key).mapNotNull { track(it) }.map(::withGenre)
+    }.getOrDefault(emptyList()).also(::rememberSongs)
+
+    /** Where recommendations keep what they found, beside the artist photos. */
+    internal val discoverPrefs: android.content.SharedPreferences? get() = photos
+
     /**
      * What's on the user's server, reduced for comparing with Monochrome's catalog: song and
      * album title keys with their artists, and artist names. A song, album or artist from

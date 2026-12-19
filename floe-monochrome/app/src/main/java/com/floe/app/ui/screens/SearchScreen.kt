@@ -672,6 +672,8 @@ private fun Browse(showVibe: Boolean) {
     // One album cover per genre, fetched as its tile first shows and kept while you browse.
     val covers = remember { mutableStateMapOf<String, String?>() }
     val genres = rememberLoader { (app.api ?: error("Not signed in.")).genres().filter { it.songCount > 0 || it.albumCount > 0 }.sortedByDescending { it.songCount } }
+    val monoGenres = rememberMonochromeGenres()
+    var allMono by rememberSaveable { mutableStateOf(false) }
     if (light) {
         SectionedBrowse(showVibe, genres.value, genres.state is com.floe.app.ui.components.Load.Failed, covers)
         return
@@ -703,6 +705,19 @@ private fun Browse(showVibe: Boolean) {
                         Text("Describe a mood and get a queue from your music", style = MaterialTheme.typography.bodySmall, color = ink)
                     }
                 }
+            }
+        }
+        monochromeExplore(monoGenres, allMono, { allMono = !allMono }) { g ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(84.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(genreColour(g.name))
+                    .clickable { openExplore(nav, g) }
+                    .padding(12.dp),
+            ) {
+                Text(g.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -738,6 +753,44 @@ private fun Browse(showVibe: Boolean) {
     }
 }
 
+
+/**
+ * Monochrome's genres to explore while it's on: Hot & new (everything), then the genres you play
+ * most, then the rest. Null while they load, or with Monochrome off.
+ */
+@Composable
+private fun rememberMonochromeGenres(): List<com.floe.app.api.MonochromeDiscover.Genre>? {
+    val app = LocalFloe.current
+    val mono by app.settings.monochrome.collectAsState()
+    val genres by androidx.compose.runtime.produceState<List<com.floe.app.api.MonochromeDiscover.Genre>?>(null, mono) {
+        if (!mono) { value = null; return@produceState }
+        val all = runCatching { com.floe.app.api.MonochromeDiscover.genres() }.getOrDefault(emptyList())
+        val taste = runCatching { com.floe.app.data.Taste.of(app) }.getOrNull()
+        val mine = taste?.genres.orEmpty().mapNotNull { com.floe.app.api.MonochromeDiscover.genreFor(it, all) }.distinct()
+        value = listOf(com.floe.app.api.MonochromeDiscover.Genre(0, "Hot & new")) + mine + all.filter { it !in mine }
+    }
+    return genres
+}
+
+private fun openExplore(nav: com.floe.app.ui.components.Nav, g: com.floe.app.api.MonochromeDiscover.Genre) =
+    nav.explore(if (g.id == 0) exploreKey(null, null) else exploreKey(g.id, g.name))
+
+private suspend fun MonochromeDiscoverCover(id: Int): String? = com.floe.app.api.MonochromeDiscover.keptCover(id)
+
+/** Search's Explore Monochrome section: its heading, then six genres (or all of them), each drawn by [tile]. */
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.monochromeExplore(
+    genres: List<com.floe.app.api.MonochromeDiscover.Genre>?,
+    all: Boolean,
+    toggle: () -> Unit,
+    tile: @Composable (com.floe.app.api.MonochromeDiscover.Genre) -> Unit,
+) {
+    if (genres.isNullOrEmpty()) return
+    val many = genres.size > 6
+    item(key = "mono-explore-title", span = { GridItemSpan(maxLineSpan) }) {
+        BrowseHeading("Explore Monochrome", if (many) (if (all) "Show less" else "See all") else null, toggle)
+    }
+    items(if (all) genres else genres.take(6), key = { "mono:" + it.id }) { tile(it) }
+}
 
 // Spotify's browse colours, near enough: the top tiles and the year's own.
 private val TILE_PINK = Color(0xFFDC148C)
@@ -798,6 +851,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
         BrowseTile("byartist", "By artist", TILE_PINK, firstCover(AlbumList.BY_ARTIST)) { nav.albums(AlbumList.BY_ARTIST.type) },
         BrowseTile("starred", "Liked albums", TILE_VIOLET, firstCover(AlbumList.STARRED, 1)) { nav.albums(AlbumList.STARRED.type) },
     )
+    val monoGenres = rememberMonochromeGenres()
+    var allMono by rememberSaveable { mutableStateOf(false) }
     // A handful of the bigger genres to discover, picked afresh each time you come to Search.
     val discover = remember(genres) { genres.orEmpty().take(30).shuffled().take(8) }
     // Artists already on a Discover card, so the next card picks someone else.
@@ -823,6 +878,9 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
                     items(discover, key = { it.name }) { g -> DiscoverCard(g.name, covers, discoverArtists) { nav.genrePreview(g.name, covers["discover:${g.name}"]) } }
                 }
             }
+        }
+        monochromeExplore(monoGenres, allMono, { allMono = !allMono }) { g ->
+            TiltTile(g.name, genreColour(g.name), 100.dp, "mono:" + g.id, covers, { MonochromeDiscoverCover(g.id) }) { openExplore(nav, g) }
         }
         item(key = "yours-title", span = { GridItemSpan(maxLineSpan) }) { BrowseHeading("Your $year") }
         items(yours, key = { it.key }) { TiltTile(it.title, it.colour, 100.dp, "top:" + it.key, covers, it.cover, it.onClick) }

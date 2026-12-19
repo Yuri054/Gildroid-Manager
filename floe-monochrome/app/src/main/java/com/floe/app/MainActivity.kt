@@ -253,6 +253,7 @@ private const val ROUTE_EQUALIZER = "equalizer"
 private const val ROUTE_FOLDER = "folder/"
 private const val ROUTE_PODCAST = "podcast/"
 private const val ROUTE_PODCASTS = "podcasts"
+private const val ROUTE_EXPLORE = "explore/"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
 private enum class Tab(
@@ -331,6 +332,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun book(id: String) = goTo(ROUTE_BOOK + id)
             override fun books(key: String) = goTo(ROUTE_BOOKS + key)
             override fun whatsNew() = goTo(ROUTE_WHATS_NEW)
+            override fun explore(key: String) = goTo(ROUTE_EXPLORE + key)
             override fun equalizer() = goTo(ROUTE_EQUALIZER)
             override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
             override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
@@ -649,6 +651,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_ALBUMS) -> AlbumsScreen(r.removePrefix(ROUTE_ALBUMS))
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
                             r == ROUTE_WHATS_NEW -> com.floe.app.ui.screens.WhatsNewScreen()
+                            r.startsWith(ROUTE_EXPLORE) -> com.floe.app.ui.screens.ExploreScreen(r.removePrefix(ROUTE_EXPLORE))
                             r == ROUTE_EQUALIZER -> com.floe.app.ui.screens.EqualizerScreen()
                             r.startsWith(ROUTE_FOLDER) -> com.floe.app.ui.screens.FolderScreen(r.removePrefix(ROUTE_FOLDER))
                             r == ROUTE_PODCASTS -> com.floe.app.ui.screens.PodcastsScreen()

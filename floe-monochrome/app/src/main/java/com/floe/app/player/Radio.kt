@@ -12,7 +12,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Radio: endless music like a song, album, artist or playlist, from your own server.
+ * Radio: endless music like a song, album, artist or playlist, from your own server and, while
+ * it's on, Monochrome ([com.floe.app.api.MonochromeDiscover.radio]): about a third of it, or two
+ * thirds when the seed is Monochrome's own music, and all of it when the server has nothing.
  *
  * It asks the server for similar songs first (Navidrome answers from Last.fm when its agent is on),
  * then the top songs of similar artists, then the seed's genre, and last random songs, so there's
@@ -29,6 +31,8 @@ object Radio {
         val genres: List<String> = emptyList(),
         /** Songs to start with, before what's like them. */
         val first: List<Song> = emptyList(),
+        /** Songs it's like, for Monochrome's radio (which needs songs to start from). */
+        val songs: List<Song> = first,
     )
 
     fun of(song: Song) = Seed(
@@ -40,6 +44,7 @@ object Radio {
         album.name, albumId = album.id, artists = listOf(album.artistId to album.artist),
         genres = listOfNotNull(album.genre) + songs.mapNotNull { it.genre }.distinct().take(2),
         first = songs.shuffled().take(1),
+        songs = songs.shuffled().take(8),
     )
 
     fun of(artist: Artist) = Seed(artist.name, artists = listOf(artist.id to artist.name))
@@ -53,6 +58,7 @@ object Radio {
             name, songIds = some.map { it.id },
             artists = songs.groupingBy { it.artistId to it.artist }.eachCount().entries.sortedByDescending { it.value }.take(4).map { it.key },
             genres = songs.mapNotNull { it.genre }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key },
+            songs = (some + songs.shuffled()).distinctBy { it.id }.take(8),
         )
     }
 
@@ -95,7 +101,28 @@ object Radio {
         fun Song.isOwn() = (artistId != null && artistId in own) || artist.lowercase() in own
         val found = LinkedHashMap<String, Song>()
         fun take(songs: List<Song>) = songs.forEach { if (it.id !in skip && it.id !in found) found[it.id] = it }
-        fun enough() = found.values.count { !it.isOwn() } >= count
+
+        // Monochrome's songs like it, asked at the same time as the server.
+        val ids = seed.songs.map { it.id } + seed.songIds + listOfNotNull(seed.albumId) + seed.artists.mapNotNull { it.first }
+        val monoSeed = ids.isNotEmpty() && ids.all { com.floe.app.api.Monochrome.isId(it) }
+        val fromMono = if (!com.floe.app.api.Monochrome.enabled()) null else async {
+            runCatching {
+                val seeds = seed.songs.ifEmpty {
+                    // An artist's radio starts from their best-known songs on Monochrome.
+                    seed.artists.take(2).flatMap { (id, name) ->
+                        runCatching {
+                            com.floe.app.api.MonochromeDiscover.artistCopy(id, name)
+                                ?.let { com.floe.app.api.Monochrome.artist(it.id).topSongs.take(5) }
+                        }.getOrNull().orEmpty()
+                    }
+                }
+                com.floe.app.api.MonochromeDiscover.radio(seeds, count).filter { it.id !in skip && it.id !in exclude }
+            }.getOrDefault(emptyList())
+        }
+        var mono: List<Song>? = null
+        suspend fun monoSongs(): List<Song> = mono ?: (fromMono?.await().orEmpty()).also { mono = it }
+        fun enough() = found.values.count { !it.isOwn() } + (mono?.size ?: 0) >= count
+        if (monoSeed) monoSongs()
 
         // What the server says is like it.
         val similar = buildList {
@@ -115,6 +142,8 @@ object Radio {
                 .awaitAll().flatten().distinctBy { it.id }.filter { it.id !in own }.shuffled().take(8)
             like.map { a -> async { runCatching { api.topSongs(a.name, 5) }.getOrDefault(emptyList()) } }.awaitAll().forEach(::take)
         }
+        // Monochrome's, before falling back on genres and random songs.
+        monoSongs()
         // The same genre.
         for (g in seed.genres) {
             if (enough()) break
@@ -123,15 +152,31 @@ object Radio {
         // Anything.
         if (!enough()) take(runCatching { api.randomSongs(100) }.getOrDefault(emptyList()))
 
+        // Monochrome's share: a third, two thirds for its own music, or whatever the server can't fill.
+        // A song the server has too plays from the server.
+        val have = com.floe.app.api.Monochrome.ServerLibrary(songs = found.values.toList())
+        val extra = monoSongs().filter { !have.hasSong(it) }
+        val monoCount = if (extra.isEmpty()) 0 else minOf(extra.size, maxOf(count * (if (monoSeed) 2 else 1) / 3, count - found.size))
+        val serverCount = count - monoCount
+
         // About one in three from the seed's own artists.
         val mine = found.values.filter { it.isOwn() }.shuffled().toMutableList()
         val others = found.values.filter { !it.isOwn() }.shuffled().toMutableList()
         val mixed = ArrayList<Song>(count)
-        while (mixed.size < count && (mine.isNotEmpty() || others.isNotEmpty())) {
+        while (mixed.size < serverCount && (mine.isNotEmpty() || others.isNotEmpty())) {
             val fromMine = mine.isNotEmpty() && (others.isEmpty() || mixed.size % 3 == 2)
             mixed += if (fromMine) mine.removeAt(0) else others.removeAt(0)
         }
-        spread(mixed)
+        // Monochrome's spread through the server's, in proportion.
+        val theirs = extra.take(monoCount).toMutableList()
+        val total = mixed.size + theirs.size
+        val out = ArrayList<Song>(total)
+        var used = 0
+        while (mixed.isNotEmpty() || theirs.isNotEmpty()) {
+            val wantMono = theirs.isNotEmpty() && (mixed.isEmpty() || used.toDouble() / (out.size + 1) < monoCount.toDouble() / total)
+            if (wantMono) { out += theirs.removeAt(0); used++ } else out += mixed.removeAt(0)
+        }
+        spread(out)
     }
 
     /** [songs] with no artist twice in a row, where that can be done. */

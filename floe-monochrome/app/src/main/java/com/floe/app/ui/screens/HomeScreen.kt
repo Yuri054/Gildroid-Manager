@@ -229,6 +229,17 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.floe.app.data.Daylist.of(app.plays.all()) }.getOrNull() }
     }
     // Turning audiobooks off while on their chip goes back to All.
+    // Music from Monochrome for you, while it's on: kept on the phone, looked for twice a day
+    // or when Home is pulled down; and mixes of what you play, made when they're tapped.
+    var forYouTick by remember { mutableStateOf(0) }
+    val forYou by androidx.compose.runtime.produceState(remember(mono) { if (mono) com.floe.app.data.ForYou.kept(app) else null }, mono, forYouTick) {
+        if (!mono) { value = null; return@produceState }
+        value = com.floe.app.data.ForYou.kept(app) ?: value
+        value = runCatching { com.floe.app.data.ForYou.load(app, force = forYouTick > 0) }.getOrNull() ?: value
+    }
+    val mixes by androidx.compose.runtime.produceState(emptyList<com.floe.app.data.ForYou.Mix>(), mono, playsChanged / 20) {
+        value = if (mono) com.floe.app.data.ForYou.mixes(com.floe.app.data.Taste.of(app)) else emptyList()
+    }
     if (!booksOn && filter == HomeFilter.AUDIOBOOKS) filter = HomeFilter.ALL
     if (!podcastsOn && filter == HomeFilter.PODCASTS) filter = HomeFilter.ALL
     androidx.compose.runtime.CompositionLocalProvider(com.floe.app.ui.components.LocalShowPlaying provides highlight) {
@@ -299,7 +310,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             PodcastsHome(Modifier.fillMaxSize())
             return@AnimatedContent
         }
-        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; loader.reload() }, modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = { discoverPicked = false; if (mono) forYouTick++; loader.reload() }, modifier = Modifier.fillMaxSize()) {
             Loaded(loader, loading = { HomeSkeleton(if (albums) 8 else 0) }) { loaded ->
                 // Albums you've hidden stay off Home.
                 val d = remember(loaded, hidden) {
@@ -392,6 +403,17 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    // Mixes of what you play, from Monochrome's music you haven't heard.
+                    if (albums && mixes.isNotEmpty()) {
+                        shelf("mono-mixes", "Made for you") {
+                            items(mixes, key = { "mono-mix-" + it.name }) { m ->
+                                MixCard(m.line, width = shelfCardWidth(), onClick = { com.floe.app.data.ForYou.play(app, m) }) {
+                                    Cover(m.coverArt, null, Modifier.matchParentSize(), shape = androidx.compose.ui.graphics.RectangleShape)
+                                    MixLabel(m.name)
+                                }
+                            }
+                        }
+                    }
                     if (albums) albumShelf("newest", "Recently added", d.newest) { nav.albums(AlbumList.NEWEST.type) }
                     if (albums && newReleases.isNotEmpty()) {
                         shelf("new-releases", "New releases for you", nav::whatsNew) {
@@ -401,6 +423,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 }
                             }
                         }
+                    }
+                    forYou?.takeIf { albums }?.let { fy ->
+                        albumShelf("mono-new", "New on Monochrome" + (fy.newGenre?.let { " in $it" } ?: ""), fy.newAlbums.filter { it.id !in hidden }) {
+                            nav.explore(com.floe.app.ui.screens.exploreKey(null, fy.newGenre))
+                        }
+                        albumShelf("mono-albums", "Albums for you", fy.albums.filter { it.id !in hidden }, null)
+                        artistShelf("mono-artists", "Artists you might like", fy.artists)
                     }
                     if (lists && d.playlists.isNotEmpty()) {
                         shelf("playlists", "Your playlists") {
@@ -507,7 +536,7 @@ private fun RecentCard(entry: com.floe.app.data.RecentlyPlayed.Entry, playlist: 
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: String, title: String, albums: List<Album>, onShowAll: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.albumShelf(key: String, title: String, albums: List<Album>, onShowAll: (() -> Unit)?) {
     if (albums.isEmpty()) return
     shelf(key, title, onShowAll) {
         items(albums, key = { it.id }) { AlbumCard(it, width = shelfCardWidth()) }

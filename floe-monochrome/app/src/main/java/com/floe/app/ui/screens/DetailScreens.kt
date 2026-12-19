@@ -1120,8 +1120,8 @@ fun ArtistScreen(id: String) {
                 if (find) com.floe.app.ui.components.BarButton(Icons.Rounded.MoreVert, "More for the artist") { photoMenu = true }
                 else IconButton(onClick = { photoMenu = true }) { com.floe.app.ui.components.MoreDots("More for the artist") }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
-                    // Radio is built from the server's songs, so it isn't offered for Monochrome.
-                    if (!mono) DropdownMenuItem(
+                    // For a Monochrome artist, the radio comes from Monochrome's recommendations.
+                    DropdownMenuItem(
                         text = { Text("Go to artist radio") },
                         leadingIcon = { com.floe.app.ui.components.MenuGlyphIcon(com.floe.app.ui.components.MenuGlyph.RADIO) },
                         onClick = { photoMenu = false; com.floe.app.player.Radio.play(app, com.floe.app.player.Radio.of(artist)) },

@@ -400,6 +400,8 @@ class FloeApp : Application(), ImageLoaderFactory {
         com.floe.app.api.Monochrome.init(this, monochromeCache)
         // A photo you picked for a Monochrome artist stays; otherwise a better one may be found for them.
         com.floe.app.api.Monochrome.hasPickedPhoto = { artwork.of(it) != null }
+        // Whether radio and recommendations bring in Monochrome's music.
+        com.floe.app.api.Monochrome.enabled = { settings.monochrome.value }
         // How Floe gets in to Monochrome: the website's check, or its API with a session from the
         // user's own session server. Set from here so the player's threads never read Settings.
         scope.launch {
