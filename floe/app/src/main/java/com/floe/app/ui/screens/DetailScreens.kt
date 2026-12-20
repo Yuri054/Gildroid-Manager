@@ -206,6 +206,10 @@ private class DockedPlay {
     var enabled by mutableStateOf(false)
     var play by mutableStateOf<(Boolean) -> Unit>({})
     var end by mutableStateOf(14.dp)
+    /** Whether the button has stopped under the bar, where the page draws it; until then its row does, so it moves (and stretches) with the page. */
+    var docked by mutableStateOf<() -> Boolean>({ false })
+    /** How big the button is drawn, as it shrinks reaching the bar. */
+    var scale by mutableStateOf<() -> Float>({ 1f })
 }
 
 private val LocalDockedPlay = compositionLocalOf<DockedPlay?> { null }
@@ -314,6 +318,19 @@ private fun MovingPage(
         )
     }
     val pinnedHeight = remember { mutableIntStateOf(0) }
+    // The row draws the button until it stops under the bar, so pulling the page down past its
+    // top stretches the button along with it; from there the page draws it, above the list.
+    val toggleShuffleHere = shuffleToggle()
+    val dockedNow: () -> Boolean = { fabAt.let { it != null && it <= dockAt + 0.5f } }
+    val fabScale: () -> Float = {
+        val y = fabAt
+        val docking = if (y == null || toggleShuffleHere) 0f else ((dockAt + shrinkOver - y) / shrinkOver).coerceIn(0f, 1f)
+        1f - docking / 7f
+    }
+    SideEffect {
+        dockedPlay.docked = dockedNow
+        dockedPlay.scale = fabScale
+    }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalDockedPlay provides dockedPlay.takeIf { dock }, LocalPageScroll provides state) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalBottomInset.current), content = content)
@@ -358,17 +375,15 @@ private fun MovingPage(
                     .padding(end = if (toggleShuffle) dockedPlay.end else 16.dp)
                     .offset { IntOffset(0, ((fabAt ?: -10_000f) - fabSize / 2).roundToInt()) }
                     .graphicsLayer {
-                        val y = fabAt
-                        alpha = if (y == null) 0f else 1f
+                        alpha = if (dockedNow()) 1f else 0f
                         // Shrinks as it reaches the bar, from full size to six-sevenths; Encore's,
                         // as on Spotify, keeps its size.
-                        val docking = if (y == null || toggleShuffle) 0f else ((dockAt + shrinkOver - y) / shrinkOver).coerceIn(0f, 1f)
-                        val scale = 1f - docking / 7f
+                        val scale = fabScale()
                         scaleX = scale
                         scaleY = scale
                     },
             ) {
-                PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(toggleShuffle && app.player.state.value.shuffle) }, playing = playing, enabled = dockedPlay.enabled)
+                if (dockedNow()) PlayFab(onClick = { if (playing) app.player.toggle() else dockedPlay.play(toggleShuffle && app.player.state.value.shuffle) }, playing = playing, enabled = dockedPlay.enabled)
             }
         }
         // A long album or playlist, as on Spotify: a bar to drag through it, from below the top
@@ -640,7 +655,11 @@ private fun Actions(
                 dock.play = play
                 dock.end = end
             }
-            Spacer(Modifier.size(com.floe.app.ui.components.playFabSize()))
+            Box(Modifier.size(com.floe.app.ui.components.playFabSize()), contentAlignment = Alignment.Center) {
+                Box(Modifier.graphicsLayer { val k = dock.scale(); scaleX = k; scaleY = k; alpha = if (dock.docked()) 0f else 1f }) {
+                    PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
+                }
+            }
         } else {
             PlayFab(onClick = { if (playing) app.player.toggle() else play(toggle && shuffleOn) }, playing = playing, enabled = enabled)
         }
