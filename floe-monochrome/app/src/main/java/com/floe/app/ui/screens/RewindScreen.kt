@@ -1340,8 +1340,25 @@ private fun Summary(period: Period, s: StatsResult) {
                 modifier = Modifier.offset { IntOffset((left + 0.057f * u).roundToInt(), (t + 1.598f * u).roundToInt()) }.size(dp(logo)),
             )
             val text = "FLOE REWIND ${period.label.uppercase()}"
+            // A long month ("FLOE REWIND SEPTEMBER 2026") gets smaller to fit whole, rather than cut off.
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val face = TitleFont
+            val room = 0.748f * u
+            val fitted = remember(text, u) {
+                var px = 0.0524f * u
+                while (px > 0.0524f * u * 0.6f) {
+                    val wide = measurer.measure(
+                        text,
+                        androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = face, fontWeight = FontWeight.ExtraBold),
+                        maxLines = 1, softWrap = false,
+                    ).size.width
+                    if (wide <= room) break
+                    px *= 0.96f
+                }
+                px
+            }
             Text(
-                text, fontSize = sp(0.0524f * u), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink,
+                text, fontSize = sp(fitted), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink,
                 maxLines = 1, softWrap = false, textAlign = TextAlign.End,
                 modifier = Modifier.baselineAt(left + 0.20f * u, t + 1.666f * u, 0.748f * u),
             )
