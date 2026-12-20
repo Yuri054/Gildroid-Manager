@@ -5,7 +5,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Floe 1.9.1 (versionCode 83), tag `floe-v1.9.1`** (2026-12-20): one listening history (below).
+- **Floe 1.9.1 (versionCode 83), tag `floe-v1.9.1`** (2026-12-20): one listening history (below); compiled and unit-tested.
 - **In 1.9.1: Monochrome's music in Floe.** Listens brought in from Floe Monochrome name "mc:"
   songs, albums and artists. `data/OnlyOnMonochrome.kt`: `Nav.album`/`Nav.artist` (MainActivity)
   find the server's copy by name (from the play log) and open that, else open it in Floe

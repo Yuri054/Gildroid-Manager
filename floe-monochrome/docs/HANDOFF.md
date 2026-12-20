@@ -5,7 +5,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Floe Monochrome 1.9.3 (versionCode 85), tag `floe-monochrome-v1.9.3`** (2026-12-20): one listening history (below).
+- **Floe Monochrome 1.9.3 (versionCode 85), tag `floe-monochrome-v1.9.3`** (2026-12-20): one listening history (below); compiled and unit-tested.
 - **In 1.9.3:** MainActivity opens what Floe hands over (extra `com.floe.app.OPEN_ITEM`: an
   album or artist page, or a song played as a radio).
 - **In both apps (Floe 1.9.1, Floe Monochrome 1.9.3): one listening history.** `data/SharedPlays.kt`
