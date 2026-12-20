@@ -240,9 +240,17 @@ class AppRepository(private val context: Context, val settings: Settings) {
             }
             val apps = catalog.value
             val results = coroutineScope {
+                // Most apps share one repository, so its release list is asked for once and
+                // shared, rather than once per app: GitHub allows a network only 60 requests an
+                // hour without signing in, and every one counts, even an unchanged answer.
+                // (A failure is kept in the result, so it fails each app that asked, not the lot.)
+                val pages = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Result<String?>>>()
+                val shared: suspend (String) -> String? = { url ->
+                    pages.computeIfAbsent(url) { async(Dispatchers.IO) { runCatching { http.get(it) } } }.await().getOrThrow()
+                }
                 apps.map { app ->
                     async(Dispatchers.IO) {
-                        app.id to runCatching { releasesOf(app) { http.get(it) } }
+                        app.id to runCatching { releasesOf(app, shared) }
                     }
                 }.awaitAll()
             }
