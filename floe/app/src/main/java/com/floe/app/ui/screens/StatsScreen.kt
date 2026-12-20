@@ -58,6 +58,7 @@ import com.floe.app.data.StatsResult
 import com.floe.app.player.PlaySource
 import com.floe.app.ui.components.BackBar
 import com.floe.app.ui.components.Cover
+import com.floe.app.ui.components.FitText
 import com.floe.app.ui.components.Empty
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.LocalNav
@@ -237,7 +238,7 @@ private fun Totals(s: StatsResult) {
 private fun Number(n: Int, label: String, modifier: Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(12.dp)) {
-            Text("%,d".format(n), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+            FitText("%,d".format(n), MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
     }

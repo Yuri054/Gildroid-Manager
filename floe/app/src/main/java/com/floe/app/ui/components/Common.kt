@@ -571,3 +571,26 @@ fun Modifier.fadingEdges(scroll: androidx.compose.foundation.ScrollState, start:
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
         )
     }
+
+/** One line of [text] that shrinks until it fits its width, rather than being cut off; it's drawn once it fits. */
+@Composable
+fun FitText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
+    color: Color = Color.Unspecified,
+) {
+    var scale by remember(text, style) { mutableStateOf(1f) }
+    var fits by remember(text, style) { mutableStateOf(false) }
+    Text(
+        text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.drawWithContent { if (fits) drawContent() },
+        onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.4f) scale *= 0.9f else fits = true },
+    )
+}

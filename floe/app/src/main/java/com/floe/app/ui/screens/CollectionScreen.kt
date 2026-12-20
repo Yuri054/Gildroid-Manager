@@ -62,6 +62,7 @@ import com.floe.app.ui.components.Empty
 import com.floe.app.ui.components.LocalBottomInset
 import com.floe.app.ui.components.LocalFloe
 import com.floe.app.ui.components.LocalNav
+import com.floe.app.ui.components.FitText
 import com.floe.app.ui.components.SectionHeader
 import com.floe.app.ui.components.plural
 import com.floe.app.ui.theme.TitleFont
@@ -174,7 +175,7 @@ private fun CollectionContent(s: CollectionStats) {
                     Tile("%,d".format(s.songs), "songs", Modifier.weight(1f))
                     Tile("%,d".format(s.albums), "albums", Modifier.weight(1f))
                     Tile("%,d".format(s.artists), "artists", Modifier.weight(1f))
-                    if (s.bytes > 0) Tile(sizeText(s.bytes), "on disk", Modifier.weight(1f))
+                    if (s.bytes > 0) sizeText(s.bytes).split(" ").let { (n, unit) -> Tile(n, "$unit on disk", Modifier.weight(1f)) }
                 }
             }
         }
@@ -274,9 +275,9 @@ private fun CollectionContent(s: CollectionStats) {
 @Composable
 private fun Tile(value: String, label: String, modifier: Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(12.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
+            FitText(value, MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
