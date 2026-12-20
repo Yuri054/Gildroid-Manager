@@ -119,6 +119,14 @@
             android:process=":share"
             android:exported="true" />
 
+        <!-- Listening history, for the other Floe app to bring in (data/SharedPlays.kt). Same
+             rules as the caches: read only, the other app only; in the small sharing process. -->
+        <provider
+            android:name=".data.SharedPlaysProvider"
+            android:authorities="${applicationId}.sharedplays"
+            android:process=":share"
+            android:exported="true" />
+
         <!-- Downloaded songs, for the other Floe app to copy instead of downloading them again
              (data/SharedDownloads.kt). Same rules; in the main process, which owns the downloads. -->
         <provider

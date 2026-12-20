@@ -5,6 +5,15 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet (2026-12-20), in both apps: one listening history.** `data/SharedPlays.kt`
+  (identical in both apps) has `SharedPlaysProvider` (authority `<package>.sharedplays`, in the
+  `:share` process, same signature check as the caches) serving `state` (cleared/restored stamps)
+  and `plays?since=`; `SharedPlays.sync` brings the other app's listens into `PlayLog` at start
+  and every five minutes (FloeApp, only while Keep listening stats is on), matching by song and
+  start time (`PlayLog.merge`, which also brings a listen still going on up to date), looking
+  back six hours each time and in full after the other restores a backup. Clearing the history
+  in one clears it in the other (`PlayLog.clearBefore`, stamps in files `plays-cleared-at` and
+  `plays-restored-at`, so the sharing process reads them fresh). Not compiled yet.
 - **Floe 1.9.0** (versionCode 82), tag `floe-v1.9.0` (2026-12-18): everything listed below as "Not released yet" went out in it.
 - **Not released yet (2026-12-18), in both apps: Library offline.** A Downloaded filter in
   Your Library (`LibraryScreen.DownloadedMusic`, shown once anything is downloaded) lists the

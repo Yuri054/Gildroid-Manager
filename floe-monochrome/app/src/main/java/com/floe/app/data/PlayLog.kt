@@ -15,6 +15,16 @@ import kotlinx.coroutines.flow.asStateFlow
  * out leaves it, so signing in again (to fix the address, say) doesn't lose your history.
  */
 class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 2) {
+    private val dir = context.filesDir
+
+    private fun stamp(name: String): Long = runCatching { java.io.File(dir, name).readText().trim().toLong() }.getOrDefault(0L)
+    private fun setStamp(name: String, ms: Long) { runCatching { java.io.File(dir, name).writeText(ms.toString()) } }
+
+    /** When the history was last cleared (here, or in the other Floe app: see [SharedPlays]); 0 if never. Kept in a file, so the sharing process reads it fresh. */
+    val clearedAt: Long get() = stamp("plays-cleared-at")
+    /** When a backup last brought listens in; 0 if never. */
+    val restoredAt: Long get() = stamp("plays-restored-at")
+
     private val _changes = MutableStateFlow(0)
     /** Goes up whenever something is written, so screens can look again. */
     val changes: StateFlow<Int> = _changes.asStateFlow()
@@ -90,6 +100,68 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 2)
         return out
     }
 
+    /** The listens started at or after [ms], oldest first, for the other Floe app ([SharedPlays]). */
+    @Synchronized
+    fun since(ms: Long): List<Play> {
+        val out = ArrayList<Play>()
+        readableDatabase.rawQuery(
+            "SELECT song_id, title, artist, artist_id, album, album_id, cover_art, genre, duration_s, started_at, listened_ms, counted, context FROM plays WHERE started_at >= ? ORDER BY started_at",
+            arrayOf(ms.toString()),
+        ).use { c ->
+            while (c.moveToNext()) {
+                out += Play(
+                    c.getString(0), c.getString(1), c.getString(2), c.getStringOrNull(3),
+                    c.getString(4), c.getStringOrNull(5), c.getStringOrNull(6), c.getStringOrNull(7),
+                    c.getInt(8), c.getLong(9), c.getLong(10), c.getInt(11) == 1,
+                    context = c.getStringOrNull(12),
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * Brings in [plays] from the other Floe app: each one not here yet (the same song started at
+     * the same moment) is added, and one here that was heard for longer there is brought up to
+     * date. Returns how many changed.
+     */
+    @Synchronized
+    fun merge(plays: List<Play>): Int {
+        if (plays.isEmpty()) return 0
+        val db = writableDatabase
+        var changed = 0
+        db.beginTransaction()
+        try {
+            for (p in plays) {
+                db.rawQuery("SELECT id, listened_ms, counted FROM plays WHERE started_at = ? AND song_id = ?", arrayOf(p.startedAt.toString(), p.songId)).use { c ->
+                    if (!c.moveToFirst()) {
+                        db.insert("plays", null, values(p)); changed++
+                    } else if (p.listenedMs > c.getLong(1) || (p.counted && c.getInt(2) == 0)) {
+                        db.update("plays", ContentValues().apply {
+                            put("listened_ms", maxOf(p.listenedMs, c.getLong(1)))
+                            put("counted", if (p.counted || c.getInt(2) == 1) 1 else 0)
+                        }, "id = ?", arrayOf(c.getLong(0).toString()))
+                        changed++
+                    }
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        if (changed > 0) { lastWasUpdate = false; _changes.value++ }
+        return changed
+    }
+
+    /** Forgets the listens started before [ms], as the other Floe app's Clear listening history did then. */
+    @Synchronized
+    fun clearBefore(ms: Long) {
+        writableDatabase.delete("plays", "started_at < ?", arrayOf(ms.toString()))
+        setStamp("plays-cleared-at", ms)
+        lastWasUpdate = false
+        _changes.value++
+    }
+
     /** Adds the listens in a backup that aren't here yet; returns how many. */
     @Synchronized
     fun restore(backup: List<Play>): Int {
@@ -103,6 +175,7 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 2)
         } finally {
             db.endTransaction()
         }
+        setStamp("plays-restored-at", System.currentTimeMillis())
         lastWasUpdate = false
         _changes.value++
         return add.size
@@ -111,6 +184,7 @@ class PlayLog(context: Context) : SQLiteOpenHelper(context, "plays.db", null, 2)
     @Synchronized
     fun clear() {
         writableDatabase.delete("plays", null, null)
+        setStamp("plays-cleared-at", System.currentTimeMillis())
         lastWasUpdate = false
         _changes.value++
     }
