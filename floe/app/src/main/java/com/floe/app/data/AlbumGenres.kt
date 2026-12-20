@@ -32,7 +32,9 @@ object AlbumGenres {
 
     /** Looks up the albums of [plays] logged without a genre that aren't known yet. */
     suspend fun fill(api: Subsonic, plays: List<Play>) {
+        // Monochrome's albums (in listens brought in from Floe Monochrome) aren't the server's to look up.
         val missing = plays.asSequence().filter { it.genre.isNullOrBlank() }.mapNotNull { it.albumId }
+            .filter { !OnlyOnMonochrome.isMonochrome(it) }
             .filter { !known.containsKey(it) }.distinct().take(400).toList()
         if (missing.isEmpty() || lock.isLocked) return
         lock.withLock {

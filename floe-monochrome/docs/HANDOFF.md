@@ -5,6 +5,18 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Floe Monochrome 1.9.3 (versionCode 85), tag `floe-monochrome-v1.9.3`** (2026-12-20): one listening history (below); compiled and unit-tested.
+- **In 1.9.3:** MainActivity opens what Floe hands over (extra `com.floe.app.OPEN_ITEM`: an
+  album or artist page, or a song played as a radio).
+- **In both apps (Floe 1.9.1, Floe Monochrome 1.9.3): one listening history.** `data/SharedPlays.kt`
+  (identical in both apps) has `SharedPlaysProvider` (authority `<package>.sharedplays`, in the
+  `:share` process, same signature check as the caches) serving `state` (cleared/restored stamps)
+  and `plays?since=`; `SharedPlays.sync` brings the other app's listens into `PlayLog` at start
+  and every five minutes (FloeApp, only while Keep listening stats is on), matching by song and
+  start time (`PlayLog.merge`, which also brings a listen still going on up to date), looking
+  back six hours each time and in full after the other restores a backup. Clearing the history
+  in one clears it in the other (`PlayLog.clearBefore`, stamps in files `plays-cleared-at` and
+  `plays-restored-at`, so the sharing process reads them fresh).
 - **Floe Monochrome 1.9.2** (versionCode 84), tag `floe-monochrome-v1.9.2` (2026-12-19): Monochrome discovery and the Spotify-style taste work below (both "Not released yet" entries for 1.9.2 went out in it; compiled and unit-tested).
 - **Floe Monochrome 1.9.1** (versionCode 83), tag `floe-monochrome-v1.9.1` (2026-12-18): server artists filled in from Monochrome (below), and the launch test scrolls further for Settings sections.
 - **In 1.9.2: how Spotify does it.** Plays now record who chose

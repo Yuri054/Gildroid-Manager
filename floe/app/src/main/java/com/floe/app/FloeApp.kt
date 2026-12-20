@@ -353,6 +353,14 @@ class FloeApp : Application(), ImageLoaderFactory {
         if (com.floe.app.data.SharedCache.isProviderProcess()) return
         CrashLog.install(this)
         com.floe.app.data.SharedCache.init(this)
+        // One listening history across Floe and Floe Monochrome: the other's listens are
+        // brought in at start and every five minutes (data/SharedPlays.kt).
+        scope.launch(Dispatchers.IO) {
+            while (true) {
+                if (settings.keepStats.value) runCatching { com.floe.app.data.SharedPlays.sync(this@FloeApp, plays) }
+                kotlinx.coroutines.delay(5 * 60_000L)
+            }
+        }
         scope.launch {
             settings.server.collect { s ->
                 withContext(Dispatchers.IO) { com.floe.app.data.SharedCache.setSignIn(this@FloeApp, s?.url, s?.user) }

@@ -116,6 +116,21 @@ class PlayerConnection(
         startMs: Long = 0, playWhenReady: Boolean = true,
     ) {
         if (songs.isEmpty()) return
+        // Monochrome's songs (from listens brought in from Floe Monochrome) play as the server's
+        // copies; ones it hasn't got are left out, and a tapped one plays in Floe Monochrome.
+        val app = context.applicationContext as? com.floe.app.FloeApp
+        if (app != null && songs.any { com.floe.app.data.OnlyOnMonochrome.isMonochrome(it.id) }) {
+            scope.launch {
+                val wanted = start.coerceIn(0, songs.lastIndex)
+                val (mine, at) = com.floe.app.data.OnlyOnMonochrome.playable(app, songs, if (shuffle) -1 else wanted)
+                when {
+                    !shuffle && at < 0 -> com.floe.app.data.OnlyOnMonochrome.playThere(app, songs[wanted])
+                    mine.isEmpty() -> app.say("Those songs are only on Monochrome. Floe Monochrome can play them")
+                    else -> play(mine, at.coerceAtLeast(0), shuffle, source, if (at >= 0) startMs else 0, playWhenReady)
+                }
+            }
+            return
+        }
         // Offline, only what's downloaded can play: the rest is left out of the queue.
         val downloads = (context.applicationContext as? com.floe.app.FloeApp)?.downloads
         var queue = songs

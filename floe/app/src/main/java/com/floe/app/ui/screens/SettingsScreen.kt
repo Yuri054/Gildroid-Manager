@@ -973,7 +973,7 @@ fun SettingsScreen() {
             dialog = null
         }
         "theme" -> Choice("Light or dark", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
-        "clear-stats" -> Confirm("Clear listening history?", "Your stats and every Floe Rewind start again from nothing. Your server's play counts stay.", "Clear", onDismiss = { dialog = null }) {
+        "clear-stats" -> Confirm("Clear listening history?", "Your stats and every Floe Rewind start again from nothing, here and in Floe Monochrome if you have it. Your server's play counts stay.", "Clear", onDismiss = { dialog = null }) {
             scope.launch { withContext(Dispatchers.IO) { runCatching { app.plays.clear() } } }
             dialog = null
         }

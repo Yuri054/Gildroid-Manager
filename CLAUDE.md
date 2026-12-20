@@ -9,8 +9,8 @@ repository's GitHub releases. Each app has its own folder and workflow in `.gith
 - **Floe Monochrome** (`floe-monochrome/`): a separate app (package
   `io.github.yuri054.floe.monochrome`, tags `floe-monochrome-v…`, workflow
   `floe-monochrome.yml`) with Monochrome streaming. Changes to `floe/` aren't copied into it
-  unless the user asks, except backups and the shared cache and downloads
-  (`data/FloeBackup.kt`, `data/SharedCache.kt`, `data/SharedDownloads.kt`), which must stay
+  unless the user asks, except backups and the shared cache, downloads and listening history
+  (`data/FloeBackup.kt`, `data/SharedCache.kt`, `data/SharedDownloads.kt`, `data/SharedPlays.kt`), which must stay
   the same in both so they can swap data. Its `docs/HANDOFF.md` came with it from Floe:
   release it the same way, but with this folder, workflow and tag.
 - There's no Android SDK in the cloud container: CI compiles. Push with `[skip ci]` unless
