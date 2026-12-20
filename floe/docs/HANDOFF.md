@@ -5,7 +5,15 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet (2026-12-20), in both apps: one listening history.** `data/SharedPlays.kt`
+- **Floe 1.9.1 (versionCode 83), tag `floe-v1.9.1`** (2026-12-20): one listening history (below).
+- **In 1.9.1: Monochrome's music in Floe.** Listens brought in from Floe Monochrome name "mc:"
+  songs, albums and artists. `data/OnlyOnMonochrome.kt`: `Nav.album`/`Nav.artist` (MainActivity)
+  find the server's copy by name (from the play log) and open that, else open it in Floe
+  Monochrome (extra `com.floe.app.OPEN_ITEM`: "album:<id>", "artist:<id>", "song:<JSON>") or say
+  it's only on Monochrome; `PlayerConnection.play` swaps Monochrome songs for the server's copies
+  (searching, at most 100), leaves out the rest, and plays a tapped one in Floe Monochrome.
+  `AlbumGenres.fill` skips "mc:" albums.
+- **In both apps (Floe 1.9.1, Floe Monochrome 1.9.3): one listening history.** `data/SharedPlays.kt`
   (identical in both apps) has `SharedPlaysProvider` (authority `<package>.sharedplays`, in the
   `:share` process, same signature check as the caches) serving `state` (cleared/restored stamps)
   and `plays?since=`; `SharedPlays.sync` brings the other app's listens into `PlayLog` at start
@@ -13,7 +21,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   start time (`PlayLog.merge`, which also brings a listen still going on up to date), looking
   back six hours each time and in full after the other restores a backup. Clearing the history
   in one clears it in the other (`PlayLog.clearBefore`, stamps in files `plays-cleared-at` and
-  `plays-restored-at`, so the sharing process reads them fresh). Not compiled yet.
+  `plays-restored-at`, so the sharing process reads them fresh).
 - **Floe 1.9.0** (versionCode 82), tag `floe-v1.9.0` (2026-12-18): everything listed below as "Not released yet" went out in it.
 - **Not released yet (2026-12-18), in both apps: Library offline.** A Downloaded filter in
   Your Library (`LibraryScreen.DownloadedMusic`, shown once anything is downloaded) lists the

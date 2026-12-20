@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
     private var openPlayer by mutableStateOf(false)
     private var openWhatsNew by mutableStateOf(false)
     private var openPodcast by mutableStateOf<String?>(null)
+    // Something from Monochrome that Floe (which can't play it) handed over: "album:<id>", "artist:<id>" or "song:<JSON>".
+    private var openItem by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // See-through system bars, with no scrim behind the phone's buttons: the tab bar's fade
@@ -152,6 +154,7 @@ class MainActivity : ComponentActivity() {
             openPlayer = intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)
             openWhatsNew = intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)
             openPodcast = intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)
+            openItem = intent.getStringExtra(EXTRA_OPEN_ITEM)
         }
 
         // After a crash, show only the report, without starting anything that might
@@ -180,7 +183,7 @@ class MainActivity : ComponentActivity() {
             FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = com.floe.app.ui.theme.accentBlue(accent)) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
-                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null })
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null }, openItem, onItemOpened = { openItem = null })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
@@ -200,6 +203,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
         if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
         intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)?.let { openPodcast = it }
+        intent.getStringExtra(EXTRA_OPEN_ITEM)?.let { openItem = it }
     }
 
     /** Ask for the fastest refresh rate at the current resolution, so 90/120 Hz screens stay smooth. */
@@ -220,6 +224,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_NOW_PLAYING = "com.floe.app.NOW_PLAYING"
+        /** What Floe hands over to open here (its data/OnlyOnMonochrome.kt). */
+        const val EXTRA_OPEN_ITEM = "com.floe.app.OPEN_ITEM"
     }
 }
 
@@ -266,7 +272,7 @@ private enum class Tab(
 }
 
 @Composable
-private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}, openPodcast: String? = null, onPodcastOpened: () -> Unit = {}) {
+private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit, openWhatsNew: Boolean = false, onWhatsNewOpened: () -> Unit = {}, openPodcast: String? = null, onPodcastOpened: () -> Unit = {}, openItem: String? = null, onItemOpened: () -> Unit = {}) {
     val stack = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(ROUTE_HOME) }
@@ -364,6 +370,20 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
     }
     LaunchedEffect(openWhatsNew) {
         if (openWhatsNew) { goTo(ROUTE_WHATS_NEW); onWhatsNewOpened() }
+    }
+    LaunchedEffect(openItem) {
+        val item = openItem ?: return@LaunchedEffect
+        val kind = item.substringBefore(':')
+        val rest = item.substringAfter(':', "")
+        when (kind) {
+            "album" -> goTo(ROUTE_ALBUM + rest)
+            "artist" -> goTo(ROUTE_ARTIST + rest)
+            "song" -> runCatching { com.floe.app.api.Song.from(org.json.JSONObject(rest)) }.getOrNull()?.let { song ->
+                com.floe.app.api.Monochrome.rememberSongs(listOf(song))
+                app.player.play(listOf(song), source = com.floe.app.player.PlaySource("Radio", "${song.title} Radio"))
+            }
+        }
+        onItemOpened()
     }
     LaunchedEffect(openPodcast) {
         openPodcast?.let { goTo(ROUTE_PODCAST + it); onPodcastOpened() }

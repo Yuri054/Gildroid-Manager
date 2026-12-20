@@ -327,6 +327,8 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun album(id: String) =
                 if (com.floe.app.api.Audiobooks.isBook(id)) goTo(ROUTE_BOOK + com.floe.app.api.Audiobooks.bookOf(id))
                 else if (com.floe.app.api.Podcasts.isEpisode(id)) goTo(ROUTE_PODCAST + com.floe.app.api.Podcasts.showOf(id))
+                // Monochrome's, from listens brought in from Floe Monochrome: the server's copy, or Floe Monochrome.
+                else if (com.floe.app.data.OnlyOnMonochrome.isMonochrome(id)) com.floe.app.data.OnlyOnMonochrome.openAlbum(app, id) { goTo(ROUTE_ALBUM + it) }
                 else goTo(ROUTE_ALBUM + id)
             override fun book(id: String) = goTo(ROUTE_BOOK + id)
             override fun books(key: String) = goTo(ROUTE_BOOKS + key)
@@ -336,7 +338,9 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
             override fun podcasts() = goTo(ROUTE_PODCASTS)
             override fun library() = selectTab(ROUTE_LIBRARY)
-            override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
+            override fun artist(id: String) =
+                if (com.floe.app.data.OnlyOnMonochrome.isMonochrome(id)) com.floe.app.data.OnlyOnMonochrome.openArtist(app, id) { goTo(ROUTE_ARTIST + it) }
+                else goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
             override fun aboutArtist(id: String) = goTo(ROUTE_ABOUT + id)
             override fun preview(artistId: String) = goTo(ROUTE_PREVIEW + artistId)
