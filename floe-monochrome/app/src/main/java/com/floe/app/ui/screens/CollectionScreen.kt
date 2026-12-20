@@ -308,7 +308,7 @@ private fun CountedRow(rank: Int?, c: Counted, round: Boolean, subtitle: String,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (rank != null) Text("$rank", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
-        Cover(c.coverArt, 48.dp, shape = if (round) CircleShape else RoundedCornerShape(6.dp))
+        Cover(c.coverArt, 48.dp, shape = if (round) CircleShape else RoundedCornerShape(6.dp), fallback = c.fallback)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

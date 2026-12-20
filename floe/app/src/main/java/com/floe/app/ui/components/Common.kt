@@ -317,6 +317,7 @@ fun Cover(
     size: Dp?,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(8.dp),
+    fallback: String? = null,
 ) {
     val app = LocalFloe.current
     val server = app.settings.server.value
@@ -357,10 +358,12 @@ fun Cover(
             // already on the phone, so a saved cover shows at once even if it's not the size
             // asked for, and only then the network (the size asked for, then the ones Save all
             // covers keeps). A picture that won't load never leaves the cover empty.
-            val tries = remember(picked, coverArt, ask, server) {
+            val tries = remember(picked, coverArt, ask, server, fallback) {
                 val sizes = listOf(ask, COVER_LARGE, COVER_SMALL).distinct().map { server.coverUrl(coverArt, it) }
+                // Then [fallback], the same way, if the server has no picture for [coverArt].
+                val backup = fallback?.takeIf { it != coverArt }?.let { f -> listOf(ask, COVER_LARGE, COVER_SMALL).distinct().map { server.coverUrl(f, it) } }.orEmpty()
                 listOfNotNull(picked?.let(ArtworkSources::wikimediaSized), picked).distinct().map { it to false } +
-                    sizes.map { it to true } + sizes.map { it to false }
+                    sizes.map { it to true } + sizes.map { it to false } + backup.map { it to true } + backup.map { it to false }
             }
             var at by remember(tries) { mutableIntStateOf(0) }
             val (url, phoneOnly) = tries[at]

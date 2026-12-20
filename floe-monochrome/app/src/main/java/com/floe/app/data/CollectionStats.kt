@@ -5,7 +5,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** A name and how many songs it has, with a picture and where to go for some. */
-data class Counted(val name: String, val songs: Int, val coverArt: String? = null, val id: String? = null, val extra: Int = 0)
+/** [fallback] is a picture to show if [coverArt] won't load: an artist's album cover, when the server has no picture of them. */
+data class Counted(val name: String, val songs: Int, val coverArt: String? = null, val id: String? = null, val extra: Int = 0, val fallback: String? = null)
 
 /** What's on the server, worked out from every song on it. */
 class CollectionStats(
@@ -68,7 +69,14 @@ class CollectionStats(
             val artistGroups = all.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim().lowercase() }
             val topArtists = artistGroups.values.sortedByDescending { it.size }.take(5).map { g ->
                 val first = g.first()
-                Counted(first.artist, g.size, first.artistId?.let(com.floe.app.api.ServerLinks::artistCover) ?: first.coverArt, first.artistId, g.mapNotNull { it.albumId }.distinct().size)
+                Counted(
+                    first.artist,
+                    g.size,
+                    first.artistId?.let { com.floe.app.api.AlbumCovers.ofArtist(it) ?: com.floe.app.api.ServerLinks.artistCover(it) } ?: first.coverArt,
+                    first.artistId,
+                    g.mapNotNull { it.albumId }.distinct().size,
+                    fallback = g.groupingBy { it.coverArt }.eachCount().filterKeys { it != null }.maxByOrNull { it.value }?.key,
+                )
             }
             val formats = all.groupingBy { (it.suffix ?: "?").lowercase() }.eachCount().entries.sortedByDescending { it.value }
                 .map { Counted(if (it.key == "?") "Unknown" else it.key.uppercase(), it.value) }

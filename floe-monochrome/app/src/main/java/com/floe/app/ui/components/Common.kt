@@ -319,6 +319,7 @@ fun Cover(
     size: Dp?,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(8.dp),
+    fallback: String? = null,
 ) {
     val app = LocalFloe.current
     val server = app.settings.server.value
@@ -364,11 +365,14 @@ fun Cover(
             // at once even if it's not the size asked for, and only then the network (the size
             // asked for, then the ones Save all covers keeps). A picture that won't load never
             // leaves the cover empty.
-            val tries = remember(picked, coverArt, ask, server, direct, monoKey) {
+            val tries = remember(picked, coverArt, ask, server, direct, monoKey, fallback) {
                 val sizes = if (server != null && !monoKey) listOf(ask, COVER_LARGE, COVER_SMALL).distinct().map { server.coverUrl(coverArt, it) } else emptyList()
+                // Then [fallback], the same way, if the server has no picture for [coverArt].
+                val backup = fallback?.takeIf { it != coverArt && server != null && !com.floe.app.api.Monochrome.isId(it) }
+                    ?.let { f -> listOf(ask, COVER_LARGE, COVER_SMALL).distinct().mapNotNull { server?.coverUrl(f, it) } }.orEmpty()
                 listOfNotNull(picked?.let(ArtworkSources::wikimediaSized), picked).distinct().map { it to false } +
                     (if (direct) listOf(coverArt to false) else emptyList()) +
-                    sizes.map { it to true } + sizes.map { it to false }
+                    sizes.map { it to true } + sizes.map { it to false } + backup.map { it to true } + backup.map { it to false }
             }
             if (tries.isNotEmpty()) {
                 var at by remember(tries) { mutableIntStateOf(0) }
