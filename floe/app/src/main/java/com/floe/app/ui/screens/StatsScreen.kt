@@ -119,6 +119,10 @@ fun StatsScreen() {
         listOf(Period.week(today), Period.month(YearMonth.from(today)), Period.year(today.year), Period.ALL)
     }
     var chosen by rememberSaveable { mutableStateOf("month") }
+    var allArtists by rememberSaveable { mutableStateOf(false) }
+    var allSongs by rememberSaveable { mutableStateOf(false) }
+    var allAlbums by rememberSaveable { mutableStateOf(false) }
+    var allGenres by rememberSaveable { mutableStateOf(false) }
     val period = periods.firstOrNull { it.kind.name.lowercase() == chosen } ?: periods[1]
 
     Column(Modifier.fillMaxSize()) {
@@ -127,7 +131,7 @@ fun StatsScreen() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
         }
-        val worked = rememberWorked(plays, period) { Stats.of(plays, period) to Stats.rewinds(plays) }
+        val worked = rememberWorked(plays, period) { Stats.of(plays, period, top = 100) to Stats.rewinds(plays) }
         if (worked == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
@@ -171,24 +175,46 @@ fun StatsScreen() {
             }
             item { Totals(stats) }
             item { SectionHeader("Top artists") }
-            item { RankedList(stats.topArtists.take(5), round = true) { r -> r.id?.let(nav::artist) } }
+            item {
+                RankedList(stats.topArtists.take(if (allArtists) stats.topArtists.size else TOP), round = true) { r -> r.id?.let(nav::artist) }
+                ShowAll(allArtists, stats.topArtists.size, "artists") { allArtists = !allArtists }
+            }
             item { SectionHeader("Top songs") }
             item {
                 val songs = remember(stats, plays) { songsOf(stats.topSongs, plays) }
-                RankedList(stats.topSongs.take(5)) { r ->
+                RankedList(stats.topSongs.take(if (allSongs) stats.topSongs.size else TOP)) { r ->
                     val i = songs.indexOfFirst { it.id == r.key }
                     if (i >= 0) app.player.play(songs, i, source = PlaySource("Your stats", "Top songs · ${period.label}"))
                 }
+                ShowAll(allSongs, stats.topSongs.size, "songs") { allSongs = !allSongs }
             }
             item { SectionHeader("Top albums") }
-            item { RankedList(stats.topAlbums.take(5)) { r -> r.id?.let(nav::album) } }
+            item {
+                RankedList(stats.topAlbums.take(if (allAlbums) stats.topAlbums.size else TOP)) { r -> r.id?.let(nav::album) }
+                ShowAll(allAlbums, stats.topAlbums.size, "albums") { allAlbums = !allAlbums }
+            }
             if (stats.topGenres.isNotEmpty()) {
                 item { SectionHeader("Top genres") }
-                item { GenreBars(stats.topGenres.take(5)) }
+                item {
+                    GenreBars(stats.topGenres.take(if (allGenres) stats.topGenres.size else TOP))
+                    ShowAll(allGenres, stats.topGenres.size, "genres") { allGenres = !allGenres }
+                }
             }
             item { SectionHeader("When you listen") }
             item { WhenYouListen(stats) }
         }
+    }
+}
+
+/** How many of each top list show before Show all. */
+private const val TOP = 5
+
+/** Opens a top list past its first [TOP], up to the [total] kept, or closes it again. */
+@Composable
+private fun ShowAll(open: Boolean, total: Int, what: String, onClick: () -> Unit) {
+    if (total <= TOP) return
+    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 4.dp)) {
+        Text(if (open) "Show less" else "Show all $total $what")
     }
 }
 
