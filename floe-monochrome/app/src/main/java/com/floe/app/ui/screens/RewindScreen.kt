@@ -1266,11 +1266,14 @@ private fun Summary(period: Period, s: StatsResult) {
         fun dp(px: Float) = with(density) { px.toDp() }
         val coverSide = 0.594f * u
 
-        // An oil-slick of colour flowing behind the picture, as on Spotify's card, fading out just
-        // under it. It's drawn small, a frame every 50ms, and stretched over the card, which
-        // softens its bands as on the card; a fine grain goes over it at full size.
-        val fadeFrom = t + coverSide * 0.98f
-        val fadeEnd = fadeFrom + 0.13f * u
+        // An oil-slick of colour flowing behind the picture, as on Spotify's card: over the top left,
+        // ending in a long curve with a pale rim, from below the picture at the left edge up to
+        // beside it at the right. It's drawn small, a frame every 50ms, and stretched over the
+        // card, which softens its bands as on the card; a fine grain goes over it at full size.
+        val fadeEnd = t + 0.72f * u
+        val edgeCentre = Offset(-0.15f * w, t - 0.55f * u)
+        val edgeX = 1.45f * w
+        val edgeY = 1.25f * u
         val frameW = 240
         val frameH = (fadeEnd / w * frameW).roundToInt().coerceAtLeast(1)
         val slick by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, frameW, frameH, u) {
@@ -1303,10 +1306,22 @@ private fun Summary(period: Period, s: StatsResult) {
                     ),
                     size = androidx.compose.ui.geometry.Size(size.width, fadeEnd),
                 )
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Transparent, 1f to HOLO.base, startY = fadeFrom, endY = fadeFrom + 0.13f * u),
-                    topLeft = Offset(0f, fadeFrom), size = androidx.compose.ui.geometry.Size(size.width, size.height - fadeFrom),
-                )
+                // Everything outside the curve goes to the page's colour, through a pale rim.
+                scale(edgeX / edgeY, 1f, pivot = edgeCentre) {
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color.Transparent,
+                            0.88f to Color.Transparent,
+                            0.94f to Color(0xFFB8E0F0).copy(alpha = 0.35f),
+                            0.985f to HOLO.base,
+                            1f to HOLO.base,
+                            center = edgeCentre,
+                            radius = edgeY,
+                        ),
+                        topLeft = Offset(edgeCentre.x - 10f * size.width, -size.height),
+                        size = androidx.compose.ui.geometry.Size(20f * size.width, 3f * size.height),
+                    )
+                }
             },
         )
         Cover(
