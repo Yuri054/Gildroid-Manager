@@ -9,6 +9,7 @@ them up to date. All Kotlin, Jetpack Compose and Material 3, with Material You t
 |---|---|---|---|
 | **Gildroid Manager** | Installs and updates every Gildroid app from GitHub releases | [`app/`](app/) | `v1.3` … |
 | **[Floe](floe/)** | A music player for your Navidrome or Subsonic server, Spotify-style | [`floe/`](floe/) | `floe-v…` |
+| **Floe desktop** | Floe for Windows, macOS and Linux (built on Feishin) | private repository `floe-desktop` | `floe-desktop-v…` |
 | **[Floe Monochrome](floe-monochrome/)** | Floe as a separate app, with Monochrome streaming | [`floe-monochrome/`](floe-monochrome/) | `floe-monochrome-v…` |
 | **[Gildroid Home](home/)** | A home screen (launcher) built around the Gildroid apps | [`home/`](home/) | `home-v…` |
 | **[Lingwah](lingwah/)** | Learn German and French with flashcards, the Anki way | [`lingwah/`](lingwah/) | `lingwah-v…` |
