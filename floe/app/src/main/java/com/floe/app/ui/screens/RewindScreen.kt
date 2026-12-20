@@ -81,6 +81,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -1239,7 +1240,6 @@ private fun FirstYear(years: List<Year>) {
 private fun Summary(period: Period, s: StatsResult) {
     val ink = Color(0xFFF0897A)
     val density = LocalDensity.current
-    val turning = rememberInfiniteTransition(label = "holo").animateFloat(0f, 360f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "turn")
     // Laid out as Spotify's year card, measured from it: every size and gap is a share of the
     // card's width [u], so it keeps its proportions on any phone and at any font size. The card
     // sits between the bar at the top and the buttons along the foot, a little smaller where
@@ -1258,12 +1258,43 @@ private fun Summary(period: Period, s: StatsResult) {
         fun dp(px: Float) = with(density) { px.toDp() }
         val coverSide = 0.594f * u
 
+        // An oil-slick of colour flowing behind the picture, as on Spotify's card, fading out just
+        // under it. It's drawn small, a frame every 50ms, and stretched over the card, which
+        // softens its bands as on the card; a fine grain goes over it at full size.
+        val fadeFrom = t + coverSide * 0.98f
+        val fadeEnd = fadeFrom + 0.13f * u
+        val frameW = 240
+        val frameH = (fadeEnd / w * frameW).roundToInt().coerceAtLeast(1)
+        val slick by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, frameW, frameH, u) {
+            val scale = frameW / w
+            val centre = Offset(w * 0.62f * scale, (t + coverSide * 1.5f) * scale)
+            val reach = 1.7f * w * scale
+            val start = System.nanoTime()
+            while (true) {
+                // The phases go once round every 30 seconds.
+                val flow = (System.nanoTime() - start) / 1e9f * (2f * PI.toFloat() / 30f)
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    slickFrame(frameW, frameH, centre, reach, flow).asImageBitmap()
+                }
+                kotlinx.coroutines.delay(50)
+            }
+        }
+        val grain = remember { grainTile() }
         Box(
             Modifier.fillMaxSize().drawBehind {
-                // The iridescent swirl turning slowly behind the picture, its rim showing round it,
-                // fading out just under the picture as on the card.
-                swirl(Offset(size.width / 2f, t + coverSide * 0.62f), u * 1.0f, HOLO, turning.value)
-                val fadeFrom = t + coverSide * 0.98f
+                slick?.let {
+                    drawImage(
+                        it,
+                        dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), fadeEnd.roundToInt()),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                    )
+                }
+                drawRect(
+                    androidx.compose.ui.graphics.ShaderBrush(
+                        androidx.compose.ui.graphics.ImageShader(grain, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated),
+                    ),
+                    size = androidx.compose.ui.geometry.Size(size.width, fadeEnd),
+                )
                 drawRect(
                     Brush.verticalGradient(0f to Color.Transparent, 1f to HOLO.base, startY = fadeFrom, endY = fadeFrom + 0.13f * u),
                     topLeft = Offset(0f, fadeFrom), size = androidx.compose.ui.geometry.Size(size.width, size.height - fadeFrom),
@@ -1595,6 +1626,66 @@ private fun Modifier.backdrop(look: Look, seed: Int = 0): Modifier {
         // Darker at the foot, so the buttons there stay clear.
         drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
     }
+}
+
+/** The summary card's oil-slick colours, round and round: red, maroon, near black, salmon, sky, blue, green, teal, black. */
+private val SLICK = intArrayOf(0xFFD9473F.toInt(), 0xFF5A1E1E.toInt(), 0xFF1A1212.toInt(), 0xFFD07060.toInt(), 0xFF6FD3F0.toInt(), 0xFF3A7BE0.toInt(), 0xFF3EE07A.toInt(), 0xFF1F8F8A.toInt(), 0xFF141414.toInt())
+
+private fun slickColour(at: Float): Int {
+    val n = SLICK.size
+    val x = ((at % n) + n) % n
+    val i = x.toInt() % n
+    var f = x - x.toInt()
+    f = f * f * (3f - 2f * f)
+    val a = SLICK[i]
+    val b = SLICK[(i + 1) % n]
+    fun ch(c: Int, shift: Int) = (c shr shift) and 0xFF
+    fun mix(shift: Int) = (ch(a, shift) + (ch(b, shift) - ch(a, shift)) * f).roundToInt()
+    return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+}
+
+/**
+ * One frame of the oil-slick, [w]×[h] pixels: rings round [centre], each wobbled by a few waves
+ * that drift with [flow], filled from the outside in so each shows as a band, its colour moving
+ * outward along [SLICK] as [flow] grows. Neighbouring rings drift apart a little, so the bands
+ * fold and pinch like oil on water.
+ */
+private fun slickFrame(w: Int, h: Int, centre: Offset, reach: Float, flow: Float): android.graphics.Bitmap {
+    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(SLICK.last())
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
+    val path = android.graphics.Path()
+    val rings = 110
+    val step = reach / rings
+    val points = 120
+    val drift = flow / (2f * PI.toFloat()) * SLICK.size
+    for (k in rings downTo 1) {
+        val r0 = k * step
+        path.reset()
+        for (i in 0 until points) {
+            val th = i / points.toFloat() * 2f * PI.toFloat()
+            val r = r0 * (1f + 0.16f * sin(3f * th + flow + k * 0.035f) + 0.09f * sin(5f * th - flow * 0.7f + k * 0.06f) + 0.06f * sin(2f * th + flow * 0.4f - k * 0.05f))
+            val x = centre.x + r * cos(th)
+            val y = centre.y + r * sin(th) * 0.8f
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        paint.color = slickColour(k / 3.2f + drift)
+        canvas.drawPath(path, paint)
+    }
+    return bitmap
+}
+
+/** A tile of fine grain, light and dark specks, to repeat over the oil-slick as on the card. */
+private fun grainTile(): androidx.compose.ui.graphics.ImageBitmap {
+    val n = 128
+    val random = Random(7)
+    val pixels = IntArray(n * n) {
+        val alpha = random.nextInt(0, 34)
+        if (random.nextBoolean()) (alpha shl 24) or 0xFFFFFF else alpha shl 24
+    }
+    return android.graphics.Bitmap.createBitmap(pixels, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** A disc of colour turning round from [centre], hollowed out so only an iridescent rim shows. */
