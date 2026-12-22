@@ -179,12 +179,40 @@ class PlaybackService : MediaLibraryService() {
     private fun pageOf(items: List<MediaItem>, page: Int, pageSize: Int): ImmutableList<MediaItem> =
         ImmutableList.copyOf(if (pageSize in 1 until Int.MAX_VALUE) items.drop(page * pageSize).take(pageSize) else items)
 
-    /** Keeps where the queue came from, as the app does, so an album played to its end goes back to its start. */
-    private fun saveSource(source: Pair<String, String>?) {
-        getSharedPreferences("player", MODE_PRIVATE).edit().apply {
-            if (source == null) remove("sourceKind").remove("sourceName")
-            else putString("sourceKind", source.first).putString("sourceName", source.second)
-        }.apply()
+    /**
+     * What to play for something said to a car or to Google Assistant. Finding nothing throws, which
+     * leaves what's playing alone.
+     */
+    private suspend fun spoken(ask: VoiceAsk): MediaSession.MediaItemsWithStartPosition {
+        if (ask.kind == VoiceAsk.Kind.ANYTHING && !ask.shuffle) {
+            // Just "play Floe": on from where it was.
+            val player = session?.player
+            if (player != null && player.mediaItemCount > 0) {
+                val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+                val ended = player.playbackState == Player.STATE_ENDED
+                return MediaSession.MediaItemsWithStartPosition(items, if (ended) 0 else player.currentMediaItemIndex, if (ended) 0 else player.currentPosition)
+            }
+        }
+        val found = Voice.find(app, ask)
+        val items = found?.let { f -> playableItems(f.songs.map { Items.of(it, app.settings.server.value) }) }
+        if (found == null || items.isNullOrEmpty()) throw UnsupportedOperationException("Nothing found for that")
+        app.player.replacedBy(found.source)
+        app.recents.note(found.source, found.songs[found.start])
+        session?.player?.shuffleModeEnabled = found.shuffle
+        if (found.songs.size == 1 && found.source?.kind == "Radio" && !app.player.connected) goOn(found.songs.first())
+        return MediaSession.MediaItemsWithStartPosition(items, if (found.shuffle) items.indices.random() else found.start, found.startMs)
+    }
+
+    /** Adds music like [song] after it; the app does this itself while it's open. */
+    private fun goOn(song: com.floe.app.api.Song) {
+        val api = app.api ?: return
+        scope.launch {
+            val more = runCatching { Radio.songs(api, Radio.of(song), setOf(song.id), log = app.plays) }.getOrDefault(emptyList())
+            val player = session?.player ?: return@launch
+            val items = playableItems(more.map { Items.of(it, app.settings.server.value) }) ?: return@launch
+            // Only if it's still what's playing, by itself.
+            if (player.mediaItemCount == 1 && player.currentMediaItem?.mediaId == song.id) player.addMediaItems(items)
+        }
     }
 
     private val callback = object : MediaLibrarySession.Callback {
@@ -246,10 +274,11 @@ class PlaybackService : MediaLibraryService() {
             val pick = first?.let { library.parsePick(it.mediaId) }
             val query = first?.requestMetadata?.searchQuery
             if (pick == null && query == null) return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            if (pick == null) return future { spoken(VoiceAsk.of(query, first?.requestMetadata?.extras)) }
             return future {
-                val songs = runCatching { if (pick != null) library.songsOf(pick.list) else library.search(query.orEmpty()) }.getOrDefault(emptyList())
-                val index = if (pick != null) songs.indexOfFirst { it.id == pick.songId }.coerceAtLeast(0) else 0
-                saveSource(if (pick != null) library.sourceOf(pick.list) else null)
+                val songs = runCatching { library.songsOf(pick.list) }.getOrDefault(emptyList())
+                val index = songs.indexOfFirst { it.id == pick.songId }.coerceAtLeast(0)
+                app.player.replacedBy(library.sourceOf(pick.list)?.let { PlaySource(it.first, it.second) })
                 val items = playableItems(songs.map { Items.of(it, app.settings.server.value) }) ?: emptyList()
                 MediaSession.MediaItemsWithStartPosition(items, if (items.isEmpty()) 0 else index, C.TIME_UNSET)
             }

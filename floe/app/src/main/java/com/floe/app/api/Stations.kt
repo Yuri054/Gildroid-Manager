@@ -46,10 +46,16 @@ object Stations {
 
     /** Plays [station], with the rest of [all] either side of it for next and previous. */
     suspend fun play(app: FloeApp, station: Station, all: List<Station>) {
+        val (songs, at) = queue(station, all)
+        app.player.play(songs, at, source = PlaySource("Radio station", station.name))
+    }
+
+    /** [all] the stations as a queue, and where [station] is in it. */
+    suspend fun queue(station: Station, all: List<Station>): Pair<List<Song>, Int> {
         val stream = runCatching { resolve(station.stream) }.getOrDefault(station.stream)
         val list = all.ifEmpty { listOf(station) }
         val at = list.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
-        app.player.play(list.mapIndexed { i, s -> song(s, if (i == at) stream else s.stream) }, at, source = PlaySource("Radio station", station.name))
+        return list.mapIndexed { i, s -> song(s, if (i == at) stream else s.stream) } to at
     }
 
     /**

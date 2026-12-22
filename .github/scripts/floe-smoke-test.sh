@@ -366,6 +366,19 @@ tap_text "Carry on from Test desk"; sleep 6
 if playing; then echo "Carried on."; else echo "::error::Carrying on didn't play"; FAILED=1; fi
 absent "Carry on from Test desk" "The offer stayed after it was taken"
 
+# "Hey Google, play … on Floe": the request Google Assistant sends, open and from closed (Floe only).
+if [ "$PKG" = io.github.yuri054.floe ]; then
+  say() { adb shell "am start -W -a android.media.action.MEDIA_PLAY_FROM_SEARCH -p $PKG --es query '$1'" >/dev/null; sleep "$2"; }
+  say "Song 2 by Test Artist" 8
+  expect "Song 2" "Asking for a song by voice didn't bring it up"
+  if playing; then echo "Voice plays a song."; else echo "::error::Asking for a song by voice didn't play it"; FAILED=1; fi
+  adb shell am force-stop "$PKG"; sleep 2
+  say "play the album Test Album on Floe" 12
+  expect "Song 1" "Asking for an album by voice from closed didn't start it"
+  if playing; then echo "Voice plays an album from closed."; else echo "::error::Asking for an album by voice from closed didn't play it"; FAILED=1; fi
+  shot voice
+fi
+
 # Rotate and back, to check nothing is lost or crashes.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3
@@ -373,7 +386,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover create create-name; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover voice create create-name; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

@@ -166,6 +166,9 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        // "Hey Google, play … on Floe".
+        if (savedInstanceState == null) com.floe.app.player.Voice.handle(app, intent)
+
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
@@ -207,6 +210,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (com.floe.app.player.Voice.handle(application as FloeApp, intent)) return
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
         if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
         intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)?.let { openPodcast = it }

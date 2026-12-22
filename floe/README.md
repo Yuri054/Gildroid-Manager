@@ -55,6 +55,9 @@ installed and updated with [Gildroid Manager](../).
 - **On every device**: what's playing is kept on your server, so another device can carry on from
   it (`data/HandOver.kt`); and pins, hidden albums, themes, podcasts, listening history and the
   rest can sync through your own server (`data/Sync.kt`, off until you turn it on).
+- **"Hey Google"** (`player/Voice.kt`): "play Yellow by Coldplay on Floe", "shuffle my liked songs
+  on Floe", and albums, artists, playlists, genres, radio stations and podcasts, for Google
+  Assistant and Android Auto.
 - **The DJ** (`player/Dj.kt`): sets of songs from your listening and like it, with a word in the
   phone's own voice between them.
 - **Internet radio** (`api/Stations.kt`): the stations kept on your server, from Search.

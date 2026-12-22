@@ -73,8 +73,8 @@ class PlayerConnection(
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(listener)
-            // Nothing queued any more: whatever it came from no longer applies.
-            if (c.mediaItemCount == 0 && _state.value.source != null) setSource(null)
+            // Nothing queued any more: whatever it came from no longer applies (unless music's about to play).
+            if (c.mediaItemCount == 0 && waiting.isEmpty() && _state.value.source != null) setSource(null)
             refresh(c, queueChanged = true)
             val todo = waiting.toList()
             waiting.clear()
@@ -169,6 +169,24 @@ class PlayerConnection(
         if (wasEmpty) setSource(null)
         c.addMediaItems(items(songs))
         if (wasEmpty) { c.prepare(); c.play() }
+    }
+
+    /** Plays on from where it was; with nothing queued, [orElse]. */
+    fun resume(orElse: () -> Unit) = withPlayer { c ->
+        if (c.mediaItemCount == 0) return@withPlayer orElse()
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
+        c.play()
+    }
+
+    /** Whether the app itself is watching the player, and so keeps a radio going (see [autoplay]). */
+    val connected: Boolean get() = controller?.isConnected == true
+
+    /** The queue is being replaced from outside the app, by a car or by voice, with [source]'s music. */
+    fun replacedBy(source: PlaySource?) {
+        setSource(source)
+        _state.update { it.copy(smart = false, smartIds = emptySet(), autoplay = emptySet()) }
+        triedFor = null
     }
 
     fun toggle() = withPlayer { c ->
