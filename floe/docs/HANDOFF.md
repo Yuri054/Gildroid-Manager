@@ -5,12 +5,12 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet: "Hey Google"** (2026-12-22, Floe only). `player/Voice.kt`: `VoiceAsk` reads what was
+- **Floe 1.11.0 (versionCode 86), tag `floe-v1.11.0`** (2026-12-22): "Hey Google" (Floe only). `player/Voice.kt`: `VoiceAsk` reads what was
   said (English patterns, or Assistant's own extras; tests in `VoiceTest`), `Voice.find` finds it. It
   comes in two ways: the activity's `MEDIA_PLAY_FROM_SEARCH` filter (phones), and
   `PlaybackService.onSetMediaItems` with a search query (Android Auto, or Assistant over the media session).
-  Nothing found leaves what's playing alone. A single song is the start of its radio. Only the unit
-  tests have been run: compile it, and see the "voice" emulator checks, before a release. Whether
+  Nothing found leaves what's playing alone. A single song is the start of its radio. The emulator
+  checks send the phone request ("voice"); the media session way has not been tried. Whether
   Gemini (rather than Google Assistant) sends these requests to Floe isn't known: ask the user.
 - **Floe 1.10.0 (versionCode 85), tag `floe-v1.10.0`** (2026-12-22): plan 3 (`floe/docs/plan3.md`, both apps). Where it is:
   - `player/Mixer.kt`: the player's volume, for levelling (`Loudness`, `Song.replayGain`), crossfade
