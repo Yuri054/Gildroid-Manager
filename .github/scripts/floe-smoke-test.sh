@@ -37,16 +37,17 @@ expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; echo "On
 # Swipes up in the middle of the screen until $1 shows, to the end of the page (Settings is a
 # long one, and grows), then back up to the top, as pages reopen where they were left.
 scroll_to() {
-  local size w h i now last from to
+  local size w h i now last from to still
   size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
   echo "Screen $size; scrolling to \"$1\""
   for from in 6 3; do
-    to=$(( 9 - from )); last=""
+    to=$(( 9 - from )); last=""; still=0
     for i in $(seq 1 60); do
       now=$(dump)
       echo "$now" | grep -qE "(text|content-desc)=\"$1\"" && return 0
-      # Nothing moved since the last swipe: that's the end of the page.
-      [ -n "$now" ] && [ "$now" = "$last" ] && break
+      # Nothing moved for three swipes: that's the end of the page. (A slow emulator drops some.)
+      if [ -n "$now" ] && [ "$now" = "$last" ]; then still=$(( still + 1 )); else still=0; fi
+      [ "$still" -ge 3 ] && break
       last=$now
       adb shell input swipe $(( w / 2 )) $(( h * from / 10 )) $(( w / 2 )) $(( h * to / 10 )) 400; sleep 1
     done
@@ -84,9 +85,13 @@ keyboard_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" &&
 # Scrolls down a little, opens the second thing on screen whose text matches $1, goes back, and
 # fails ($2 names the page) unless it's where it was.
 comes_back_in_place() {
-  local node name before after
+  local node name before after try
   swipe_up; swipe_up
-  node=$(dump | tr '>' '\n' | grep -E "text=\"$1\"" | sed -n 2p)
+  for try in 1 2 3 4; do
+    node=$(dump | tr '>' '\n' | grep -E "text=\"$1\"" | sed -n 2p)
+    [ -n "$node" ] && break
+    sleep 2
+  done
   name=$(echo "$node" | grep -oE 'text="[^"]+"' | head -1 | cut -d'"' -f2)
   before=$(echo "$node" | grep -oE 'bounds="[^"]+"')
   [ -n "$name" ] || { echo "::error::Nothing like \"$1\" on $2 to open"; FAILED=1; return 1; }
@@ -125,7 +130,9 @@ shot album
 if playing; then echo "Playing."; else echo "::error::Nothing is playing after Play"; FAILED=1; adb shell dumpsys media_session | grep -A 20 "$PKG" | head -40; fi
 
 # The full player, from the mini player (on the Home tab, the title is only there).
-adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 3
+# A slow emulator can lose the press.
+dump | grep -q 'content-desc="Like the album"' && { adb shell input keyevent KEYCODE_BACK; sleep 3; }
 tap_text "Song 1"; sleep 2
 expect "Close the player" "The full player didn't open"
 shot nowplaying
