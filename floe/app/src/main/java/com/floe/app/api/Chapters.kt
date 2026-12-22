@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /** A part of an episode, from [startMs]. */
-data class Chapter(val startMs: Long, val title: String)
+data class EpisodeChapter(val startMs: Long, val title: String)
 
 /**
  * An episode's chapters, from wherever its makers put them: in the feed (Podlove's), a file the
@@ -23,12 +23,12 @@ data class Chapter(val startMs: Long, val title: String)
  * its notes.
  */
 object Chapters {
-    private val found = ConcurrentHashMap<String, List<Chapter>>()
+    private val found = ConcurrentHashMap<String, List<EpisodeChapter>>()
 
-    suspend fun of(episode: Episode): List<Chapter> {
+    suspend fun of(episode: Episode): List<EpisodeChapter> {
         found[episode.audio]?.let { return it }
         var failed = false
-        suspend fun attempt(block: suspend () -> List<Chapter>): List<Chapter> =
+        suspend fun attempt(block: suspend () -> List<EpisodeChapter>): List<EpisodeChapter> =
             try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true; emptyList() }
         val list = episode.chapters.usable()
             ?: episode.chaptersUrl?.let { url -> attempt { fromJson(Podcasts.text(url)) }.usable() }
@@ -41,24 +41,24 @@ object Chapters {
     }
 
     /** In order, each once; null for fewer than two, which say nothing. */
-    private fun List<Chapter>.usable() = filter { it.title.isNotBlank() }.distinctBy { it.startMs }.sortedBy { it.startMs }.takeIf { it.size >= 2 }
+    private fun List<EpisodeChapter>.usable() = filter { it.title.isNotBlank() }.distinctBy { it.startMs }.sortedBy { it.startMs }.takeIf { it.size >= 2 }
 
     /** Podcasting 2.0's chapters file; ones marked out of the table of contents are left out. */
-    fun fromJson(text: String): List<Chapter> {
+    fun fromJson(text: String): List<EpisodeChapter> {
         val a = JSONObject(text).optJSONArray("chapters") ?: return emptyList()
         return (0 until a.length()).mapNotNull { i ->
             val c = a.optJSONObject(i) ?: return@mapNotNull null
-            if (!c.optBoolean("toc", true)) null else Chapter((c.optDouble("startTime", 0.0) * 1000).toLong(), c.optString("title").trim())
+            if (!c.optBoolean("toc", true)) null else EpisodeChapter((c.optDouble("startTime", 0.0) * 1000).toLong(), c.optString("title").trim())
         }
     }
 
     private val LINE = Regex("""^\W{0,3}(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\W+(.{2,100})$""")
 
     /** The lines of an episode's notes that start with a time ("12:30 – The interview"), if there are a few and in order. */
-    fun inNotes(notes: String): List<Chapter> {
+    fun inNotes(notes: String): List<EpisodeChapter> {
         val list = notes.lines().mapNotNull { l ->
             LINE.find(l.trim())?.destructured?.let { (h, m, s, title) ->
-                Chapter(((h.toIntOrNull() ?: 0) * 3600 + m.toInt() * 60 + s.toInt()) * 1000L, title.trim())
+                EpisodeChapter(((h.toIntOrNull() ?: 0) * 3600 + m.toInt() * 60 + s.toInt()) * 1000L, title.trim())
             }
         }
         val inOrder = list.zipWithNext().all { (a, b) -> a.startMs < b.startMs }
@@ -72,7 +72,7 @@ object Chapters {
     }
 
     /** The chapters in the ID3 tag at the start of an MP3; the rest of the file isn't fetched. */
-    private fun fromFile(audio: String): List<Chapter> {
+    private fun fromFile(audio: String): List<EpisodeChapter> {
         val conn = Podcasts.open(audio, "bytes=0-${MOST_TAG - 1}")
         try {
             if (conn.responseCode !in 200..299) return emptyList()
@@ -89,7 +89,7 @@ object Chapters {
                     val title = (0 until c.subFrameCount).firstNotNullOfOrNull { n ->
                         (c.getSubFrame(n) as? TextInformationFrame)?.takeIf { it.id == "TIT2" }?.values?.firstOrNull()
                     }
-                    Chapter(c.startTimeMs.toLong(), title.orEmpty().trim())
+                    EpisodeChapter(c.startTimeMs.toLong(), title.orEmpty().trim())
                 }
             }
         } finally {
@@ -107,7 +107,7 @@ object Chapters {
     /** Tags with a picture for every chapter run to many megabytes; those are left. */
     private const val MOST_TAG = 2 * 1024 * 1024
 
-    fun toJson(list: List<Chapter>) = JSONArray(list.map { JSONObject().put("ms", it.startMs).put("title", it.title) })
-    fun fromKept(a: JSONArray?): List<Chapter> =
-        (0 until (a?.length() ?: 0)).mapNotNull { i -> a?.optJSONObject(i)?.let { Chapter(it.optLong("ms"), it.optString("title")) } }
+    fun toJson(list: List<EpisodeChapter>) = JSONArray(list.map { JSONObject().put("ms", it.startMs).put("title", it.title) })
+    fun fromKept(a: JSONArray?): List<EpisodeChapter> =
+        (0 until (a?.length() ?: 0)).mapNotNull { i -> a?.optJSONObject(i)?.let { EpisodeChapter(it.optLong("ms"), it.optString("title")) } }
 }

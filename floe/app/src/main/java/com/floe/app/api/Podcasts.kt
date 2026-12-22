@@ -47,7 +47,7 @@ data class Episode(
     /** The file that lists its chapters (`podcast:chapters`), where the feed names one. */
     val chaptersUrl: String? = null,
     /** Its chapters, where the feed itself lists them (Podlove's `psc:chapters`). */
-    val chapters: List<Chapter> = emptyList(),
+    val chapters: List<EpisodeChapter> = emptyList(),
 )
 
 /** A show's feed as read: the show (with what the feed says of it) and its episodes, newest first. */
@@ -148,7 +148,7 @@ object Podcasts {
         var inItem = false
         var inImage = false
         val item = HashMap<String, String>()
-        val chapters = ArrayList<Chapter>()
+        val chapters = ArrayList<EpisodeChapter>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             when (parser.eventType) {
                 XmlPullParser.START_TAG -> {
@@ -169,7 +169,7 @@ object Podcasts {
                         }
                         name == "chapters" && inItem -> parser.getAttributeValue(null, "url")?.takeIf { it.startsWith("http") }?.let { item["chapters"] = it }
                         name == "chapter" && inItem -> parser.getAttributeValue(null, "start")?.let { start ->
-                            chapters += Chapter(Chapters.time(start), parser.getAttributeValue(null, "title").orEmpty().trim())
+                            chapters += EpisodeChapter(Chapters.time(start), parser.getAttributeValue(null, "title").orEmpty().trim())
                         }
                         name == "url" && inImage && !inItem -> parser.nextText().trim().takeIf { it.startsWith("http") }?.let { if (artwork == null) artwork = it }
                         inItem && name == "title" && ns.isEmpty() -> item["title"] = parser.nextText().trim()

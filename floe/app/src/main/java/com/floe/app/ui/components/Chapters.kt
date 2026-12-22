@@ -29,15 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.floe.app.api.Chapter
+import com.floe.app.api.EpisodeChapter
 import com.floe.app.api.Chapters
 import com.floe.app.api.Podcasts
 
 /** The chapters of the podcast episode [songId] in the player; empty for one without, and for anything else. */
 @Composable
-fun rememberChapters(songId: String?): List<Chapter> {
+fun rememberChapters(songId: String?): List<EpisodeChapter> {
     val app = LocalFloe.current
-    val list by produceState<List<Chapter>>(emptyList(), songId) {
+    val list by produceState<List<EpisodeChapter>>(emptyList(), songId) {
         value = emptyList()
         if (songId == null || !Podcasts.isEpisode(songId)) return@produceState
         val feed = app.podcasts.cached(Podcasts.showOf(songId)) ?: return@produceState
@@ -72,7 +72,7 @@ fun ChaptersButton(songId: String?, modifier: Modifier = Modifier) {
 
 /** [chapters], each with when it starts; the one at [now] in the accent colour. */
 @Composable
-fun ChapterList(chapters: List<Chapter>, now: Int = -1, onPick: (Chapter) -> Unit) {
+fun ChapterList(chapters: List<EpisodeChapter>, now: Int = -1, onPick: (EpisodeChapter) -> Unit) {
     Column {
         chapters.forEachIndexed { i, c ->
             val colour = if (i == now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface

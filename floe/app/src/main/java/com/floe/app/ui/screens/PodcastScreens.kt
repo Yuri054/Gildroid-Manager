@@ -504,7 +504,7 @@ private fun EpisodeNotes(show: Show, e: Episode, onDismiss: () -> Unit) {
                 listOf(show.title, episodeDate(e.published), episodeLength(e.seconds)).filter { it.isNotBlank() }.joinToString(" • "),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
-            val chapters by produceState<List<com.floe.app.api.Chapter>>(emptyList(), e) { value = com.floe.app.api.Chapters.of(e) }
+            val chapters by produceState<List<com.floe.app.api.EpisodeChapter>>(emptyList(), e) { value = com.floe.app.api.Chapters.of(e) }
             fun playFrom(ms: Long) {
                 val song = Podcasts.song(show, e)
                 if (app.player.state.value.current?.id == song.id) app.player.seekTo(ms) else playEpisode(app, show, e, fromMs = ms)
