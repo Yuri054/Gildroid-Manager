@@ -3,6 +3,24 @@ package com.floe.app.api
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** A song's loudness: how many dB would bring it, or its whole album, to ReplayGain's usual level (-18 LUFS). */
+data class ReplayGain(val track: Float?, val album: Float?) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        track?.let { put("trackGain", it.toDouble()) }
+        album?.let { put("albumGain", it.toDouble()) }
+    }
+
+    companion object {
+        /** [o] as OpenSubsonic sends it (`{"trackGain": -9.5, "albumGain": -6, …}`); null when it says nothing. */
+        fun from(o: JSONObject?): ReplayGain? {
+            fun gain(key: String) = o?.optDouble(key)?.toFloat()?.takeIf { it.isFinite() }
+            val track = gain("trackGain")
+            val album = gain("albumGain")
+            return if (track == null && album == null) null else ReplayGain(track, album)
+        }
+    }
+}
+
 /** A song (a Subsonic "child"). [duration] is in seconds. */
 data class Song(
     val id: String,
@@ -35,6 +53,8 @@ data class Song(
      * each a role ("composer", "producer", "performer"), its detail ("guitar") and a name. For credits.
      */
     val contributors: List<Contributor> = emptyList(),
+    /** How loud it is, from the file's ReplayGain tags, where the server says; for volume levelling. */
+    val replayGain: ReplayGain? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)
@@ -51,6 +71,7 @@ data class Song(
         tagGenre?.let { put("genre", it) }
         if (created.isNotEmpty()) put("created", created)
         if (playCount > 0) put("playCount", playCount)
+        replayGain?.let { put("replayGain", it.toJson()) }
     }
 
     companion object {
@@ -83,6 +104,7 @@ data class Song(
                     if (name.isBlank()) null else Contributor(c.optString("role"), c.optString("subRole"), name, c.optJSONObject("artist")?.str("id"))
                 }
             }.orEmpty(),
+            replayGain = ReplayGain.from(o.optJSONObject("replayGain")),
         )
     }
 }

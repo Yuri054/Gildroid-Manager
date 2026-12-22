@@ -83,6 +83,12 @@ class PlaylistFolders(context: Context) {
         if (kept.size != s.placed.size) write(s.copy(placed = kept))
     }
 
+    /** Everything at once, for [Sync]. A folder whose parent is gone goes to the top, and so do its playlists. */
+    fun replace(s: State) {
+        val ids = s.folders.mapTo(HashSet()) { it.id }
+        write(State(s.folders.map { if (it.parent != null && it.parent !in ids) it.copy(parent = null) else it }, s.placed.filterValues { it in ids }))
+    }
+
     private fun write(s: State) {
         _state.value = s
         val o = JSONObject()

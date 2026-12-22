@@ -98,6 +98,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -368,7 +374,7 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { settings.setConnectReceive(!connectReceive) },
             )
         },
-        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Gapless playback • Autoplay • Equalizer") {
+        SettingsSection("Playback", Icons.Outlined.PlayCircle, "Gapless playback • Crossfade • Volume levelling • Autoplay • Equalizer") {
             // As Spotify's Playback page: track transitions, then listening controls.
             SubHeading("Track transitions")
             val gapless by settings.gapless.collectAsState()
@@ -385,6 +391,26 @@ fun SettingsScreen() {
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = gapless, onCheckedChange = settings::setGapless) },
                 modifier = Modifier.clickable { settings.setGapless(!gapless) },
             )
+            val crossfade by settings.crossfade.collectAsState()
+            ListItem(
+                headlineContent = { Text("Crossfade") },
+                supportingContent = {
+                    Column {
+                        Text(
+                            (if (crossfade == 0) "Off" else "$crossfade seconds") +
+                                " • One song fades out as the next fades in. Songs in order on an album still run straight on, and so do ones your server converts to Opus",
+                        )
+                        androidx.compose.material3.Slider(
+                            value = crossfade.toFloat(),
+                            onValueChange = { settings.setCrossfade(Math.round(it)) },
+                            valueRange = 0f..12f,
+                            steps = 11,
+                            modifier = Modifier.semantics { contentDescription = "Crossfade seconds" },
+                        )
+                    }
+                },
+                leadingContent = { Icon(Icons.Outlined.Tune, contentDescription = null) },
+            )
             SubHeading("Listening controls")
             ListItem(
                 headlineContent = { Text("Autoplay") },
@@ -392,6 +418,21 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.AllInclusive, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoplay, onCheckedChange = settings::setAutoplay) },
                 modifier = Modifier.clickable { settings.setAutoplay(!autoplay) },
+            )
+            val loudness by settings.loudness.collectAsState()
+            ListItem(
+                headlineContent = { Text("Volume levelling") },
+                supportingContent = { Text(com.floe.app.player.Loudness.of(loudness).label + " • Songs play at about the same loudness, where your files have ReplayGain tags") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null) },
+                modifier = Modifier.clickable { dialog = "loudness" },
+            )
+            val djVoice by settings.djVoice.collectAsState()
+            ListItem(
+                headlineContent = { Text("DJ's voice") },
+                supportingContent = { Text("The DJ, on Home, says what's coming between sets, in your phone's own voice. With a Gemini key, Gemini writes what it says, and is sent the songs' names") },
+                leadingContent = { Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = djVoice, onCheckedChange = settings::setDjVoice) },
+                modifier = Modifier.clickable { settings.setDjVoice(!djVoice) },
             )
             val eqOn by settings.eqOn.collectAsState()
             ListItem(
@@ -691,6 +732,66 @@ fun SettingsScreen() {
                 modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },
             )
         },
+        SettingsSection("Sync", Icons.Outlined.Sync, "Pick up where you left off • The same Floe on all your devices") {
+            val handOver by settings.handOver.collectAsState()
+            ListItem(
+                headlineContent = { Text("Pick up where you left off") },
+                supportingContent = { Text("Keeps what's playing on your server, and offers to carry on with what another device was playing") },
+                leadingContent = { Icon(com.floe.app.ui.components.FloeIcons.Devices, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = handOver, onCheckedChange = settings::setHandOver) },
+                modifier = Modifier.clickable { settings.setHandOver(!handOver) },
+            )
+            val sync by settings.sync.collectAsState()
+            val syncStatus by app.sync.status.collectAsState()
+            fun toggleSync(on: Boolean) { settings.setSync(on); if (on) app.sync.start() }
+            ListItem(
+                headlineContent = { Text("Sync your devices") },
+                supportingContent = {
+                    Text(
+                        "Pins, custom order, hidden albums, themes, likes kept on the phone, playlist folders, podcasts and audiobooks, through your own server. " +
+                            "Turn it on in Floe on each device" +
+                            when {
+                                !sync -> ""
+                                syncStatus.running -> ". Syncing…"
+                                syncStatus.problem != null -> ". Couldn't sync: ${syncStatus.problem}"
+                                syncStatus.at > 0 -> ". Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(syncStatus.at).toString().lowercase()
+                                else -> ""
+                            },
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Sync, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = sync, onCheckedChange = ::toggleSync) },
+                modifier = Modifier.clickable { toggleSync(!sync) },
+            )
+            if (sync) {
+                val syncHistory by settings.syncHistory.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Listening history too") },
+                    supportingContent = { Text("The last year or so of listens, so Your stats and Floe Rewind count every device. Clearing it on one clears it on all") },
+                    leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                    trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = syncHistory, onCheckedChange = settings::setSyncHistory) },
+                    modifier = Modifier.clickable { settings.setSyncHistory(!syncHistory) },
+                )
+                ListItem(
+                    headlineContent = { Text("Sync now") },
+                    leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                    modifier = Modifier.clickable(enabled = !syncStatus.running) { app.sync.start() },
+                )
+                ListItem(
+                    headlineContent = { Text("Take it off the server") },
+                    supportingContent = { Text("Turns syncing off here and removes what's synced from your server. Your devices keep what they have") },
+                    leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        settings.setSync(false)
+                        app.scope.launch {
+                            runCatching { app.sync.removeFromServer() }
+                                .onSuccess { app.say("Removed from your server") }
+                                .onFailure { app.say(it.message ?: "Couldn't remove it") }
+                        }
+                    },
+                )
+            }
+        },
         SettingsSection("Backup", Icons.Outlined.Backup, "Back up everything • Restore here or in $otherFloe") {
             ListItem(
                 headlineContent = { Text("Back up everything") },
@@ -834,8 +935,30 @@ fun SettingsScreen() {
                 },
             )
         },
-        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Cache limit • Save all covers") {
+        SettingsSection("Storage", Icons.Outlined.SdStorage, "Space used • Downloads • Automatic downloads • Cache limit • Save all covers") {
             StorageManager()
+            val autoDownload by settings.autoDownload.collectAsState()
+            fun toggleAutoDownload(on: Boolean) {
+                settings.setAutoDownload(on)
+                com.floe.app.data.ReleaseWorker.reschedule(app)
+                if (on) app.scope.launch { runCatching { app.autoDownloads.run() } }
+            }
+            ListItem(
+                headlineContent = { Text("Automatic downloads") },
+                supportingContent = { Text("Fetches what's new in the playlists and Liked songs you've downloaded, and the newest episodes of the podcasts you choose on their pages, when Floe opens and once a day") },
+                leadingContent = { Icon(Icons.Outlined.Download, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoDownload, onCheckedChange = ::toggleAutoDownload) },
+                modifier = Modifier.clickable { toggleAutoDownload(!autoDownload) },
+            )
+            if (autoDownload) {
+                val autoMobile by settings.autoDownloadMobile.collectAsState()
+                ListItem(
+                    headlineContent = { Text("On mobile data too") },
+                    leadingContent = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
+                    trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = autoMobile, onCheckedChange = settings::setAutoDownloadMobile) },
+                    modifier = Modifier.clickable { settings.setAutoDownloadMobile(!autoMobile) },
+                )
+            }
             ListItem(
                 headlineContent = { Text("Save all covers") },
                 supportingContent = {
@@ -972,6 +1095,10 @@ fun SettingsScreen() {
             }
             dialog = null
         }
+        "loudness" -> Choice(
+            "Volume levelling", com.floe.app.player.Loudness.entries, com.floe.app.player.Loudness.of(settings.loudness.value), { it.label },
+            note = "Quiet evens songs out the most; Loud keeps quieter ones closer to how they are. Floe only ever turns songs down, so nothing distorts, and an album played in order keeps its songs' balance. Songs without ReplayGain tags play as they are.",
+        ) { if (it != null) settings.setLoudness(it.name.lowercase()); dialog = null }
         "theme" -> Choice("Light or dark", ThemeMode.entries, theme, { it.label }) { if (it != null) settings.setThemeMode(it); dialog = null }
         "clear-stats" -> Confirm("Clear listening history?", "Your stats and every Floe Rewind start again from nothing, here and in Floe Monochrome if you have it. Your server's play counts stay.", "Clear", onDismiss = { dialog = null }) {
             scope.launch { withContext(Dispatchers.IO) { runCatching { app.plays.clear() } } }

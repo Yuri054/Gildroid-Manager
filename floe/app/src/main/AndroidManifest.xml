@@ -16,6 +16,10 @@
     <!-- The other Floe app, to share caches with. -->
     <queries>
         <package android:name="io.github.yuri054.floe.monochrome" />
+        <!-- The voice the DJ speaks with. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application

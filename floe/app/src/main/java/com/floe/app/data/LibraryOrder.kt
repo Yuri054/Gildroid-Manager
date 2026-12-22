@@ -57,6 +57,9 @@ class LibraryOrder(context: Context) {
 
     fun unhide(id: String) = saveHidden(_hidden.value - id)
 
+    /** All the hidden albums at once, for [Sync]. */
+    fun setHidden(hidden: Map<String, HiddenAlbum>) = saveHidden(hidden)
+
     private fun readHidden(): Map<String, HiddenAlbum> = runCatching {
         val array = org.json.JSONArray(prefs.getString("hidden_albums", "[]"))
         (0 until array.length()).associate { i ->

@@ -23,7 +23,7 @@ import com.floe.app.MainActivity
 import com.floe.app.R
 import java.util.concurrent.TimeUnit
 
-/** Once a day, with either setting on: looks for new releases and new podcast episodes and says what's come out. */
+/** Once a day: looks for new releases and new podcast episodes and says what's come out, as the settings ask, and sees to [AutoDownloads]. */
 class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? FloeApp ?: return Result.success()
@@ -43,6 +43,8 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 }
                 .onFailure { failed = true }
         }
+        // Downloaded lists and podcasts brought up to date, waiting for them so Android doesn't stop Floe halfway.
+        runCatching { app.autoDownloads.run(wait = true) }
         return if (failed) Result.retry() else Result.success()
     }
 
@@ -55,10 +57,10 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         const val OPEN_PODCAST = "open-podcast"
         private const val EPISODES = "new-episodes"
 
-        /** Starts or stops the daily look as the settings say: on while either kind of alert is. */
+        /** Starts or stops the daily look as the settings say: on while either kind of alert or automatic downloads is. */
         fun reschedule(app: FloeApp) {
             val s = app.settings
-            schedule(app, s.releaseAlerts.value || (s.episodeAlerts.value && s.podcasts.value))
+            schedule(app, s.releaseAlerts.value || (s.episodeAlerts.value && s.podcasts.value) || s.autoDownload.value)
         }
 
         /** Starts or stops the daily look, as the setting says. */

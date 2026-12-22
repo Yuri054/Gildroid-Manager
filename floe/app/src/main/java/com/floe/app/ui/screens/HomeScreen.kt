@@ -375,6 +375,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                     DaylistArt(dl.part)
                                 }
                             }
+                            item(key = "dj-card") {
+                                MixCard("Your music, with a word between the sets.", width = shelfCardWidth(), onClick = { app.dj.start() }) { DjArt() }
+                            }
                             items(dl.artists, key = { "mix-" + (it.artistId ?: it.artist) }) { a ->
                                 MixCard("${a.artist} and more like them", width = shelfCardWidth(), onClick = {
                                     com.floe.app.player.Radio.play(
@@ -551,6 +554,28 @@ private fun androidx.compose.foundation.layout.BoxScope.MixLabel(name: String) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 10.dp, bottom = 13.dp),
+    )
+}
+
+/** The DJ's picture: a disc of light on deep blue, and its name. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DjArt() {
+    Box(
+        Modifier.matchParentSize().drawBehind {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF123A5C), Color(0xFF071521))))
+            val middle = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.42f)
+            val r = size.width * 0.27f
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF7FE3F5).copy(alpha = 0.55f), Color.Transparent), center = middle, radius = r * 2f), radius = r * 2f, center = middle)
+            drawCircle(Brush.linearGradient(listOf(Color(0xFFCBF7FF), Color(0xFF3FA9E0)), start = middle.copy(y = middle.y - r), end = middle.copy(y = middle.y + r)), radius = r, center = middle)
+            drawCircle(Color(0xFF0B2338), radius = r * 0.3f, center = middle)
+        },
+    )
+    Text(
+        "DJ",
+        color = Color.White,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 13.dp),
     )
 }
 

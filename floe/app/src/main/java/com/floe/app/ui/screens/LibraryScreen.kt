@@ -782,7 +782,7 @@ private fun DownloadedMusic(alphabetical: Boolean, query: String = "") {
         return
     }
     // Lists in the order they were downloaded, newest first; songs downloaded one by one aren't lists.
-    val listKeys = lists.keys.filter { it == "liked" || it.startsWith("album:") || it.startsWith("playlist:") }.reversed()
+    val listKeys = lists.keys.filter { it == "liked" || it.startsWith("album:") || it.startsWith("playlist:") || it.startsWith("show:") }.reversed()
     fun counted(key: String): String {
         val ids = lists[key].orEmpty()
         val done = ids.count { it in have }
@@ -797,6 +797,11 @@ private fun DownloadedMusic(alphabetical: Boolean, query: String = "") {
                 val first = lists[key].orEmpty().firstNotNullOfOrNull { info[it] }
                 val title = name?.title ?: first?.album ?: return@mapNotNull null
                 LibraryItem("dl-$key", LibraryType.ALBUM, id, title, listOfNotNull("Album", first?.artist?.ifEmpty { null }, counted(key)).joinToString(dot), name?.cover ?: first?.coverArt, "", PlaySource("Album", title)) { nav.album(id) }
+            }
+            key.startsWith("show:") -> {
+                val id = key.removePrefix("show:")
+                val title = name?.title ?: return@mapNotNull null
+                LibraryItem("dl-$key", LibraryType.PLAYLIST, id, title, "Podcast$dot" + counted(key).replace("song", "episode"), name.cover, "", PlaySource("Podcast", title)) { nav.podcast(id) }
             }
             else -> {
                 val id = key.removePrefix("playlist:")

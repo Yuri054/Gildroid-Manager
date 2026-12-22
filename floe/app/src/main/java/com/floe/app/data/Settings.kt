@@ -378,6 +378,46 @@ class Settings(context: Context) {
     val gapless: StateFlow<Boolean> = _gapless.asStateFlow()
     fun setGapless(on: Boolean) { prefs.edit().putBoolean("gapless", on).apply(); _gapless.value = on }
 
+    private val _handOver = MutableStateFlow(prefs.getBoolean("hand_over", true))
+    /** Pick up where you left off: keep what's playing on the server, and offer what another device played (see [HandOver]). */
+    val handOver: StateFlow<Boolean> = _handOver.asStateFlow()
+    fun setHandOver(on: Boolean) { prefs.edit().putBoolean("hand_over", on).apply(); _handOver.value = on }
+
+    private val _sync = MutableStateFlow(prefs.getBoolean("sync", false))
+    /** Keep what's only on the phone the same on your other devices, through the server (see [Sync]). */
+    val sync: StateFlow<Boolean> = _sync.asStateFlow()
+    fun setSync(on: Boolean) { prefs.edit().putBoolean("sync", on).apply(); _sync.value = on }
+
+    private val _syncHistory = MutableStateFlow(prefs.getBoolean("sync_history", true))
+    /** With [sync] on, your listening history too. */
+    val syncHistory: StateFlow<Boolean> = _syncHistory.asStateFlow()
+    fun setSyncHistory(on: Boolean) { prefs.edit().putBoolean("sync_history", on).apply(); _syncHistory.value = on }
+
+    private val _autoDownload = MutableStateFlow(prefs.getBoolean("auto_download", true))
+    /** Bring downloaded lists up to date, and fetch new podcast episodes, in the background (see [AutoDownloads]). */
+    val autoDownload: StateFlow<Boolean> = _autoDownload.asStateFlow()
+    fun setAutoDownload(on: Boolean) { prefs.edit().putBoolean("auto_download", on).apply(); _autoDownload.value = on }
+
+    private val _autoDownloadMobile = MutableStateFlow(prefs.getBoolean("auto_download_mobile", false))
+    /** With [autoDownload] on, over mobile data too. */
+    val autoDownloadMobile: StateFlow<Boolean> = _autoDownloadMobile.asStateFlow()
+    fun setAutoDownloadMobile(on: Boolean) { prefs.edit().putBoolean("auto_download_mobile", on).apply(); _autoDownloadMobile.value = on }
+
+    private val _djVoice = MutableStateFlow(prefs.getBoolean("dj_voice", true))
+    /** The DJ says a line between its sets (see [com.floe.app.player.Dj]). */
+    val djVoice: StateFlow<Boolean> = _djVoice.asStateFlow()
+    fun setDjVoice(on: Boolean) { prefs.edit().putBoolean("dj_voice", on).apply(); _djVoice.value = on }
+
+    private val _loudness = MutableStateFlow(prefs.getString("loudness", null) ?: "normal")
+    /** Volume levelling: how loud Floe aims to play ("off", "loud", "normal" or "quiet"; see [com.floe.app.player.Loudness]). */
+    val loudness: StateFlow<String> = _loudness.asStateFlow()
+    fun setLoudness(to: String) { prefs.edit().putString("loudness", to).apply(); _loudness.value = to }
+
+    private val _crossfade = MutableStateFlow(prefs.getInt("crossfade", 0))
+    /** How many seconds songs overlap by, one fading out as the next fades in; 0 for not at all. */
+    val crossfade: StateFlow<Int> = _crossfade.asStateFlow()
+    fun setCrossfade(seconds: Int) { prefs.edit().putInt("crossfade", seconds).apply(); _crossfade.value = seconds }
+
     private val _daylist = MutableStateFlow(prefs.getBoolean("home_daylist", true))
     /** Whether Home shows the daylist and its mixes ("Soundtrack your ..."). */
     val daylist: StateFlow<Boolean> = _daylist.asStateFlow()

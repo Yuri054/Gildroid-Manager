@@ -59,6 +59,32 @@ open class Subsonic(val server: Server, private val kept: ResponseCache? = null)
         parse(body).also { if (keep) kept?.write(method, params, body) }
     }
 
+    /**
+     * Calls [method] with its parameters in the body, which every server takes, for ones too long
+     * for an address: a queue, or a note. [client] signs it with another name than "Floe".
+     */
+    suspend fun post(method: String, params: List<Pair<String, Any?>>, client: String? = null): JSONObject = withContext(Dispatchers.IO) {
+        fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val body = (server.authQuery().let { q -> if (client == null) q else q.replace("&c=${Server.CLIENT}", "&c=" + enc(client)) } + "&f=json" +
+            params.filter { it.second != null }.joinToString("") { (k, v) -> "&$k=" + enc(v.toString()) }).toByteArray()
+        val conn = URL("${server.url}/rest/$method").openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 60_000
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.setFixedLengthStreamingMode(body.size)
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        conn.setRequestProperty("Accept", "application/json")
+        try {
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException(if (code == 413) "The server won't take that much at once." else "The server answered with error $code.")
+            parse(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun get(address: String): String {
         val conn = URL(address).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000

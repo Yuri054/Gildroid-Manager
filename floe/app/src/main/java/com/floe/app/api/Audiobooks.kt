@@ -42,10 +42,10 @@ object Audiobooks {
     fun isBook(id: String?): Boolean = id?.startsWith(PREFIX) == true
 
     /**
-     * Whether [id] is spoken word, an audiobook's chapter or a podcast's episode: played at the
-     * chosen speed, kept out of scrobbles, stats, lyrics, likes and radio.
+     * Whether [id] is spoken word, an audiobook's chapter or a podcast's episode (played at the
+     * chosen speed), or an internet radio station: kept out of scrobbles, stats, lyrics, likes and radio.
      */
-    fun isSpoken(id: String?): Boolean = isBook(id) || Podcasts.isEpisode(id)
+    fun isSpoken(id: String?): Boolean = isBook(id) || Podcasts.isEpisode(id) || Stations.isStation(id)
 
     /** The book a chapter's song id or a book's album id belongs to. */
     fun bookOf(id: String): String = id.removePrefix(PREFIX).substringBefore('/')

@@ -35,6 +35,22 @@ class LocalLikes(context: Context) {
         prefs.edit().putString("likes", all.toString()).apply()
     }
 
+    /** What can be liked here, for [Sync]: each like holds the thing itself under its kind. */
+    val kinds = listOf("song")
+
+    /** Every like of [kind] as it's kept, by id, for [Sync]. */
+    fun entries(kind: String): Map<String, JSONObject> = synchronized(lock) {
+        val all = read()
+        all.keys().asSequence().mapNotNull { id -> all.optJSONObject(id)?.let { id to it } }.toMap()
+    }
+
+    /** Puts a like from another device, or with null takes it away, for [Sync]. */
+    fun put(kind: String, id: String, like: JSONObject?) = synchronized(lock) {
+        val all = read()
+        if (like == null) all.remove(id) else all.put(id, like)
+        prefs.edit().putString("likes", all.toString()).apply()
+    }
+
     /** [s] with the songs liked here added (newest first) and those unliked here taken out. */
     fun applyTo(s: Starred): Starred {
         val all = synchronized(lock) { read() }

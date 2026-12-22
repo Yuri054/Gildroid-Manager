@@ -18,6 +18,8 @@ object Items {
     private const val STARRED = "floe.starred"
     private const val GENRE = "floe.genre"
     private const val TAG_GENRE = "floe.tagGenre"
+    private const val TRACK_GAIN = "floe.trackGain"
+    private const val ALBUM_GAIN = "floe.albumGain"
 
     /** A picture you've picked for a coverArt id, in place of the server's (set by the app). */
     @Volatile var artwork: (String) -> String? = { null }
@@ -41,6 +43,8 @@ object Items {
             // Carried through so listens keep their genre for stats and Rewind.
             song.genre?.let { putString(GENRE, it) }
             song.tagGenre?.let { putString(TAG_GENRE, it) }
+            song.replayGain?.track?.let { putFloat(TRACK_GAIN, it) }
+            song.replayGain?.album?.let { putFloat(ALBUM_GAIN, it) }
         }
         val meta = MediaMetadata.Builder()
             .setTitle(song.title)
@@ -85,6 +89,12 @@ object Items {
             starred = x?.getBoolean(STARRED) ?: false,
             genre = x?.getString(GENRE),
             tagGenre = x?.getString(TAG_GENRE),
+            replayGain = x?.let { b ->
+                fun gain(key: String) = if (b.containsKey(key)) b.getFloat(key) else null
+                val track = gain(TRACK_GAIN)
+                val album = gain(ALBUM_GAIN)
+                if (track == null && album == null) null else com.floe.app.api.ReplayGain(track, album)
+            },
         )
     }
 
@@ -102,6 +112,10 @@ object Items {
                 .setUri(com.floe.app.api.Audiobooks.streamUrl(song.id))
                 .setCustomCacheKey("${song.id}@0")
                 .build()
+        }
+        // An internet radio station plays live, and is never kept.
+        if (com.floe.app.api.Stations.isStation(song.id)) {
+            return of(song, server).buildUpon().setUri(com.floe.app.api.Stations.streamUrl(song.id)).build()
         }
         // A podcast's episode streams from its own address, kept as a download keeps it.
         if (com.floe.app.api.Podcasts.isEpisode(song.id)) {
