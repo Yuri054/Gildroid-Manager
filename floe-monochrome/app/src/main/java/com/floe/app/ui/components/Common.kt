@@ -112,6 +112,8 @@ interface Nav {
     fun podcast(id: String)
     /** Podcasts to find: search and the charts. */
     fun podcasts()
+    /** The internet radio stations on your server. */
+    fun stations()
     fun nowPlaying()
     fun queue()
     fun settings()

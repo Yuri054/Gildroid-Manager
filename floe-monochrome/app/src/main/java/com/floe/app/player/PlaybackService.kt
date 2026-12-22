@@ -74,6 +74,7 @@ private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor()
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val library by lazy { AutoLibrary(app) }
+    private var mixer: Mixer? = null
     private val app get() = application as FloeApp
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
@@ -114,16 +115,21 @@ class PlaybackService : MediaLibraryService() {
             .setCacheWriteDataSinkFactory(null)
             .setUpstreamDataSourceFactory(source)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val mediaSources = DefaultMediaSourceFactory(
+            downloaded,
+            // Converted MP3 is constant bitrate, so seek by time even without an index.
+            DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .setConstantBitrateSeekingAlwaysEnabled(true),
+        )
+        // Internet radio goes round the cache: it's live, and never ends.
+        val live = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
+        val sources = object : androidx.media3.exoplayer.source.MediaSource.Factory by mediaSources {
+            override fun createMediaSource(mediaItem: MediaItem) =
+                if (com.floe.app.api.Stations.isStation(mediaItem.mediaId)) live.createMediaSource(mediaItem) else mediaSources.createMediaSource(mediaItem)
+        }
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    downloaded,
-                    // Converted MP3 is constant bitrate, so seek by time even without an index.
-                    DefaultExtractorsFactory()
-                        .setConstantBitrateSeekingEnabled(true)
-                        .setConstantBitrateSeekingAlwaysEnabled(true),
-                ),
-            )
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus= */ true,
@@ -132,6 +138,16 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        // Volume levelling and crossfade.
+        val mixer = Mixer(
+            this, player, sources, app.settings,
+            albumPlaying = { getSharedPreferences("player", MODE_PRIVATE).getString("sourceKind", null) == "Album" },
+            stopsAtEnd = { app.player.sleep.value?.endOfSong == true },
+        )
+        this.mixer = mixer
+        app.talkOver = mixer::talkOver
+        scope.launch { app.settings.loudness.collect { mixer.relevel() } }
+        scope.launch { app.settings.crossfade.collect { mixer.schedule() } }
         // The equalizer, on the player's sound.
         Eq.attach(player.audioSessionId, app.settings)
 
@@ -337,7 +353,7 @@ class PlaybackService : MediaLibraryService() {
             if (mediaItem == null) return
             val song = Items.song(mediaItem)
             // Audiobooks play at their chosen speed; music always at normal speed.
-            val speed = if (com.floe.app.api.Audiobooks.isSpoken(song.id)) app.settings.bookSpeed.value else 1f
+            val speed = if (com.floe.app.api.Audiobooks.isSpoken(song.id) && !com.floe.app.api.Stations.isStation(song.id)) app.settings.bookSpeed.value else 1f
             if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
             // A song skipped just after passing the mark is still sent, before the next starts.
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
@@ -349,16 +365,31 @@ class PlaybackService : MediaLibraryService() {
             if (player.playWhenReady) nowPlaying(song.id)
             saveQueue()
             updateWidget()
+            app.dj.onSong(song.id)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateWidget()
             scrobbles.setPlaying(isPlaying)
-            if (!isPlaying) { saveQueue(); logListen() }
+            if (isPlaying) app.handOver.playedHere()
+            if (!isPlaying) { saveQueue(share = true); logListen() }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (playWhenReady) scrobbles.songId?.let(::nowPlaying)
+            if (playWhenReady) scrobbles.songId?.let(::nowPlaying) else app.dj.hush()
+        }
+
+        // An internet radio station saying what's on: shown as its artist.
+        override fun onMetadata(metadata: androidx.media3.common.Metadata) {
+            val player = session?.player ?: return
+            val item = player.currentMediaItem?.takeIf { com.floe.app.api.Stations.isStation(it.mediaId) } ?: return
+            val on = (0 until metadata.length()).firstNotNullOfOrNull { (metadata.get(it) as? androidx.media3.extractor.metadata.icy.IcyInfo)?.title }
+                ?.trim()?.ifEmpty { null } ?: return
+            if (item.mediaMetadata.artist?.toString() == on) return
+            player.replaceMediaItem(
+                player.currentMediaItemIndex,
+                item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtist(on).build()).build(),
+            )
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -380,7 +411,7 @@ class PlaybackService : MediaLibraryService() {
         private var n = 0
         override fun run() {
             scrobbles.due()?.let { id -> submit(id, scrobbles.startedAt) }
-            if (++n % 6 == 0 && session?.player?.isPlaying == true) { saveQueue(); logListen() }
+            if (++n % 6 == 0 && session?.player?.isPlaying == true) { saveQueue(share = true); logListen() }
             handler.postDelayed(this, 5_000)
         }
     }
@@ -399,7 +430,7 @@ class PlaybackService : MediaLibraryService() {
         val s = app.player.state.value
         return when {
             id in s.autoplay || id in s.smartIds -> "autoplay"
-            getSharedPreferences("player", MODE_PRIVATE).getString("sourceKind", null) == "Radio" -> "radio"
+            getSharedPreferences("player", MODE_PRIVATE).getString("sourceKind", null) in setOf("Radio", "DJ") -> "radio"
             else -> "yours"
         }
     }
@@ -436,7 +467,8 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { runCatching { api.scrobble(id, submission = true, time = startedAt) } }
     }
 
-    private fun saveQueue(now: Boolean = false) {
+    /** Keeps the queue for next time; with [share], on the server too, for your other devices ([com.floe.app.data.HandOver]). */
+    private fun saveQueue(now: Boolean = false, share: Boolean = false) {
         val player = session?.player ?: return
         val count = player.mediaItemCount
         if (count == 0) {
@@ -459,6 +491,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         val queue = SavedQueue(songs, player.currentMediaItemIndex.coerceIn(0, count - 1), player.currentPosition)
+        if (share) app.handOver.save(queue)
         if (now) app.queueStore.save(queue) else scope.launch(Dispatchers.IO) { app.queueStore.save(queue) }
     }
 
@@ -493,6 +526,10 @@ class PlaybackService : MediaLibraryService() {
         saveQueue(now = true)
         logListen(finished = true)
         logSong = null
+        app.talkOver = null
+        app.dj.hush()
+        mixer?.release()
+        mixer = null
         session?.run {
             player.removeListener(listener)
             player.release()

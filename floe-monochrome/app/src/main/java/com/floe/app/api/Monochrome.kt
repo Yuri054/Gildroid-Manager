@@ -753,6 +753,8 @@ object Monochrome {
             year = date.take(4).toIntOrNull()?.takeIf { it in 1000..2999 },
             genre = FloeGenres.of(releaseId, rawGenre),
             tagGenre = rawGenre,
+            // Where the catalogue says how loud a song is, as TIDAL's does.
+            replayGain = (o.opt("replayGain") as? Number)?.toFloat()?.takeIf { it != 0f && it in -40f..40f }?.let { ReplayGain(it, null) },
         )
     }
 

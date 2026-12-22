@@ -51,6 +51,10 @@ class BookProgress(context: Context) {
         write(listOf(place) + _places.value.filter { it.bookId != place.bookId })
     }
 
+    /** Places from another device (null: forgotten there), by book, for [Sync]. */
+    fun set(changes: Map<String, Place?>) =
+        write((_places.value.filter { it.bookId !in changes } + changes.values.filterNotNull()).sortedByDescending { it.at })
+
     /** Forgets [bookId]: it starts again from the beginning. */
     fun forget(bookId: String) = write(_places.value.filter { it.bookId != bookId })
 

@@ -44,6 +44,10 @@ data class Episode(
     val description: String,
     val audio: String,
     val artwork: String?,
+    /** The file that lists its chapters (`podcast:chapters`), where the feed names one. */
+    val chaptersUrl: String? = null,
+    /** Its chapters, where the feed itself lists them (Podlove's `psc:chapters`). */
+    val chapters: List<EpisodeChapter> = emptyList(),
 )
 
 /** A show's feed as read: the show (with what the feed says of it) and its episodes, newest first. */
@@ -144,6 +148,7 @@ object Podcasts {
         var inItem = false
         var inImage = false
         val item = HashMap<String, String>()
+        val chapters = ArrayList<EpisodeChapter>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             when (parser.eventType) {
                 XmlPullParser.START_TAG -> {
@@ -151,7 +156,7 @@ object Podcasts {
                     val ns = parser.namespace.orEmpty()
                     val itunes = ns.contains("itunes")
                     when {
-                        name == "item" -> { inItem = true; item.clear() }
+                        name == "item" -> { inItem = true; item.clear(); chapters.clear() }
                         name == "image" && !itunes -> inImage = true
                         name == "enclosure" && inItem -> {
                             val type = parser.getAttributeValue(null, "type").orEmpty()
@@ -161,6 +166,10 @@ object Podcasts {
                         name == "image" && itunes -> {
                             val href = parser.getAttributeValue(null, "href")?.takeIf { it.isNotBlank() }
                             if (inItem) { if (href != null) item["image"] = href } else if (href != null) artwork = href
+                        }
+                        name == "chapters" && inItem -> parser.getAttributeValue(null, "url")?.takeIf { it.startsWith("http") }?.let { item["chapters"] = it }
+                        name == "chapter" && inItem -> parser.getAttributeValue(null, "start")?.let { start ->
+                            chapters += EpisodeChapter(Chapters.time(start), parser.getAttributeValue(null, "title").orEmpty().trim())
                         }
                         name == "url" && inImage && !inItem -> parser.nextText().trim().takeIf { it.startsWith("http") }?.let { if (artwork == null) artwork = it }
                         inItem && name == "title" && ns.isEmpty() -> item["title"] = parser.nextText().trim()
@@ -189,6 +198,8 @@ object Podcasts {
                             description = plain(item["content"] ?: item["description"] ?: item["summary"] ?: ""),
                             audio = audio,
                             artwork = item["image"],
+                            chaptersUrl = item["chapters"],
+                            chapters = chapters.toList(),
                         )
                     }
                 }
@@ -213,7 +224,11 @@ object Podcasts {
         android.text.Html.fromHtml(html.trim(), android.text.Html.FROM_HTML_MODE_COMPACT).toString()
             .replace('\uFFFC', ' ').replace(Regex("\n{3,}"), "\n\n").trim()
 
-    private fun open(address: String): HttpURLConnection {
+    /** What's at [address], as text. */
+    suspend fun text(address: String): String = get(address)
+
+    /** Opens [address] following its redirects; [range] asks for part of it ("bytes=0-99"). */
+    internal fun open(address: String, range: String? = null): HttpURLConnection {
         // Feeds and their tracking prefixes redirect, sometimes from https to http and back:
         // followed by hand, as Java won't across the two.
         var url = URL(address)
@@ -223,6 +238,7 @@ object Podcasts {
             conn.connectTimeout = 10_000
             conn.readTimeout = 20_000
             conn.setRequestProperty("User-Agent", ArtworkSources.userAgent)
+            range?.let { conn.setRequestProperty("Range", it) }
             val code = conn.responseCode
             if (code in 300..399) {
                 val next = conn.getHeaderField("Location") ?: return conn

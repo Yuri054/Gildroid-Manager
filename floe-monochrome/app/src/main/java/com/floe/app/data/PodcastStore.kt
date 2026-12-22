@@ -67,6 +67,25 @@ class PodcastStore(private val app: FloeApp) {
         writeFollowed()
     }
 
+    /** Shows followed (or with null, let go) on another device, by id, for [Sync]. */
+    fun setFollowed(changes: Map<String, Followed?>) {
+        changes.values.forEach { f -> if (f != null && known[f.show.id] == null) remember(f.show) }
+        _followed.update { l ->
+            // One followed here already keeps what its feed said of it.
+            val had = l.associateBy { it.show.id }
+            (l.filter { it.show.id !in changes } + changes.mapNotNull { (id, f) -> f?.let { had[id]?.copy(at = it.at) ?: it } }).sortedByDescending { it.at }
+        }
+        writeFollowed()
+    }
+
+    /** Places in episodes from another device (null: forgotten there), by song id, for [Sync]. */
+    fun setProgress(changes: Map<String, Progress?>) {
+        _progress.update { m ->
+            (m.filterKeys { it !in changes }.values + changes.values.filterNotNull()).sortedByDescending { it.at }.associateByTo(LinkedHashMap()) { it.song.id }
+        }
+        writeProgress()
+    }
+
     /** Keeps [show] so its page opens by id. */
     fun remember(show: Show) {
         if (known[show.id] == show) return
@@ -191,10 +210,12 @@ class PodcastStore(private val app: FloeApp) {
 
     private fun episodeJson(e: Episode) = JSONObject().put("guid", e.guid).put("title", e.title).put("published", e.published)
         .put("seconds", e.seconds).put("description", e.description).put("audio", e.audio).put("artwork", e.artwork ?: "")
+        .apply { e.chaptersUrl?.let { put("chaptersUrl", it) }; if (e.chapters.isNotEmpty()) put("chapters", com.floe.app.api.Chapters.toJson(e.chapters)) }
 
     private fun episodeFrom(o: JSONObject) = Episode(
         o.optString("guid"), o.optString("title"), o.optLong("published"), o.optInt("seconds"),
         o.optString("description"), o.optString("audio"), o.optString("artwork").ifEmpty { null },
+        o.optString("chaptersUrl").ifEmpty { null }, com.floe.app.api.Chapters.fromKept(o.optJSONArray("chapters")),
     )
 
     private fun writeFollowed() {

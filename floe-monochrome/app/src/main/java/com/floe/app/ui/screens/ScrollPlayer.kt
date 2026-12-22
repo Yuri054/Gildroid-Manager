@@ -292,6 +292,7 @@ private fun ScrollPlayerBody() {
                         val outer = maxWidth / 2 - 12.dp
                         val inner = outer * 0.526f
                         if (com.floe.app.api.Audiobooks.isSpoken(song?.id)) SpeedButton(Modifier.offset(x = -outer))
+                        else if (com.floe.app.player.Dj.isDj(state.source)) DjButton(Modifier.offset(x = -outer))
                         else ShuffleButton(state.shuffle, Modifier.offset(x = -outer), smart = state.smart, onClick = app.player::cycleShuffle)
                         IconButton(onClick = app.player::previous, modifier = Modifier.offset(x = -inner)) {
                             Icon(com.floe.app.ui.components.FloeIcons.SkipBack, contentDescription = "Previous", modifier = Modifier.size(21.dp, 24.dp))
@@ -348,7 +349,7 @@ private fun ScrollPlayerBody() {
                             IconButton(onClick = { queueOpen = true }, modifier = Modifier.offset(x = 15.dp)) {
                                 Icon(com.floe.app.ui.components.FloeIcons.QueueStack, contentDescription = "Queue", modifier = Modifier.size(19.dp))
                             }
-                        }
+                        } else com.floe.app.ui.components.ChaptersButton(song?.id, Modifier.offset(x = 15.dp))
                     }
                 }
             }

@@ -262,7 +262,8 @@ private fun PlayerScreen() {
         ) {
             if (com.floe.app.api.Audiobooks.isSpoken(state.current?.id)) {
                 SpeedButton()
-            } else IconButton(onClick = app.player::cycleShuffle) {
+            } else if (com.floe.app.player.Dj.isDj(state.source)) DjButton()
+            else IconButton(onClick = app.player::cycleShuffle) {
                 com.floe.app.ui.components.FlowingShuffleIcon(
                     on = state.shuffle,
                     onColor = MaterialTheme.colorScheme.primary,
@@ -326,6 +327,7 @@ private fun PlayerScreen() {
                 IconButton(onClick = { showLyrics = true }) { Icon(FloeIcons.Lyrics, contentDescription = "Lyrics") }
             }
             com.floe.app.ui.components.ConnectButton()
+            com.floe.app.ui.components.ChaptersButton(song?.id)
             if (!book) IconButton(onClick = nav::queue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
         }
     }
@@ -551,11 +553,22 @@ internal val bookSpeeds = listOf(0.5f, 0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 2.5f, 3f,
 internal fun speedText(speed: Float): String =
     (if (speed % 1f == 0f) speed.toInt().toString() else "%.1f".format(java.util.Locale.US, speed)) + "x"
 
+/** In shuffle's place while the DJ's on: something different, now. */
+@Composable
+internal fun DjButton(modifier: Modifier = Modifier) {
+    val app = LocalFloe.current
+    IconButton(onClick = app.dj::change, modifier = modifier) {
+        Icon(com.floe.app.ui.components.FloeIcons.Sparkle, contentDescription = "Change it up", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+    }
+}
+
 /** Shows the audiobook speed, and opens the choices when tapped. Takes shuffle's place. */
 @Composable
 internal fun SpeedButton(modifier: Modifier = Modifier) {
     val app = LocalFloe.current
     val speed by app.settings.bookSpeed.collectAsState()
+    // A radio station's live: it only has the one speed.
+    if (com.floe.app.api.Stations.isStation(app.player.state.collectAsState().value.current?.id)) { Spacer(modifier.size(48.dp)); return }
     var open by remember { mutableStateOf(false) }
     Box(
         modifier.size(48.dp).roundClickable { open = true }

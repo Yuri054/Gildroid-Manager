@@ -223,9 +223,26 @@ class Downloads(private val app: FloeApp) {
         dropOrphans()
     }
 
+    /**
+     * Adds what [songs] have that the downloaded list [key] hasn't, for [AutoDownloads]. Nothing is
+     * taken out: a server that's down or answers with half a list mustn't cost you downloads.
+     * Opening the list's page tidies it.
+     */
+    fun add(key: String, songs: List<Song>, title: String? = null, cover: String? = null) {
+        val had = _lists.value[key] ?: return
+        val ids = songs.map { it.id }.distinct()
+        if (had.containsAll(ids)) return
+        note(songs)
+        nameList(key, title, cover)
+        _lists.update { it + (key to (ids + had).distinct()) }
+        saveLists()
+        saveLengths(songs)
+        songs.distinctBy { it.id }.forEach { if (it.id !in _songs.value) enqueue(it.id, it.duration) }
+    }
+
     /** Downloads [songs] one by one, each kept for itself ("song:id") rather than as part of a list. */
     fun downloadSongs(songs: List<Song>) {
-        val one = songs.distinctBy { it.id }
+        val one = songs.distinctBy { it.id }.filter { !com.floe.app.api.Stations.isStation(it.id) }
         if (one.isEmpty()) return
         note(one)
         _lists.update { l -> l + one.associate { "song:${it.id}" to listOf(it.id) } }

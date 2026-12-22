@@ -200,6 +200,17 @@ private fun Heading(text: String) {
     Text(text, style = shelfTitleStyle(), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp))
 }
 
+/** Shows found, in a list of search results: still coming (null), a problem, none, or the shows. */
+fun androidx.compose.foundation.lazy.LazyListScope.podcastResults(shows: Result<List<Show>>?, open: (Show) -> Unit) {
+    val found = shows?.getOrNull()
+    when {
+        shows == null -> item(key = "shows-wait") { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        found == null -> item(key = "shows-problem") { Empty("Couldn't search podcasts", shows.exceptionOrNull()?.message ?: "Try again in a moment.") }
+        found.isEmpty() -> item(key = "shows-none") { Empty("No shows found", "Try other words.") }
+        else -> items(found, key = { "show-" + it.id }) { s -> ShowRow(s) { open(s) } }
+    }
+}
+
 /** A show in a list: its picture, name and "Podcast • who makes it". */
 @Composable
 private fun ShowRow(show: Show, onClick: () -> Unit) {
@@ -269,6 +280,8 @@ fun PodcastScreen(id: String) {
                                 .padding(horizontal = 15.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(if (following) "Following" else "Follow", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.width(4.dp))
+                        KeepNewest(show)
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { oldestFirst = !oldestFirst }) {
                             Icon(Icons.Rounded.SwapVert, contentDescription = if (oldestFirst) "Oldest first" else "Newest first")
@@ -319,6 +332,41 @@ fun PodcastScreen(id: String) {
     }
     menuFor?.let { e -> EpisodeMenu(show, e, onDismiss = { menuFor = null }, onNotes = { menuFor = null; notesFor = e }) }
     notesFor?.let { e -> EpisodeNotes(show, e, onDismiss = { notesFor = null }) }
+}
+
+/** Automatic downloads for a show: how many of its newest episodes to keep on the phone. */
+@Composable
+private fun KeepNewest(show: Show) {
+    val app = LocalFloe.current
+    val keep by app.autoDownloads.keep.collectAsState()
+    val count = keep[show.id] ?: 0
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Outlined.Download,
+                contentDescription = if (count > 0) "Keeping the newest $count downloaded" else "Automatic downloads",
+                tint = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(0, 1, 3, 5, 10).forEach { n ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(if (n == 0) "No automatic downloads" else if (n == 1) "Keep the newest episode" else "Keep the newest $n episodes") },
+                    trailingIcon = { if (n == count) Icon(Icons.Rounded.CheckCircle, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.primary) },
+                    onClick = {
+                        open = false
+                        app.podcasts.remember(show)
+                        app.autoDownloads.setKeep(show.id, n)
+                        // Asked for by hand, so now, whatever it's connected by.
+                        if (n > 0) app.scope.launch {
+                            runCatching { app.autoDownloads.episodes(show.id, n) }.onFailure { app.say(it.message ?: "Couldn't read the show's feed.") }
+                        }
+                    },
+                )
+            }
+        }
+    }
 }
 
 /** An episode in a show's list: name, date and length (or what's left), a little of its notes, and play. */
@@ -456,16 +504,23 @@ private fun EpisodeNotes(show: Show, e: Episode, onDismiss: () -> Unit) {
                 listOf(show.title, episodeDate(e.published), episodeLength(e.seconds)).filter { it.isNotBlank() }.joinToString(" • "),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
+            val chapters by produceState<List<com.floe.app.api.EpisodeChapter>>(emptyList(), e) { value = com.floe.app.api.Chapters.of(e) }
+            fun playFrom(ms: Long) {
+                val song = Podcasts.song(show, e)
+                if (app.player.state.value.current?.id == song.id) app.player.seekTo(ms) else playEpisode(app, show, e, fromMs = ms)
+                onDismiss()
+            }
+            if (chapters.isNotEmpty()) {
+                Text("Chapters", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Box(Modifier.padding(bottom = 16.dp)) { com.floe.app.ui.components.ChapterList(chapters) { playFrom(it.startMs) } }
+            }
             @Suppress("DEPRECATION")
             ClickableText(
                 text,
                 style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             ) { offset ->
                 text.getStringAnnotations("time", offset, offset).firstOrNull()?.let { a ->
-                    val ms = a.item.toLong()
-                    val song = Podcasts.song(show, e)
-                    if (app.player.state.value.current?.id == song.id) app.player.seekTo(ms) else playEpisode(app, show, e, fromMs = ms)
-                    onDismiss()
+                    playFrom(a.item.toLong())
                 }
             }
         }

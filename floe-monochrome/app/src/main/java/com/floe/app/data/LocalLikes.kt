@@ -67,6 +67,24 @@ class LocalLikes(context: Context) {
         thing?.let { put(key, it) }
     }
 
+    /** What can be liked here, for [Sync]: each like holds the thing itself under its kind. */
+    val kinds = listOf("song", "album", "artist")
+
+    private fun prefsOf(kind: String) = when (kind) { "album" -> albumPrefs; "artist" -> artistPrefs; else -> songPrefs }
+
+    /** Every like of [kind] as it's kept, by id, for [Sync]. */
+    fun entries(kind: String): Map<String, JSONObject> = synchronized(lock) {
+        val all = read(prefsOf(kind))
+        all.keys().asSequence().mapNotNull { id -> all.optJSONObject(id)?.let { id to it } }.toMap()
+    }
+
+    /** Puts a like from another device, or with null takes it away, for [Sync]. */
+    fun put(kind: String, id: String, like: JSONObject?) = synchronized(lock) {
+        val all = read(prefsOf(kind))
+        if (like == null) all.remove(id) else all.put(id, like)
+        write(prefsOf(kind), all)
+    }
+
     /** The albums liked here, newest first. */
     fun likedAlbums(): List<Album> = synchronized(lock) { applyAlbums(read(albumPrefs), emptyList()) }
 

@@ -1,5 +1,6 @@
 package com.floe.app.ui.screens
 
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.foundation.layout.width
 import com.floe.app.ui.components.roundClickable
 import com.floe.app.ui.components.shelfTitleStyle
@@ -110,7 +111,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 
-private enum class Filter(val label: String) { ALL("All"), SONGS("Songs"), LYRICS("Lyrics"), ALBUMS("Albums"), ARTISTS("Artists") }
+private enum class Filter(val label: String) { ALL("All"), SONGS("Songs"), LYRICS("Lyrics"), ALBUMS("Albums"), ARTISTS("Artists"), PODCASTS("Podcasts") }
 
 /** Deep, saturated tiles that read with white text in both themes. */
 private val GENRE_COLOURS = listOf(
@@ -127,6 +128,16 @@ fun SearchScreen(modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    val podcastsOn by app.settings.podcasts.collectAsState()
+    if (!podcastsOn && filter == Filter.PODCASTS) filter = Filter.ALL
+    // Shows by that name, asked for only once their pill is chosen; null while they come.
+    var shows by remember { mutableStateOf<Result<List<com.floe.app.api.Show>>?>(null) }
+    LaunchedEffect(query.trim(), filter) {
+        shows = null
+        if (filter != Filter.PODCASTS || query.isBlank()) return@LaunchedEffect
+        delay(400)
+        shows = runCatching { com.floe.app.api.Podcasts.search(query.trim()) }
+    }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     // Songs whose words match, from the lyrics kept on the phone.
     var lyricHits by remember { mutableStateOf<List<com.floe.app.data.LyricHit>>(emptyList()) }
@@ -367,13 +378,14 @@ fun SearchScreen(modifier: Modifier = Modifier) {
             query.isBlank() -> Browse(showVibe = vibeKey.isNotEmpty())
             problem != null && r == null -> Problem(problem!!)
             r == null -> Unit
-            r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() && worldArtists.isEmpty() -> Empty("Nothing found", "Nothing on your server${if (mono) " or Monochrome" else ""} matches “${query.trim()}”.")
+            // With podcasts on there may be a show by that name, whatever the server has.
+            r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() && worldArtists.isEmpty() && !podcastsOn -> Empty("Nothing found", "Nothing on your server${if (mono) " or Monochrome" else ""} matches “${query.trim()}”.")
             else -> {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Filter.entries.forEach { f ->
+                    Filter.entries.filter { it != Filter.PODCASTS || podcastsOn }.forEach { f ->
                         FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) }, shape = CircleShape)
                     }
                 }
@@ -437,6 +449,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                                 items(worldSongs, key = { "w-" + it.id }) { WorldRow(it) }
                             }
                         }
+                        Filter.PODCASTS -> Unit
                         Filter.LYRICS -> items(lyricHits, key = { "l-" + it.song.id }) { hit -> LyricRow(hit, query.trim(), lyricHits) }
                         Filter.ALBUMS -> items(r.albums, key = { "al-" + it.id }) { a ->
                             com.floe.app.ui.components.LibraryRow(a.name, "Album · ${a.artist}", onClick = { nav.album(a.id) }) {
@@ -455,16 +468,19 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    if (filter == Filter.PODCASTS) podcastResults(shows, open = { app.podcasts.remember(it); nav.podcast(it.id) })
                     val empty = when (filter) {
+                        // It says so itself.
+                        Filter.PODCASTS -> false
                         Filter.SONGS -> r.songs.isEmpty() && worldSongs.isEmpty()
                         Filter.ALBUMS -> r.albums.isEmpty()
                         Filter.ARTISTS -> r.artists.isEmpty() && worldArtists.isEmpty()
                         Filter.LYRICS -> lyricHits.isEmpty()
-                        Filter.ALL -> false
+                        Filter.ALL -> r.isEmpty && lyricHits.isEmpty() && worldSongs.isEmpty() && worldArtists.isEmpty()
                     }
                     if (empty && filter == Filter.LYRICS) item {
                         Empty("No lyrics match", "No song's words have “${query.trim()}” in them. To search more songs' lyrics, collect them in Settings under Search by lyrics.")
-                    } else if (empty) item { Empty("Nothing here", "No ${filter.label.lowercase()} match “${query.trim()}”.") }
+                    } else if (empty) item { Empty("Nothing here", if (filter == Filter.ALL) "Nothing on your server${if (mono) " or Monochrome" else ""} matches “${query.trim()}”." else "No ${filter.label.lowercase()} match “${query.trim()}”.") }
                 }
                 }
             }
@@ -721,6 +737,16 @@ private fun Browse(showVibe: Boolean) {
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = nav::stations).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Radio, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Radio stations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Browse all", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         }
         when (val g = genres.value) {
@@ -835,6 +861,8 @@ private fun SectionedBrowse(showVibe: Boolean, genres: List<com.floe.app.api.Gen
             app.podcasts.followed.value.firstOrNull()?.show?.artwork
                 ?: com.floe.app.api.Podcasts.top(java.util.Locale.getDefault().country.ifEmpty { "US" }).firstOrNull()?.artwork
         }) { nav.podcasts() })
+        // Your server's internet radio stations.
+        add(BrowseTile("stations", "Radio stations", TILE_LILAC, { null }) { nav.stations() })
         add(BrowseTile("liked", "Liked songs", TILE_VIOLET, firstCover(AlbumList.STARRED)) { nav.starredSongs() })
         if (showVibe) add(BrowseTile("vibe", "Made For You", TILE_LILAC, firstCover(AlbumList.RANDOM)) { nav.vibe() })
     }

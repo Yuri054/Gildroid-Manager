@@ -42,13 +42,21 @@ class ThemeStore(private val context: Context) {
 
     /** Adds the theme in [text] (replacing an imported one with the same id) and uses it. */
     fun import(text: String): ThemeSpec {
+        val t = add(text)
+        select(t.id)
+        return t
+    }
+
+    /** Adds the theme in [text], or puts it in place of the imported one with its id. */
+    fun add(text: String): ThemeSpec {
         var t = ThemeSpec.parse(text)
         // A built-in theme can't be replaced; an edited copy of one keeps its own id.
         if (isBuiltIn(t.id)) t = t.copy(id = t.id + "-custom")
         dir.mkdirs()
         File(dir, "${t.id}.json").writeText(ThemeSpec.write(t))
         _imported.value = (_imported.value.filter { it.id != t.id } + t).sortedBy { it.name.lowercase() }
-        select(t.id)
+        // The one in use changes at once.
+        if (_current.value.id == t.id) _current.value = t
         return t
     }
 
@@ -66,6 +74,10 @@ class ThemeStore(private val context: Context) {
 
     companion object {
         private const val KEY = "theme_id"
+
+        /** [t] as a theme file. */
+        fun text(t: ThemeSpec): String = ThemeSpec.write(t)
+
         /** In the order they're offered; the first is the default. */
         val BUILT_IN = listOf("floe-classic", "nightglow", "wavelength", "encore")
 

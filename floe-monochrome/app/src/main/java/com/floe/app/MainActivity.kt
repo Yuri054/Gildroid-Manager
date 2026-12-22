@@ -195,7 +195,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as FloeApp).player.connect()
+        val app = application as FloeApp
+        app.player.connect()
+        // What another device was playing, and what changed there.
+        app.handOver.look()
+        app.sync.start(maxAgeMs = 10 * 60_000L)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // What changed here goes to your other devices as you leave.
+        (application as FloeApp).sync.start(maxAgeMs = 60_000L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -259,6 +269,7 @@ private const val ROUTE_EQUALIZER = "equalizer"
 private const val ROUTE_FOLDER = "folder/"
 private const val ROUTE_PODCAST = "podcast/"
 private const val ROUTE_PODCASTS = "podcasts"
+private const val ROUTE_STATIONS = "stations"
 private const val ROUTE_EXPLORE = "explore/"
 
 /** The tabs, with Material's icons and, for the fading tab bar, Floe's own line drawings. */
@@ -343,6 +354,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
             override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
             override fun podcasts() = goTo(ROUTE_PODCASTS)
+            override fun stations() = goTo(ROUTE_STATIONS)
             override fun library() = selectTab(ROUTE_LIBRARY)
             override fun artist(id: String) = goTo(ROUTE_ARTIST + id)
             override fun releases(artistId: String) = goTo(ROUTE_RELEASES + artistId)
@@ -500,7 +512,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             }
                         } else Modifier,
                     ) {
-                        if (route != ROUTE_QUEUE) MiniPlayer()
+                        if (route != ROUTE_QUEUE) { com.floe.app.ui.components.HandOverCard(); MiniPlayer() }
                         if (app.connectOpen.collectAsState().value) com.floe.app.ui.components.ConnectSheet(onDismiss = { app.showConnect(false) })
                         val premium = app.settings.premiumTab.collectAsState().value
                         val tabIcon = 26.dp
@@ -675,6 +687,7 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r == ROUTE_EQUALIZER -> com.floe.app.ui.screens.EqualizerScreen()
                             r.startsWith(ROUTE_FOLDER) -> com.floe.app.ui.screens.FolderScreen(r.removePrefix(ROUTE_FOLDER))
                             r == ROUTE_PODCASTS -> com.floe.app.ui.screens.PodcastsScreen()
+                            r == ROUTE_STATIONS -> com.floe.app.ui.screens.StationsScreen()
                             r.startsWith(ROUTE_PODCAST) -> com.floe.app.ui.screens.PodcastScreen(r.removePrefix(ROUTE_PODCAST))
                             r.startsWith(ROUTE_BOOKS) -> com.floe.app.ui.screens.BooksScreen(r.removePrefix(ROUTE_BOOKS))
                             r.startsWith(ROUTE_BOOK) -> com.floe.app.ui.screens.BookScreen(r.removePrefix(ROUTE_BOOK))

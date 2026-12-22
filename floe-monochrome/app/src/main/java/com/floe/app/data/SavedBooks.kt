@@ -28,6 +28,10 @@ class SavedBooks(context: Context) {
         write(listOf(Saved(book.copy(description = ""), System.currentTimeMillis())) + _books.value)
     }
 
+    /** Books saved (or with null, taken out) on another device, for [Sync]. */
+    fun set(changes: Map<String, Saved?>) =
+        write((_books.value.filter { it.book.id !in changes } + changes.values.filterNotNull()).sortedByDescending { it.at })
+
     fun remove(id: String) = write(_books.value.filter { it.book.id != id })
 
     private fun write(books: List<Saved>) {

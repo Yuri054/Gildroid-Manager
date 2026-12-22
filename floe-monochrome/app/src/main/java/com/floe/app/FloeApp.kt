@@ -218,6 +218,18 @@ class FloeApp : Application(), ImageLoaderFactory {
     fun refreshApi() { cachedApi = null }
     val artwork by lazy { com.floe.app.data.ArtworkStore(File(filesDir, "artwork.json")) }
 
+    /** Pick up where you left off, on another device. */
+    val handOver by lazy { com.floe.app.data.HandOver(this) }
+    /** What's only on the phone, the same on all your devices. */
+    val sync by lazy { com.floe.app.data.Sync(this) }
+    val autoDownloads by lazy { com.floe.app.data.AutoDownloads(this) }
+    val dj by lazy { com.floe.app.player.Dj(this) }
+    /** Turns the music down for a voice over it, or back up (set while [com.floe.app.player.PlaybackService] runs). */
+    var talkOver: ((Boolean) -> Unit)? = null
+
+    /** Likes kept on the phone changed on another device: hearts show it. */
+    fun likesChanged() { _stars.update { it + localLikes.overrides() } }
+
     val queueStore: QueueStore by lazy { QueueStore(File(filesDir, "queue.json")) }
 
     val player: PlayerConnection by lazy { PlayerConnection(this, scope) { settings.server.value } }
@@ -430,6 +442,16 @@ class FloeApp : Application(), ImageLoaderFactory {
         // Downloads left unfinished carry on.
         scope.launch(Dispatchers.IO) { downloads.cache }
         watchForServer()
+        // Downloads that look after themselves, and syncing with your other devices: once the
+        // first screen's up, then now and then while Floe's running.
+        scope.launch {
+            kotlinx.coroutines.delay(6_000)
+            launch { runCatching { autoDownloads.run() } }
+            while (true) {
+                sync.start(maxAgeMs = 25 * 60_000L)
+                kotlinx.coroutines.delay(30 * 60_000L)
+            }
+        }
         // Floe 1.7.1 kept converted songs as Opus with a guessed length as they played, and the
         // player misjudged how long those were (a six-minute song ending at a minute), so what
         // was kept of converted songs goes, once; songs kept as they are ("@0") stay.
