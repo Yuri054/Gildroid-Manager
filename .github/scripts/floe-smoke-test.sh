@@ -34,21 +34,24 @@ tap_text() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
 }
 expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40; }; }
-# Swipes up in the middle of the screen until $1 shows (or gives up after a few).
+# Swipes up in the middle of the screen until $1 shows, to the end of the page (Settings is a
+# long one, and grows), then back up to the top, as pages reopen where they were left.
 scroll_to() {
-  local size w h i
+  local size w h i now last from to
   size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); w=${size%x*}; h=${size#*x}
   echo "Screen $size; scrolling to \"$1\""
-  for i in $(seq 1 24); do
-    dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
-    adb shell input swipe $(( w / 2 )) $(( h * 6 / 10 )) $(( w / 2 )) $(( h * 3 / 10 )) 400; sleep 2
+  for from in 6 3; do
+    to=$(( 9 - from )); last=""
+    for i in $(seq 1 60); do
+      now=$(dump)
+      echo "$now" | grep -qE "(text|content-desc)=\"$1\"" && return 0
+      # Nothing moved since the last swipe: that's the end of the page.
+      [ -n "$now" ] && [ "$now" = "$last" ] && break
+      last=$now
+      adb shell input swipe $(( w / 2 )) $(( h * from / 10 )) $(( w / 2 )) $(( h * to / 10 )) 400; sleep 1
+    done
   done
-  # Pages reopen where they were left, so it may be above.
-  for i in $(seq 1 36); do
-    dump | grep -qE "(text|content-desc)=\"$1\"" && return 0
-    adb shell input swipe $(( w / 2 )) $(( h * 3 / 10 )) $(( w / 2 )) $(( h * 6 / 10 )) 400; sleep 2
-  done
-  dump | grep -qE "(text|content-desc)=\"$1\"" || { echo "No \"$1\" anywhere on the page"; return 1; }
+  echo "No \"$1\" anywhere on the page"; return 1
 }
 # Fails if $1 shows (checked for a few seconds).
 absent() { if bounds_of "$1" >/dev/null; then echo "::error::$2"; FAILED=1; fi; }
@@ -187,7 +190,6 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 # album is still playing for the background check below.)
 tap_text "Home"; sleep 2
 tap_text "Settings"; sleep 2
-# On small screens the vibe mix section starts below the fold.
 scroll_to "Gemini API key" || { echo "::error::Settings has no vibe mix section"; FAILED=1; }
 # Save all covers: the test server's album and artist covers, in two sizes each.
 scroll_to "Save all covers" && tap_text "Save all covers"; sleep 10
@@ -267,8 +269,8 @@ tap_text "Hidden"; sleep 2
 expect "Test Album" "The hidden album isn't under Hidden"
 shot hidden
 long_press "Test Album" && scroll_to "Unhide album" && tap_text "Unhide album"; sleep 2
-expect "Nothing hidden" "Unhiding didn't take the album out of Hidden"
-tap_text "Show everything"; sleep 2
+# With nothing hidden any more, the Hidden pill goes and Your Library shows everything again.
+absent "Hidden" "Unhiding didn't take the album out of Hidden"
 
 # Floe Connect: the devices button opens the Connect sheet; with "Let other devices play here"
 # on, Floe answers the protocol (floe/docs/connect.md), only to a sign-in as the same person.
