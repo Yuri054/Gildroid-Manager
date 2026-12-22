@@ -5,7 +5,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet: plan 3** (`floe/docs/plan3.md`, 2026-12-22, both apps). Where it is:
+- **Floe 1.10.0 (versionCode 85), tag `floe-v1.10.0`** (2026-12-22): plan 3 (`floe/docs/plan3.md`, both apps). Where it is:
   - `player/Mixer.kt`: the player's volume, for levelling (`Loudness`, `Song.replayGain`), crossfade
     (a hidden second player sounds the last song's tail) and talking over (`FloeApp.talkOver`).
   - `data/HandOver.kt`: the server's play queue, signed "Floe on <phone> #1a2b";

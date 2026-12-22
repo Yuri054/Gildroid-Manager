@@ -64,6 +64,6 @@ own. "Change it up" skips to a new set.
 
 ## Status
 
-2026-12-22: all of it is written, in both apps, and unreleased. The desktop has its half of "Pick up
+2026-12-22: all of it is written, in both apps, and released as 1.10.0 in each. The desktop has its half of "Pick up
 where you left off" (the Floe repository, `linux/src/player/handover.rs`). Never tried on a real
 phone: how a crossfade, the levels and the DJ's voice sound can only be judged there.
