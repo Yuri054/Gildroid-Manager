@@ -900,7 +900,7 @@ fun SettingsScreen() {
                 )
                 ListItem(
                     headlineContent = { Text("Take it off the server") },
-                    supportingContent = { Text("Turns syncing off here and removes what's synced from your server. Your devices keep what they have") },
+                    supportingContent = { Text("Turns syncing off here and removes what's synced from your server. Your devices keep what they have. Turn syncing off on the others too, or they'll put it back") },
                     leadingContent = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                     modifier = Modifier.clickable {
                         settings.setSync(false)

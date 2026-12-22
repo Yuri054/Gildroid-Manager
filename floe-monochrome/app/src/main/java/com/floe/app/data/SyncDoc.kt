@@ -1,5 +1,6 @@
 package com.floe.app.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -43,14 +44,38 @@ class SyncDoc(val entries: Map<String, Entry> = emptyMap()) {
         return SyncDoc(out)
     }
 
-    /** Without things gone for longer than [FORGET_MS]: every device will have heard by then. */
-    fun tidied(now: Long): SyncDoc = SyncDoc(entries.filterValues { it.value != null || now - it.at < FORGET_MS })
+    /**
+     * This, for a device syncing for the first time, with [lists] (things that are one JSON list
+     * each) joined: what [theirs] has first, then what's only [here]. Taking theirs alone would
+     * lose what you'd pinned on this device.
+     */
+    fun joined(theirs: List<SyncDoc>, here: Map<String, Item>, lists: List<String>, now: Long): SyncDoc {
+        val out = LinkedHashMap(entries)
+        for (k in lists) {
+            val there = entries[k]?.value?.takeIf { theirs.any { d -> k in d.entries } } ?: continue
+            val mine = here[k]?.value ?: continue
+            val both = (items(there) + items(mine)).distinct()
+            if (both.size > items(there).size) out[k] = Entry(JSONArray(both).toString(), now)
+        }
+        return SyncDoc(out)
+    }
+
+    private fun items(list: String) = JSONArray(list).let { a -> (0 until a.length()).map { a.getString(it) } }
+
+    /**
+     * Without things gone for longer than [FORGET_MS] (every device will have heard by then), and
+     * without episodes nobody's touched for over a year.
+     */
+    fun tidied(now: Long): SyncDoc = SyncDoc(
+        entries.filter { (k, e) -> if (k.startsWith("episode/")) now - e.at < FORGET_EPISODES_MS else e.value != null || now - e.at < FORGET_MS },
+    )
 
     companion object {
         const val VERSION = 1
         /** When something was changed, when that isn't known: before anything that is. */
         const val OLD = 1L
         private const val FORGET_MS = 180L * 24 * 60 * 60_000
+        private const val FORGET_EPISODES_MS = 400L * 24 * 60 * 60_000
 
         fun from(json: String): SyncDoc {
             val o = JSONObject(json)

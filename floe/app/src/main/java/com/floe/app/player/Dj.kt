@@ -54,7 +54,11 @@ class Dj(private val app: FloeApp) {
             if (app.settings.djVoice.value) voice()
             val set = make(first = true, quick = true)
             if (set == null) app.say("The DJ needs a few more listens first to know what you like")
-            else app.player.play(set.songs, source = SOURCE)
+            else {
+                // Its sets are in an order already.
+                app.player.setShuffle(false)
+                app.player.play(set.songs, source = SOURCE)
+            }
         }
     }
 

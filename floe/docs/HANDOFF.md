@@ -5,6 +5,21 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: plan 3** (`floe/docs/plan3.md`, 2026-12-22, both apps). Where it is:
+  - `player/Mixer.kt`: the player's volume, for levelling (`Loudness`, `Song.replayGain`), crossfade
+    (a hidden second player sounds the last song's tail) and talking over (`FloeApp.talkOver`).
+  - `data/HandOver.kt`: the server's play queue, signed "Floe on <phone> #1a2b";
+    `ui/components/HandOverCard.kt` over the mini player.
+  - `data/Sync.kt`, `data/SyncDoc.kt` (**the same in both apps, as FloeBackup is**): two bookmarks
+    whose comments start `floe-sync:1:` and `floe-history:1:`. Anything new kept only on the phone
+    should be added to its `snapshot` and `apply`, as well as to `FloeBackup`.
+  - `data/AutoDownloads.kt`: runs when Floe opens and in `ReleaseWorker`; it only ever adds to
+    lists. Podcasts' downloads are lists called `show:<id>`.
+  - `api/Stations.kt` (ids `radio:`; `Audiobooks.isSpoken` counts them, which keeps them out of stats,
+    scrobbles, likes and lyrics), `ui/screens/StationsScreen.kt`. They go round the music cache.
+  - `api/Chapters.kt`, `ui/components/Chapters.kt`; the Podcasts pill is in SearchScreen.
+  - `player/Dj.kt`: sets by kind (`KINDS`), lines from Gemini or its own, the phone's text-to-speech.
+  - The emulator checks cover hand-over, sync and stations against the real Navidrome.
 - **Floe 1.9.1 (versionCode 83), tag `floe-v1.9.1`** (2026-12-20): one listening history (below); compiled and unit-tested.
 - **In 1.9.1: Monochrome's music in Floe.** Listens brought in from Floe Monochrome name "mc:"
   songs, albums and artists. `data/OnlyOnMonochrome.kt`: `Nav.album`/`Nav.artist` (MainActivity)

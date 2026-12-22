@@ -76,6 +76,14 @@ speak the Subsonic API). Part of the Gildroid family, installed and updated with
   then LRCLIB, a free database with no key, which gets the artist, title, album and length
   (Find lyrics online in Settings turns it off). Synced lyrics follow the song, and tapping
   a line goes to it.
+- **Evenly loud, and overlapped**: volume levelling from the files' ReplayGain tags, and a
+  crossfade of up to 12 seconds (`player/Mixer.kt`), both in Settings.
+- **On every device**: what's playing is kept on your server, so another device can carry on from
+  it (`data/HandOver.kt`); and pins, hidden albums, themes, podcasts, listening history and the
+  rest can sync through your own server (`data/Sync.kt`, off until you turn it on).
+- **The DJ** (`player/Dj.kt`): sets of songs from your listening and like it, with a word in the
+  phone's own voice between them.
+- **Internet radio** (`api/Stations.kt`): the stations kept on your server, from Search.
 - **Caching**: songs are kept on the phone as they play (`CacheDataSource` over a
   `SimpleCache`, least recently played going first, 256 MB to 64 GB or as much as fits while leaving 1 GB free (`player/FreeSpaceEvictor.kt`), 1 GB by default),
   keyed by song and quality rather than address, so they play again without the

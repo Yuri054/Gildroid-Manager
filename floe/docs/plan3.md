@@ -23,8 +23,9 @@ without tags are left alone.
 **Crossfade.** ExoPlayer can't overlap songs. Near a song's end a second, hidden player plays the
 song's tail, fading out, while the real one goes on to the next song and fades it in. Session, queue
 and notification only ever see the real one. 0 (off) to 12 seconds. Not between songs of one album
-played in order, for songs the server converts to Opus (they can't be skipped through, so the tail can't start near the end), on repeat one, in spoken word or radio, in short songs, or before "stop at the end
-of the song". `player/Mixer.kt` owns the volume for both, and for the DJ's talking.
+played in order, for songs the server converts to Opus (they can't be sought in, so the tail can't
+start near the end), on repeat one, in spoken word or radio, in short songs, or before "stop at the
+end of the song". `player/Mixer.kt` owns the volume for both, and for the DJ's talking.
 
 ## 2. Across devices
 
@@ -36,14 +37,14 @@ Devices are told apart by the client name ("Floe on Pixel 8"), which Navidrome g
 **Sync.** Two bookmarks of yours on your home server hold the data in their comments (gzip, base64,
 sent by POST). It was going to be a hidden playlist, but Navidrome sends every playlist's comment
 with every list of playlists, so a year of history would have slowed each look at the library;
-bookmarks are only sent when asked for, and there's nothing to hide. Off until turned on. Each thing is a key with a value and the time
-it changed; the latest change wins, so two devices can change different things without losing
-either. What's gone here since the last sync is marked gone, not forgotten. In it: pins, custom order,
-hidden albums, imported themes, phone-kept likes, playlist folders, songs hidden in playlists, playlists
-left out of your taste, followed podcasts, places in episodes and audiobooks, saved audiobooks. Listening
-history is the second bookmark, the last 400 days, joined by song and start time.
-Ids from your other servers are written with a hash of the server's address in place of this
-phone's key for it.
+bookmarks are only sent when asked for, and there's nothing to hide. Off until turned on. Each thing
+is a key with a value and the time it changed; the latest change wins, so two devices can change
+different things without losing either. What's gone here since the last sync is marked gone, not
+forgotten. In it: pins, custom order, hidden albums, imported themes, phone-kept likes, playlist
+folders, songs hidden in playlists, playlists left out of your taste, followed podcasts, places in
+episodes and audiobooks, saved audiobooks. Listening history is the second bookmark, the last 400
+days, joined by song and start time. Ids from your other servers are written with a hash of the
+server's address in place of this phone's key for it.
 
 ## 3. Listening
 
@@ -61,7 +62,8 @@ episode's notes and from the player. A Podcasts pill in Search.
 own voice over the start of each set: written by Gemini with your key, else from a few of Floe's
 own. "Change it up" skips to a new set.
 
-## Order
+## Status
 
-Tests, levelling and crossfade, play queue, automatic downloads, podcasts, radio, DJ, sync. Each a
-commit with `[skip ci]`; copied to `floe-monochrome/` as patches; one compile check in CI at the end.
+2026-12-22: all of it is written, in both apps, and unreleased. The desktop has its half of "Pick up
+where you left off" (the Floe repository, `linux/src/player/handover.rs`). Never tried on a real
+phone: how a crossfade, the levels and the DJ's voice sound can only be judged there.

@@ -88,8 +88,11 @@ class Sync(private val app: FloeApp) {
         val (doc, after) = withContext(Dispatchers.Main.immediate) {
             val time = System.currentTimeMillis()
             val here = snapshot()
-            val mine = ours.changedBy(here, seen, time, first = kept == null)
+            // An episode that's only too old to be among the latest here hasn't been taken away.
+            val had = seen.filterKeys { it in here || !it.startsWith("episode/") }
+            val mine = ours.changedBy(here, had, time, first = kept == null)
             val both = theirs.fold(mine) { a, b -> a.with(b) }.tidied(time)
+                .let { if (kept == null) it.joined(theirs, here, LISTS, time) else it }
             apply(both.entries.filter { (k, e) -> mine.entries[k] != e || (e.value != null && k !in here) })
             both to snapshot()
         }
@@ -218,7 +221,7 @@ class Sync(private val app: FloeApp) {
     private fun snapshot(): Map<String, SyncDoc.Item> {
         val out = LinkedHashMap<String, SyncDoc.Item>()
         fun add(key: String, value: String, at: Long? = null) { out[key] = SyncDoc.Item(value, at) }
-        app.library.pins.value.let { add("pins", list(it, ::shared)) }
+        app.library.pins.value.takeIf { it.isNotEmpty() }?.let { add("pins", list(it, ::shared)) }
         app.library.order.value.takeIf { it.isNotEmpty() }?.let { add("order", list(it, ::shared)) }
         app.library.hidden.value.values.forEach { a ->
             val id = shared(a.id) ?: return@forEach
@@ -273,8 +276,8 @@ class Sync(private val app: FloeApp) {
         fun of(kind: String) = changes.filterKeys { it.startsWith("$kind/") }.mapKeys { it.key.substringAfter('/') }
         fun SyncDoc.Entry.json() = value?.let { runCatching { JSONObject(it) }.getOrNull() }
 
-        changes["pins"]?.value?.let { v -> app.library.setPins(unlist(v).mapNotNull { libraryKey(it, ::local) }) }
-        changes["order"]?.value?.let { v -> app.library.setOrder(unlist(v).mapNotNull { libraryKey(it, ::local) }) }
+        changes["pins"]?.let { app.library.setPins(unlist(it.value ?: "[]").mapNotNull { k -> libraryKey(k, ::local) }) }
+        changes["order"]?.let { app.library.setOrder(unlist(it.value ?: "[]").mapNotNull { k -> libraryKey(k, ::local) }) }
 
         of("hidden").takeIf { it.isNotEmpty() }?.let { c ->
             val hidden = LinkedHashMap(app.library.hidden.value)
@@ -359,6 +362,8 @@ class Sync(private val app: FloeApp) {
     private companion object {
         const val THINGS = "floe-sync:1:"
         const val HISTORY = "floe-history:1:"
+        /** Things that are whole lists: a device joining adds its own to them. */
+        val LISTS = listOf("pins", "order")
         const val HISTORY_DAYS = 400L
         const val MOST_EPISODES = 300
     }

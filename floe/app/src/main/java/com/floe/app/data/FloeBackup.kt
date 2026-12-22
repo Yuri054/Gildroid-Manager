@@ -33,7 +33,7 @@ object FloeBackup {
     data class Summary(val settings: Int, val files: Int, val listens: Int, val from: String = "")
 
     /** Settings files that belong to this phone and this app, never copied. */
-    private val SKIP_PREFS = setOf("widget", "monochrome-session")
+    private val SKIP_PREFS = setOf("widget", "monochrome-session", "sync", "hand-over")
     private val SKIP_PREF_PREFIXES = listOf("androidx.", "WebView", "com.google.", "_")
 
     /** Keys a restore leaves as they are here: this install's identity, what's really on the phone, and its launcher icon (each app has its own). */
@@ -57,7 +57,7 @@ object FloeBackup {
 
     /** In the files folder: what's fetched again or belongs to this install. covers/ is only partly kept (see [keptCover]). */
     private val SKIP_FILES = setOf(
-        "music", "downloads", "credits", "monochrome", "podcasts", "last_crash.txt", "covers-saved.txt",
+        "music", "downloads", "credits", "monochrome", "podcasts", "sync", "last_crash.txt", "covers-saved.txt",
         SharedCache.ID_FILE, "restore",
     )
 

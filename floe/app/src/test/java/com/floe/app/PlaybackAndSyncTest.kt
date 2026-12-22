@@ -48,6 +48,15 @@ class PlaybackAndSyncTest {
         assertEquals(both.entries, phone.with(both).entries)
     }
 
+    @Test fun aDeviceThatJoinsKeepsItsPins() {
+        val first = SyncDoc().changedBy(items("pins" to """["a","b"]"""), emptyMap(), 100, first = true)
+        val here = items("pins" to """["b","c"]""")
+        val mine = SyncDoc().changedBy(here, emptyMap(), 200, first = true)
+        assertEquals("""["a","b","c"]""", mine.with(first).joined(listOf(first), here, listOf("pins", "order"), 200).entries.getValue("pins").value)
+        // Nobody else has pinned anything: its own stand.
+        assertEquals("""["b","c"]""", mine.with(SyncDoc()).joined(listOf(SyncDoc()), here, listOf("pins"), 200).entries.getValue("pins").value)
+    }
+
     @Test fun laterChangeWinsAndRemovalsTravel() {
         val start = SyncDoc().changedBy(items("show/x" to "X", "pins" to "1"), emptyMap(), 100, first = true)
         val seen = mapOf("show/x" to "X", "pins" to "1")

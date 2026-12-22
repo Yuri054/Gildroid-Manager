@@ -301,6 +301,37 @@ echo "$STATE" | grep -q '"playing":false' || { echo "::error::Floe Connect's sta
 CODE=$(connect_post /v1/control "{\"auth\":$AUTH,\"action\":\"play\"}"); sleep 4
 if [ "$CODE" != 200 ] || ! playing; then echo "::error::Floe Connect couldn't play again (HTTP $CODE)"; FAILED=1; fi
 
+# Pick up where you left off: pausing kept the queue on the server, signed by this phone.
+SUB="u=floe&p=floetest&v=1.16.1&f=json"
+QUEUE=$(curl -s "http://localhost:4533/rest/getPlayQueue?$SUB&c=ci")
+echo "$QUEUE" | grep -q '"changedBy":"Floe on ' || { echo "::error::What's playing isn't kept on the server"; FAILED=1; echo "$QUEUE" | head -c 400; }
+
+# Syncing: turned on, it puts its two bookmarks on the server.
+tap_text "Home"; sleep 2
+tap_text "Settings"; sleep 2
+scroll_to "Sync your devices" && bring_up "Sync your devices"; sleep 8
+shot sync
+MARKS=$(curl -s "http://localhost:4533/rest/getBookmarks?$SUB&c=ci")
+for kind in floe-sync floe-history; do
+  echo "$MARKS" | grep -q "\"comment\":\"$kind:1:" || { echo "::error::Syncing didn't put $kind on the server"; FAILED=1; }
+done
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Internet radio: a station on the server (here, one of its own songs) is listed and plays.
+SONG3=$(curl -s "http://localhost:4533/rest/search3?$SUB&c=ci&query=Song%203&songCount=1" | grep -oE '"song":\[\{"id":"[^"]+"' | cut -d'"' -f6)
+curl -s -G "http://localhost:4533/rest/createInternetRadioStation?$SUB&c=ci" --data-urlencode "name=Test Radio" \
+  --data-urlencode "streamUrl=http://10.0.2.2:4533/rest/stream?u=floe&p=floetest&v=1.16.1&c=ci&id=$SONG3" >/dev/null
+tap_text "Search"; sleep 2
+# Search opens again where it was left, with the words typed earlier.
+bounds_of "Clear" >/dev/null && tap_text "Clear"
+keyboard_down
+scroll_to "Radio stations" && bring_up "Radio stations"; sleep 4
+expect "Test Radio" "The station isn't listed"
+tap_text "Test Radio"; sleep 6
+if playing; then echo "The station plays."; else echo "::error::The station doesn't play"; FAILED=1; fi
+shot stations
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
 # Create: the tab bar's last tab opens a menu over everything, and Playlist asks for a name.
 tap_text "Create"; sleep 2
 expect "Make a playlist of songs from your server" "The Create menu didn't open"
@@ -317,6 +348,17 @@ adb shell input keyevent KEYCODE_HOME; sleep 8
 if playing; then echo "Still playing in the background."; else echo "::error::Playback stopped when Floe went to the background"; FAILED=1; fi
 adb shell am start -W -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 3
 
+# Another device plays after this one: opening Floe offers to carry on with it here.
+adb shell am force-stop "$PKG"; sleep 2
+curl -s -G "http://localhost:4533/rest/savePlayQueue?$SUB" --data-urlencode "c=Floe on Test desk #abcd" \
+  -d "id=$SONG3" -d "current=$SONG3" -d "position=60000" >/dev/null
+adb shell am start -W -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 8
+expect "Carry on from Test desk" "What another device was playing isn't offered"
+shot handover
+tap_text "Carry on from Test desk"; sleep 6
+if playing; then echo "Carried on."; else echo "::error::Carrying on didn't play"; FAILED=1; fi
+absent "Carry on from Test desk" "The offer stayed after it was taken"
+
 # Rotate and back, to check nothing is lost or crashes.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3
@@ -324,7 +366,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect create create-name; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover create create-name; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done
