@@ -5,7 +5,7 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet: Floe listens** (2026-12-23, Floe only). The user's phone (Samsung) has Gemini, which said it
+- **Floe 1.12.0 (versionCode 87), tag `floe-v1.12.0`** (2026-12-23): Floe listens (Floe only). The user's phone (Samsung) has Gemini, which said it
   "can't control playback" in Floe. So `player/Listen.kt` + `ui/components/ListenCard.kt`: when Google's app or
   Gemini opens Floe (`getReferrer`), it listens with Android's SpeechRecognizer and plays what's said
   through `Voice`, opening the full player (`FloeApp.showPlayer`). Also the microphone in Search. Setting: Playback, "Listen when Google opens Floe".
