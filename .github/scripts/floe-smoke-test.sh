@@ -395,6 +395,59 @@ if [ "$PKG" = io.github.yuri054.floe ]; then
   absent "What do you want to hear\?" "Back doesn't stop the listening"
 fi
 
+# Rewind: with a history made of copies of the listens above, through its pages to the last card.
+# (Its pages never stop moving, so what's on them can't be read here: it's pictures, and no crash.)
+adb shell am force-stop "$PKG"; sleep 2
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
+DATA="/data/data/$PKG/databases"; mkdir -p rewind-db
+for x in plays.db plays.db-wal plays.db-shm; do adb pull "$DATA/$x" "rewind-db/$x" >/dev/null 2>&1; done
+if python3 - <<'PY'
+import sqlite3, sys
+db = sqlite3.connect("rewind-db/plays.db")
+cols = "song_id, title, artist, artist_id, album, album_id, cover_art, genre, duration_s"
+rows = db.execute(f"SELECT {cols} FROM plays GROUP BY song_id").fetchall()
+now = db.execute("SELECT max(started_at) FROM plays").fetchone()[0]
+if not rows: sys.exit("No listens to copy")
+genres = ["Ambient", "Drone", "Folk", "Metal"]
+for i, r in enumerate(rows):
+    for n in range(14 - 2 * min(i, 5)):
+        for back in (0, 366):
+            at = now - (n * 5 + i + 1) * 3_600_000 - back * 86_400_000
+            db.execute(f"INSERT INTO plays ({cols}, started_at, listened_ms, counted) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)", r[:7] + (genres[(n + i) % 4], r[8], at, 200_000))
+db.commit(); db.execute("PRAGMA wal_checkpoint(TRUNCATE)"); db.execute("PRAGMA journal_mode=DELETE"); db.close()
+print("Songs in the history:", [r[1] for r in rows])
+PY
+then
+  OWNER=$(adb shell stat -c %u:%g "$DATA/plays.db" | tr -d '\r')
+  adb shell rm -f "$DATA/plays.db-wal" "$DATA/plays.db-shm"
+  adb push rewind-db/plays.db "$DATA/plays.db" >/dev/null
+  adb shell chown "$OWNER" "$DATA/plays.db"; adb shell restorecon "$DATA/plays.db"
+  # With animations on, as on a phone, so pages can be caught turning.
+  adb shell settings put global animator_duration_scale 1
+  adb shell am start -W -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 8
+  YEAR=$(adb shell date +%Y | tr -d '\r')
+  tap_text "Search"; sleep 3
+  if scroll_to "$YEAR Rewind" && bring_up "$YEAR Rewind"; then
+    sleep 6; shot rewind-start
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+    turn_page() { adb shell input swipe $(( W / 2 )) $(( H * 7 / 10 )) $(( W / 2 )) $(( H * 3 / 10 )) 250; }
+    # Held halfway between two pages: no line where they meet.
+    adb shell input swipe $(( W / 2 )) $(( H * 8 / 10 )) $(( W / 2 )) $(( H * 35 / 100 )) 6000 & sleep 4; shot rewind-between; wait $!
+    sleep 4; shot rewind-second
+    for n in 3 6 9 12; do turn_page; sleep 2; turn_page; sleep 2; turn_page; sleep 4; shot "rewind-$n"; done
+    adb shell dumpsys audio | grep -E "u/pid:$(adb shell stat -c %u "/data/data/$PKG" | tr -d '\r')/" | grep -q "state:started" && echo "Rewind's song plays." || echo "::warning::No song heard under Rewind"
+    for n in $(seq 1 24); do turn_page; sleep 1; done; sleep 5; shot rewind-end
+    adb shell input tap $(( W * 90 / 100 )) $(( H * 91 / 100 )); sleep 5; shot rewind-cards
+    adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "::error::Rewind crashed"; FAILED=1; }
+    adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
+  else
+    echo "::error::Rewind isn't offered in Search"; FAILED=1
+  fi
+  adb shell settings put global animator_duration_scale 0
+else
+  echo "::error::Couldn't make a history for Rewind"; FAILED=1
+fi
+
 # Rotate and back, to check nothing is lost or crashes.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3
@@ -402,8 +455,10 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover voice listen create create-name; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover voice listen create create-name rewind-start rewind-between rewind-second rewind-3 rewind-6 rewind-9 rewind-12 rewind-end rewind-cards; do
   [ -f "shot-$name.png" ] || continue
+  # Rewind's pictures are big: smaller, where there's something to do it with.
+  case $name in rewind-*) convert "shot-$name.png" -resize 540x -quality 80 "small.jpg" 2>/dev/null && { echo "BEGIN-SHOT $name"; base64 -w 0 small.jpg; echo; echo "END-SHOT $name"; continue; };; esac
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done
 
