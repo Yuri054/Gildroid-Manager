@@ -44,6 +44,23 @@ class LyricsTest {
         assertTrue(LyricsSources.lrclib("""{"instrumental":true,"plainLyrics":null,"syncedLyrics":null}""")!!.instrumental)
         assertNull(LyricsSources.lrclib("""{"syncedLyrics":null,"plainLyrics":null}"""))
     }
+
+    @Test fun anotherVersionsWordsWithoutTheirTimes() {
+        fun o(title: String, artist: String, seconds: Int, words: String) =
+            JSONObject().put("trackName", title).put("artistName", artist).put("duration", seconds).put("syncedLyrics", "[00:01.00]$words")
+        val song = com.floe.app.api.Song(id = "1", title = "Betrayed", artist = "Avenged Sevenfold", duration = 417)
+        val l = LyricsSources.otherVersion(
+            listOf(
+                o("Betrayed", "Someone Else", 418, "not theirs"),
+                o("Betrayed Again", "Avenged Sevenfold", 419, "not this"),
+                o("Betrayed (Live)", "Avenged Sevenfold", 480, "further"),
+                o("Betrayed", "Avenged Sevenfold", 407, "nearest"),
+            ),
+            song,
+        )!!
+        assertEquals(listOf(LyricLine(null, "nearest")), l.lines)
+        assertNull(LyricsSources.otherVersion(listOf(o("Betrayed", "Someone Else", 407, "x")), song))
+    }
 }
 
 class LyricsLookupsTest {
