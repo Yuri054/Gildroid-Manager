@@ -19,7 +19,8 @@ import java.io.File
 /**
  * Finds a song's lyrics: the server's first, then LRCLIB if that's allowed. Answers are kept in
  * memory and on the phone, so a song looked up once (with lyrics or without) is known at once
- * after; a song found to have none is asked about again after a week, in case they've been added.
+ * after; a song found to have none is asked about again after a week, in case they've been added,
+ * or after a few minutes if LRCLIB or the server couldn't be reached.
  */
 class LyricsRepo(private val app: FloeApp) {
     private val found = object : LinkedHashMap<String, Lyrics?>(64, 0.75f, true) {
@@ -55,10 +56,12 @@ class LyricsRepo(private val app: FloeApp) {
         }
         if (!mine) return ask.await()
         val done = ask as CompletableDeferred<Lyrics?>
+        val missed = java.util.concurrent.atomic.AtomicBoolean(false)
         val lyrics: Lyrics? = try {
             (fromDisk(key) ?: run {
-                val l = find(app.api, song, online)
-                toDisk(key, l)
+                val l = find(app.api, song, online) { missed.set(true) }
+                if (com.floe.app.api.Reach.offline.value) missed.set(true)
+                toDisk(key, l, missed.get())
                 // Whatever's found becomes searchable by its words.
                 if (l != null) runCatching { app.lyricsIndex.put(song, l) }
                 Known(l)
@@ -68,7 +71,7 @@ class LyricsRepo(private val app: FloeApp) {
             done.completeExceptionally(e)
             throw e
         }
-        synchronized(found) { found[key] = lyrics; running.remove(key) }
+        synchronized(found) { if (lyrics != null || !missed.get()) found[key] = lyrics; running.remove(key) }
         done.complete(lyrics)
         return lyrics
     }
@@ -94,21 +97,23 @@ class LyricsRepo(private val app: FloeApp) {
             val o = JSONObject(f.readText())
             if (o.optString("key") != key) return@runCatching null
             if (o.optBoolean("none")) {
-                // Nothing last time: look again once a week has gone by.
-                if (System.currentTimeMillis() - o.optLong("at") > NONE_FOR_MS) null else Known(null)
+                // Nothing last time: look again once a week has gone by, sooner if it couldn't be
+                // asked properly, and at once if it was looked for in an older, narrower way.
+                val keep = if (o.optBoolean("missed")) MISSED_FOR_MS else NONE_FOR_MS
+                if (o.optInt("way") < WAY || System.currentTimeMillis() - o.optLong("at") > keep) null else Known(null)
             } else {
                 val lines = o.getJSONArray("lines").let { a ->
                     (0 until a.length()).map { i -> a.getJSONObject(i).let { l -> LyricLine(if (l.has("t")) l.getLong("t") else null, l.optString("w")) } }
                 }
-                Known(Lyrics(lines, o.optString("source"), o.optBoolean("instrumental")))
+                Lyrics(lines, o.optString("source"), o.optBoolean("instrumental")).takeUnless { it.blank }?.let(::Known)
             }
         }.getOrNull()
     }
 
-    private suspend fun toDisk(key: String, lyrics: Lyrics?) = withContext(Dispatchers.IO) {
+    private suspend fun toDisk(key: String, lyrics: Lyrics?, missed: Boolean) = withContext(Dispatchers.IO) {
         runCatching {
             val o = JSONObject().put("key", key).put("at", System.currentTimeMillis())
-            if (lyrics == null) o.put("none", true) else {
+            if (lyrics == null) o.put("none", true).put("way", WAY).put("missed", missed) else {
                 o.put("source", lyrics.source).put("instrumental", lyrics.instrumental)
                 o.put("lines", JSONArray().apply { lyrics.lines.forEach { l -> put(JSONObject().apply { l.startMs?.let { put("t", it) }; put("w", l.text) }) } })
             }
@@ -118,18 +123,21 @@ class LyricsRepo(private val app: FloeApp) {
 
     companion object {
         private const val NONE_FOR_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MISSED_FOR_MS = 5L * 60 * 1000
+        /** Goes up when lyrics are looked for in a better way, so songs that had none are asked about again. */
+        private const val WAY = 2
 
         /**
          * The server's lyrics if they're timed; else LRCLIB's, which are timed for most songs;
          * else whatever words there are, the server's first. The server and LRCLIB are asked at
          * the same time, so a song with no lyrics anywhere is known in the time of the slowest
-         * answer, not of all of them one after another.
+         * answer, not of all of them one after another. [onMissed] is told if LRCLIB couldn't be asked.
          */
-        suspend fun find(api: com.floe.app.api.Subsonic?, song: Song, online: Boolean): Lyrics? = coroutineScope {
+        suspend fun find(api: com.floe.app.api.Subsonic?, song: Song, online: Boolean, onMissed: () -> Unit = {}): Lyrics? = coroutineScope {
             // Monochrome's songs aren't on the server; go straight to the online lyrics.
-            val server = async { if (api != null && !com.floe.app.api.Monochrome.isId(song.id)) runCatching { LyricsSources.fromServer(api, song) }.getOrNull() else null }
+            val server = async { if (api != null && !com.floe.app.api.Monochrome.isId(song.id)) runCatching { LyricsSources.fromServer(api, song) }.getOrNull()?.takeUnless { it.blank } else null }
             if (!online) return@coroutineScope server.await()
-            val lrclib = async { runCatching { LyricsSources.fromLrclib(song) }.getOrNull() }
+            val lrclib = async { runCatching { LyricsSources.fromLrclib(song, onMissed) }.getOrNull()?.takeUnless { it.blank } }
             val s = server.await()
             if (s != null && s.synced) { lrclib.cancel(); return@coroutineScope s }
             val l = lrclib.await()

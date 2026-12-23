@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.rotate as turn
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -190,8 +191,6 @@ private val ORBS = Look(Backdrop.ORBS, Color(0xFF1E1036), listOf(Color(0xFF8E3CF
 private val ORBS_PACK = Look(Backdrop.ORBS, Color(0xFF1A1640), listOf(Violet, Sky, Color(0xFFE04CB0)), Lilac)
 private val PRISM = Look(Backdrop.PRISM, Color(0xFF141212), listOf(Red, Color(0xFFF2A65A), Lime, Cyan, Violet), Coral)
 private val PRISM_PACK = Look(Backdrop.PRISM, Color(0xFF16142E), listOf(Violet, Sky, Cyan, Color(0xFFE04CB0)), Lilac)
-/** The last card's swirl: warm reds round to teal, green and blue, as on a foil. */
-private val HOLO = Look(Backdrop.SWIRL, Color(0xFF181818), listOf(Color(0xFFD9473F), Color(0xFF7A2B2B), Color(0xFF2EC4B6), Color(0xFF55D67E), Color(0xFF4F8DF5), Color(0xFFB8E0F0), Color(0xFFD9473F)), Coral)
 private val TEAL = Look(Backdrop.ORBS, Color(0xFF0E1C1E), listOf(Cyan, Green, Sky), Lime)
 
 /**
@@ -1246,105 +1245,91 @@ private fun FirstYear(years: List<Year>) {
  */
 @Composable
 private fun Summary(period: Period, s: StatsResult) {
-    val ink = Color(0xFFF0897A)
+    val card = YearCard
+    val ink = Color(card.INK)
+    val base = Color(card.BASE)
     val density = LocalDensity.current
-    // Laid out as Spotify's year card, measured from it: every size and gap is a share of the
-    // card's width [u], so it keeps its proportions on any phone and at any font size. The card
-    // sits between the bar at the top and the buttons along the foot, a little smaller where
-    // the phone is too short for it at full width.
-    BoxWithConstraints(Modifier.fillMaxSize().background(HOLO.base)) {
+    // Laid out as Spotify's year card, from the same measurements as the saved card ([YearCard]):
+    // every size and gap is a share of the card's width [u], so it keeps its proportions on any
+    // phone and at any font size. The card sits between the bar at the top and the buttons along
+    // the foot, a little smaller where the phone is too short for it at full width.
+    BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val top = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.toPx() }
         val bottom = WindowInsets.navigationBars.getBottom(density) + with(density) { 156.dp.toPx() }
-        // From the cover's top to the foot of the logo, the card is 1.693 widths tall.
+        // From the cover's top to the foot of the logo.
+        val tall = (card.END - card.COVER_TOP) / card.WIDTH
         val room = (h - top - bottom).coerceAtLeast(1f)
-        val u = minOf(w, room / 1.693f)
+        val u = minOf(w, room / tall)
         val left = (w - u) / 2f
-        val t = top + (room - 1.693f * u) / 2f
+        val t = top + (room - tall * u) / 2f
         fun sp(px: Float) = with(density) { px.toSp() }
         fun dp(px: Float) = with(density) { px.toDp() }
-        val coverSide = 0.594f * u
+        // The card's pixels as the page's: a length, a place across and a place down.
+        fun len(v: Float) = v / card.WIDTH * u
+        fun x(v: Float) = left + len(v)
+        fun y(v: Float) = t + len(v - card.COVER_TOP)
 
-        // An oil-slick of colour flowing behind the picture, as on Spotify's card: over the top left,
-        // ending in a long curve with a pale rim, from below the picture at the left edge up to
-        // beside it at the right. It's drawn small, a frame every 50ms, and stretched over the
-        // card, which softens its bands as on the card; a fine grain goes over it at full size.
-        val fadeEnd = t + 0.72f * u
-        val edgeCentre = Offset(-0.15f * w, t - 0.55f * u)
-        val edgeX = 1.45f * w
-        val edgeY = 1.25f * u
-        val frameW = 240
-        val frameH = (fadeEnd / w * frameW).roundToInt().coerceAtLeast(1)
-        val slick by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, frameW, frameH, u) {
-            val scale = frameW / w
-            val centre = Offset(w * 0.62f * scale, (t + coverSide * 1.5f) * scale)
-            val reach = 1.7f * w * scale
+        // Blades of colour glowing behind the picture, as on Spotify's card, over the top left (see
+        // [Slick]). It's drawn small, a frame every 50ms, and stretched over the page, which its
+        // softness hides; a fine grain goes over it at full size.
+        val slickEnd = y(Slick.END)
+        val frameW = 180
+        val frameH = (slickEnd / w * frameW).roundToInt().coerceAtLeast(1)
+        val slick by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, frameW, frameH, u, t) {
+            val drawn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                Slick(frameW, frameH, card.WIDTH / frameW, slickEnd / frameH / u * card.WIDTH, card.COVER_TOP - t / u * card.WIDTH)
+            }
             val start = System.nanoTime()
             while (true) {
-                // The phases go once round every 30 seconds.
-                val flow = (System.nanoTime() - start) / 1e9f * (2f * PI.toFloat() / 30f)
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    slickFrame(frameW, frameH, centre, reach, flow).asImageBitmap()
-                }
+                // A slow sway, about 30 seconds a turn.
+                val flow = Slick.STILL + (System.nanoTime() - start) / 1e9f * (2f * PI.toFloat() / 30f)
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { drawn.frame(flow).asImageBitmap() }
                 kotlinx.coroutines.delay(50)
             }
         }
-        val grain = remember { grainTile() }
+        val grain = remember(slickEnd) { Slick.grain(0f, slickEnd) }
         Box(
             Modifier.fillMaxSize().drawBehind {
                 slick?.let {
                     drawImage(
                         it,
-                        dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), fadeEnd.roundToInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), slickEnd.roundToInt()),
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
                     )
-                }
-                drawRect(
-                    androidx.compose.ui.graphics.ShaderBrush(
-                        androidx.compose.ui.graphics.ImageShader(grain, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated),
-                    ),
-                    size = androidx.compose.ui.geometry.Size(size.width, fadeEnd),
-                )
-                // Everything outside the curve goes to the page's colour, through a pale rim.
-                scale(edgeX / edgeY, 1f, pivot = edgeCentre) {
-                    drawRect(
-                        Brush.radialGradient(
-                            0f to Color.Transparent,
-                            0.88f to Color.Transparent,
-                            0.94f to Color(0xFFB8E0F0).copy(alpha = 0.35f),
-                            0.985f to HOLO.base,
-                            1f to HOLO.base,
-                            center = edgeCentre,
-                            radius = edgeY,
-                        ),
-                        topLeft = Offset(edgeCentre.x - 10f * size.width, -size.height),
-                        size = androidx.compose.ui.geometry.Size(20f * size.width, 3f * size.height),
-                    )
+                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, slickEnd, grain)
                 }
             },
         )
         Cover(
-            s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, dp(coverSide),
-            Modifier.offset { IntOffset((left + 0.206f * u).roundToInt(), t.roundToInt()) }.pop(0),
+            s.topArtists.firstOrNull()?.coverArt ?: s.topSongs.firstOrNull()?.coverArt, dp(len(card.COVER)),
+            Modifier.offset { IntOffset(x(card.COVER_LEFT).roundToInt(), t.roundToInt()) }.pop(0),
             shape = RoundedCornerShape(0.dp),
         )
 
-        // Two columns, at 7.2% and 53% across; each line set by its baseline.
-        val colX = listOf(left + 0.072f * u, left + 0.530f * u)
-        val colW = listOf(0.40f * u, 0.40f * u)
-        val label = sp(0.0236f * u)
-        val line = sp(0.0463f * u)
-        val big = 0.077f * u
+        // Two columns; each line set by its baseline.
+        val colX = card.COLUMNS.map { x(it) }
+        val colW = len(card.COLUMN_WIDTH)
+        val indent = len(card.NAME_INDENT)
+        val label = sp(len(card.LABEL))
+        val line = sp(len(card.LINE))
+        val big = len(card.BIG)
         Box(Modifier.fillMaxSize().reveal(1)) {
             listOf("Top Artists" to s.topArtists.take(5).map { it.title }, "Top Songs" to s.topSongs.take(5).map { it.title })
                 .forEachIndexed { c, (title, items) ->
-                    Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], t + 0.873f * u, colW[c]))
+                    Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], y(card.LISTS_LABEL), colW))
                     items.forEachIndexed { i, name ->
+                        // The number, then the name, the names lined up with each other.
+                        val at = y(card.FIRST_LINE + card.LINE_GAP * i)
                         Text(
-                            "${i + 1} $name", fontSize = line, fontFamily = TitleFont, fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.2).sp, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.baselineAt(colX[c], t + (0.944f + 0.0551f * i) * u, colW[c]),
+                            "${i + 1}", fontSize = line, fontFamily = TitleFont, fontWeight = FontWeight.Bold,
+                            color = ink, maxLines = 1, softWrap = false, modifier = Modifier.baselineAt(colX[c], at, indent),
+                        )
+                        Text(
+                            name, fontSize = line, fontFamily = TitleFont, fontWeight = FontWeight.Bold,
+                            color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.baselineAt(colX[c] + indent, at, colW - indent),
                         )
                     }
                 }
@@ -1354,7 +1339,7 @@ private fun Summary(period: Period, s: StatsResult) {
                 "Minutes Listened" to "%,d".format(s.minutes),
                 "Top Genre" to (s.topGenres.firstOrNull()?.title?.replaceFirstChar { it.titlecase() } ?: "—"),
             ).forEachIndexed { c, (title, value) ->
-                Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], t + 1.2845f * u, colW[c]))
+                Text(title, fontSize = label, color = ink, maxLines = 1, modifier = Modifier.baselineAt(colX[c], y(card.TOTALS_LABEL), colW))
                 // A long value ("Heavy Metal", say) gets smaller to fit whole, rather than cut off.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
                 val face = TitleFont
@@ -1363,42 +1348,42 @@ private fun Summary(period: Period, s: StatsResult) {
                     while (px > big * 0.55f) {
                         val wide = measurer.measure(
                             value,
-                            androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = face, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+                            androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = face, fontWeight = FontWeight.ExtraBold),
                             maxLines = 1, softWrap = false,
                         ).size.width
-                        if (wide <= colW[c]) break
+                        if (wide <= colW) break
                         px *= 0.96f
                     }
                     px
                 }
                 Text(
-                    value, fontSize = sp(fitted), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp,
+                    value, fontSize = sp(fitted), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold,
                     color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.baselineAt(colX[c], t + 1.385f * u, colW[c]),
+                    modifier = Modifier.baselineAt(colX[c], y(card.TOTALS), colW),
                 )
             }
         }
         Box(Modifier.fillMaxSize().reveal(3)) {
             // Floe's mark, as big as the card's logo.
-            val logo = 0.095f * u
             Icon(
                 painterResource(R.drawable.ic_floe_mark), contentDescription = null, tint = ink,
-                modifier = Modifier.offset { IntOffset((left + 0.057f * u).roundToInt(), (t + 1.598f * u).roundToInt()) }.size(dp(logo)),
+                modifier = Modifier.offset { IntOffset(x(card.LOGO_LEFT).roundToInt(), y(card.LOGO_TOP).roundToInt()) }.size(dp(len(card.LOGO))),
             )
             val text = "FLOE REWIND ${period.label.uppercase()}"
             // A long month ("FLOE REWIND SEPTEMBER 2026") gets smaller to fit whole, rather than cut off.
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val face = TitleFont
-            val room = 0.748f * u
+            val wide = len(card.FOOT_WIDTH)
+            val full = len(card.FOOT_SIZE)
             val fitted = remember(text, u) {
-                var px = 0.0524f * u
-                while (px > 0.0524f * u * 0.6f) {
-                    val wide = measurer.measure(
+                var px = full
+                while (px > full * 0.6f) {
+                    val long = measurer.measure(
                         text,
                         androidx.compose.ui.text.TextStyle(fontSize = sp(px), fontFamily = face, fontWeight = FontWeight.ExtraBold),
                         maxLines = 1, softWrap = false,
                     ).size.width
-                    if (wide <= room) break
+                    if (long <= wide) break
                     px *= 0.96f
                 }
                 px
@@ -1406,7 +1391,7 @@ private fun Summary(period: Period, s: StatsResult) {
             Text(
                 text, fontSize = sp(fitted), fontFamily = TitleFont, fontWeight = FontWeight.ExtraBold, color = ink,
                 maxLines = 1, softWrap = false, textAlign = TextAlign.End,
-                modifier = Modifier.baselineAt(left + 0.20f * u, t + 1.666f * u, 0.748f * u),
+                modifier = Modifier.baselineAt(x(card.FOOT_RIGHT) - wide, y(card.FOOT), wide),
             )
         }
     }
@@ -1649,66 +1634,6 @@ private fun Modifier.backdrop(look: Look, seed: Int = 0): Modifier {
         // Darker at the foot, so the buttons there stay clear.
         drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
     }
-}
-
-/** The summary card's oil-slick colours, round and round: red, maroon, near black, salmon, sky, blue, green, teal, black. */
-private val SLICK = intArrayOf(0xFFD9473F.toInt(), 0xFF5A1E1E.toInt(), 0xFF1A1212.toInt(), 0xFFD07060.toInt(), 0xFF6FD3F0.toInt(), 0xFF3A7BE0.toInt(), 0xFF3EE07A.toInt(), 0xFF1F8F8A.toInt(), 0xFF141414.toInt())
-
-private fun slickColour(at: Float): Int {
-    val n = SLICK.size
-    val x = ((at % n) + n) % n
-    val i = x.toInt() % n
-    var f = x - x.toInt()
-    f = f * f * (3f - 2f * f)
-    val a = SLICK[i]
-    val b = SLICK[(i + 1) % n]
-    fun ch(c: Int, shift: Int) = (c shr shift) and 0xFF
-    fun mix(shift: Int) = (ch(a, shift) + (ch(b, shift) - ch(a, shift)) * f).roundToInt()
-    return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
-}
-
-/**
- * One frame of the oil-slick, [w]×[h] pixels: rings round [centre], each wobbled by a few waves
- * that drift with [flow], filled from the outside in so each shows as a band, its colour moving
- * outward along [SLICK] as [flow] grows. Neighbouring rings drift apart a little, so the bands
- * fold and pinch like oil on water.
- */
-private fun slickFrame(w: Int, h: Int, centre: Offset, reach: Float, flow: Float): android.graphics.Bitmap {
-    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    canvas.drawColor(SLICK.last())
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
-    val path = android.graphics.Path()
-    val rings = 110
-    val step = reach / rings
-    val points = 120
-    val drift = flow / (2f * PI.toFloat()) * SLICK.size
-    for (k in rings downTo 1) {
-        val r0 = k * step
-        path.reset()
-        for (i in 0 until points) {
-            val th = i / points.toFloat() * 2f * PI.toFloat()
-            val r = r0 * (1f + 0.16f * sin(3f * th + flow + k * 0.035f) + 0.09f * sin(5f * th - flow * 0.7f + k * 0.06f) + 0.06f * sin(2f * th + flow * 0.4f - k * 0.05f))
-            val x = centre.x + r * cos(th)
-            val y = centre.y + r * sin(th) * 0.8f
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        paint.color = slickColour(k / 3.2f + drift)
-        canvas.drawPath(path, paint)
-    }
-    return bitmap
-}
-
-/** A tile of fine grain, light and dark specks, to repeat over the oil-slick as on the card. */
-private fun grainTile(): androidx.compose.ui.graphics.ImageBitmap {
-    val n = 128
-    val random = Random(7)
-    val pixels = IntArray(n * n) {
-        val alpha = random.nextInt(0, 34)
-        if (random.nextBoolean()) (alpha shl 24) or 0xFFFFFF else alpha shl 24
-    }
-    return android.graphics.Bitmap.createBitmap(pixels, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** A disc of colour turning round from [centre], hollowed out so only an iridescent rim shows. */

@@ -5,6 +5,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: Rewind year card matched to Spotify's** (2026-12-23, both apps). The saved card's old
+  ring is gone: it and the story's last page draw the same graphic, `Slick`, and use the same measured
+  layout, `YearCard`, both in the new `ui/screens/RewindPen.kt` (the cards' drawing, split from `RewindCards.kt`,
+  with no Compose in it, so it can be rendered on a computer with Robolectric's native graphics).
+- **Not released yet: more lyrics found** (2026-12-23, both apps). LRCLIB answers more than 8 s off the song's length
+  used to be dropped; now their words are used, untimed (`LyricsSources.otherVersion`). A lookup that
+  failed is tried twice, and isn't kept as "none" for a week, only 5 minutes; blank lyrics on the server no longer hide LRCLIB's. `LyricsRepo.WAY` makes songs already kept as "none" be asked again.
 - **Floe Monochrome 1.10.0 (versionCode 87), tag `floe-monochrome-v1.10.0`** (2026-12-22): plan 3 (`floe/docs/plan3.md`, both apps). Where it is:
   - `player/Mixer.kt`: the player's volume, for levelling (`Loudness`, `Song.replayGain`), crossfade
     (a hidden second player sounds the last song's tail) and talking over (`FloeApp.talkOver`).
@@ -391,7 +398,7 @@ unzip -p x.apk AndroidManifest.xml | strings -n 3 -e l | grep -E "^1\.6"
   means the Spotify-style ("Encore") layout; `chipsHeader` is Home's chip row.
 - Home: `ui/screens/HomeScreen.kt`; Rewind tab and Your Top Songs page:
   `ui/screens/RewindTab.kt` (route `topsongs/<year>[/discoveries|timeline|deep]`); Rewind
-  story: `RewindScreen.kt`, `RewindCards.kt`; stats: `data/Stats.kt`, `StatsScreen.kt`
+  story: `RewindScreen.kt`, `RewindCards.kt`, `RewindPen.kt`; stats: `data/Stats.kt`, `StatsScreen.kt`
   (`rememberPlays`, `rememberWorked`).
 - Spotify-style player: `ui/screens/ScrollPlayer.kt` (stage colours, lyrics card, artist
   card, background video). Other player: `NowPlayingScreen.kt`.

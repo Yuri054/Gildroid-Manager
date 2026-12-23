@@ -14,6 +14,9 @@ data class LyricLine(val startMs: Long?, val text: String)
 
 /** A song's words, and where they came from ("your server" or "LRCLIB"). */
 data class Lyrics(val lines: List<LyricLine>, val source: String, val instrumental: Boolean = false) {
+    /** No words at all, as some files' tags have: as good as none. */
+    val blank: Boolean get() = !instrumental && lines.all { it.text.isBlank() }
+
     val synced: Boolean get() = lines.isNotEmpty() && lines.all { it.startMs != null }
 
     /** The line being sung at [positionMs], or -1 before the first. */
@@ -124,13 +127,29 @@ object LyricsSources {
 
     /**
      * LRCLIB, a free lyrics database with timed lyrics for most songs: only the artist, title,
-     * album and length are sent. Timed lyrics win over plain ones, and a song whose length is far
-     * from ours is taken to be a different one.
+     * album and length are sent. Timed lyrics win over plain ones. Those of a version whose length is
+     * far from ours would be out of time, so only its words are used, and only if nothing's nearer.
+     * [onMissed] is told when it couldn't be asked, so finding nothing doesn't mean there's nothing.
      */
-    suspend fun fromLrclib(song: Song): Lyrics? = withContext(Dispatchers.IO) {
+    suspend fun fromLrclib(song: Song, onMissed: () -> Unit = {}): Lyrics? = withContext(Dispatchers.IO) {
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         val near = { o: JSONObject -> song.duration <= 0 || kotlin.math.abs(o.optDouble("duration", 0.0) - song.duration) <= 8 }
         var plainFound: Lyrics? = null
+        val others = mutableListOf<JSONObject>()
+        // Asked twice before giving up: a hiccup shouldn't cost a song its lyrics.
+        suspend fun ask(address: String): String? {
+            repeat(2) { go ->
+                try {
+                    return get(address)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (go == 0) kotlinx.coroutines.delay(700)
+                }
+            }
+            onMissed()
+            return null
+        }
         fun consider(o: JSONObject): Lyrics? {
             val l = lrclib(o.toString()) ?: return null
             if (l.synced || l.instrumental) return l
@@ -150,18 +169,38 @@ object LyricsSources {
         val searches = lookups(song.artist, song.title).map { (a, t) -> "https://lrclib.net/api/search?artist_name=${enc(a)}&track_name=${enc(t)}" } +
             lookups(song.artist, song.title).last().let { (a, t) -> "https://lrclib.net/api/search?q=${enc("$a $t")}" }
         run {
-            val exactAsk = io.async { runCatching { get(exact) }.getOrNull() }
-            val asks = searches.map { address -> io.async { runCatching { get(address) }.getOrNull() } }
+            val exactAsk = io.async { ask(exact) }
+            val asks = searches.map { address -> io.async { ask(address) } }
             exactAsk.await()?.let { runCatching { consider(JSONObject(it)) }.getOrNull() }?.let { asks.forEach { a -> a.cancel() }; return@withContext it }
-            for (ask in asks) {
-                val found = ask.await() ?: continue
+            for (search in asks) {
+                val found = search.await() ?: continue
                 val arr = runCatching { org.json.JSONArray(found) }.getOrNull() ?: continue
-                val candidates = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter(near)
+                val (close, far) = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.partition(near)
+                others += far
+                val candidates = close
                     .sortedWith(compareBy({ if (it.str("syncedLyrics") != null) 0 else 1 }, { if (song.duration > 0) kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) else 0.0 }))
                 for (c in candidates) consider(c)?.let { asks.forEach { a -> a.cancel() }; return@withContext it }
             }
-            plainFound
+            plainFound ?: otherVersion(others, song)
         }
+    }
+
+    /**
+     * The words from another version of [song] among LRCLIB's answers [found], the nearest in length:
+     * the same title by the same artist, so the same words, but without their times.
+     */
+    fun otherVersion(found: List<JSONObject>, song: Song): Lyrics? {
+        val title = MusicBrainz.plain(bareTitle(song.title))
+        val artists = lookups(song.artist, song.title).map { MusicBrainz.plain(it.first) }.filter { it.isNotEmpty() }
+        if (title.isEmpty() || artists.isEmpty()) return null
+        return found
+            .filter { o ->
+                val by = MusicBrainz.plain(o.optString("artistName"))
+                MusicBrainz.plain(bareTitle(o.optString("trackName"))) == title && artists.any { " $by ".contains(" $it ") }
+            }
+            .sortedBy { kotlin.math.abs(it.optDouble("duration", 0.0) - song.duration) }
+            .firstNotNullOfOrNull { o -> lrclib(o.toString())?.takeIf { !it.instrumental && it.lines.isNotEmpty() } }
+            ?.let { l -> l.copy(lines = l.lines.map { LyricLine(null, it.text) }) }
     }
 
     /** lyrics.ovh, plain words only: a last try when LRCLIB has nothing. */
