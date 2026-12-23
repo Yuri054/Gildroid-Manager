@@ -5,6 +5,12 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: Rewind is one journey** (2026-12-23, both apps). The story's pages no longer have a background each: `River`
+  (`ui/screens/RewindRiver.kt`, no Compose) works out one river of light from the place down all the pages, so neighbours meet
+  exactly; a page's `water` picks its colours (`River.WATERS`, text in `LOOKS`), melting into the next page's round the edge. Movement
+  is zero at the pages' edges, which is why pages drawn at different moments still meet: keep it so. The last page runs into
+  `Slick`. The scrims for the buttons are fixed on the screen, not on the pages. The saved cards use it too (`Pen.river`).
+  Music: two songs at most (`soundtrack`), one until "song-top", then the top song to the end; Deezer's clips are no longer used here.
 - **Not released yet: Rewind year card matched to Spotify's** (2026-12-23, both apps). The saved card's old
   ring is gone: it and the story's last page draw the same graphic, `Slick`, and use the same measured
   layout, `YearCard`, both in the new `ui/screens/RewindPen.kt` (the cards' drawing, split from `RewindCards.kt`,
@@ -398,7 +404,7 @@ unzip -p x.apk AndroidManifest.xml | strings -n 3 -e l | grep -E "^1\.6"
   means the Spotify-style ("Encore") layout; `chipsHeader` is Home's chip row.
 - Home: `ui/screens/HomeScreen.kt`; Rewind tab and Your Top Songs page:
   `ui/screens/RewindTab.kt` (route `topsongs/<year>[/discoveries|timeline|deep]`); Rewind
-  story: `RewindScreen.kt`, `RewindCards.kt`, `RewindPen.kt`; stats: `data/Stats.kt`, `StatsScreen.kt`
+  story: `RewindScreen.kt`, `RewindCards.kt`, `RewindPen.kt`, `RewindRiver.kt`; stats: `data/Stats.kt`, `StatsScreen.kt`
   (`rememberPlays`, `rememberWorked`).
 - Spotify-style player: `ui/screens/ScrollPlayer.kt` (stage colours, lyrics card, artist
   card, background video). Other player: `NowPlayingScreen.kt`.

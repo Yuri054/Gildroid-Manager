@@ -53,14 +53,10 @@ private const val W = CARD_W
 private const val H = CARD_H
 
 private fun argb(c: Long) = c.toInt()
-private const val INK_DARK = 0xFF181818
-private const val CORAL = 0xFFF0897A
+private const val CORAL = 0xFFFFCDBD
 private const val LIME = 0xFFD7F25B
-private const val LILAC = 0xFFA990FA
+private const val LILAC = 0xFFDCD0FF
 private const val CYAN = 0xFF86E6F2
-private const val RED = 0xFFEF4F5E
-private const val GREEN = 0xFF55D67E
-private const val VIOLET = 0xFF8E6CF3
 private const val WHITE = 0xFFFFFFFF
 
 /**
@@ -128,7 +124,7 @@ internal class Slick(private val w: Int, private val h: Int, sx: Float, sy: Floa
             val r = sqrt(dx * dx + dy * dy)
             ring[j * w + i] = r
             // How far round it is: 0 straight down from the ellipses' middle, growing to the right.
-            across[j * w + i] = dx / r.coerceAtLeast(0.01f)
+            across[j * w + i] = dx / r.coerceAtLeast(0.45f)
         }
     }
 
@@ -136,12 +132,17 @@ internal class Slick(private val w: Int, private val h: Int, sx: Float, sy: Floa
     fun frame(flow: Float): Bitmap {
         for (j in 0 until h) for (i in 0 until w) {
             val n = j * w + i
-            pixels[n] = RAMP[(heat(cardX[i], cardY[j], ring[n], across[n], flow) * (RAMP.size - 1)).toInt().coerceIn(0, RAMP.size - 1)]
+            pixels[n] = RAMP.colours[(heat(n, flow) * (Ramp.SIZE - 1)).toInt().coerceIn(0, Ramp.SIZE - 1)]
         }
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
     }
 
-    private fun heat(x: Float, y: Float, ring: Float, a: Float, flow: Float): Float {
+    /** How hot it is at its [n]th pixel, row by row. */
+    fun heat(n: Int, flow: Float): Float {
+        val x = cardX[n % w]
+        val y = cardY[n / w]
+        val ring = ring[n]
+        val a = across[n]
         // The curves aren't quite true, and sway.
         val r = ring + 0.006f * wave(7f * a + flow) + 0.004f * wave(13f * a - 1.3f * flow + 9f * ring)
         // The last blade's glow past its edge, to the right.
@@ -149,12 +150,13 @@ internal class Slick(private val w: Int, private val h: Int, sx: Float, sy: Floa
         var k = 0
         while (k < EDGES.size && r > EDGES[k]) k++
         if (k == EDGES.size) return glow
-        val inner = if (k == 0) EDGES[0] - 0.06f else EDGES[k - 1]
+        val inner = if (k == 0) EDGES[0] - 0.22f else EDGES[k - 1]
         val outer = EDGES[k]
         val last = k == EDGES.size - 1
         val t = ((r - inner) / (outer - inner)).coerceIn(0f, 1f)
         // Feathers along the blade's inner side, as light catches on foil.
-        val feather = 0.20f * wave(17f * a + 2.1f * k + 0.8f * flow) + 0.14f * wave(31f * a - 5f * r - 0.6f * flow + k)
+        // (none toward the ellipses' middle, above the card, where they'd crowd together).
+        val feather = smooth(0.32f, 0.50f, r) * (0.20f * wave(17f * a + 2.1f * k + 0.8f * flow) + 0.14f * wave(31f * a - 5f * r - 0.6f * flow + k))
         // Each is dim at its left tip and brightens along its length.
         val tip = smooth(-0.24f, if (last) 0.12f else 0.04f, a + 0.03f * wave(flow + 2f * k))
         val bright = (if (last) 0.68f + 0.38f * tip else 0.44f + 0.56f * tip) + 0.05f * wave(9f * a + 1.7f * k - flow)
@@ -176,30 +178,13 @@ internal class Slick(private val w: Int, private val h: Int, sx: Float, sy: Floa
         const val END = 980f
 
         /** The blades' outer edges, as shares of the last's. */
-        private val EDGES = floatArrayOf(0.30f, 0.35f, 0.405f, 0.46f, 0.52f, 0.588f, 0.675f, 0.798f, 1f)
+        private val EDGES = floatArrayOf(0.40f, 0.46f, 0.52f, 0.588f, 0.675f, 0.798f, 1f)
 
-        private val STOPS = floatArrayOf(0f, 0.16f, 0.30f, 0.42f, 0.50f, 0.60f, 0.68f, 0.78f, 0.88f, 1f)
-        private val COLOURS = longArrayOf(YearCard.BASE, 0xFF3A2828, 0xFF783D3F, 0xFFB24E50, 0xFFA57C56, 0xFF0FD565, 0xFF23C29C, 0xFF4990FA, 0xFF6EB4FA, 0xFFA5EEFC)
-        private val RAMP = IntArray(512) { n ->
-            val at = n / 511f
-            val i = (STOPS.indexOfLast { it <= at }).coerceIn(0, STOPS.size - 2)
-            val f = (at - STOPS[i]) / (STOPS[i + 1] - STOPS[i])
-            fun mix(shift: Int): Int {
-                val a = (COLOURS[i] shr shift).toInt() and 0xFF
-                val b = (COLOURS[i + 1] shr shift).toInt() and 0xFF
-                return (a + (b - a) * f).roundToInt()
-            }
-            (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
-        }
-
-        /** Sines ready made: a frame needs a few hundred thousand. */
-        private val SINES = FloatArray(4096) { sin(it / 4096f * 2f * PI.toFloat()) }
-        private fun wave(v: Float) = SINES[(v * 651.8986f).toInt() and 4095]
-
-        private fun smooth(from: Float, to: Float, v: Float): Float {
-            val f = ((v - from) / (to - from)).coerceIn(0f, 1f)
-            return f * f * (3f - 2f * f)
-        }
+        /** From the card's own dark through maroon, red and green to blue and a pale sky. */
+        val RAMP = Ramp(
+            0f to YearCard.BASE, 0.16f to 0xFF3A2828, 0.30f to 0xFF783D3F, 0.42f to 0xFFB24E50, 0.50f to 0xFFA57C56,
+            0.60f to 0xFF0FD565, 0.68f to 0xFF23C29C, 0.78f to 0xFF4990FA, 0.88f to 0xFF6EB4FA, 1f to 0xFFA5EEFC,
+        )
 
         /** Fine grain, light and dark specks up to [strength] strong, as a tile that repeats. */
         fun specks(strength: Int): Shader {
@@ -259,26 +244,6 @@ internal class Pen(val c: Canvas, val heavy: Typeface, val bold: Typeface, val p
         }
     }
 
-    /** A glowing band, layer on layer from wide and faint to thin and bright. */
-    fun ribbon(y0: Float, slope: Float, amp: Float, phase: Float, colors: List<Long>, width: Float = W.toFloat()) {
-        val path = Path()
-        var x = -width * 0.15f
-        path.moveTo(x, y0 + slope * (x - width / 2) + amp * sin(x / width * 2f * PI.toFloat() * 0.8f + phase))
-        while (x <= width * 1.15f) {
-            x += 10f
-            path.lineTo(x, y0 + slope * (x - width / 2) + amp * sin(x / width * 2f * PI.toFloat() * 0.8f + phase))
-        }
-        val widths = listOf(0.42f, 0.29f, 0.19f, 0.1f, 0.035f)
-        val alphas = listOf(77, 140, 204, 230, 166)
-        widths.forEachIndexed { i, k ->
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = width * k; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-                color = argb(if (i == 4) WHITE else colors[i % colors.size]); alpha = alphas[i]
-            }
-            c.drawPath(path, p)
-        }
-    }
-
     /** The glowing blades behind the top of the year card (see [Slick]), with their grain. */
     fun slick(flow: Float = Slick.STILL) {
         val small = 3f
@@ -290,45 +255,20 @@ internal class Pen(val c: Canvas, val heavy: Typeface, val bold: Typeface, val p
         c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply { shader = Slick.specks(4) })
     }
 
-    /** Soft blobs of colour on [base]. */
-    fun aurora(base: Long, colors: List<Long>) {
-        fill(base)
-        listOf(Triple(0.5f, 0.28f, 1.0f), Triple(0.9f, 0.8f, 0.9f), Triple(0.08f, 0.6f, 0.8f)).forEachIndexed { i, (x, y, r) ->
-            val col = argb(colors[i % colors.size])
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(W * x, H * y, W * r, intArrayOf(col and 0x00FFFFFF or (0xB0 shl 24), col and 0x00FFFFFF), null, Shader.TileMode.CLAMP)
-            }
-            c.drawCircle(W * x, H * y, W * r, p)
-        }
-    }
-
-    /** Rings from the top and the bottom, flattened, fading toward the middle. */
-    fun ripples(base: Long, colors: List<Long>) {
-        fill(base)
-        for (centreY in listOf(-H * 0.04f, H * 1.04f)) {
-            c.save()
-            c.scale(1.5f, 0.72f, W / 2f, centreY)
-            val ring = W * 0.17f
-            for (k in 0..9) {
-                val r = (k + 0.4f) * ring
-                val fade = (1f - r / (W * 1.35f)).coerceIn(0f, 1f)
-                if (fade <= 0f) continue
-                listOf(0.9f to 0.35f, 0.42f to 0.85f, 0.1f to 0.3f).forEachIndexed { j, (w, a) ->
-                    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE; strokeWidth = ring * w
-                        color = argb(if (j == 2) WHITE else colors[k % colors.size]); alpha = (255 * a * fade).roundToInt()
-                    }
-                    c.drawCircle(W / 2f, centreY, r, p)
-                }
-            }
-            c.restore()
-        }
-    }
-
-    /** Darkens toward [color] from [from] to [to], downwards. */
-    fun fade(from: Float, to: Float, color: Long) {
-        val p = Paint().apply { shader = LinearGradient(0f, from, 0f, to, argb(color) and 0x00FFFFFF, argb(color), Shader.TileMode.CLAMP) }
-        c.drawRect(0f, from, W.toFloat(), to + 1f, p)
+    /** The story's river, as it runs through page [page] of a stretch in [chapter]'s colours. */
+    fun river(chapter: Int, page: Int) {
+        val river = River(IntArray(page + 3) { chapter }, W, H, null)
+        val frame = river.frame(page, 0.8f)
+        val row = H.toFloat() / river.rows
+        c.drawBitmap(frame, null, RectF(0f, -row, W.toFloat(), H + row), Paint(Paint.FILTER_BITMAP_FLAG))
+        frame.recycle()
+        // Dimmer behind the words, which cover most of a card.
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            val dark = River.WATERS[chapter].ramp.colours[0] and 0xFFFFFF
+            fun dim(a: Int) = (a shl 24) or dark
+            shader = LinearGradient(0f, 0f, 0f, H.toFloat(), intArrayOf(dim(0), dim(120), dim(178), dim(178), dim(110)), floatArrayOf(0f, 0.12f, 0.26f, 0.80f, 1f), Shader.TileMode.CLAMP)
+        })
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply { shader = Slick.specks(16) })
     }
 
     /** Floe's mark and the card's name along the foot. */
@@ -381,7 +321,7 @@ internal fun Pen.year(d: CardData, cover: Bitmap?) {
 /** The top artist big and round, the next four below it. */
 internal fun Pen.artists(d: CardData, covers: List<Bitmap?>) {
     val s = d.s
-    aurora(0xFF221A44, listOf(0xFF6C4CF0, 0xFFB04CD9, 0xFF2E2368))
+    river(6, 1)
     text("My top artists", W / 2f, 210f, 88f, LILAC, heavy, Paint.Align.CENTER)
     text(d.period.label, W / 2f, 280f, 40f, WHITE, bold, Paint.Align.CENTER, alpha = 200)
     val top = s.topArtists.firstOrNull() ?: return footer(d.period.label, LILAC)
@@ -400,11 +340,7 @@ internal fun Pen.artists(d: CardData, covers: List<Bitmap?>) {
 /** Five covers down the page, each with its title and how often. */
 internal fun Pen.songs(d: CardData, covers: List<Bitmap?>) {
     val s = d.s
-    fill(0xFF141212)
-    ribbon(H * 0.06f, -0.2f, H * 0.04f, 1.2f, listOf(RED, CYAN, 0xFF3FBF8F, 0xFFF2A65A))
-    fade(H * 0.08f, H * 0.17f, 0xFF141212)
-    c.drawRect(0f, H * 0.17f, W.toFloat(), H.toFloat(), Paint().apply { color = argb(0xFF141212) })
-    ribbon(H * 0.97f, -0.1f, H * 0.03f, 3.1f, listOf(RED, CYAN, 0xFF3FBF8F, 0xFFF2A65A))
+    river(4, 2)
     text("My top songs", W / 2f, 300f, 88f, CORAL, heavy, Paint.Align.CENTER)
     text(d.period.label, W / 2f, 365f, 40f, WHITE, bold, Paint.Align.CENTER, alpha = 200)
     s.topSongs.take(5).forEachIndexed { i, r ->
@@ -422,7 +358,7 @@ internal fun Pen.songs(d: CardData, covers: List<Bitmap?>) {
 internal fun Pen.numbers(d: CardData) {
     val s = d.s
     val f = d.f
-    ripples(0xFF1E1840, listOf(0xFF9BE15D, 0xFF5DA9F5, VIOLET))
+    river(1, 3)
     text("By the numbers", W / 2f, 420f, 92f, LILAC, heavy, Paint.Align.CENTER)
     text(d.period.label, W / 2f, 490f, 42f, WHITE, bold, Paint.Align.CENTER, alpha = 210)
     val cells = listOf(
@@ -448,10 +384,7 @@ internal fun Pen.numbers(d: CardData) {
 internal fun Pen.clock(d: CardData) {
     val s = d.s
     val year = d.period.kind == Period.Kind.YEAR
-    fill(INK_DARK)
-    ribbon(H * 0.05f, -0.22f, H * 0.04f, 0.3f, listOf(CYAN, RED, GREEN, VIOLET))
-    fade(H * 0.06f, H * 0.15f, INK_DARK)
-    c.drawRect(0f, H * 0.15f, W.toFloat(), H.toFloat(), Paint().apply { color = argb(INK_DARK) })
+    river(0, 1)
     val (kind, about) = Stats.listenerKind(s.peakHour)
     text("When I listened", W / 2f, 330f, 64f, LIME, heavy, Paint.Align.CENTER)
     text(kind, W / 2f, 450f, 104f, WHITE, heavy, Paint.Align.CENTER)
@@ -490,9 +423,7 @@ private fun suffix(n: Int) = if (n % 100 in 11..13) "th" else when (n % 10) { 1 
 /** The top album, big. */
 internal fun Pen.album(d: CardData, cover: Bitmap?) {
     val s = d.s
-    fill(0xFF131A0E)
-    ribbon(H * 0.1f, -0.25f, H * 0.05f, 1.8f, listOf(GREEN, LIME, CYAN, VIOLET))
-    ribbon(H * 0.92f, -0.12f, H * 0.04f, 0.4f, listOf(VIOLET, CYAN, LIME, GREEN))
+    river(5, 2)
     val a = s.topAlbums.firstOrNull()
     text("My top album", W / 2f, 250f, 80f, LIME, heavy, Paint.Align.CENTER)
     picture(cover, RectF(130f, 320f, 950f, 1140f), corner = 8f)

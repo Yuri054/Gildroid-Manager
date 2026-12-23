@@ -847,7 +847,7 @@ fun SettingsScreen() {
             val deezerPreviews by settings.deezerPreviews.collectAsState()
             ListItem(
                 headlineContent = { Text("Deezer previews") },
-                supportingContent = { Text("Previews, Discover something new and Rewind play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
+                supportingContent = { Text("Previews and Discover something new play Deezer's 30-second clip where it has the same song, which may start faster. Others still come from your server. Sends the songs' artists and titles to Deezer") },
                 leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(deezerPreviews, settings::setDeezerPreviews) },
                 modifier = Modifier.clickable { settings.setDeezerPreviews(!deezerPreviews) },

@@ -9,7 +9,7 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Deezer's 30-second preview of a song on your server, for previews and Rewind (a developer
+ * Deezer's 30-second preview of a song on your server, for previews (a developer
  * option, Settings.deezerPreviews): a ready-made MP3 from Deezer's CDN starts faster than your
  * server converting the song from partway in. Only the artist and title are sent.
  *
