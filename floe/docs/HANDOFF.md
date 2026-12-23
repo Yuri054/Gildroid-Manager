@@ -5,6 +5,10 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: what's taking up space** (2026-12-23, Floe only; after 1.13.0, not compiled yet). Tapping the
+  bar or its list in Settings > Storage opens `StorageDetailsScreen` (`ui/screens/StorageDetails.kt`, `nav.storageDetails()`):
+  downloads, each part of the cache, Floe's own files, then the kept songs by song, album or artist. `data/SpaceUse.kt`
+  measures it; cached songs are named from the downloads' details and the listening history, the rest are "Other songs".
 - **Not released yet: Rewind is one journey** (2026-12-23, both apps). The story's pages no longer have a background each: `River`
   (`ui/screens/RewindRiver.kt`, no Compose) works out one river of light from the place down all the pages, so neighbours meet
   exactly; a page's `water` picks its colours (`River.WATERS`, text in `LOOKS`), melting into the next page's round the edge. Movement
