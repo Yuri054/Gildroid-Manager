@@ -5,6 +5,7 @@ import com.floe.app.FloeApp
 import com.floe.app.api.GlobalCounts
 import com.floe.app.api.PlayCounts
 import com.floe.app.api.Song
+import kotlinx.coroutines.currentCoroutineContext
 import org.json.JSONObject
 
 /**
@@ -19,18 +20,22 @@ class GlobalCountsStore(private val app: FloeApp) {
     suspend fun of(artistId: String, artist: String, songs: List<Song>, musicBrainzId: String?): GlobalCounts? {
         if (!app.settings.globalCounts.value || artist.isBlank()) return null
         val lastfmKey = app.settings.lastfmKey.value
-        val wanted = (if (lastfmKey.isNotBlank()) "lf" else "lb") + ":" + songs.joinToString(",") { it.id }.hashCode()
+        val from = if (lastfmKey.isNotBlank()) "lf" else "lb"
+        val asked = songs.mapTo(HashSet()) { Integer.toString(it.id.hashCode(), 36) }
         prefs.getString(artistId, null)?.let { line ->
             runCatching {
                 val o = JSONObject(line)
-                if (o.optString("wanted") == wanted && System.currentTimeMillis() - o.optLong("at") < keep) return GlobalCounts.from(o.getJSONObject("counts"))
+                // Good for any of the songs it was asked about, whatever their order.
+                if (o.optString("from") == from && o.optString("asked").split(',').toHashSet().containsAll(asked) && System.currentTimeMillis() - o.optLong("at") < keep) return GlobalCounts.from(o.getJSONObject("counts"))
             }
         }
+        // A page showing what the phone has mustn't wait for the internet.
+        if (currentCoroutineContext()[com.floe.app.api.FromPhoneOnly.Key] != null) return null
         val counts = (if (lastfmKey.isNotBlank()) runCatching { PlayCounts.lastfm(lastfmKey, artist, songs) }.getOrNull() else null)
             ?: (musicBrainzId?.takeIf { it.isNotBlank() } ?: findId(artistId, artist, songs))
                 ?.let { runCatching { PlayCounts.listenBrainz(it, songs) }.getOrNull() }
             ?: return null
-        prefs.edit().putString(artistId, JSONObject().put("wanted", wanted).put("at", System.currentTimeMillis()).put("counts", counts.toJson()).toString()).apply()
+        prefs.edit().putString(artistId, JSONObject().put("from", from).put("asked", asked.joinToString(",")).put("at", System.currentTimeMillis()).put("counts", counts.toJson()).toString()).apply()
         return counts
     }
 
@@ -45,12 +50,13 @@ class GlobalCountsStore(private val app: FloeApp) {
                 val o = JSONObject(line)
                 val id = o.optString("id")
                 if (id.isNotEmpty()) return id
-                if (System.currentTimeMillis() - o.optLong("at") < keep) return null
+                // A miss counts only if there were songs to match with ("songs"; older ones may not have had any).
+                if (o.optInt("songs") > 0 && System.currentTimeMillis() - o.optLong("at") < keep) return null
             }
         }
         val found = runCatching { PlayCounts.findArtist(artist, songs) }
         // Only a real answer is kept, so being offline doesn't count as a miss.
-        found.onSuccess { id -> prefs.edit().putString(key, JSONObject().put("id", id.orEmpty()).put("at", System.currentTimeMillis()).toString()).apply() }
+        found.onSuccess { id -> prefs.edit().putString(key, JSONObject().put("id", id.orEmpty()).put("songs", songs.size).put("at", System.currentTimeMillis()).toString()).apply() }
         return found.getOrNull()
     }
 

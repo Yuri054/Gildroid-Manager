@@ -5,6 +5,14 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: Popular comes in faster on artist pages** (2026-12-23, both apps; not compiled yet). It used to wait, one after
+  another, for the server's artist info (looked up on the internet), your likes, a 500-song search and the play counts, and the
+  "from the phone" pass went online too and overwrote the kept counts, so they were never used. Now `data/ArtistPopular.kt`
+  (`app.artistPopular`) shows last time's list at once (`PopularStore`, files in `filesDir/responses-popular`, cleared with the
+  server's answers) and `PopularSongs.find` settles from the search and the counts, without the server's own list when ten songs are known;
+  the first visit shows whichever list comes first. The list changes at most once after that. `GlobalCountsStore` matches kept counts by the songs asked about,
+  in any order. Monochrome's copy fetches its songs beside the server's, keeps them a day, asks for Fans also like only
+  after them (it can hit the rate limit), and its releases join the page later instead of holding it up.
 - **Not released yet: what's taking up space** (2026-12-23, both apps; after Floe 1.13.0 and Monochrome 1.11.0, not compiled yet). Tapping the
   bar or its list in Settings > Storage opens `StorageDetailsScreen` (`ui/screens/StorageDetails.kt`, `nav.storageDetails()`):
   downloads, each part of the cache, Floe's own files, then the kept songs by song, album or artist. `data/SpaceUse.kt`

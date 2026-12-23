@@ -872,19 +872,27 @@ fun AlbumScreen(id: String) {
     }
 }
 
-private class ArtistExtras(
-    val popular: List<Song>,
-    val similar: List<com.floe.app.api.Artist>,
-    val info: com.floe.app.api.ArtistInfo?,
-    val counts: com.floe.app.api.GlobalCounts? = null,
-)
-
 private class ArtistPage(
     val detail: com.floe.app.api.ArtistDetail,
     val popular: List<Song>,
     val similar: List<com.floe.app.api.Artist>,
     val info: com.floe.app.api.ArtistInfo?,
 )
+
+/**
+ * The artist [id]'s Popular, Fans also like and About ([com.floe.app.data.ArtistPopular]): as they
+ * were last time at once, then as they come, once [artist] is known.
+ */
+@Composable
+private fun rememberArtistExtras(id: String, artist: com.floe.app.api.Artist?): com.floe.app.data.ArtistExtras {
+    val app = LocalFloe.current
+    var extras by remember(id) { mutableStateOf(app.artistPopular.now(id) ?: com.floe.app.data.ArtistExtras()) }
+    LaunchedEffect(id, artist?.id, artist?.name) {
+        if (extras.popular.isEmpty()) app.artistPopular.saved(id)?.let { extras = it }
+        if (artist != null) app.artistPopular.load(artist) { extras = it }
+    }
+    return extras
+}
 
 @Composable
 fun ArtistScreen(id: String) {
@@ -896,42 +904,10 @@ fun ArtistScreen(id: String) {
         val api = app.api ?: error("Not signed in.")
         api.artist(id)
     }
-    val name = loader.value?.artist?.name
-    val extras = rememberLoader(id, name) {
-        val api = app.api ?: error("Not signed in.")
-        if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList(), null)
-        coroutineScope {
-            val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
-            // The server's top songs may come without your likes on them: ask which songs you've liked.
-            val liked = async { runCatching { api.starred().songs.map { it.id }.toSet() }.getOrNull() }
-            val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
-            val about = info.await()
-            val likedIds = liked.await()
-            fun liked(s: Song) = if (likedIds != null && s.id in likedIds && !s.starred) s.copy(starred = true) else s
-            val songs = popular.await().map(::liked)
-            // With online play counts on, every song of theirs you have is weighed, not just the
-            // server's top songs (which may come from your own plays).
-            val everything = if (!app.settings.globalCounts.value) emptyList()
-                else runCatching { api.searchSongs(name, 500) }.getOrDefault(emptyList())
-                    .filter { it.artistId == id || it.artist.equals(name, ignoreCase = true) }.map(::liked)
-            // One of each song, the server's top songs first (so they're asked about first).
-            val pool = (songs + everything).distinctBy { com.floe.app.api.PlayCounts.key(it.title).ifEmpty { it.id } }
-            // How often they're played around the world, from Last.fm or ListenBrainz; the most
-            // played go first, as on Spotify.
-            val counts = runCatching { app.globalCounts.of(id, name, pool, about?.musicBrainzId) }.getOrNull()
-            val ranked = if (counts == null || counts.songs.isEmpty()) songs
-                else {
-                    val counted = pool.filter { counts.songs[it.id] != null }.sortedByDescending { counts.songs[it.id] }
-                    // Fewer than ten known: the server's top songs fill the rest.
-                    val have = counted.map { com.floe.app.api.PlayCounts.key(it.title) }.toSet()
-                    (counted + songs.filter { com.floe.app.api.PlayCounts.key(it.title) !in have }).take(10)
-                }
-            ArtistExtras(ranked, about?.similar.orEmpty(), about, counts)
-        }
-    }
+    val extras = rememberArtistExtras(id, loader.value?.artist)
     PageLoaded(loader) { detail ->
-        val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
-        val counts = extras.value?.counts
+        val page = ArtistPage(detail, extras.popular, extras.similar, extras.info)
+        val counts = extras.counts
         val artist = page.detail.artist
         // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
         val found = com.floe.app.ui.components.rememberFoundDates(page.detail.albums)

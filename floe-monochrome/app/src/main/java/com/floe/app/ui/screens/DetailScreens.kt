@@ -894,13 +894,6 @@ fun AlbumScreen(id: String) {
     }
 }
 
-private class ArtistExtras(
-    val popular: List<Song>,
-    val similar: List<com.floe.app.api.Artist>,
-    val info: com.floe.app.api.ArtistInfo?,
-    val counts: com.floe.app.api.GlobalCounts? = null,
-)
-
 /**
  * A server artist's releases with Monochrome on: Monochrome's releases of the artist with the
  * same name are added where the server doesn't have them, or, with Monochrome above the
@@ -910,8 +903,7 @@ private class ArtistExtras(
 internal suspend fun withMonochromeReleases(app: FloeApp, detail: com.floe.app.api.ArtistDetail): com.floe.app.api.ArtistDetail {
     if (!app.settings.monochrome.value) return detail
     if (kotlinx.coroutines.currentCoroutineContext()[com.floe.app.api.FromPhoneOnly.Key] != null) return detail
-    val mc = com.floe.app.api.Monochrome
-    val theirs = runCatching { mc.findArtist(detail.artist.name)?.let { mc.artist(it.id).detail.albums } }.getOrNull()
+    val theirs = app.artistPopular.onMonochrome(detail.artist.name)?.second?.detail?.albums
     if (theirs.isNullOrEmpty()) return detail
     val hidden = app.library.hidden.value.values.map { Album(it.id, it.name, it.artist) }
     val serverFirst = app.settings.aboveMonochrome(com.floe.app.api.ServerLinks.keyOf(detail.artist.id))
@@ -926,112 +918,12 @@ internal suspend fun withMonochromeReleases(app: FloeApp, detail: com.floe.app.a
     return com.floe.app.api.ArtistDetail(detail.artist, albums)
 }
 
-/**
- * A server artist's Popular and Fans also like with Monochrome on: Monochrome's popular songs of
- * the artist with the same name join the server's (each song once, from whichever source comes
- * first in Settings > Servers), ranked by plays around the world where they're known; and its
- * similar artists stand in when the server has none.
- */
-private suspend fun withMonochromeExtras(app: FloeApp, id: String, name: String, own: ArtistExtras): ArtistExtras {
-    val mc = com.floe.app.api.Monochrome
-    val them = runCatching { mc.findArtist(name) }.getOrNull() ?: return own
-    val page = runCatching { mc.artist(them.id) }.getOrNull() ?: return own
-    val theirs = runCatching { monochromePopular(app, them.id, name, page.detail.albums) }.getOrNull() ?: return own
-    fun key(s: Song) = com.floe.app.api.PlayCounts.key(s.title).ifEmpty { s.id }
-    val serverFirst = app.settings.aboveMonochrome(com.floe.app.api.ServerLinks.keyOf(id))
-    val pool = (if (serverFirst) own.popular + theirs.popular else theirs.popular + own.popular).distinctBy(::key)
-    // Plays by song title, from both lookups.
-    val plays = HashMap<String, Long>()
-    for ((list, counts) in listOf(own.popular to own.counts, theirs.popular to theirs.counts)) {
-        list.forEach { s -> counts?.songs?.get(s.id)?.let { n -> plays[key(s)] = maxOf(plays[key(s)] ?: 0L, n) } }
-    }
-    val ranked = if (plays.isEmpty()) pool.take(10)
-        else (pool.filter { key(it) in plays }.sortedByDescending { plays[key(it)] } + pool.filter { key(it) !in plays }).take(10)
-    val counts = own.counts?.takeIf { (it.listeners ?: 0L) > 0L } ?: theirs.counts
-    return ArtistExtras(
-        ranked,
-        own.similar.ifEmpty { theirs.similar },
-        own.info ?: monochromeInfo(name, theirs.similar, page.bio),
-        counts,
-    )
-}
-
 private class ArtistPage(
     val detail: com.floe.app.api.ArtistDetail,
     val popular: List<Song>,
     val similar: List<com.floe.app.api.Artist>,
     val info: com.floe.app.api.ArtistInfo?,
 )
-
-/**
- * A Monochrome artist's Popular, made as a server artist's is. Monochrome lists only a few top
- * songs, often from compilations or remasters ("Peace Sells - 2004 Remaster" on a hits album),
- * with no album name, so: its top songs and a search for the artist are pooled; each song is
- * kept once, in its own album's version where there is one (else the original, unremastered,
- * earliest); album names and covers are filled in from their releases; and with online play
- * counts on, they're ranked by how often they're played around the world, which also gives
- * the artist's listeners.
- */
-private suspend fun monochromePopular(app: FloeApp, id: String, name: String, albums: List<Album>): ArtistExtras = coroutineScope {
-    val mc = com.floe.app.api.Monochrome
-    val page = async { runCatching { mc.artist(id) }.getOrNull() }
-    val searched = async { runCatching { mc.artistSongs(id, name) }.getOrDefault(emptyList()) }
-    val similar = async { monochromeSimilar(app, id, name) }
-    val byId = albums.associateBy { it.id }
-    // Their own albums, singles and EPs: not compilations.
-    val own = albums.filterNot { it.compilation }.map { it.id }.toSet()
-    fun filled(s: Song): Song {
-        val a = s.albumId?.let(byId::get) ?: return s
-        return s.copy(album = s.album.ifBlank { a.name }, year = s.year ?: a.year)
-    }
-    fun key(s: Song) = com.floe.app.api.PlayCounts.key(s.title).ifEmpty { s.id }
-    val topSongs = page.await()?.topSongs.orEmpty()
-    val firstPool = (topSongs + searched.await()).map(::filled)
-    // A top song found only on a compilation or as a remaster: look for its album version.
-    val wanting = firstPool.distinctBy(::key).take(10).filter { s ->
-        firstPool.none { key(it) == key(s) && it.albumId in own && !remastered(it) }
-    }
-    val more = wanting.map { s ->
-        async { runCatching { mc.artistSongs(id, name, "$name ${com.floe.app.api.LyricsSources.bareTitle(s.title)}") }.getOrDefault(emptyList()) }
-    }.flatMap { it.await() }.map(::filled)
-    val all = firstPool + more
-    val order = all.map(::key).distinct()
-    val pool = all.groupBy(::key).values.map { same ->
-        same.withIndex().minWith(
-            compareBy<IndexedValue<Song>>(
-                { if (it.value.albumId in own) 0 else 1 },
-                { if (remastered(it.value)) 1 else 0 },
-                { it.value.year ?: 9999 },
-                { it.index },
-            ),
-        ).value
-    }.sortedBy { order.indexOf(key(it)) }
-    val counts = runCatching { app.globalCounts.of(id, name, pool, null) }.getOrNull()
-    val ranked = if (counts == null || counts.songs.isEmpty()) pool.take(10)
-        else {
-            val counted = pool.filter { counts.songs[it.id] != null }.sortedByDescending { counts.songs[it.id] }
-            val have = counted.map(::key).toSet()
-            (counted + pool.filter { key(it) !in have }).take(10)
-        }
-    ArtistExtras(ranked, similar.await(), monochromeInfo(name, bio = page.await()?.bio), counts)
-}
-
-/**
- * Fans also like, for a Monochrome artist: Deezer's related artists found on Monochrome
- * ([com.floe.app.api.Monochrome.similar]), each swapped for your server's artist of that name
- * when you have them, so their page is your own.
- */
-private suspend fun monochromeSimilar(app: FloeApp, id: String, name: String): List<com.floe.app.api.Artist> = coroutineScope {
-    val found = runCatching { com.floe.app.api.Monochrome.similar(id, name) }.getOrDefault(emptyList())
-    val api = app.api ?: return@coroutineScope found
-    found.map { a ->
-        async {
-            val want = com.floe.app.api.ArtworkSources.plainName(a.name)
-            runCatching { api.search(a.name, artists = 3, albums = 0, songs = 0).artists }.getOrNull()
-                ?.firstOrNull { com.floe.app.api.ArtworkSources.plainName(it.name) == want } ?: a
-        }
-    }.map { it.await() }.distinctBy { it.id }
-}
 
 /**
  * What stands in for the server's artist info for a Monochrome artist: the biography Monochrome's
@@ -1046,8 +938,20 @@ internal fun monochromeInfo(name: String, similar: List<com.floe.app.api.Artist>
         similar = similar,
     )
 
-/** Whether [s] is a remastered or otherwise later version ("Peace Sells - 2004 Remaster"). */
-private fun remastered(s: Song): Boolean = com.floe.app.api.LyricsSources.bareTitle(s.title) != s.title
+/**
+ * The artist [id]'s Popular, Fans also like and About ([com.floe.app.data.ArtistPopular]): as they
+ * were last time at once, then as they come, once [artist] is known.
+ */
+@Composable
+private fun rememberArtistExtras(id: String, artist: com.floe.app.api.Artist?): com.floe.app.data.ArtistExtras {
+    val app = LocalFloe.current
+    var extras by remember(id) { mutableStateOf(app.artistPopular.now(id) ?: com.floe.app.data.ArtistExtras()) }
+    LaunchedEffect(id, artist?.id, artist?.name) {
+        if (extras.popular.isEmpty()) app.artistPopular.saved(id)?.let { extras = it }
+        if (artist != null) app.artistPopular.load(artist) { extras = it }
+    }
+    return extras
+}
 
 @Composable
 fun ArtistScreen(id: String) {
@@ -1061,47 +965,17 @@ fun ArtistScreen(id: String) {
         if (mono) com.floe.app.api.Monochrome.artist(id).detail
         else {
             val api = app.api ?: error("Not signed in.")
-            withMonochromeReleases(app, api.artist(id))
+            api.artist(id)
         }
     }
-    val name = loader.value?.artist?.name
-    val extras = rememberLoader(id, name) {
-        if (name == null) return@rememberLoader ArtistExtras(emptyList(), emptyList(), null)
-        if (mono) return@rememberLoader monochromePopular(app, id, name, loader.value?.albums.orEmpty())
-        val api = app.api ?: error("Not signed in.")
-        coroutineScope {
-            val popular = async { runCatching { api.topSongs(name, 10) }.getOrDefault(emptyList()) }
-            // The server's top songs may come without your likes on them: ask which songs you've liked.
-            val liked = async { runCatching { api.starred().songs.map { it.id }.toSet() }.getOrNull() }
-            val info = async { runCatching { api.artistInfo(id, 12) }.getOrNull() }
-            val about = info.await()
-            val likedIds = liked.await()
-            fun liked(s: Song) = if (likedIds != null && s.id in likedIds && !s.starred) s.copy(starred = true) else s
-            val songs = popular.await().map(::liked)
-            // With online play counts on, every song of theirs you have is weighed, not just the
-            // server's top songs (which may come from your own plays).
-            val everything = if (!app.settings.globalCounts.value) emptyList()
-                else runCatching { api.searchSongs(name, 500) }.getOrDefault(emptyList())
-                    .filter { it.artistId == id || it.artist.equals(name, ignoreCase = true) }.map(::liked)
-            // One of each song, the server's top songs first (so they're asked about first).
-            val pool = (songs + everything).distinctBy { com.floe.app.api.PlayCounts.key(it.title).ifEmpty { it.id } }
-            // How often they're played around the world, from Last.fm or ListenBrainz; the most
-            // played go first, as on Spotify.
-            val counts = runCatching { app.globalCounts.of(id, name, pool, about?.musicBrainzId) }.getOrNull()
-            val ranked = if (counts == null || counts.songs.isEmpty()) songs
-                else {
-                    val counted = pool.filter { counts.songs[it.id] != null }.sortedByDescending { counts.songs[it.id] }
-                    // Fewer than ten known: the server's top songs fill the rest.
-                    val have = counted.map { com.floe.app.api.PlayCounts.key(it.title) }.toSet()
-                    (counted + songs.filter { com.floe.app.api.PlayCounts.key(it.title) !in have }).take(10)
-                }
-            val own = ArtistExtras(ranked, about?.similar.orEmpty(), about, counts)
-            if (app.settings.monochrome.value) withMonochromeExtras(app, id, name, own) else own
-        }
+    // Monochrome's releases join the server's once they come: the page doesn't wait for them.
+    val withMore = rememberLoader(id, loader.value?.albums?.hashCode()) {
+        loader.value?.let { if (mono) it else withMonochromeReleases(app, it) }
     }
+    val extras = rememberArtistExtras(id, loader.value?.artist)
     PageLoaded(loader) { detail ->
-        val page = ArtistPage(detail, extras.value?.popular.orEmpty(), extras.value?.similar.orEmpty(), extras.value?.info)
-        val counts = extras.value?.counts
+        val page = ArtistPage(withMore.value ?: detail, extras.popular, extras.similar, extras.info)
+        val counts = extras.counts
         val artist = page.detail.artist
         // Albums without a date (Bandcamp's) get one found elsewhere, so they sort into place.
         val found = com.floe.app.ui.components.rememberFoundDates(page.detail.albums)

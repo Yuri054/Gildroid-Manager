@@ -178,6 +178,8 @@ data class Artist(
     val coverArt: String? = null,
     val starred: Boolean = false,
     val starredAt: String = "",
+    /** Their MusicBrainz id, where the server says (OpenSubsonic, from the files' tags). */
+    val musicBrainzId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("albumCount", albumCount)
@@ -193,6 +195,7 @@ data class Artist(
             coverArt = o.str("coverArt"),
             starred = o.has("starred"),
             starredAt = o.optString("starred"),
+            musicBrainzId = o.str("musicBrainzId"),
         )
     }
 }

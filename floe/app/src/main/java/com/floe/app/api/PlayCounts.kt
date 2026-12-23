@@ -72,8 +72,8 @@ object PlayCounts {
             val found = HashMap<String, Long>()
             val missing = ArrayList<Song>()
             songs.forEach { s -> byTitle[key(s.title)]?.let { found[s.id] = it } ?: missing.add(s) }
-            // Songs past the top tracks: asked about one by one (a few at most).
-            missing.take(10).map { s ->
+            // Too few among their top tracks to fill Popular: more are asked about one by one.
+            missing.take((10 - found.size).coerceAtLeast(0)).map { s ->
                 async {
                     val n = runCatching {
                         lastfmCall("$base&method=track.getinfo&artist=${enc(artist)}&track=${enc(s.title)}")

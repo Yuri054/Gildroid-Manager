@@ -118,12 +118,17 @@ object LyricsSources {
 
     /** [title] without what tagging adds: "(2004 Remaster)", "- Live", "(feat. Someone)". */
     fun bareTitle(title: String): String {
-        return title
-            .replace(Regex("""\s*[\[(][^\])]*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|deluxe|feat\.?|ft\.?|featuring|explicit|clean|acoustic|instrumental|radio)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s+-\s+.*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|single)\b.*$""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE), "")
-            .trim().ifEmpty { title }
+        var t = title
+        for (r in ADDED) t = t.replace(r, "")
+        return t.trim().ifEmpty { title }
     }
+
+    /** What [bareTitle] takes off. Made once: an artist's page asks about every song of theirs. */
+    private val ADDED = listOf(
+        Regex("""\s*[\[(][^\])]*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|deluxe|feat\.?|ft\.?|featuring|explicit|clean|acoustic|instrumental|radio)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE),
+        Regex("""\s+-\s+.*\b(remaster(ed)?|remix|mix|live|version|edit|mono|stereo|demo|bonus|single)\b.*$""", RegexOption.IGNORE_CASE),
+        Regex("""\s+(feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE),
+    )
 
     /**
      * LRCLIB, a free lyrics database with timed lyrics for most songs: only the artist, title,

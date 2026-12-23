@@ -102,6 +102,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Forgets every server's kept answers. */
     fun clearResponses() {
         responses.clear()
+        artistPopular.forget()
         filesDir.listFiles { f -> f.isDirectory && f.name.startsWith("responses-") }?.forEach { runCatching { it.deleteRecursively() } }
     }
     private var cachedOthers: List<com.floe.app.data.Settings.LinkedServer> = emptyList()
@@ -210,6 +211,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     /** Songs hidden in playlists, and playlists left out of your taste. */
     val playlistPrefs by lazy { com.floe.app.data.PlaylistPrefs(this) }
     val globalCounts by lazy { com.floe.app.data.GlobalCountsStore(this) }
+    /** Artist pages' Popular, Fans also like and About. */
+    val artistPopular by lazy { com.floe.app.data.ArtistPopular(this) }
 
     /** Sets Floe's own genres for albums (a developer option). */
     val genreTagger by lazy { com.floe.app.data.GenreTagger(this) }
