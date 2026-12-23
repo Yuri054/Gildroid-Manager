@@ -10,17 +10,19 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   downloads, each part of the cache, Floe's own files, then the kept songs by song, album or artist. `data/SpaceUse.kt`
   measures it; cached songs are named from the downloads' details and the listening history, the rest are "Other songs".
   Monochrome's copy also has a line for its `monochrome` folder.
-- **Not released yet: Rewind is one journey** (2026-12-23, both apps). The story's pages no longer have a background each: `River`
+- **Floe 1.13.0 (versionCode 88), tag `floe-v1.13.0`** (2026-12-23): the three entries below. Published at the user's word before the
+  emulator tests had finished; those tests now walk through Rewind (`.github/scripts/floe-smoke-test.sh`).
+- **In 1.13.0: Rewind is one journey** (2026-12-23, both apps). The story's pages no longer have a background each: `River`
   (`ui/screens/RewindRiver.kt`, no Compose) works out one river of light from the place down all the pages, so neighbours meet
   exactly; a page's `water` picks its colours (`River.WATERS`, text in `LOOKS`), melting into the next page's round the edge. Movement
   is zero at the pages' edges, which is why pages drawn at different moments still meet: keep it so. The last page runs into
   `Slick`. The scrims for the buttons are fixed on the screen, not on the pages. The saved cards use it too (`Pen.river`).
   Music: two songs at most (`soundtrack`), one until "song-top", then the top song to the end; Deezer's clips are no longer used here.
-- **Not released yet: Rewind year card matched to Spotify's** (2026-12-23, both apps). The saved card's old
+- **In 1.13.0: Rewind year card matched to Spotify's** (2026-12-23, both apps). The saved card's old
   ring is gone: it and the story's last page draw the same graphic, `Slick`, and use the same measured
   layout, `YearCard`, both in the new `ui/screens/RewindPen.kt` (the cards' drawing, split from `RewindCards.kt`,
   with no Compose in it, so it can be rendered on a computer with Robolectric's native graphics).
-- **Not released yet: more lyrics found** (2026-12-23, both apps). LRCLIB answers more than 8 s off the song's length
+- **In 1.13.0: more lyrics found** (2026-12-23, both apps). LRCLIB answers more than 8 s off the song's length
   used to be dropped; now their words are used, untimed (`LyricsSources.otherVersion`). A lookup that
   failed is tried twice, and isn't kept as "none" for a week, only 5 minutes; blank lyrics on the server no longer hide LRCLIB's. `LyricsRepo.WAY` makes songs already kept as "none" be asked again.
 - **Floe 1.12.0 (versionCode 87), tag `floe-v1.12.0`** (2026-12-23): Floe listens (Floe only). The user's phone (Samsung) has Gemini, which said it
