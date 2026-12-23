@@ -104,6 +104,8 @@ interface Nav {
     /** Monochrome's new and popular music in a genre: a key from [com.floe.app.ui.screens.exploreKey]. */
     fun explore(key: String) {}
     fun equalizer()
+    /** What Floe's space on the phone goes on. */
+    fun storageDetails()
     /** The Your Library tab. */
     fun library() {}
     /** A folder of playlists in Your Library, kept on the phone. */
