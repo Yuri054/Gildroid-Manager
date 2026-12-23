@@ -212,6 +212,8 @@ class FloeApp : Application(), ImageLoaderFactory {
     val autoDownloads by lazy { com.floe.app.data.AutoDownloads(this) }
     val dj by lazy { com.floe.app.player.Dj(this) }
     val listen by lazy { com.floe.app.player.Listen(this) }
+    /** Set when music asked for by voice starts, for the full player to open; the app clears it once it has. */
+    val showPlayer = MutableStateFlow(false)
     /** Turns the music down for a voice over it, or back up (set while [com.floe.app.player.PlaybackService] runs). */
     var talkOver: ((Boolean) -> Unit)? = null
 

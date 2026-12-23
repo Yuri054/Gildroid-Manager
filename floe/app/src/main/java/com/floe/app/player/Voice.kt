@@ -167,7 +167,12 @@ object Voice {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
         if (app.settings.server.value == null) return true
         val ask = VoiceAsk.of(intent.getStringExtra("query"), intent.extras)
-        if (ask.kind == VoiceAsk.Kind.ANYTHING && !ask.shuffle) app.player.resume(orElse = { play(app, ask) }) else play(app, ask)
+        if (ask.kind == VoiceAsk.Kind.ANYTHING && !ask.shuffle) {
+            app.showPlayer.value = true
+            app.player.resume(orElse = { play(app, ask) })
+        } else {
+            play(app, ask)
+        }
         return true
     }
 
@@ -182,10 +187,12 @@ object Voice {
         for (ask in asks) {
             if (ask.kind == VoiceAsk.Kind.ANYTHING && !ask.shuffle && app.player.state.value.queue.isNotEmpty()) {
                 app.player.resume(orElse = {})
+                app.showPlayer.value = true
                 return true
             }
             val found = find(app, ask) ?: continue
             app.player.play(found.songs, found.start, found.shuffle, found.source, found.startMs)
+            app.showPlayer.value = true
             return true
         }
         return false

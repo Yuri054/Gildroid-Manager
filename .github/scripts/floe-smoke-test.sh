@@ -371,10 +371,12 @@ if [ "$PKG" = io.github.yuri054.floe ]; then
   say() { adb shell "am start -W -a android.media.action.MEDIA_PLAY_FROM_SEARCH -p $PKG --es query '$1'" >/dev/null; sleep "$2"; }
   say "Song 2 by Test Artist" 8
   expect "Song 2" "Asking for a song by voice didn't bring it up"
+  expect "Close the player" "The full player didn't open for a song asked for by voice"
   if playing; then echo "Voice plays a song."; else echo "::error::Asking for a song by voice didn't play it"; FAILED=1; fi
   adb shell am force-stop "$PKG"; sleep 2
   say "play the album Test Album on Floe" 12
   expect "Song 1" "Asking for an album by voice from closed didn't start it"
+  expect "Close the player" "The full player didn't open for an album asked for by voice from closed"
   if playing; then echo "Voice plays an album from closed."; else echo "::error::Asking for an album by voice from closed didn't play it"; FAILED=1; fi
   shot voice
   # "Hey Google, open Floe": opened by Google, it listens; opened any other way, it doesn't.

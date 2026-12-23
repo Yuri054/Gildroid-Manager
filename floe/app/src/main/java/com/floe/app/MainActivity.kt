@@ -180,10 +180,11 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val theme by app.themes.current.collectAsStateWithLifecycle()
+            val byVoice by app.showPlayer.collectAsStateWithLifecycle()
             FloeTheme(theme, wantDark = dark, dynamicColor = dynamicColor, floeBlue = com.floe.app.ui.theme.accentBlue(accent)) {
                 CompositionLocalProvider(LocalFloe provides app) {
                     Surface {
-                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer, onPlayerOpened = { openPlayer = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null })
+                        if (server == null) LoginScreen(app) else FloeUi(app, openPlayer || byVoice, onPlayerOpened = { openPlayer = false; app.showPlayer.value = false }, openWhatsNew, onWhatsNewOpened = { openWhatsNew = false }, openPodcast, onPodcastOpened = { openPodcast = null })
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
