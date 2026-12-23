@@ -426,8 +426,10 @@ then
   adb shell settings put global animator_duration_scale 1
   adb shell am start -W -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 8
   YEAR=$(adb shell date +%Y | tr -d '\r')
-  tap_text "Search"; sleep 3
-  if scroll_to "$YEAR Rewind" && bring_up "$YEAR Rewind"; then
+  # From Your stats, where every layout has it: the year's card comes first.
+  tap_text "Your Library"; sleep 3
+  tap_text "Your stats"; sleep 4
+  if scroll_to "$YEAR" && bring_up "$YEAR"; then
     sleep 6; shot rewind-start
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
     turn_page() { adb shell input swipe $(( W / 2 )) $(( H * 7 / 10 )) $(( W / 2 )) $(( H * 3 / 10 )) 250; }
@@ -441,7 +443,7 @@ then
     adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "::error::Rewind crashed"; FAILED=1; }
     adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
   else
-    echo "::error::Rewind isn't offered in Search"; FAILED=1
+    echo "::error::Rewind isn't offered in Your stats"; FAILED=1
   fi
   adb shell settings put global animator_duration_scale 0
 else
