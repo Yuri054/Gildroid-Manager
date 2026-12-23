@@ -1,8 +1,10 @@
 package com.floe.app
 
+import com.floe.app.player.Listen
 import com.floe.app.player.VoiceAsk
 import com.floe.app.player.VoiceAsk.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,6 +56,23 @@ class VoiceTest {
         // Named as a kind but without the name: the words decide.
         assertEquals("yellow", VoiceAsk.of("yellow by coldplay", "vnd.android.cursor.item/audio").name)
         assertEquals(Kind.ANYTHING, VoiceAsk.of("", "vnd.android.cursor.item/*").kind)
+    }
+
+    @Test fun knowsWhenGoogleOpenedIt() {
+        assertTrue(Listen.isGoogle("android-app://com.google.android.googlequicksearchbox"))
+        assertTrue(Listen.isGoogle("android-app://com.google.android.apps.bard/"))
+        assertFalse(Listen.isGoogle("android-app://com.sec.android.app.launcher"))
+        assertFalse(Listen.isGoogle(null))
+    }
+
+    @Test fun triesAgainWhileGoogleHoldsTheMicrophone() {
+        val busy = 8; val silence = 6; val network = 2
+        assertTrue(Listen.shouldRetry(busy, 0, byGoogle = false, spoke = false))
+        assertFalse(Listen.shouldRetry(busy, 5, byGoogle = true, spoke = false))
+        assertTrue(Listen.shouldRetry(silence, 0, byGoogle = true, spoke = false))
+        assertFalse(Listen.shouldRetry(silence, 0, byGoogle = false, spoke = false))
+        assertFalse(Listen.shouldRetry(silence, 0, byGoogle = true, spoke = true))
+        assertFalse(Listen.shouldRetry(network, 0, byGoogle = true, spoke = false))
     }
 
     @Test fun fitsNamesToSpeech() {

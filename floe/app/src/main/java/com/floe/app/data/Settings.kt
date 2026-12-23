@@ -403,6 +403,11 @@ class Settings(context: Context) {
     val autoDownloadMobile: StateFlow<Boolean> = _autoDownloadMobile.asStateFlow()
     fun setAutoDownloadMobile(on: Boolean) { prefs.edit().putBoolean("auto_download_mobile", on).apply(); _autoDownloadMobile.value = on }
 
+    private val _listenForGoogle = MutableStateFlow(prefs.getBoolean("listen_for_google", true))
+    /** Whether Floe listens for what to play when Google opens it ("Hey Google, open Floe"). */
+    val listenForGoogle: StateFlow<Boolean> = _listenForGoogle.asStateFlow()
+    fun setListenForGoogle(on: Boolean) { prefs.edit().putBoolean("listen_for_google", on).apply(); _listenForGoogle.value = on }
+
     private val _djVoice = MutableStateFlow(prefs.getBoolean("dj_voice", true))
     /** The DJ says a line between its sets (see [com.floe.app.player.Dj]). */
     val djVoice: StateFlow<Boolean> = _djVoice.asStateFlow()

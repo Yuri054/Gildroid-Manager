@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // "Hey Google, play … on Floe".
-        if (savedInstanceState == null) com.floe.app.player.Voice.handle(app, intent)
+        if (savedInstanceState == null && !com.floe.app.player.Voice.handle(app, intent)) app.listen.opened(intent, referrer?.toString())
 
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         // Christmas, when it's on: snow and lights over everything, taking no touches.
                         if (app.settings.christmas.collectAsStateWithLifecycle().value) com.floe.app.ui.components.ChristmasOverlay()
                         com.floe.app.ui.components.CanvasPicker()
+                        com.floe.app.ui.components.ListenCard(app)
                     }
                 }
             }
@@ -204,6 +205,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Never listening out of sight.
+        if (!isChangingConfigurations) (application as FloeApp).listen.close()
         // What changed here goes to your other devices as you leave.
         (application as FloeApp).sync.start(maxAgeMs = 60_000L)
     }
@@ -211,6 +214,9 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (com.floe.app.player.Voice.handle(application as FloeApp, intent)) return
+        // getReferrer looks in the activity's own intent for who opened it, so it needs the new one.
+        setIntent(intent)
+        (application as FloeApp).listen.opened(intent, referrer?.toString())
         if (intent.getBooleanExtra(EXTRA_NOW_PLAYING, false)) openPlayer = true
         if (intent.getBooleanExtra(com.floe.app.data.ReleaseWorker.OPEN, false)) openWhatsNew = true
         intent.getStringExtra(com.floe.app.data.ReleaseWorker.OPEN_PODCAST)?.let { openPodcast = it }

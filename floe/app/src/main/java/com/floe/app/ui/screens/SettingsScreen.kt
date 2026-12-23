@@ -102,6 +102,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.ui.unit.dp
@@ -433,6 +434,14 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = djVoice, onCheckedChange = settings::setDjVoice) },
                 modifier = Modifier.clickable { settings.setDjVoice(!djVoice) },
+            )
+            val forGoogle by settings.listenForGoogle.collectAsState()
+            ListItem(
+                headlineContent = { Text("Listen when Google opens Floe") },
+                supportingContent = { Text("Say “Hey Google, open Floe”, then what you want to hear. Your phone's speech recognition turns it into words") },
+                leadingContent = { Icon(Icons.Outlined.Mic, contentDescription = null) },
+                trailingContent = { com.floe.app.ui.components.FloeSwitch(checked = forGoogle, onCheckedChange = settings::setListenForGoogle) },
+                modifier = Modifier.clickable { settings.setListenForGoogle(!forGoogle) },
             )
             val eqOn by settings.eqOn.collectAsState()
             ListItem(
@@ -1031,6 +1040,12 @@ fun SettingsScreen() {
                 leadingContent = { Icon(Icons.Outlined.Style, contentDescription = null) },
                 trailingContent = { com.floe.app.ui.components.FloeSwitch(premiumTab, settings::setPremiumTab) },
                 modifier = Modifier.clickable { settings.setPremiumTab(!premiumTab) },
+            )
+            val openedBy by app.listen.openedBy.collectAsState()
+            ListItem(
+                headlineContent = { Text("Opened by") },
+                supportingContent = { Text(openedBy.joinToString("\n") { it.removePrefix("android-app://") }.ifEmpty { "Nothing yet" }) },
+                leadingContent = { Icon(Icons.Outlined.Mic, contentDescription = null) },
             )
             ListItem(
                 headlineContent = { Text("Turn off developer options") },

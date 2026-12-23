@@ -211,6 +211,7 @@ class FloeApp : Application(), ImageLoaderFactory {
     val sync by lazy { com.floe.app.data.Sync(this) }
     val autoDownloads by lazy { com.floe.app.data.AutoDownloads(this) }
     val dj by lazy { com.floe.app.player.Dj(this) }
+    val listen by lazy { com.floe.app.player.Listen(this) }
     /** Turns the music down for a voice over it, or back up (set while [com.floe.app.player.PlaybackService] runs). */
     var talkOver: ((Boolean) -> Unit)? = null
 

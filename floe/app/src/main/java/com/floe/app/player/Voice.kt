@@ -173,10 +173,22 @@ object Voice {
 
     private fun play(app: FloeApp, ask: VoiceAsk) {
         app.scope.launch {
-            val found = find(app, ask)
-            if (found == null) app.say(if (ask.name.isEmpty()) "Couldn't find any music to play" else "Couldn't find “${ask.name}”")
-            else app.player.play(found.songs, found.start, found.shuffle, found.source, found.startMs)
+            if (!play(app, listOf(ask))) app.say(if (ask.name.isEmpty()) "Couldn't find any music to play" else "Couldn't find “${ask.name}”")
         }
+    }
+
+    /** Plays the first of [asks] (the likeliest of what was heard first) there's music for. False if there's none. */
+    suspend fun play(app: FloeApp, asks: List<VoiceAsk>): Boolean {
+        for (ask in asks) {
+            if (ask.kind == VoiceAsk.Kind.ANYTHING && !ask.shuffle && app.player.state.value.queue.isNotEmpty()) {
+                app.player.resume(orElse = {})
+                return true
+            }
+            val found = find(app, ask) ?: continue
+            app.player.play(found.songs, found.start, found.shuffle, found.source, found.startMs)
+            return true
+        }
+        return false
     }
 
     /** What to play for [ask], or null when there's nothing like it. */

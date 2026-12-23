@@ -377,6 +377,20 @@ if [ "$PKG" = io.github.yuri054.floe ]; then
   expect "Song 1" "Asking for an album by voice from closed didn't start it"
   if playing; then echo "Voice plays an album from closed."; else echo "::error::Asking for an album by voice from closed didn't play it"; FAILED=1; fi
   shot voice
+  # "Hey Google, open Floe": opened by Google, it listens; opened any other way, it doesn't.
+  adb shell pm grant "$PKG" android.permission.RECORD_AUDIO
+  adb shell am start -W -a android.intent.action.MAIN -n "$PKG/com.floe.app.MainActivity" >/dev/null; sleep 3
+  absent "What do you want to hear\?" "Floe listens when it wasn't Google that opened it"
+  opened_by_google() { adb shell am start -W -a android.intent.action.MAIN -n "$PKG/com.floe.app.MainActivity" \
+    --es android.intent.extra.REFERRER_NAME android-app://com.google.android.googlequicksearchbox >/dev/null; sleep 1; }
+  opened_by_google
+  expect "What do you want to hear\?" "Floe doesn't listen when Google opens it"
+  shot listen
+  adb shell am force-stop "$PKG"; sleep 2
+  opened_by_google
+  expect "What do you want to hear\?" "Floe doesn't listen when Google opens it from closed"
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  absent "What do you want to hear\?" "Back doesn't stop the listening"
 fi
 
 # Rotate and back, to check nothing is lost or crashes.
@@ -386,7 +400,7 @@ adb shell settings put system user_rotation 0; sleep 3
 shot final
 
 # The look, as text in the log, for reviewing without the artifacts.
-for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover voice create create-name; do
+for name in login home album nowplaying seek lyrics queue library stats artist artwork browse genre search settings servers library-two-servers collection albums-back artist-back album-source hidden connect sync stations handover voice listen create create-name; do
   [ -f "shot-$name.png" ] || continue
   echo "BEGIN-SHOT $name"; base64 -w 0 "shot-$name.png"; echo; echo "END-SHOT $name"
 done

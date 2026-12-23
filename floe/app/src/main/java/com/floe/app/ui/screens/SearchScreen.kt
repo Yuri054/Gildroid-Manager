@@ -63,6 +63,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -264,6 +265,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                 onBack = ::leave,
                 onSearch = { keyboard?.hide(); keepSearch(query) },
                 onFocus = { focused = it },
+                onVoice = { keyboard?.hide(); app.listen.open() },
             )
         } else {
             Row(
@@ -281,6 +283,7 @@ fun SearchScreen(modifier: Modifier = Modifier) {
                     when {
                         searching -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                         query.isNotEmpty() -> IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                        else -> IconButton(onClick = { keyboard?.hide(); app.listen.open() }) { Icon(Icons.Rounded.Mic, contentDescription = "Ask by voice") }
                     }
                 },
                 singleLine = true,
@@ -1012,6 +1015,7 @@ private fun LightSearchField(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onFocus: (Boolean) -> Unit,
+    onVoice: () -> Unit,
 ) {
     val bar by androidx.compose.animation.animateColorAsState(if (typing) Color(0xFF1F1F1F) else Color.Transparent, label = "bar")
     val height by androidx.compose.animation.core.animateDpAsState(if (typing) 32.dp else 48.dp, label = "field")
@@ -1090,7 +1094,10 @@ private fun LightSearchField(
                             Modifier.size(if (typing) 32.dp else 48.dp).roundClickable { onQuery("") },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = ink, modifier = Modifier.size(if (typing) 20.dp else 24.dp)) }
-                        else -> Spacer(Modifier.width(12.dp))
+                        else -> Box(
+                            Modifier.size(if (typing) 32.dp else 48.dp).roundClickable(onClick = onVoice),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Mic, contentDescription = "Ask by voice", tint = ink, modifier = Modifier.size(if (typing) 20.dp else 24.dp)) }
                     }
                 }
             },
