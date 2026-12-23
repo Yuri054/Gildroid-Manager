@@ -2,7 +2,6 @@ package com.floe.app.ui.screens
 
 import android.os.StatFs
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,10 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -46,14 +42,13 @@ import androidx.compose.ui.unit.dp
 import coil.imageLoader
 import com.floe.app.data.CACHE_ALL
 import com.floe.app.data.CACHE_SIZES
-import com.floe.app.data.SpaceUse.Companion.sizeOf
 import com.floe.app.data.cacheLabel
 import com.floe.app.ui.components.LocalFloe
-import com.floe.app.ui.components.LocalNav
 import com.floe.app.ui.components.PillButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.roundToInt
 
 /** How the phone's space is shared out, in bytes. */
@@ -74,7 +69,6 @@ private val OTHER_APPS = Color(0xFF4F8EF7)
 @Composable
 fun StorageManager() {
     val app = LocalFloe.current
-    val nav = LocalNav.current
     val settings = app.settings
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,15 +98,8 @@ fun StorageManager() {
     val cacheColour = scheme.onSurface.copy(alpha = 0.75f)
     val freeColour = scheme.surfaceContainerHighest
 
-    // Tapping anywhere on the bar and its list opens what's behind them ([StorageDetailsScreen]).
-    Column(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "See what's taking up space") { nav.storageDetails() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Storage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = grey)
-        }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Storage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         val s = space
         // The bar: each part as wide as its share, with a sliver kept for any part that's there at all.
@@ -261,7 +248,9 @@ private fun Ask(title: String, body: String, action: String, onDismiss: () -> Un
     )
 }
 
-internal fun bytesLabel(bytes: Long): String {
+private fun sizeOf(file: File): Long = runCatching { file.walkBottomUp().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0L)
+
+private fun bytesLabel(bytes: Long): String {
     val mb = bytes / 1_000_000.0
     return when {
         mb < 1 -> "%.1f MB".format(mb)

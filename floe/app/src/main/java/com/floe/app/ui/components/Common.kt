@@ -102,8 +102,6 @@ interface Nav {
     /** What's New: releases from the artists you follow. */
     fun whatsNew()
     fun equalizer()
-    /** What Floe's space on the phone goes on. */
-    fun storageDetails()
     /** The Your Library tab. */
     fun library() {}
     /** A folder of playlists in Your Library, kept on the phone. */

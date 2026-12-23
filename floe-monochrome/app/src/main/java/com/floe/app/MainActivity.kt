@@ -265,7 +265,6 @@ private const val ROUTE_PREMIUM = "premium"
 private const val ROUTE_BOOK = "book/"
 private const val ROUTE_BOOKS = "books/"
 private const val ROUTE_WHATS_NEW = "whats-new"
-private const val ROUTE_STORAGE = "storage-details"
 private const val ROUTE_EQUALIZER = "equalizer"
 private const val ROUTE_FOLDER = "folder/"
 private const val ROUTE_PODCAST = "podcast/"
@@ -352,7 +351,6 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
             override fun whatsNew() = goTo(ROUTE_WHATS_NEW)
             override fun explore(key: String) = goTo(ROUTE_EXPLORE + key)
             override fun equalizer() = goTo(ROUTE_EQUALIZER)
-            override fun storageDetails() = goTo(ROUTE_STORAGE)
             override fun folder(id: String) = goTo(ROUTE_FOLDER + id)
             override fun podcast(id: String) = goTo(ROUTE_PODCAST + id)
             override fun podcasts() = goTo(ROUTE_PODCASTS)
@@ -686,7 +684,6 @@ private fun FloeUi(app: FloeApp, openPlayer: Boolean, onPlayerOpened: () -> Unit
                             r.startsWith(ROUTE_ALBUM) -> AlbumScreen(r.removePrefix(ROUTE_ALBUM))
                             r == ROUTE_WHATS_NEW -> com.floe.app.ui.screens.WhatsNewScreen()
                             r.startsWith(ROUTE_EXPLORE) -> com.floe.app.ui.screens.ExploreScreen(r.removePrefix(ROUTE_EXPLORE))
-                            r == ROUTE_STORAGE -> com.floe.app.ui.screens.StorageDetailsScreen()
                             r == ROUTE_EQUALIZER -> com.floe.app.ui.screens.EqualizerScreen()
                             r.startsWith(ROUTE_FOLDER) -> com.floe.app.ui.screens.FolderScreen(r.removePrefix(ROUTE_FOLDER))
                             r == ROUTE_PODCASTS -> com.floe.app.ui.screens.PodcastsScreen()
