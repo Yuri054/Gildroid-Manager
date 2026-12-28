@@ -83,8 +83,8 @@ class ArtistPopular(app: FloeApp) {
                     return@find
                 }
                 settled = true
-                // Last.fm or the server couldn't be asked: last time's list is the better one.
-                val worse = at.popular.isNotEmpty() && (found.songs.isEmpty() || (found.counts == null && at.counts != null))
+                // The play counts or the server couldn't be asked: last time's list is the better one.
+                val worse = at.popular.isNotEmpty() && (found.songs.isEmpty() || (found.counts?.songs.isNullOrEmpty() && !at.counts?.songs.isNullOrEmpty()))
                 if (worse) return@find
                 change(at.copy(popular = found.songs, counts = found.counts))
                 if (found.songs.isNotEmpty()) withContext(Dispatchers.IO) { store.write(k, found) }

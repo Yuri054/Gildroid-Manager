@@ -5,6 +5,13 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
+- **Not released yet: play counts from Spotify, through kworb.net** (2026-12-28, both apps; not compiled yet). ListenBrainz
+  stopped giving anonymous apps songs' plays and name look-ups, so most artists had none. `api/Kworb.kt` finds an artist's
+  Spotify id in Kworb's lists (kept a week in `cacheDir/kworb-artists.txt`), else through MusicBrainz's links, and only
+  takes a page with your songs on it (two, or their only one). `GlobalCountsStore` then tries Last.fm (with a key),
+  ListenBrainz (songs only with the user's token, a new setting) and, for the order of Popular alone, Deezer
+  (`GlobalCounts.order`). An hour, not three days, is how long an answer is kept when a better source failed. Kworb is one
+  person's site with no API: if its pages change, `KworbTest` shows the rows it expects.
 - **Floe Monochrome 1.12.0 (versionCode 89), tag `floe-monochrome-v1.12.0`** (2026-12-24): the two entries below. All six emulator runs passed, and
   for the first time they opened Rewind (from Your stats) and went through its pages. The storage page isn't opened by them.
 - **In 1.12.0: Popular comes in faster on artist pages** (2026-12-23, both apps). It used to wait, one after

@@ -1193,7 +1193,10 @@ fun ArtistScreen(id: String) {
                 Text(
                     // As on Spotify, listeners alone when they're known (online play counts on);
                     // else what's on your server.
-                    counts?.listeners?.takeIf { it > 0 }?.let { "%,d listeners".format(it).let { full -> if (it >= 100_000) "${shortCount(it)} listeners" else full } }
+                    counts?.listeners?.takeIf { it > 0 }?.let {
+                        val who = if (counts.source == com.floe.app.api.PlayCounts.KWORB) "monthly listeners" else "listeners"
+                        if (it >= 100_000) "${shortCount(it)} $who" else "%,d $who".format(it)
+                    }
                         ?: listOfNotNull(plural(albums.size, "album"), songTotal.takeIf { it > 0 }?.let { plural(it, "song") }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

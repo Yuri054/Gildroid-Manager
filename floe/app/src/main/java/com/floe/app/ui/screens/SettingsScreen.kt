@@ -718,7 +718,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("Use online play counts") },
                 supportingContent = {
                     Text(
-                        if (globalCounts) "On: artist pages show how often songs are played around the world, most played first. Sends the artist's name and song titles to Last.fm, or ListenBrainz without a Last.fm key"
+                        if (globalCounts) "On: artist pages show how often songs are played around the world, most played first. Counts are Spotify's, from kworb.net. Sends the artist's name to MusicBrainz to find them there, and to ListenBrainz, Deezer or Last.fm (with a key) for artists it doesn't have, some with song titles"
                         else "Off: only your own plays are shown, and nothing is sent"
                     )
                 },
@@ -728,8 +728,14 @@ fun SettingsScreen() {
             )
             if (globalCounts) ListItem(
                 headlineContent = { Text("Last.fm API key") },
-                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set: counts come from ListenBrainz, which knows fewer listeners. A Last.fm key (it needs Last.fm Pro) gives bigger counts" else "Set (ends ${lastfmKey.takeLast(4)})") },
+                supportingContent = { Text(if (lastfmKey.isBlank()) "Not set. Optional: play counts for artists too small for Spotify's lists. It needs Last.fm Pro" else "Set (ends ${lastfmKey.takeLast(4)})") },
                 modifier = Modifier.clickable { dialog = "lastfm-key" },
+            )
+            val listenBrainzToken by settings.listenBrainzToken.collectAsState()
+            if (globalCounts) ListItem(
+                headlineContent = { Text("ListenBrainz token") },
+                supportingContent = { Text(if (listenBrainzToken.isBlank()) "Not set. Optional and free: play counts for artists too small for Spotify's lists" else "Set (ends ${listenBrainzToken.takeLast(4)})") },
+                modifier = Modifier.clickable { dialog = "listenbrainz-token" },
             )
             SubHeading("Previews")
             val deezerPreviews by settings.deezerPreviews.collectAsState()
@@ -1158,6 +1164,7 @@ fun SettingsScreen() {
             )
         }
         "lastfm-key" -> LastfmKeyDialog(settings.lastfmKey.value, onDone = { dialog = null }) { settings.setLastfmKey(it); app.globalCounts.forget() }
+        "listenbrainz-token" -> ListenBrainzTokenDialog(settings.listenBrainzToken.value, onDone = { dialog = null }) { settings.setListenBrainzToken(it); app.globalCounts.forget() }
         "gemini-key" -> GeminiKeyDialog(geminiKey, onDone = { dialog = null }) { settings.setGeminiKey(it) }
         "gemini-model" -> GeminiModelDialog(geminiKey, geminiModel, onDone = { dialog = null }) { settings.setGeminiModel(it) }
         "name" -> {
@@ -1301,6 +1308,55 @@ private fun LastfmKeyDialog(current: String, onDone: () -> Unit, onSave: (String
             }
         },
         confirmButton = { TextButton(onClick = { onSave(key); onDone() }) { Text("Save") } },
+        dismissButton = {
+            if (current.isNotBlank()) TextButton(onClick = { onSave(""); onDone() }) { Text("Remove") }
+            else TextButton(onClick = onDone) { Text("Cancel") }
+        },
+    )
+}
+
+/** Your own ListenBrainz token, checked with ListenBrainz before it's kept. */
+@Composable
+private fun ListenBrainzTokenDialog(current: String, onDone: () -> Unit, onSave: (String) -> Unit) {
+    var token by remember { mutableStateOf(current) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    // Checking starts when this is set, and stops if the dialog's closed.
+    LaunchedEffect(checking) {
+        if (!checking) return@LaunchedEffect
+        val works = com.floe.app.data.PopularSongs.quietly { com.floe.app.api.PlayCounts.tokenWorks(token.trim()) }
+        checking = false
+        when (works) {
+            true -> { onSave(token); onDone() }
+            false -> problem = "ListenBrainz doesn't know this token."
+            null -> problem = "Couldn't reach ListenBrainz to check it. Try again in a moment."
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("ListenBrainz token") },
+        text = {
+            Column {
+                Text(
+                    "Make a free ListenBrainz account, then copy the user token from its settings and paste it here. Floe only uses it to look up play counts.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    token, { token = it; problem = null },
+                    label = { Text("User token") },
+                    singleLine = true,
+                    enabled = !checking,
+                    isError = problem != null,
+                    supportingText = problem?.let { p -> { Text(p) } },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                TextButton(onClick = { uri.openUri("https://listenbrainz.org/settings/") }, modifier = Modifier.padding(top = 4.dp)) {
+                    Text("Find it on ListenBrainz")
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = !checking && token.isNotBlank(), onClick = { problem = null; checking = true }) { Text(if (checking) "Checking…" else "Save") } },
         dismissButton = {
             if (current.isNotBlank()) TextButton(onClick = { onSave(""); onDone() }) { Text("Remove") }
             else TextButton(onClick = onDone) { Text("Cancel") }

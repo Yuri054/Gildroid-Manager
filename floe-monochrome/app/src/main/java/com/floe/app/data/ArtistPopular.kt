@@ -125,9 +125,9 @@ class ArtistPopular(app: FloeApp) {
             suspend fun settle(found: Popular) {
                 settled = true
                 val had = at()
-                // Last.fm, the server or Monochrome couldn't be asked: last time's list is the better one.
+                // The play counts, the server or Monochrome couldn't be asked: last time's list is the better one.
                 val worse = had.popular.isNotEmpty() && (
-                    found.songs.isEmpty() || (found.counts == null && had.counts != null) ||
+                    found.songs.isEmpty() || (found.counts?.songs.isNullOrEmpty() && !had.counts?.songs.isNullOrEmpty()) ||
                         (monochrome && page.await() == null && had.popular.any { Monochrome.isId(it.id) })
                     )
                 if (worse) return
@@ -219,7 +219,9 @@ class ArtistPopular(app: FloeApp) {
             ).value
         }.sortedBy { order.indexOf(PopularSongs.key(it)) }
         val counts: GlobalCounts? = quietly { app.globalCounts.of(id, name, pool, null) }
-        val found = Popular(PopularSongs.rank(pool, pool, counts), counts)
+        // No plays: Deezer's idea of the popular ones, then as Monochrome has them.
+        val liking = counts?.order.orEmpty()
+        val found = Popular(PopularSongs.rank(pool, pool.sortedByDescending { liking[it.id] ?: -1L }, counts), counts)
         // Not kept when something couldn't be asked, so it's put right next time.
         if (found.songs.isNotEmpty() && searched != null && (counts != null || !app.settings.globalCounts.value)) {
             withContext(Dispatchers.IO) { store.write(k, found) }

@@ -240,12 +240,17 @@ class Settings(context: Context) {
     fun setGeminiKey(key: String) { prefs.edit().putString("gemini_key", key.trim()).apply(); _geminiKey.value = key.trim() }
 
     private val _lastfmKey = MutableStateFlow(prefs.getString("lastfm_key", "").orEmpty())
-    /** The user's own Last.fm API key, for play counts; without one, ListenBrainz is asked. Kept only on this phone. */
+    /** The user's own Last.fm API key, for play counts of artists Kworb doesn't know, genres and biographies. Kept only on this phone. */
     val lastfmKey: StateFlow<String> = _lastfmKey.asStateFlow()
     fun setLastfmKey(key: String) { prefs.edit().putString("lastfm_key", key.trim()).apply(); _lastfmKey.value = key.trim() }
 
+    private val _listenBrainzToken = MutableStateFlow(prefs.getString("listenbrainz_token", "").orEmpty())
+    /** The user's own ListenBrainz token: without one it no longer says how often songs are played. */
+    val listenBrainzToken: StateFlow<String> = _listenBrainzToken.asStateFlow()
+    fun setListenBrainzToken(token: String) { prefs.edit().putString("listenbrainz_token", token.trim()).apply(); _listenBrainzToken.value = token.trim() }
+
     private val _globalCounts = MutableStateFlow(prefs.getBoolean("global_counts", true))
-    /** Whether artist pages show how often songs are played around the world (Last.fm or ListenBrainz). */
+    /** Whether artist pages show how often songs are played around the world (see GlobalCountsStore). */
     val globalCounts: StateFlow<Boolean> = _globalCounts.asStateFlow()
     fun setGlobalCounts(on: Boolean) { prefs.edit().putBoolean("global_counts", on).apply(); _globalCounts.value = on }
 

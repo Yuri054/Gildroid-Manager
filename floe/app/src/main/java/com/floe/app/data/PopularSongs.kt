@@ -43,12 +43,13 @@ object PopularSongs {
             same.minWith(compareBy({ if (LyricsSources.bareTitle(it.title) == it.title) 0 else 1 }, { it.year ?: 9999 }, { it.id }))
         }
 
-    /** The most played of [pool] first; [top]'s fill what's left, and are all there is when no plays are known. */
+    /** The most played of [pool] first; then [top]'s, then, if that's not enough, by [GlobalCounts.order]. */
     fun rank(pool: List<Song>, top: List<Song>, counts: GlobalCounts?): List<Song> {
-        if (counts == null || pool.none { it.id in counts.songs }) return top.take(SHOWN)
+        if (counts == null) return top.take(SHOWN)
         val counted = pool.filter { it.id in counts.songs }.sortedByDescending { counts.songs[it.id] }
-        val have = counted.map(::key).toSet()
-        return (counted + top.filter { key(it) !in have }).take(SHOWN)
+        if (counted.isEmpty() && counts.order.isEmpty()) return top.take(SHOWN)
+        val ordered = pool.filter { it.id in counts.order }.sortedByDescending { counts.order[it.id] }
+        return (counted + top + ordered).distinctBy(::key).take(SHOWN)
     }
 
     /**
@@ -132,7 +133,7 @@ class PopularStore(private val dir: File) {
             val o = JSONObject().put("at", System.currentTimeMillis())
                 .put("songs", JSONArray().apply { popular.songs.forEach { put(it.toJson()) } })
             // Only the plays of the songs shown: the rest are GlobalCountsStore's.
-            popular.counts?.let { o.put("counts", it.copy(songs = it.songs.filterKeys { k -> k in shown }).toJson()) }
+            popular.counts?.let { o.put("counts", it.copy(songs = it.songs.filterKeys { k -> k in shown }, order = emptyMap()).toJson()) }
             val f = file(key)
             val tmp = File(dir, f.name + ".tmp")
             tmp.writeText(o.toString())

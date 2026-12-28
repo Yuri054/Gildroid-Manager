@@ -186,6 +186,31 @@ object MusicBrainz {
         return dates
     }
 
+    /**
+     * The Spotify ids [artist]'s page links to (some have two); without [mbid], those of the
+     * artists with just that name. An error when it can't be asked.
+     */
+    suspend fun spotifyIds(artist: String, mbid: String?): List<String> {
+        val ids = if (!mbid.isNullOrBlank()) listOf(mbid) else {
+            val want = Kworb.name(artist)
+            if (want.isEmpty()) return emptyList()
+            val q = URLEncoder.encode("artist:\"${artist.replace("\"", "")}\"", "UTF-8")
+            val found = JSONObject(get("https://musicbrainz.org/ws/2/artist/?query=$q&fmt=json&limit=10")).optJSONArray("artists")
+            (0 until (found?.length() ?: 0)).mapNotNull { found?.optJSONObject(it) }
+                .filter { Kworb.name(it.optString("name")) == want }.map { it.optString("id") }.filter { it.isNotEmpty() }.take(3)
+        }
+        return ids.flatMap { spotifyLinks(get("https://musicbrainz.org/ws/2/artist/$it?inc=url-rels&fmt=json")) }.distinct()
+    }
+
+    /** The Spotify ids among an artist's links. */
+    fun spotifyLinks(body: String): List<String> {
+        val links = JSONObject(body).optJSONArray("relations") ?: return emptyList()
+        return (0 until links.length()).mapNotNull { links.optJSONObject(it) }.filter { !it.optBoolean("ended") }
+            .mapNotNull { SPOTIFY.find(it.optJSONObject("url")?.optString("resource").orEmpty())?.groupValues?.get(1) }.distinct()
+    }
+
+    private val SPOTIFY = Regex("open\\.spotify\\.com/artist/(\\w+)")
+
     internal suspend fun get(address: String): String = gate.withLock {
         val wait = last + 1_100 - System.currentTimeMillis()
         if (wait > 0) delay(wait)
