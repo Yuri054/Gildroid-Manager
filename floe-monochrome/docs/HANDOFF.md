@@ -5,7 +5,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Not released yet: play counts from Spotify, through kworb.net** (2026-12-28, both apps; not compiled yet). ListenBrainz
+- **Floe Monochrome 1.13.0 (versionCode 90), tag `floe-monochrome-v1.13.0`** (2026-12-28): the entry below. All six emulator runs passed, Android 9
+  only after its fix.
+- **In 1.13.0: play counts from Spotify, through kworb.net** (2026-12-28, both apps). ListenBrainz
   stopped giving anonymous apps songs' plays and name look-ups, so most artists had none. `api/Kworb.kt` finds an artist's
   Spotify id in Kworb's lists (kept a week in `cacheDir/kworb-artists.txt`), else through MusicBrainz's links, and only
   takes a page with your songs on it (two, or their only one). `GlobalCountsStore` then tries Last.fm (with a key),
