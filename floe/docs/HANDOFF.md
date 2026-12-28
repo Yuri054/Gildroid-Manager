@@ -5,8 +5,9 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 
 ## Where things stand
 
-- **Floe 1.15.0 (versionCode 90), tag `floe-v1.15.0`** (2026-12-28): the entry below. All six emulator runs passed, Android 9
-  only after its fix.
+- **Floe 1.15.0 (versionCode 90), tag `floe-v1.15.0`** (2026-12-28): the entry below. Android 9 passed only after its fix.
+  The first Android 14 run froze near the end (nothing failed before it) and hit the 40-minute limit, so it was run again.
+  A run can say "success" with a cancelled or failed emulator job in it: look at each job's own result before publishing.
 - **In 1.15.0: play counts from Spotify, through kworb.net** (2026-12-28, both apps). ListenBrainz
   stopped giving anonymous apps songs' plays and name look-ups, so most artists had none. `api/Kworb.kt` finds an artist's
   Spotify id in Kworb's lists (kept a week in `cacheDir/kworb-artists.txt`), else through MusicBrainz's links, and only
