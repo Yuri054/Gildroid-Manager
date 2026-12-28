@@ -12,6 +12,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
   ListenBrainz (songs only with the user's token, a new setting) and, for the order of Popular alone, Deezer
   (`GlobalCounts.order`). An hour, not three days, is how long an answer is kept when a better source failed. Kworb is one
   person's site with no API: if its pages change, `KworbTest` shows the rows it expects.
+  Its pages are read without regexes: with them, the first emulator run lost the app on Android 9 (no Java crash) when an
+  artist page opened; each match there copies the whole page outside the heap.
 - **Floe 1.14.0 (versionCode 89), tag `floe-v1.14.0`** (2026-12-24): the two entries below. All six emulator runs passed, and
   for the first time they opened Rewind (from Your stats) and went through its pages. The storage page isn't opened by them.
 - **In 1.14.0: Popular comes in faster on artist pages** (2026-12-23, both apps). It used to wait, one after

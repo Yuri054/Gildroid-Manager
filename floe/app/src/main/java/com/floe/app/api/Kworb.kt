@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.text.Normalizer
 
 /**
  * How often songs are streamed on Spotify, from kworb.net, which lists every artist's songs by
@@ -28,11 +29,6 @@ object Kworb {
     private const val SITE = "https://kworb.net/spotify"
     private const val LIST_KEPT_MS = 7L * 24 * 60 * 60 * 1000
     private const val PAGE_KEPT_MS = 60L * 60 * 1000
-    private val ROW = Regex("<tr[^>]*>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL)
-    private val CELL = Regex("<td[^>]*>(.*?)</td>", RegexOption.DOT_MATCHES_ALL)
-    private val TAG = Regex("<[^>]+>")
-    private val ARTIST = Regex("artist/(\\w+)_songs\\.html")
-    private val CODE = Regex("&#(\\d+);")
 
     private val gate = Mutex()
     @Volatile private var lists: Pair<Long, Map<String, List<Listed>>>? = null
@@ -41,23 +37,82 @@ object Kworb {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Page>>?) = size > 8
     }
 
-    /** A name to match by: "Florence + The Machine" is "Florence and the Machine", "The Doors" is "Doors". */
-    fun name(s: String): String =
-        MusicBrainz.plain(s.replace("&", " and ").replace("+", " and ")).trim().removePrefix("the ").replace(" ", "")
+    // No regexes on its pages: on older Androids each match copies the whole page outside the
+    // heap, and with thousands of rows Android 9 kills the app.
 
-    private fun text(html: String) = html.replace(TAG, "")
-        .replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'")
-        .replace(CODE) { m -> m.groupValues[1].toIntOrNull()?.takeIf(Character::isValidCodePoint)?.let { String(Character.toChars(it)) }.orEmpty() }
-        .replace("&amp;", "&").trim()
+    /**
+     * A name to match by, without what's in brackets, accents, spaces and "the": "Florence + The
+     * Machine" is "Florence and the Machine", "The Doors" is "Doors".
+     */
+    fun name(s: String): String {
+        val n = Normalizer.normalize(s.lowercase().trim().removePrefix("the "), Normalizer.Form.NFD)
+        val out = StringBuilder(n.length)
+        var i = 0
+        while (i < n.length) {
+            val c = n[i]
+            if (c == '(' || c == '[') {
+                val end = n.indexOf(if (c == '(') ')' else ']', i)
+                if (end > 0) { i = end + 1; continue }
+            }
+            if (c == '&' || c == '+') out.append("and") else if (c.isLetterOrDigit()) out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
+    /** What's inside each <[tag] …> … </[tag]> of [html], in order. */
+    private fun inside(html: String, tag: String): Sequence<String> = sequence {
+        var at = 0
+        while (true) {
+            val open = html.indexOf("<$tag", at)
+            if (open < 0) break
+            val start = html.indexOf('>', open) + 1
+            val end = if (start > 0) html.indexOf("</$tag>", start) else -1
+            if (end < 0) break
+            // "<tr" isn't "<track": the name has to end there.
+            if (html[open + tag.length + 1].let { it == '>' || it.isWhitespace() }) yield(html.substring(start, end))
+            else { at = open + 1; continue }
+            at = end
+        }
+    }
+
+    /** [html] without its tags, and with its &…; written out. */
+    internal fun text(html: String): String {
+        val out = StringBuilder(html.length)
+        var i = 0
+        while (i < html.length) {
+            val c = html[i]
+            val end = when (c) { '<' -> html.indexOf('>', i); '&' -> html.indexOf(';', i).takeIf { it - i <= 8 } ?: -1; else -> -1 }
+            if (end < 0) { out.append(c); i++; continue }
+            if (c == '&') {
+                val code = html.substring(i + 1, end)
+                when (code) {
+                    "amp" -> out.append('&')
+                    "quot" -> out.append('"')
+                    "apos" -> out.append('\'')
+                    "lt" -> out.append('<')
+                    "gt" -> out.append('>')
+                    "nbsp" -> out.append(' ')
+                    else -> {
+                        val n = if (code.startsWith("#x")) code.drop(2).toIntOrNull(16) else if (code.startsWith("#")) code.drop(1).toIntOrNull() else null
+                        if (n != null && Character.isValidCodePoint(n)) out.appendCodePoint(n) else out.append('&').append(code).append(';')
+                    }
+                }
+            }
+            i = end + 1
+        }
+        return out.trim().toString()
+    }
 
     private fun number(s: String) = s.replace(",", "").toLongOrNull()
 
     /** artists.html (by streams) and listeners.html (by monthly listeners) as one list. */
     fun parseLists(artists: String, listeners: String): List<Listed> {
         val all = LinkedHashMap<String, Listed>()
-        fun read(html: String, monthly: Boolean) = ROW.findAll(html).forEach { row ->
-            val id = ARTIST.find(row.value)?.groupValues?.get(1) ?: return@forEach
-            val cells = CELL.findAll(row.value).map { text(it.groupValues[1]) }.toList()
+        fun read(html: String, monthly: Boolean) = inside(html, "tr").forEach { row ->
+            val id = row.substringAfter("artist/", "").substringBefore("_songs.html", "")
+            if (id.isEmpty() || !id.all(Char::isLetterOrDigit)) return@forEach
+            val cells = inside(row, "td").take(3).map(::text).toList()
             // By listeners there's a rank first: "1, Justin Bieber, 135,282,817, …".
             val at = if (monthly) 1 else 0
             val name = cells.getOrNull(at)?.ifEmpty { null } ?: return@forEach
@@ -71,8 +126,8 @@ object Kworb {
     fun parsePage(html: String): Page {
         var streams: Long? = null
         val songs = HashMap<String, Long>()
-        for (row in ROW.findAll(html)) {
-            val cells = CELL.findAll(row.value).map { it.groupValues[1] }.take(2).toList()
+        for (row in inside(html, "tr")) {
+            val cells = inside(row, "td").take(2).toList()
             if (cells.size < 2) continue
             val n = number(text(cells[1])) ?: continue
             if ("/track/" !in cells[0]) {

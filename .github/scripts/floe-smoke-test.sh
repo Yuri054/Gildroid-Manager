@@ -23,17 +23,25 @@ bounds_of() {
   done
   return 1
 }
+# Once something's missing: if the app itself is gone, says why and stops, as nothing after it can pass.
+alive() {
+  [ -n "$(adb shell pidof $PKG)" ] && return 0
+  adb logcat -d > logcat.txt
+  echo "::error::Floe crashed or was killed"
+  grep -A 60 "FATAL EXCEPTION" logcat.txt || grep -iE "$PKG|AndroidRuntime|lowmemorykiller|libc  |DEBUG  |OutOfMemory|am_kill|am_proc_died|Killing" logcat.txt | tail -120 | cut -c1-300
+  exit 1
+}
 tap_text() {
   local b
   b=$(bounds_of "$1") || {
-    echo "::error::No \"$1\" to tap"; FAILED=1
+    echo "::error::No \"$1\" to tap"; FAILED=1; alive
     echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40
     return 1
   }
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 2
 }
-expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40; }; }
+expect() { bounds_of "$1" >/dev/null || { echo "::error::$2"; FAILED=1; alive; echo "On screen:"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40; }; }
 # Swipes up in the middle of the screen until $1 shows, to the end of the page (Settings is a
 # long one, and grows), then back up to the top, as pages reopen where they were left.
 scroll_to() {
