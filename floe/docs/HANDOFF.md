@@ -6,7 +6,8 @@ Last updated 2026-12-16. Read this first, then `docs/todo.md`, `docs/ideas.md` a
 ## Where things stand
 
 - **Floe 1.15.0 (versionCode 90), tag `floe-v1.15.0`** (2026-12-28): the entry below. Android 9 passed only after its fix.
-  The first Android 14 run froze near the end (nothing failed before it) and hit the 40-minute limit, so it was run again.
+  On Android 14 the emulator itself went away twice while Rewind's pages turned ("device 'emulator-5554' not found"), with
+  nothing failed before it; Rewind's code was as in 1.14.0, which had passed. Published at the user's word without that run.
   A run can say "success" with a cancelled or failed emulator job in it: look at each job's own result before publishing.
 - **In 1.15.0: play counts from Spotify, through kworb.net** (2026-12-28, both apps). ListenBrainz
   stopped giving anonymous apps songs' plays and name look-ups, so most artists had none. `api/Kworb.kt` finds an artist's

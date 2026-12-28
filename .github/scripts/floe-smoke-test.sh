@@ -446,7 +446,10 @@ then
     sleep 4; shot rewind-second
     for n in 3 6 9 12; do turn_page; sleep 2; turn_page; sleep 2; turn_page; sleep 4; shot "rewind-$n"; done
     adb shell dumpsys audio | grep -E "u/pid:$(adb shell stat -c %u "/data/data/$PKG" | tr -d '\r')/" | grep -q "state:started" && echo "Rewind's song plays." || echo "::warning::No song heard under Rewind"
-    for n in $(seq 1 24); do turn_page; sleep 1; done; sleep 5; shot rewind-end
+    for n in $(seq 1 24); do turn_page; sleep 1; done
+    # The emulator itself has died here (Android 14, twice): adb would then wait for it until the job's time is up.
+    [ "$(timeout 20 adb get-state 2>/dev/null)" = device ] || { echo "::error::The emulator went away while Rewind's pages turned"; exit 1; }
+    sleep 5; shot rewind-end
     adb shell input tap $(( W * 90 / 100 )) $(( H * 91 / 100 )); sleep 5; shot rewind-cards
     adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "::error::Rewind crashed"; FAILED=1; }
     adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2
