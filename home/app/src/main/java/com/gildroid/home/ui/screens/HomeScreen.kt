@@ -30,6 +30,16 @@ import com.gildroid.home.data.WeatherKind
 import com.gildroid.home.data.WeatherNow
 import com.gildroid.home.data.WeatherProblem
 import com.gildroid.home.data.WeatherSource
+import com.gildroid.home.data.WidgetSize
+import com.gildroid.home.data.Widgets
+import com.gildroid.home.ui.components.HomeWidget
+import com.gildroid.home.ui.components.HomeWidgetView
+import android.appwidget.AppWidgetProviderInfo
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Widgets as WidgetsIcon
+import androidx.compose.material.icons.outlined.Height
+import androidx.compose.ui.layout.LayoutCoordinates
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.activity.compose.BackHandler
@@ -178,6 +188,7 @@ fun HomeScreen(
     onBarHeld: (Boolean) -> Unit,
     showAlarm: Boolean,
     weather: WeatherState,
+    widget: HomeWidgetState,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -190,6 +201,8 @@ fun HomeScreen(
     // Where the Gildroid apps sit when they haven't been moved, and whether they're being moved.
     var familySlot by remember { mutableStateOf<Offset?>(null) }
     var movingRow by remember { mutableStateOf(false) }
+    // The widget's view and where it is, so its lists can be swiped.
+    val widgetSpot = remember { WidgetSpot() }
     BackHandler(enabled = movingRow) {
         movingRow = false
         barHeld = false
@@ -199,7 +212,8 @@ fun HomeScreen(
     Box(
         modifier
             .fillMaxSize()
-            .homeGestures(drawer, blocked = { barHeld }, onPullDown = { expandNotifications(context) })
+            .onPlaced { widgetSpot.screen = it }
+            .homeGestures(drawer, blocked = { barHeld }, ignore = widgetSpot::scrollsAt, onPullDown = { expandNotifications(context) })
             .pointerInput(Unit) { detectTapGestures(onLongPress = { menuAt = it }) },
     ) {
         Column(
@@ -215,6 +229,27 @@ fun HomeScreen(
                 onOpenWord = wordNerd?.let { app -> { bounds: android.graphics.Rect? -> onOpen(app, bounds) } },
                 onOpenSettings = onOpenSettings,
             )
+            val info = widget.info
+            if (widget.id != null && info != null) {
+                Spacer(Modifier.height(16.dp))
+                HomeWidget(
+                    widget.widgets,
+                    widget.id,
+                    info,
+                    onView = { widgetSpot.view = it },
+                    onHold = { x, y ->
+                        val screen = widgetSpot.screen
+                        val place = widgetSpot.widget
+                        if (screen != null && place != null && place.isAttached) {
+                            menuAt = screen.localPositionOf(place, Offset(x, y))
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(widget.size.heightDp.dp)
+                        .onPlaced { widgetSpot.widget = it },
+                )
+            }
             Spacer(Modifier.weight(1f))
             val names = favouriteStyle == FavouriteStyle.NAMES
             val rowStyle = wallpaperTextStyle(
@@ -335,6 +370,26 @@ fun HomeScreen(
                         leadingIcon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
                         onClick = { menuAt = null; drawer.open() },
                     )
+                    val shown = widget.id != null && widget.info != null
+                    DropdownMenuItem(
+                        text = { Text(if (shown) "Change widget" else "Add a widget") },
+                        leadingIcon = { Icon(Icons.Outlined.WidgetsIcon, contentDescription = null) },
+                        onClick = { menuAt = null; widget.onChoose() },
+                    )
+                    if (shown) {
+                        val sizes = WidgetSize.entries
+                        val next = sizes[(widget.size.ordinal + 1) % sizes.size]
+                        DropdownMenuItem(
+                            text = { Text("Widget size: ${widget.size.label}") },
+                            leadingIcon = { Icon(Icons.Outlined.Height, contentDescription = null) },
+                            onClick = { widget.onResize(next) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Remove widget") },
+                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                            onClick = { menuAt = null; widget.onRemove() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Home settings") },
                         leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
@@ -346,17 +401,48 @@ fun HomeScreen(
     }
 }
 
+/** What the home screen needs for its widget. */
+class HomeWidgetState(
+    val widgets: Widgets,
+    val id: Int?,
+    /** Null while there's no widget, or its app has gone. */
+    val info: AppWidgetProviderInfo?,
+    val size: WidgetSize,
+    val onChoose: () -> Unit,
+    val onResize: (WidgetSize) -> Unit,
+    val onRemove: () -> Unit,
+)
+
+/** Where the widget is on the screen, for telling its swipes from the home screen's. */
+private class WidgetSpot {
+    var screen: LayoutCoordinates? = null
+    var widget: LayoutCoordinates? = null
+    var view: HomeWidgetView? = null
+
+    fun scrollsAt(at: Offset): Boolean {
+        val screen = screen?.takeIf { it.isAttached } ?: return false
+        val widget = widget?.takeIf { it.isAttached } ?: return false
+        return screen.localBoundingBoxOf(widget).contains(at) && view?.scrolls() == true
+    }
+}
+
 /**
  * Swipe up anywhere for the drawer (it follows the finger), down for notifications.
  * Watches touches before the icons and lists under the finger do, and takes over
  * once a drag is clearly vertical, so no child can swallow the swipe. Taps, long
  * presses and sideways scrolls still go to whatever is under the finger.
  */
-private fun Modifier.homeGestures(drawer: DrawerState, blocked: () -> Boolean, onPullDown: () -> Unit): Modifier = pointerInput(drawer) {
+private fun Modifier.homeGestures(
+    drawer: DrawerState,
+    blocked: () -> Boolean,
+    ignore: (Offset) -> Boolean,
+    onPullDown: () -> Unit,
+): Modifier = pointerInput(drawer) {
     val slop = viewConfiguration.touchSlop
     val pullThreshold = 56.dp.toPx()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (ignore(down.position)) return@awaitEachGesture // a widget's list
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
         var total = Offset.Zero

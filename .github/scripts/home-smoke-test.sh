@@ -130,6 +130,26 @@ expect_home back-home
 # The home menu (long-press empty space), then settings.
 adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
 shot home-menu
+# A widget: add the clock's from the picker (allowed ahead of time, so the system
+# doesn't ask), then take it off again.
+adb shell cmd appwidget grantbind --package "$PKG" --user 0 || true
+tap_text "Add a widget"
+shot widget-picker
+expect "Cancel" widget-picker
+if bounds_of "Clock" >/dev/null; then
+  tap_text "Clock"
+  sleep 3
+  shot widget-added
+  expect_home widget-added
+  adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
+  shot widget-menu
+  tap_text "Remove widget"
+  expect_home widget-removed
+else
+  echo "::warning::No clock widget to add. On screen: $(on_screen)"
+  tap_text "Cancel"
+fi
+adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
 tap_text "Home settings"
 shot settings
 expect "Next alarm" settings

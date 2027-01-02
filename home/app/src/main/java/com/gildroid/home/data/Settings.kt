@@ -70,6 +70,30 @@ class Settings(context: Context) {
         prefs.edit().apply { if (row == null) remove("family_row") else putInt("family_row", row) }.apply()
     }
 
+    private val _widgetId = MutableStateFlow(prefs.getInt("widget_id", 0).takeIf { it > 0 })
+    /** The widget on the home screen (the system's id for it), or null for none. */
+    val widgetId: StateFlow<Int?> = _widgetId.asStateFlow()
+
+    fun setWidgetId(id: Int?) {
+        _widgetId.value = id
+        prefs.edit().apply { if (id == null) remove("widget_id") else putInt("widget_id", id) }.apply()
+    }
+
+    /** A widget part way through being added, across the system's screens. */
+    var pendingWidget: Int?
+        get() = prefs.getInt("pending_widget", 0).takeIf { it > 0 }
+        set(id) = prefs.edit().apply { if (id == null) remove("pending_widget") else putInt("pending_widget", id) }.apply()
+
+    private val _widgetSize = MutableStateFlow(
+        runCatching { WidgetSize.valueOf(prefs.getString("widget_size", null) ?: "") }.getOrDefault(WidgetSize.MEDIUM),
+    )
+    val widgetSize: StateFlow<WidgetSize> = _widgetSize.asStateFlow()
+
+    fun setWidgetSize(size: WidgetSize) {
+        _widgetSize.value = size
+        prefs.edit().putString("widget_size", size.name).apply()
+    }
+
     private val _showAlarm = MutableStateFlow(prefs.getBoolean("show_alarm", true))
     /** The next alarm, under the date (only when one is set). */
     val showAlarm: StateFlow<Boolean> = _showAlarm.asStateFlow()

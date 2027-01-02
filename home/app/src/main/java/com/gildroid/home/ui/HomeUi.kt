@@ -10,6 +10,8 @@ import com.gildroid.home.ui.components.PickerOption
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.app.Activity
+import com.gildroid.home.ui.components.WidgetPickerDialog
+import com.gildroid.home.ui.screens.HomeWidgetState
 import android.content.Intent
 import android.provider.MediaStore
 import android.widget.Toast
@@ -135,6 +137,9 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     var glyphFor by rememberSaveable { mutableStateOf<String?>(null) }
     var barHeld by remember { mutableStateOf(false) }
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
+    val widgetId by settings.widgetId.collectAsStateWithLifecycle()
+    val widgetSize by settings.widgetSize.collectAsStateWithLifecycle()
+    var choosingWidget by rememberSaveable { mutableStateOf(false) }
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
 
@@ -244,6 +249,18 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
             }
         },
         onChooseApp = { openWeatherAfter = false; choosingWeatherApp = true },
+    )
+
+    // Read again when apps change: uninstalling a widget's app takes it off.
+    val widgetInfo = remember(widgetId, all) { widgetId?.let(app.widgets::info) }
+    val widget = HomeWidgetState(
+        widgets = app.widgets,
+        id = widgetId,
+        info = widgetInfo,
+        size = widgetSize,
+        onChoose = { choosingWidget = true },
+        onResize = settings::setWidgetSize,
+        onRemove = app.widgets::remove,
     )
 
     // Draw every icon ahead of time, home screen first, so nothing pops in.
@@ -383,6 +400,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         simpleIcons = simpleIcons,
                         showAlarm = showAlarm,
                         weather = weather,
+                        widget = widget,
                         onOpen = ::open,
                         onOpenSettings = { settingsOpen = true },
                         modifier = Modifier
@@ -529,6 +547,16 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         if (openMusicAfter) list.firstOrNull { it.key == choice }?.let { open(it, null) }
                     },
                     onDismiss = { choosingMusic = false },
+                )
+            }
+            if (choosingWidget) {
+                WidgetPickerDialog(
+                    app.widgets,
+                    onSelect = { info ->
+                        choosingWidget = false
+                        (context as? Activity)?.let { app.widgets.add(it, info) }
+                    },
+                    onDismiss = { choosingWidget = false },
                 )
             }
             if (choosingBrowser) {

@@ -58,8 +58,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The widget's updates come only while home is in sight. Fails on a few phones
+        // when a widget's app is mid-update; the widget then catches up next time.
+        runCatching { (application as HomeApp).widgets.host.startListening() }
+    }
+
+    @Deprecated("The widget setup screen can only be started for a result this way.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        (application as HomeApp).widgets.onResult(this, requestCode, resultCode)
+    }
+
     override fun onStop() {
         super.onStop()
+        runCatching { (application as HomeApp).widgets.host.stopListening() }
         // Opened an app from the drawer: come back to the home screen, not the drawer.
         if (!isChangingConfigurations) resets.tryEmit(Reset.INSTANT)
     }
