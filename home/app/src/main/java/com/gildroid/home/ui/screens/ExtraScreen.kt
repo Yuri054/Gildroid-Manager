@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Widgets as WidgetsIcon
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -151,7 +151,7 @@ fun ExtraScreen(
                     }
                     val shown = screen.widget != null && widgetInfo != null
                     if (screen.apps.size < Screen.MAX_APPS) item("Add an app", Icons.Outlined.Add, onAddApp)
-                    item(if (shown) "Change widget" else "Add a widget", Icons.Outlined.Widgets, onChooseWidget)
+                    item(if (shown) "Change widget" else "Add a widget", Icons.Outlined.WidgetsIcon, onChooseWidget)
                     if (shown) item("Remove widget", Icons.Outlined.Delete, onRemoveWidget)
                     item("Remove this screen", Icons.Outlined.Delete, onRemoveScreen)
                     item("Home settings", Icons.Outlined.Settings, onOpenSettings)
