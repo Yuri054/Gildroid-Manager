@@ -139,6 +139,11 @@ expect "Cancel" widget-picker
 if bounds_of "Clock" >/dev/null; then
   tap_text "Clock"
   sleep 3
+  # Where the permission wasn't granted ahead, the system asks first.
+  if dump | grep -q 'text="Create widget and allow access?"'; then
+    tap_text "$(dump | grep -oE 'text="(CREATE|Create)"' | head -1 | cut -d'"' -f2)"
+    sleep 3
+  fi
   shot widget-added
   expect_home widget-added
   adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2
