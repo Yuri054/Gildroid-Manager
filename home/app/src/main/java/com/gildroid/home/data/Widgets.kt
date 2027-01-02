@@ -46,14 +46,15 @@ class Widgets(context: Context, private val settings: Settings) {
 
     fun info(id: Int): AppWidgetProviderInfo? = runCatching { manager?.getAppWidgetInfo(id) }.getOrNull()
 
-    /** Starts putting [info] on the home screen, in place of the widget there now. */
-    fun add(activity: Activity, info: AppWidgetProviderInfo) {
+    /** Starts putting [info] on the added [screen] (null: home), in place of the widget there now. */
+    fun add(activity: Activity, info: AppWidgetProviderInfo, screen: Int? = null) {
         val manager = manager ?: return failed()
         runCatching {
             // One left half-added (the system screen was never answered) goes first.
             settings.pendingWidget?.let(::delete)
             val id = host.allocateAppWidgetId()
             settings.pendingWidget = id
+            settings.pendingScreen = screen
             if (manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
                 configure(activity, id)
             } else {
@@ -86,6 +87,16 @@ class Widgets(context: Context, private val settings: Settings) {
         settings.setWidgetId(null)
     }
 
+    fun removeFrom(screen: Screen) {
+        screen.widget?.let(::delete)
+        settings.updateScreen(screen.id) { it.copy(widget = null) }
+    }
+
+    fun removeScreen(screen: Screen) {
+        screen.widget?.let(::delete)
+        settings.removeScreen(screen.id)
+    }
+
     private fun configure(activity: Activity, id: Int) {
         val info = info(id) ?: return cancel()
         val optional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -99,8 +110,15 @@ class Widgets(context: Context, private val settings: Settings) {
 
     private fun place(id: Int) {
         settings.pendingWidget = null
-        settings.widgetId.value?.takeIf { it != id }?.let(::delete)
-        settings.setWidgetId(id)
+        val screen = settings.pendingScreen
+        if (screen == null) {
+            settings.widgetId.value?.takeIf { it != id }?.let(::delete)
+            settings.setWidgetId(id)
+        } else {
+            val target = settings.screens.value.firstOrNull { it.id == screen } ?: return delete(id)
+            target.widget?.takeIf { it != id }?.let(::delete)
+            settings.updateScreen(screen) { it.copy(widget = id) }
+        }
     }
 
     private fun cancel() {

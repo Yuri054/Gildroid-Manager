@@ -251,6 +251,18 @@ expect "Today" progress-page
 adb shell input swipe $((W * 15 / 100)) $((H * 45 / 100)) $((W * 85 / 100)) $((H * 45 / 100)) 300; sleep 2
 expect_home after-progress
 
+# Another screen: add one, then remove it from its own menu.
+hold_space() { adb shell input swipe $((W * 92 / 100)) $((H * 50 / 100)) $((W * 92 / 100)) $((H * 50 / 100)) 900; sleep 2; }
+hold_space
+tap_text "Add a screen"
+sleep 2
+shot new-screen
+expect "Long-press to add apps or a widget." new-screen
+hold_space
+tap_text "Remove this screen"
+adb shell input keyevent KEYCODE_HOME; sleep 2
+expect_home after-screen
+
 # Open the drawer, rotate, and press home while it's open.
 swipe_up
 adb shell settings put system accelerometer_rotation 0

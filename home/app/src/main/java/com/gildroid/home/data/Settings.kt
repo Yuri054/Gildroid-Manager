@@ -79,6 +79,29 @@ class Settings(context: Context) {
         prefs.edit().apply { if (id == null) remove("widget_id") else putInt("widget_id", id) }.apply()
     }
 
+    private val _screens = MutableStateFlow(Screen.decode(prefs.getString("screens", null)))
+    /** The screens you've added, in order. */
+    val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
+
+    fun addScreen() {
+        val now = _screens.value
+        if (now.size < Screen.MAX_SCREENS) saveScreens(now + Screen((now.maxOfOrNull { it.id } ?: 0) + 1))
+    }
+
+    fun removeScreen(id: Int) = saveScreens(_screens.value.filterNot { it.id == id })
+
+    fun updateScreen(id: Int, change: (Screen) -> Screen) = saveScreens(_screens.value.map { if (it.id == id) change(it) else it })
+
+    private fun saveScreens(screens: List<Screen>) {
+        _screens.value = screens
+        prefs.edit().putString("screens", Screen.encode(screens)).apply()
+    }
+
+    /** Which added screen the pending widget is for; null for the home screen. */
+    var pendingScreen: Int?
+        get() = prefs.getInt("pending_screen", 0).takeIf { it > 0 }
+        set(id) = prefs.edit().apply { if (id == null) remove("pending_screen") else putInt("pending_screen", id) }.apply()
+
     /** A widget part way through being added, across the system's screens. */
     var pendingWidget: Int?
         get() = prefs.getInt("pending_widget", 0).takeIf { it > 0 }

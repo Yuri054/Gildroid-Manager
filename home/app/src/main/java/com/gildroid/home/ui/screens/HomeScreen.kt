@@ -36,6 +36,7 @@ import com.gildroid.home.ui.components.HomeWidget
 import com.gildroid.home.ui.components.HomeWidgetView
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Widgets as WidgetsIcon
 import androidx.compose.material.icons.outlined.Height
@@ -189,6 +190,8 @@ fun HomeScreen(
     showAlarm: Boolean,
     weather: WeatherState,
     widget: HomeWidgetState,
+    /** Adding another screen, or null when there are as many as there can be. */
+    onAddScreen: (() -> Unit)?,
     onOpen: (LaunchableApp, android.graphics.Rect?) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -390,6 +393,13 @@ fun HomeScreen(
                             onClick = { menuAt = null; widget.onRemove() },
                         )
                     }
+                    if (onAddScreen != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add a screen") },
+                            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            onClick = { menuAt = null; onAddScreen() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Home settings") },
                         leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
@@ -414,7 +424,7 @@ class HomeWidgetState(
 )
 
 /** Where the widget is on the screen, for telling its swipes from the home screen's. */
-private class WidgetSpot {
+internal class WidgetSpot {
     var screen: LayoutCoordinates? = null
     var widget: LayoutCoordinates? = null
     var view: HomeWidgetView? = null
@@ -432,7 +442,7 @@ private class WidgetSpot {
  * once a drag is clearly vertical, so no child can swallow the swipe. Taps, long
  * presses and sideways scrolls still go to whatever is under the finger.
  */
-private fun Modifier.homeGestures(
+internal fun Modifier.homeGestures(
     drawer: DrawerState,
     blocked: () -> Boolean,
     ignore: (Offset) -> Boolean,

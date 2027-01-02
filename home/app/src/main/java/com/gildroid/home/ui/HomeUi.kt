@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import android.app.Activity
 import com.gildroid.home.ui.components.WidgetPickerDialog
 import com.gildroid.home.ui.screens.HomeWidgetState
+import com.gildroid.home.ui.screens.ExtraScreen
+import com.gildroid.home.data.Screen
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.provider.MediaStore
 import android.widget.Toast
@@ -124,8 +127,12 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     var sizing by rememberSaveable { mutableStateOf<Float?>(null) }
     val iconOrder by settings.iconOrder.collectAsStateWithLifecycle()
     val showProgress by settings.showProgress.collectAsStateWithLifecycle()
-    // The home screen, and a swipe to the left, the progress page.
-    val pager = rememberPagerState { if (showProgress) 2 else 1 }
+    // The home screen, a swipe to the left the progress page, then the screens you've added.
+    val screens by settings.screens.collectAsStateWithLifecycle()
+    val firstExtra = if (showProgress) 2 else 1
+    val pager = rememberPagerState { firstExtra + screens.size }
+    // The added screen an app or widget is being chosen for (widgets: 0 is home).
+    var addingAppTo by rememberSaveable { mutableStateOf<Int?>(null) }
     // Where the phone, music and browser bar has been moved to, and whether it's held right now.
     val barSpot by settings.barSpot.collectAsStateWithLifecycle()
     val hiddenFamily by settings.hiddenFamily.collectAsStateWithLifecycle()
@@ -139,7 +146,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
     val weatherApp by settings.weatherApp.collectAsStateWithLifecycle()
     val widgetId by settings.widgetId.collectAsStateWithLifecycle()
     val widgetSize by settings.widgetSize.collectAsStateWithLifecycle()
-    var choosingWidget by rememberSaveable { mutableStateOf(false) }
+    var choosingWidgetFor by rememberSaveable { mutableStateOf<Int?>(null) }
     val darkText by app.wallpaperText.dark.collectAsStateWithLifecycle()
     val word by app.dailyWord.word.collectAsStateWithLifecycle()
 
@@ -258,7 +265,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
         id = widgetId,
         info = widgetInfo,
         size = widgetSize,
-        onChoose = { choosingWidget = true },
+        onChoose = { choosingWidgetFor = 0 },
         onResize = settings::setWidgetSize,
         onRemove = app.widgets::remove,
     )
@@ -352,7 +359,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
 
     // The streaks, read whenever the progress page comes into view.
     var progressRows by remember { mutableStateOf<List<ProgressRow>?>(null) }
-    val onProgressPage = pager.currentPage == 1
+    val onProgressPage = showProgress && pager.currentPage == 1
     LaunchedEffect(onProgressPage, family, lifecycle) {
         if (!onProgressPage) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -375,6 +382,7 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                 // Only the home screen itself swipes between pages.
                 userScrollEnabled = drawerShut && !settingsOpen && !barHeld && sizing == null,
                 beyondViewportPageCount = 1,
+                key = { page -> if (page < firstExtra) page else 1 + (screens.getOrNull(page - firstExtra)?.id ?: 0) },
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 if (page == 0) {
@@ -401,6 +409,15 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                         showAlarm = showAlarm,
                         weather = weather,
                         widget = widget,
+                        onAddScreen = if (screens.size < Screen.MAX_SCREENS) {
+                            {
+                                val added = firstExtra + screens.size
+                                settings.addScreen()
+                                scope.launch { pager.animateScrollToPage(added) }
+                            }
+                        } else {
+                            null
+                        },
                         onOpen = ::open,
                         onOpenSettings = { settingsOpen = true },
                         modifier = Modifier
@@ -412,11 +429,36 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                                 translationY = -p * lift
                             },
                     )
-                } else {
+                } else if (page < firstExtra) {
                     ProgressScreen(
                         progressRows?.filter { it.app.packageName !in hiddenProgress }, darkText, simpleIcons, onOpen = ::open,
                         modifier = Modifier.then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier),
                     )
+                } else {
+                    screens.getOrNull(page - firstExtra)?.let { screen ->
+                        ExtraScreen(
+                            screen,
+                            apps = screen.apps.mapNotNull { byKey[it] },
+                            widgets = app.widgets,
+                            widgetInfo = remember(screen.widget, all) { screen.widget?.let(app.widgets::info) },
+                            drawer = drawer,
+                            darkText = darkText,
+                            onOpen = ::open,
+                            onAddApp = { addingAppTo = screen.id },
+                            onRemoveApp = { gone -> settings.updateScreen(screen.id) { it.copy(apps = it.apps - gone) } },
+                            onChooseWidget = { choosingWidgetFor = screen.id },
+                            onRemoveWidget = { app.widgets.removeFrom(screen) },
+                            onRemoveScreen = { app.widgets.removeScreen(screen) },
+                            onOpenSettings = { settingsOpen = true },
+                            modifier = Modifier
+                                .then(if (covered || settingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                                .graphicsLayer {
+                                    val p = drawer.progress.value
+                                    alpha = 1f - p
+                                    translationY = -p * lift
+                                },
+                        )
+                    }
                 }
             }
             AppDrawer(
@@ -549,14 +591,32 @@ fun HomeUi(app: HomeApp, darkTheme: Boolean, resets: Flow<Reset>) {
                     onDismiss = { choosingMusic = false },
                 )
             }
-            if (choosingWidget) {
+            val appScreen = screens.firstOrNull { it.id == addingAppTo }
+            if (appScreen != null) {
+                AppPickerDialog(
+                    title = "Add an app",
+                    explanation = "It goes on this screen.",
+                    apps = list.filter { it.key !in appScreen.apps },
+                    selected = null,
+                    suggestedTitle = "",
+                    suggested = { emptyList() },
+                    options = emptyList(),
+                    onSelect = { key ->
+                        addingAppTo = null
+                        settings.updateScreen(appScreen.id) { it.copy(apps = (it.apps + key).distinct().take(Screen.MAX_APPS)) }
+                    },
+                    onDismiss = { addingAppTo = null },
+                )
+            }
+            val widgetTarget = choosingWidgetFor
+            if (widgetTarget != null) {
                 WidgetPickerDialog(
                     app.widgets,
                     onSelect = { info ->
-                        choosingWidget = false
-                        (context as? Activity)?.let { app.widgets.add(it, info) }
+                        choosingWidgetFor = null
+                        (context as? Activity)?.let { app.widgets.add(it, info, widgetTarget.takeIf { id -> id > 0 }) }
                     },
-                    onDismiss = { choosingWidget = false },
+                    onDismiss = { choosingWidgetFor = null },
                 )
             }
             if (choosingBrowser) {
